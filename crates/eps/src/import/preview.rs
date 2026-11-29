@@ -2,8 +2,8 @@
 //! PostScript can't be: a TIFF image or a Windows metafile behind the binary header, or an EPSI
 //! bitmap in comments, stretched over the page.
 
-use vectorcraft_doc::{Document, ImageBlob, ImageObject, Node, NodeKind};
-use vectorcraft_geom::{Affine, Rect};
+use add_vector_doc::{Document, ImageBlob, ImageObject, Node, NodeKind};
+use add_vector_geom::{Affine, Rect};
 
 /// A preview's document and how the user is told about it.
 pub(super) struct Preview {
@@ -64,7 +64,7 @@ fn image_doc(img: image::RgbaImage, frame: Rect) -> Option<Document> {
 
 /// A document of `frame`'s size with the metafile's art stretched from its picture frame over it.
 fn metafile_doc(wmf: &[u8], frame: Rect) -> Option<Document> {
-    let mut doc = vectorcraft_metafile::import(wmf).ok()?.document;
+    let mut doc = add_vector_metafile::import(wmf).ok()?.document;
     let from = doc.artboards.first()?.rect;
     if from.width() <= 0.0 || from.height() <= 0.0 {
         return None;

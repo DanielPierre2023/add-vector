@@ -1,42 +1,42 @@
 use super::*;
+use add_vector_engine::Session;
 use craft::ui::dialog::{DialogId, HeldOk};
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog};
-use vectorcraft_engine::Session;
 
-fn app() -> VectorcraftApp {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+fn app() -> AddVectorApp {
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     app
 }
 
-fn ctx(app: &VectorcraftApp) -> egui::Context {
+fn ctx(app: &AddVectorApp) -> egui::Context {
     app.ui_ctx.clone().expect("the test app has a context")
 }
 
 /// Whether Brush Options is open.
-fn is_open(app: &VectorcraftApp) -> bool {
+fn is_open(app: &AddVectorApp) -> bool {
     app.ui.brush_options.is_some()
 }
 
-fn open_id(app: &VectorcraftApp) -> DialogId {
+fn open_id(app: &AddVectorApp) -> DialogId {
     app.ui.brush_options.expect("Brush Options is open")
 }
 
 /// Opens Brush Options of brush `name`.
-fn open(app: &mut VectorcraftApp, name: &str) {
+fn open(app: &mut AddVectorApp, name: &str) {
     app.run("ui.brushOptions", json!({ "name": name })).unwrap();
     assert!(is_open(app), "{name}");
 }
 
 /// The values of the open Brush Options dialog.
-fn fields_of(app: &VectorcraftApp) -> DialogFields {
+fn fields_of(app: &AddVectorApp) -> DialogFields {
     let id = open_id(app);
     let dialogs = app.dialogs().expect("a window");
     dialogs.with(|host| host.get_by_id::<HostedParamDialog>(id).map(|dialog| dialog.fields().clone())).expect("the dialog is open")
 }
 
 /// Sets fields of the open dialog as automation does.
-fn set(app: &mut VectorcraftApp, fields: Value) {
+fn set(app: &mut AddVectorApp, fields: Value) {
     let (id, ctx) = (open_id(app), ctx(app));
     let dialogs = app.dialogs().expect("a window");
     for (key, value) in fields.as_object().unwrap() {
@@ -46,7 +46,7 @@ fn set(app: &mut VectorcraftApp, fields: Value) {
 
 /// Presses OK: the held OK is answered by the app's pump, which then lets the dialog close. An error
 /// is the reason the dialog stays open.
-fn confirm(app: &mut VectorcraftApp) -> Result<(), String> {
+fn confirm(app: &mut AddVectorApp) -> Result<(), String> {
     let (id, ctx) = (open_id(app), ctx(app));
     let dialogs = app.dialogs().expect("a window");
     for _ in 0..2 {
@@ -61,14 +61,14 @@ fn confirm(app: &mut VectorcraftApp) -> Result<(), String> {
 }
 
 /// Cancels the open dialog.
-fn cancel(app: &mut VectorcraftApp) {
+fn cancel(app: &mut AddVectorApp) {
     let (id, ctx) = (open_id(app), ctx(app));
     app.dialogs().expect("a window").with(|host| host.cancel_by_id(&ctx, id));
     super::super::host::pump(app, &ctx);
 }
 
 /// Runs one 1200 × 900 frame with `events`: the dialogs draw, then the app's pump runs.
-fn frame(app: &mut VectorcraftApp, events: Vec<egui::Event>) {
+fn frame(app: &mut AddVectorApp, events: Vec<egui::Event>) {
     use egui::{Pos2, Rect};
     let ctx = ctx(app);
     let dialogs = app.dialogs().expect("a window");
@@ -81,13 +81,13 @@ fn frame(app: &mut VectorcraftApp, events: Vec<egui::Event>) {
 }
 
 /// Presses and releases Escape.
-fn escape(app: &mut VectorcraftApp) {
+fn escape(app: &mut AddVectorApp) {
     let key = |pressed| egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
     frame(app, vec![key(true)]);
     frame(app, vec![key(false)]);
 }
 
-fn draw_hosted_options(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+fn draw_hosted_options(app: &mut AddVectorApp, ui: &mut egui::Ui) {
     if let Some(dialogs) = app.dialogs() {
         dialogs.with(|host| host.run(ui));
     }
@@ -227,7 +227,7 @@ use Expect::{Absent, Is, Object};
 type Step = (Vec<Value>, Vec<(&'static str, Expect)>);
 
 /// Opens `brush` once for each step, sets the step's fields, presses OK and checks the saved brush.
-fn run_steps(app: &mut VectorcraftApp, brush: &str, steps: Vec<Step>) {
+fn run_steps(app: &mut AddVectorApp, brush: &str, steps: Vec<Step>) {
     for (sets, expect) in steps {
         open(app, brush);
         for fields in sets {
@@ -448,22 +448,22 @@ fn bristle_options_and_an_unknown_brush() {
 }
 
 /// A path painted with brush `name`, and the height of the art its stroke draws.
-fn brushed(app: &mut VectorcraftApp, name: &str) -> (vectorcraft_doc::NodeId, f64) {
+fn brushed(app: &mut AddVectorApp, name: &str) -> (add_vector_doc::NodeId, f64) {
     let id = app.run("shape.line", json!({"x1": 20, "y1": 100, "x2": 280, "y2": 100})).unwrap()["id"].as_u64().unwrap();
-    let id = vectorcraft_doc::NodeId(id);
+    let id = add_vector_doc::NodeId(id);
     app.run("brush.apply", json!({ "name": name, "ids": [id.0] })).unwrap();
     (id, drawn_height(app, id))
 }
 
-fn drawn_height(app: &VectorcraftApp, id: vectorcraft_doc::NodeId) -> f64 {
+fn drawn_height(app: &AddVectorApp, id: add_vector_doc::NodeId) -> f64 {
     let st = app.session.active().unwrap();
-    let pieces = vectorcraft_brush::node_pieces(&st.doc, st.doc.node(id).unwrap()).unwrap();
-    vectorcraft_brush::pieces_bounds(&pieces).unwrap().height()
+    let pieces = add_vector_brush::node_pieces(&st.doc, st.doc.node(id).unwrap()).unwrap();
+    add_vector_brush::pieces_bounds(&pieces).unwrap().height()
 }
 
 #[test]
 fn brush_key_color_eyedropper_updates_the_open_dialog() {
-    use vectorcraft_tools::{PointerEvent, PointerKind};
+    use add_vector_tools::{PointerEvent, PointerKind};
     let mut app = app();
     app.run("paint.setFill", json!({"color": "#336699"})).unwrap();
     app.run("shape.rectangle", json!({"x": 40, "y": 40, "width": 80, "height": 60})).unwrap();
@@ -477,7 +477,7 @@ fn brush_key_color_eyedropper_updates_the_open_dialog() {
     crate::canvas::dispatch(&mut app, &PointerEvent::new(PointerKind::Down, 80.0, 70.0), view);
     frame(&mut app, vec![]);
     let [r, g, b] = fields_of(&app).color("keyColor").expect("the sample answers the dialog's Key Color");
-    assert_eq!(vectorcraft_color::Color::rgb(r, g, b).to_hex(), "#336699");
+    assert_eq!(add_vector_color::Color::rgb(r, g, b).to_hex(), "#336699");
     assert_eq!(app.session.tool_id(), back);
     assert!(app.ui.brush_key_color_pick.is_none());
     assert_ne!(fields_of(&app).bool("keyColorPick"), Some(true), "the pick is over");
@@ -514,17 +514,17 @@ fn each_tips_sample_paints_the_brush_with_its_method() {
     open(&mut app, "Confetti");
     let d = fields_of(&app);
     let Some(FieldValue::Json(key)) = d.get("keyColor") else { panic!("the Key Color opens as a color") };
-    let key: vectorcraft_color::Color = serde_json::from_value(key.clone()).unwrap();
+    let key: add_vector_color::Color = serde_json::from_value(key.clone()).unwrap();
     let colors = |id: &str| -> Vec<String> {
-        let method = vectorcraft_brush::Colorization::parse(id, key).unwrap();
+        let method = add_vector_brush::Colorization::parse(id, key).unwrap();
         let doc = brush_art_options::tip_doc(&brush_art_options::edited_def(&d), "scatter", method, 120.0, 44.0).unwrap();
-        let mut hex: Vec<String> = vectorcraft_brush::art_colors(doc.layers.iter().map(|l| l.as_ref())).iter().map(|c| c.to_hex()).collect();
+        let mut hex: Vec<String> = add_vector_brush::art_colors(doc.layers.iter().map(|l| l.as_ref())).iter().map(|c| c.to_hex()).collect();
         hex.sort();
         hex
     };
     let (black, blue) = ("#000000".to_string(), brush_art_options::TIP_STROKE.to_hex());
-    let confetti = vectorcraft_brush::defaults().iter().find(|b| b.name == "Confetti").unwrap();
-    let art: Vec<String> = vectorcraft_brush::art_colors(confetti.art()).iter().map(|c| c.to_hex()).collect();
+    let confetti = add_vector_brush::defaults().iter().find(|b| b.name == "Confetti").unwrap();
+    let art: Vec<String> = add_vector_brush::art_colors(confetti.art()).iter().map(|c| c.to_hex()).collect();
     let none = colors("none");
     assert!(none.len() == 2 && art.iter().all(|c| none.contains(c)), "None keeps the art's colors {art:?}: {none:?}");
     let (tints, shades, hue) = (colors("tints"), colors("tintsAndShades"), colors("hueShift"));
@@ -542,7 +542,7 @@ fn a_brush_definition_that_is_not_an_object_still_draws() {
     f.set("__def", FieldValue::Json(json!(5)));
     let def = brush_art_options::edited_def(&f);
     assert_eq!(def, json!(5));
-    let method = vectorcraft_brush::Colorization::default();
+    let method = add_vector_brush::Colorization::default();
     // A sample of a definition that is no object is drawn from the type alone, or not drawn: it never panics.
     let _ = brush_art_options::tip_doc(&def, "scatter", method, 120.0, 44.0);
 }
@@ -583,17 +583,17 @@ fn pattern_options_tiles_open_empty_and_show_the_brushs_own_tile() {
 
 #[test]
 fn pattern_tile_menus_use_document_patterns_and_side_none_keeps_dialog_open() {
+    use add_vector_doc::{Node, PatternDef};
+    use add_vector_geom::Rect;
     use std::sync::Arc;
-    use vectorcraft_doc::{Node, PatternDef};
-    use vectorcraft_geom::Rect;
 
     let mut app = app();
     app.session
         .edit("Pattern", |doc, _| {
             let art = Node::path(
                 doc.alloc_id(),
-                vectorcraft_geom::shapes::rectangle(Rect::new(0.0, 0.0, 30.0, 4.0)),
-                vectorcraft_doc::Appearance::default_art(),
+                add_vector_geom::shapes::rectangle(Rect::new(0.0, 0.0, 30.0, 4.0)),
+                add_vector_doc::Appearance::default_art(),
             );
             doc.patterns.push(PatternDef { tile: Rect::new(0.0, 0.0, 10.0, 4.0), ..PatternDef::new("Wide", vec![Arc::new(art)]) });
             Ok(())
@@ -661,9 +661,9 @@ fn pattern_tile_menus_use_document_patterns_and_side_none_keeps_dialog_open() {
 
 #[test]
 fn new_pattern_brush_keeps_a_tile_swatch_choice() {
+    use add_vector_doc::{Node, PatternDef};
+    use add_vector_geom::Rect;
     use std::sync::Arc;
-    use vectorcraft_doc::{Node, PatternDef};
-    use vectorcraft_geom::Rect;
 
     let mut app = app();
     app.run("shape.rectangle", json!({"x":0,"y":0,"width":20,"height":4})).unwrap();
@@ -671,8 +671,8 @@ fn new_pattern_brush_keeps_a_tile_swatch_choice() {
         .edit("Pattern", |doc, _| {
             let art = Node::path(
                 doc.alloc_id(),
-                vectorcraft_geom::shapes::rectangle(Rect::new(0.0, 0.0, 30.0, 4.0)),
-                vectorcraft_doc::Appearance::default_art(),
+                add_vector_geom::shapes::rectangle(Rect::new(0.0, 0.0, 30.0, 4.0)),
+                add_vector_doc::Appearance::default_art(),
             );
             doc.patterns.push(PatternDef { tile: Rect::new(0.0, 0.0, 10.0, 4.0), ..PatternDef::new("Wide", vec![Arc::new(art)]) });
             Ok(())
@@ -707,7 +707,7 @@ fn pattern_options_keep_the_corner_art_a_corner_borrows() {
 
 #[test]
 fn pattern_options_preview_and_save_borrowed_corner_before_clearing_source() {
-    use vectorcraft_geom::Rect;
+    use add_vector_geom::Rect;
 
     let mut app = app();
     let chain = app.run("brush.get", json!({"name": "Chain"})).unwrap();
@@ -735,17 +735,17 @@ fn pattern_options_preview_and_save_borrowed_corner_before_clearing_source() {
 
 #[test]
 fn pattern_options_borrowed_swatch_corner_keeps_its_frame() {
+    use add_vector_doc::{Node, PatternDef};
+    use add_vector_geom::Rect;
     use std::sync::Arc;
-    use vectorcraft_doc::{Node, PatternDef};
-    use vectorcraft_geom::Rect;
 
     let mut app = app();
     app.session
         .edit("Pattern", |doc, _| {
             let art = Node::path(
                 doc.alloc_id(),
-                vectorcraft_geom::shapes::rectangle(Rect::new(0.0, 0.0, 30.0, 4.0)),
-                vectorcraft_doc::Appearance::default_art(),
+                add_vector_geom::shapes::rectangle(Rect::new(0.0, 0.0, 30.0, 4.0)),
+                add_vector_doc::Appearance::default_art(),
             );
             doc.patterns.push(PatternDef { tile: Rect::new(0.0, 0.0, 10.0, 4.0), ..PatternDef::new("Corner", vec![Arc::new(art)]) });
             Ok(())
@@ -766,9 +766,9 @@ fn pattern_options_borrowed_swatch_corner_keeps_its_frame() {
 
 #[test]
 fn pattern_options_selects_swatches_with_reserved_names() {
+    use add_vector_doc::{Node, PatternDef};
+    use add_vector_geom::Rect;
     use std::sync::Arc;
-    use vectorcraft_doc::{Node, PatternDef};
-    use vectorcraft_geom::Rect;
 
     let mut app = app();
     let names = ["none", "original", "autoCentered", "autoBetween", "autoSliced", "autoOverlap"];
@@ -777,8 +777,8 @@ fn pattern_options_selects_swatches_with_reserved_names() {
             for name in names {
                 let art = Node::path(
                     doc.alloc_id(),
-                    vectorcraft_geom::shapes::rectangle(Rect::new(0.0, 0.0, 30.0, 4.0)),
-                    vectorcraft_doc::Appearance::default_art(),
+                    add_vector_geom::shapes::rectangle(Rect::new(0.0, 0.0, 30.0, 4.0)),
+                    add_vector_doc::Appearance::default_art(),
                 );
                 doc.patterns.push(PatternDef { tile: Rect::new(0.0, 0.0, 10.0, 4.0), ..PatternDef::new(name, vec![Arc::new(art)]) });
             }
@@ -849,19 +849,19 @@ fn pattern_options_ok_leaves_corner_tiles_the_menus_were_not_set_to() {
 }
 
 /// A level line, selected, painted with brush `brush`.
-fn brushed_line(app: &mut VectorcraftApp, y: f64, brush: &str) -> u64 {
+fn brushed_line(app: &mut AddVectorApp, y: f64, brush: &str) -> u64 {
     let id = app.run("shape.line", json!({"x1": 20, "y1": y, "x2": 220, "y2": y})).unwrap()["id"].as_u64().unwrap();
     app.run("brush.apply", json!({"name": brush, "ids": [id]})).unwrap();
     id
 }
 
 /// The own brush settings of the first stroke of path `id`.
-fn own_options(app: &VectorcraftApp, id: u64) -> Value {
+fn own_options(app: &AddVectorApp, id: u64) -> Value {
     let st = app.session.active().unwrap().doc.node(NodeId(id)).and_then(|n| n.appearance.stroke().cloned()).unwrap();
     Value::Object(st.brush_options)
 }
 
-fn select(app: &mut VectorcraftApp, ids: &[u64]) {
+fn select(app: &mut AddVectorApp, ids: &[u64]) {
     app.run("select.set", json!({ "ids": ids })).unwrap();
 }
 
@@ -917,8 +917,8 @@ fn options_of_selected_object_change_only_the_values_edited_on_each_path() {
 }
 
 /// The modes the first stroke of path `id` draws its brush `brush` with.
-fn drawn_modes(app: &VectorcraftApp, id: u64, brush: &str) -> Vec<Variation> {
-    let lib = vectorcraft_brush::library(&app.session.active().unwrap().doc);
+fn drawn_modes(app: &AddVectorApp, id: u64, brush: &str) -> Vec<Variation> {
+    let lib = add_vector_brush::library(&app.session.active().unwrap().doc);
     let b = lib.iter().find(|b| b.name == brush).unwrap();
     let own = own_options(app, id);
     match b.with_stroke_options(own.as_object().unwrap()).unwrap().kind {

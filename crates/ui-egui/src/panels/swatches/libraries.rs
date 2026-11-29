@@ -2,22 +2,22 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use add_vector_color::libraries::{BuiltinLibrary, GRADIENT_LIBRARIES, SWATCH_LIBRARIES};
+use add_vector_color::{Swatch, SwatchLibrary};
+use add_vector_doc::Document;
+use add_vector_engine::cmd::patternlib::PATTERN_LIBRARIES;
+use add_vector_engine::cmd::swatchlib;
 use craft::ui::contract::{Entry, MemoKey, MemoProps, Show as _};
 use craft::ui::display::Divider;
 use craft::ui::patterns::presets::PresetRow;
 use craft::ui::primitives::ContentPainterCx;
 use egui::{Rect, Ui};
 use serde_json::{Value, json};
-use vectorcraft_color::libraries::{BuiltinLibrary, GRADIENT_LIBRARIES, SWATCH_LIBRARIES};
-use vectorcraft_color::{Swatch, SwatchLibrary};
-use vectorcraft_doc::Document;
-use vectorcraft_engine::cmd::patternlib::PATTERN_LIBRARIES;
-use vectorcraft_engine::cmd::swatchlib;
 
 use super::actions::deletable;
 use super::library_panel::{self, LibraryKey, LibraryKind, LibraryRef, Row};
 use super::{describe, item, kind_icons, paint_swatch, selected};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::menus::{Node, Sep, c, cp, sub};
 
 fn library_refs(libs: Vec<swatchlib::LibraryInfo>) -> Vec<LibraryRef> {
@@ -25,14 +25,14 @@ fn library_refs(libs: Vec<swatchlib::LibraryInfo>) -> Vec<LibraryRef> {
 }
 
 /// The swatch libraries with solid colours (not the gradient-only ones), for Limit to Library.
-pub(crate) fn colour_libraries(app: &VectorcraftApp) -> Vec<LibraryRef> {
+pub(crate) fn colour_libraries(app: &AddVectorApp) -> Vec<LibraryRef> {
     let has_colours = |id: &str| swatchlib::library(&app.session, id).is_some_and(|(_, lib)| lib.iter().any(|w| w.paint.color().is_some()));
     library_refs(swatchlib::libraries(&app.session).into_iter().filter(|l| l.category != "gradients" && has_colours(&l.id)).collect())
 }
 
 /// The library choices of a `Select`: the document's swatches, a separator, the colour libraries at
 /// the top level of the library menu, then each submenu's libraries under its heading.
-pub(crate) fn library_entries(app: &VectorcraftApp) -> Vec<Entry<String>> {
+pub(crate) fn library_entries(app: &AddVectorApp) -> Vec<Entry<String>> {
     let libs = colour_libraries(app);
     let entry = |l: &LibraryRef| Entry::new(l.id.clone(), library_panel::library_name(&l.id, &l.name).to_string());
     let mut entries = vec![Entry::new(swatchlib::DOCUMENT_SWATCHES.to_string(), tl!(DOCUMENT_SWATCHES)), Entry::separator()];
@@ -55,7 +55,7 @@ pub(crate) const DOCUMENT_SWATCHES: &str = "Document Swatches";
 
 /// The name of Limit to Library choice `key` (a library id or [`swatchlib::DOCUMENT_SWATCHES`]);
 /// `None` for no limit or a library that is gone.
-pub(crate) fn limit_name(app: &VectorcraftApp, key: &str) -> Option<String> {
+pub(crate) fn limit_name(app: &AddVectorApp, key: &str) -> Option<String> {
     match key {
         "" => None,
         swatchlib::DOCUMENT_SWATCHES => Some(DOCUMENT_SWATCHES.into()),
@@ -65,7 +65,7 @@ pub(crate) fn limit_name(app: &VectorcraftApp, key: &str) -> Option<String> {
 
 /// The Limit to Library key for `l`: a library's id (from its id or name), or
 /// [`swatchlib::DOCUMENT_SWATCHES`] as it is.
-pub(crate) fn limit_key(app: &VectorcraftApp, l: &str) -> Result<String, String> {
+pub(crate) fn limit_key(app: &AddVectorApp, l: &str) -> Result<String, String> {
     if l == swatchlib::DOCUMENT_SWATCHES {
         return Ok(l.into());
     }
@@ -94,16 +94,16 @@ impl LibraryKind for SwatchLibraries {
     type Item = Swatch;
     type Thumbs = PatternSources;
 
-    fn list(app: &VectorcraftApp) -> Vec<LibraryRef> {
+    fn list(app: &AddVectorApp) -> Vec<LibraryRef> {
         library_refs(swatchlib::libraries(&app.session))
     }
-    fn get(app: &VectorcraftApp, id: &str) -> Option<(String, Self::Lib)> {
+    fn get(app: &AddVectorApp, id: &str) -> Option<(String, Self::Lib)> {
         swatchlib::library(&app.session, id).map(|(info, lib)| (info.name, lib))
     }
-    fn find(app: &VectorcraftApp, key: &str) -> Option<(String, String, usize)> {
+    fn find(app: &AddVectorApp, key: &str) -> Option<(String, String, usize)> {
         swatchlib::library(&app.session, key).map(|(info, lib)| (info.id, info.name, lib.len()))
     }
-    fn path(app: &VectorcraftApp, id: &str) -> Option<String> {
+    fn path(app: &AddVectorApp, id: &str) -> Option<String> {
         app.session.swatch_libraries.path(id).map(str::to_string)
     }
     /// Ungrouped swatches, then each colour group's folder and swatches, as in the Swatches panel; the browser's Find
@@ -134,7 +134,7 @@ impl LibraryKind for SwatchLibraries {
         row.search_name = Some(w.name.clone());
         row
     }
-    fn thumbs(app: &VectorcraftApp, lib: &Self::Lib) -> PatternSources {
+    fn thumbs(app: &AddVectorApp, lib: &Self::Lib) -> PatternSources {
         PatternSources(lib.iter().filter_map(|w| Some((w.name.clone(), swatchlib::pattern_source(&app.session, w)?))).collect())
     }
     /// A pattern library's pattern, or a loaded library's, drawn from the library.
@@ -149,7 +149,7 @@ impl LibraryKind for SwatchLibraries {
     }
     /// Adds the swatch and applies it to the active proxy (Alt: the inactive one), as one step. A
     /// color swatch also becomes the Color Guide's base color.
-    fn click(app: &mut VectorcraftApp, ui: &Ui, id: &str, name: &str) {
+    fn click(app: &mut AddVectorApp, ui: &Ui, id: &str, name: &str) {
         if let Some(c) = swatchlib::library(&app.session, id).and_then(|(_, lib)| lib.iter().find(|w| w.name == name).and_then(|w| w.paint.color())) {
             crate::panels::color_guide::choose_base(app, c);
         }
@@ -157,16 +157,16 @@ impl LibraryKind for SwatchLibraries {
         let apply = if crate::panels::proxy_cmd(app, alt) == "paint.setFill" { "fill" } else { "stroke" };
         add_from_library(app, json!({"library": id, "names": [name], "apply": apply, "focus": !alt}));
     }
-    fn add(app: &mut VectorcraftApp, id: &str, names: Vec<String>) {
+    fn add(app: &mut AddVectorApp, id: &str, names: Vec<String>) {
         add_from_library(app, json!({"library": id, "names": names}));
     }
-    fn menu_head(app: &mut VectorcraftApp, ui: &mut Ui) {
+    fn menu_head(app: &mut AddVectorApp, ui: &mut Ui) {
         if item(ui, tl!("Default Swatches"), app.session.active().is_some(), None) {
             app.run("swatch.resetDefaults", json!({})).ok();
         }
         Divider::horizontal().show(ui);
     }
-    fn menu_tail(app: &mut VectorcraftApp, ui: &mut Ui) {
+    fn menu_tail(app: &mut AddVectorApp, ui: &mut Ui) {
         Divider::horizontal().show(ui);
         // As a command, so its file dialog, shown off the UI thread, loads the library when it
         // answers.
@@ -182,7 +182,7 @@ impl LibraryKind for SwatchLibraries {
     }
 }
 
-fn add_from_library(app: &mut VectorcraftApp, params: Value) {
+fn add_from_library(app: &mut AddVectorApp, params: Value) {
     if let Err(e) = app.run("swatch.library.add", params) {
         app.status(e);
     }
@@ -190,18 +190,18 @@ fn add_from_library(app: &mut VectorcraftApp, params: Value) {
 
 /// `window.swatchLibrary {library}`: open a swatch library in its own panel (`library` null closes
 /// every swatch library panel).
-pub(crate) fn open_library(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub(crate) fn open_library(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     library_panel::open_command::<SwatchLibraries>(app, p)
 }
 
 /// `swatch.library.load` params, then open the library in its panel.
-pub(crate) fn load_library(app: &mut VectorcraftApp, params: Value) -> Result<Value, String> {
+pub(crate) fn load_library(app: &mut AddVectorApp, params: Value) -> Result<Value, String> {
     let r = app.run("swatch.library.load", params)?;
     open_library(app, &json!({ "library": r["library"] }))
 }
 
 /// Other Library…: load the library (or document) at `path`, else one picked in an open dialog.
-pub(crate) fn other_library(app: &mut VectorcraftApp, path: Option<String>) -> Result<Value, String> {
+pub(crate) fn other_library(app: &mut AddVectorApp, path: Option<String>) -> Result<Value, String> {
     library_panel::pick_library_file(app, path, library_panel::library_pick_filters(SwatchLibraries::KIND), load_library)
 }
 
@@ -209,7 +209,7 @@ pub(crate) fn other_library(app: &mut VectorcraftApp, path: Option<String>) -> R
 pub(crate) const USER_SLOT: &str = "window.userSwatchLibrary";
 
 /// The User Defined library slot `id` (`window.userSwatchLibrary3`) stands for.
-pub(crate) fn user_library(app: &VectorcraftApp, id: &str) -> Option<swatchlib::LibraryInfo> {
+pub(crate) fn user_library(app: &AddVectorApp, id: &str) -> Option<swatchlib::LibraryInfo> {
     library_panel::user_slot(id, USER_SLOT, swatchlib::libraries(&app.session))
 }
 
@@ -243,6 +243,6 @@ pub(crate) fn window_menu() -> Vec<Node> {
     items
 }
 
-fn open_pattern(b: &vectorcraft_engine::cmd::patternlib::BuiltinPatternLibrary) -> Node {
+fn open_pattern(b: &add_vector_engine::cmd::patternlib::BuiltinPatternLibrary) -> Node {
     cp(b.name, "window.swatchLibrary", json!({ "library": b.id }))
 }

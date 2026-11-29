@@ -8,8 +8,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use add_vector_engine::cancel;
 use serde_json::{Value, json};
-use vectorcraft_engine::cancel;
 
 use super::TempFolder;
 use crate::{Backend, Server};

@@ -1,17 +1,17 @@
 //! Timings of a document with 10,000 ruler guides and 100,000 objects: save, load, open, the guide
 //! list, hovering and dragging with the Selection tool, an edit that does not touch guides and one
 //! that does. Ignored by default; it prints its timings and sets no bound on them:
-//! `cargo test -p vectorcraft-engine --test it ruler_guide_perf -- --ignored --nocapture`.
+//! `cargo test -p add-vector-engine --test it ruler_guide_perf -- --ignored --nocapture`.
 
 use std::time::{Duration, Instant};
 
+use add_vector_color::Color;
+use add_vector_doc::Document;
+use add_vector_engine::{Session, ViewInfo};
+use add_vector_geom::Rect;
+use add_vector_testkit::fixtures::DocBuilder;
+use add_vector_tools::{PointerEvent, PointerKind};
 use serde_json::{Value, json};
-use vectorcraft_color::Color;
-use vectorcraft_doc::Document;
-use vectorcraft_engine::{Session, ViewInfo};
-use vectorcraft_geom::Rect;
-use vectorcraft_testkit::fixtures::DocBuilder;
-use vectorcraft_tools::{PointerEvent, PointerKind};
 
 const GUIDES: usize = 10_000;
 const LAYERS: usize = 4;
@@ -38,7 +38,7 @@ fn file() -> Vec<u8> {
         }
     }
     let d: Document = b.build();
-    let mut v: Value = serde_json::from_slice(&vectorcraft_format::save(&d, false)).unwrap();
+    let mut v: Value = serde_json::from_slice(&add_vector_format::save(&d, false)).unwrap();
     v["document"]["guides"] =
         (0..GUIDES).map(|i| json!({"vertical": i % 2 == 0, "pos": (i / 2) as f64 * 0.37 + 0.1, "layer": layers[i % LAYERS]})).collect();
     serde_json::to_vec(&v).unwrap()
@@ -70,12 +70,12 @@ fn pointer(s: &mut Session, kind: PointerKind, x: f64, y: f64) {
 fn ruler_guide_perf() {
     let bytes = file();
     eprintln!("ruler_guide_perf: file of {} bytes", bytes.len());
-    report("load (format::load), median of 5", median(5, || drop(vectorcraft_format::load(&bytes).unwrap())));
-    let doc = vectorcraft_format::load(&bytes).unwrap();
-    report("save (format::save), median of 5", median(5, || drop(vectorcraft_format::save(&doc, false))));
+    report("load (format::load), median of 5", median(5, || drop(add_vector_format::load(&bytes).unwrap())));
+    let doc = add_vector_format::load(&bytes).unwrap();
+    report("save (format::save), median of 5", median(5, || drop(add_vector_format::save(&doc, false))));
 
     let mut s = Session::new();
-    let data = vectorcraft_format::base64_encode(&bytes);
+    let data = add_vector_format::base64_encode(&bytes);
     let start = Instant::now();
     s.execute("document.open", &json!({"name": "perf.vectorcraft", "dataBase64": data})).unwrap();
     report("document.open", start.elapsed());

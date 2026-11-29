@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeSet, HashSet};
 
+use add_vector_color::Paint;
+use add_vector_doc::{AnchorRef, Document, LockedArtboards, Node, NodeId, NodeKind, Selection};
+use add_vector_tools::builder::is_live_paint;
 use serde_json::{Value, json};
-use vectorcraft_color::Paint;
-use vectorcraft_doc::{AnchorRef, Document, LockedArtboards, Node, NodeId, NodeKind, Selection};
-use vectorcraft_tools::builder::is_live_paint;
 
 use super::object::can_align;
 use super::panelcmds::artboard_at;
@@ -491,8 +491,8 @@ fn all_on_artboard(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// Is `n` on the artboard at `r`, as All on Active Artboard takes it: its geometric bounds (a
 /// symbol instance's measured by its art) overlap the artboard, or its center is on it.
-pub(crate) fn on_artboard(n: &Node, symbols: &vectorcraft_doc::SymbolBoxes, r: vectorcraft_geom::Rect) -> bool {
-    n.geometric_bounds_with(symbols).is_some_and(|b| b.intersect(r).area() > 0.0 || vectorcraft_doc::artboard_holds(r, b.center()))
+pub(crate) fn on_artboard(n: &Node, symbols: &add_vector_doc::SymbolBoxes, r: add_vector_geom::Rect) -> bool {
+    n.geometric_bounds_with(symbols).is_some_and(|b| b.intersect(r).area() > 0.0 || add_vector_doc::artboard_holds(r, b.center()))
 }
 
 fn none(s: &mut Session, _: &Value) -> Result<Value> {
@@ -754,7 +754,7 @@ fn key(s: &mut Session, p: &Value) -> Result<Value> {
 
 /// `select.key {id, anchor: [subpath, anchor]}`: anchor point `anchor` of path `id`, selected with
 /// Direct Selection beside at least one other point, becomes the key anchor
-/// ([`vectorcraft_doc::Selection::key_anchor`]).
+/// ([`add_vector_doc::Selection::key_anchor`]).
 fn key_anchor(s: &mut Session, id: Option<NodeId>, guide: Option<usize>, v: &Value) -> Result<Value> {
     const C: &str = "select.key";
     let r = match checked_refs(Some(&Value::Array(vec![v.clone()])), C)?.as_slice() {
@@ -1121,7 +1121,7 @@ pub(crate) fn same_paint(a: &Paint, b: &Paint, tint: bool) -> bool {
 }
 
 /// Select › Same › Stroke Weight: an unpainted stroke weighs nothing, as
-/// [`vectorcraft_doc::Appearance::stroke_width`] has it.
+/// [`add_vector_doc::Appearance::stroke_width`] has it.
 fn stroke_weight(n: &Node) -> f64 {
     let (paint, width) = stroke_of(n);
     if paint.is_none() { 0.0 } else { width }
@@ -1362,8 +1362,8 @@ fn same_graphic_style(s: &mut Session, _: &Value) -> Result<Value> {
 // An appearance item takes up to 328 bytes and an effect 64; one search holds a single attribute.
 #[allow(clippy::large_enum_variant)]
 enum Attribute {
-    Item(vectorcraft_doc::AppearanceItem),
-    Effect(vectorcraft_doc::Effect),
+    Item(add_vector_doc::AppearanceItem),
+    Effect(add_vector_doc::Effect),
 }
 
 fn same_attribute(s: &mut Session, p: &Value) -> Result<Value> {

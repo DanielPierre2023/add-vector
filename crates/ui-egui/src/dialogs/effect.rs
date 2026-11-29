@@ -12,19 +12,19 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 
+use add_vector_doc::Selection;
 use craft::host::{PickRequest, Picked};
 use craft::ui::contract::Bind;
 use craft::ui::dialog::{DialogId, PromptChoice, StandardPrompt};
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamResult};
 use craft::ui::runtime::memory::{Lifetime, SaveKey};
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::Selection;
 
 use super::effect_params::{EffectCx, effect_params, heading, label};
 use super::form;
 use super::host::{HeldOptions, open_held_with};
 use super::preview::LivePreview;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::file_asks::{self, Owner};
 
 /// The reply while the Edit or Add New question is open.
@@ -82,12 +82,12 @@ struct PreviewOwner {
     command: Option<(String, Value)>,
 }
 
-fn active_drawing(app: &VectorcraftApp) -> Option<(u64, u64)> {
+fn active_drawing(app: &AddVectorApp) -> Option<(u64, u64)> {
     app.session.active().map(|doc| (doc.uid, doc.reverts))
 }
 
 impl Open {
-    fn check_source(&self, app: &VectorcraftApp) -> Result<(), String> {
+    fn check_source(&self, app: &AddVectorApp) -> Result<(), String> {
         let active = active_drawing(app);
         if active == self.source {
             Ok(())
@@ -98,7 +98,7 @@ impl Open {
         }
     }
 
-    fn owns_preview(&self, app: &VectorcraftApp) -> bool {
+    fn owns_preview(&self, app: &AddVectorApp) -> bool {
         self.source == active_drawing(app)
             && self.preview_owner.as_ref().is_some_and(|owner| {
                 app.session.active().and_then(|doc| doc.interaction.as_ref()).is_some_and(|interaction| {
@@ -108,13 +108,13 @@ impl Open {
             })
     }
 
-    fn cancel_preview(self, app: &mut VectorcraftApp) {
+    fn cancel_preview(self, app: &mut AddVectorApp) {
         if self.owns_preview(app) {
             self.preview.cancel(app);
         }
     }
 
-    fn ready_to_edit(&mut self, app: &mut VectorcraftApp) -> Result<bool, String> {
+    fn ready_to_edit(&mut self, app: &mut AddVectorApp) -> Result<bool, String> {
         if self.owns_preview(app) {
             return Ok(true);
         }
@@ -129,16 +129,16 @@ impl Open {
 }
 
 /// Match an automation request's blend-mode spelling to the mode shown in the targeted effect dialog.
-pub(crate) fn normalize_set_mode(app: &VectorcraftApp, id: DialogId, params: &mut Value) {
+pub(crate) fn normalize_set_mode(app: &AddVectorApp, id: DialogId, params: &mut Value) {
     let Some(open) = app.effect_dialogs.effect.as_ref() else { return };
-    if id != open.id || open.asking || !vectorcraft_effects::takes_blend_mode(&open.cx.id, "mode") {
+    if id != open.id || open.asking || !add_vector_effects::takes_blend_mode(&open.cx.id, "mode") {
         return;
     }
     let normalize = |field: &mut Value| {
         if field["field"] == "mode"
-            && let Some(mode) = field["value"].as_str().and_then(vectorcraft_effects::parse_blend_mode)
+            && let Some(mode) = field["value"].as_str().and_then(add_vector_effects::parse_blend_mode)
         {
-            field["value"] = json!(vectorcraft_effects::blend_mode_id(mode));
+            field["value"] = json!(add_vector_effects::blend_mode_id(mode));
         }
     };
     if let Some(fields) = params.get_mut("fields").and_then(Value::as_array_mut) {
@@ -151,13 +151,13 @@ pub(crate) fn normalize_set_mode(app: &VectorcraftApp, id: DialogId, params: &mu
 /// `effect.dialog {effect, index?, item?}`: edit applied effect `index` of `item` (null: the
 /// object's effects; omitted: the active item's, else the object's) prefilled with its values,
 /// or add `effect`, first asking when that list already has it.
-pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let id = p.get("effect").and_then(Value::as_str).unwrap_or_default();
     // An SVG filter is chosen and edited in Apply SVG Filter.
-    if id == vectorcraft_effects::SVG_FILTER {
+    if id == add_vector_effects::SVG_FILTER {
         return super::svg_filter::open(app, p);
     }
-    vectorcraft_effects::effect_info(id).ok_or_else(|| format!("unknown effect `{id}`"))?;
+    add_vector_effects::effect_info(id).ok_or_else(|| format!("unknown effect `{id}`"))?;
     // The list the effect goes to: `item` as given, else the active item's (the object's without
     // one). A new effect keeps `item` unresolved, so `effect.apply` targets each object as usual.
     let given = p.get("item").cloned();
@@ -202,8 +202,8 @@ pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 }
 
 /// Last Effect…: a new dialog of `effect` opened with the values it was last applied with.
-pub(crate) fn open_last(app: &mut VectorcraftApp, effect: &str, params: Value) -> Result<Value, String> {
-    vectorcraft_effects::effect_info(effect).ok_or_else(|| format!("unknown effect `{effect}`"))?;
+pub(crate) fn open_last(app: &mut AddVectorApp, effect: &str, params: Value) -> Result<Value, String> {
+    add_vector_effects::effect_info(effect).ok_or_else(|| format!("unknown effect `{effect}`"))?;
     let open = Open {
         id: DialogId::NULL,
         opening: Arc::new(()),
@@ -224,7 +224,7 @@ pub(crate) fn open_last(app: &mut VectorcraftApp, effect: &str, params: Value) -
 
 /// The function returns target parameters and effects at `item` (an index or null).
 /// An omitted `item` uses the active row.
-fn target_effects(app: &VectorcraftApp, p: &Value) -> (Value, Vec<vectorcraft_doc::Effect>) {
+fn target_effects(app: &AddVectorApp, p: &Value) -> (Value, Vec<add_vector_doc::Effect>) {
     let mut params = json!({"aligned": p.get("aligned").and_then(Value::as_bool).unwrap_or(false)});
     if let Some(item) = p.get("item") {
         params["item"] = item.clone();
@@ -235,32 +235,32 @@ fn target_effects(app: &VectorcraftApp, p: &Value) -> (Value, Vec<vectorcraft_do
 /// Is `id` a Pathfinder effect whose only options are its Pathfinder Options (every one but Soft
 /// Mix, which also has a Mixing Rate)?
 pub(super) fn has_only_pathfinder_options(id: &str) -> bool {
-    vectorcraft_effects::takes_pathfinder_options(id)
-        && vectorcraft_effects::default_params(id).is_some_and(|d| d.as_object().is_none_or(Map::is_empty))
+    add_vector_effects::takes_pathfinder_options(id)
+        && add_vector_effects::default_params(id).is_some_and(|d| d.as_object().is_none_or(Map::is_empty))
 }
 
 /// A Pathfinder effect's Pathfinder Options in `fields`, where they are missing: for a new effect
 /// (`fresh`) the Pathfinder panel's current options, as `effect.apply` takes them; for an applied
 /// one saved without them, the values it evaluates with. A precision out of range (one that Scale
 /// Strokes & Effects took past it) or not a number opens at the value it evaluates with.
-fn fill_pathfinder_options(app: &VectorcraftApp, id: &str, fields: &mut Map<String, Value>, fresh: bool) {
-    if !vectorcraft_effects::takes_pathfinder_options(id) {
+fn fill_pathfinder_options(app: &AddVectorApp, id: &str, fields: &mut Map<String, Value>, fresh: bool) {
+    if !add_vector_effects::takes_pathfinder_options(id) {
         return;
     }
     let options =
-        if fresh { super::pathfinder_options::options_in_force(app) } else { vectorcraft_effects::PathfinderEffectOptions::default().to_params() };
+        if fresh { super::pathfinder_options::options_in_force(app) } else { add_vector_effects::PathfinderEffectOptions::default().to_params() };
     for (key, v) in options.as_object().into_iter().flatten() {
         fields.entry(key.clone()).or_insert_with(|| v.clone());
     }
-    if fields.get("precision").is_some_and(|v| !v.as_f64().is_some_and(|p| vectorcraft_effects::PATHFINDER_EFFECT_PRECISION.contains(&p))) {
-        let evaluated = vectorcraft_effects::PathfinderEffectOptions::from_params(&json!({"precision": fields["precision"]})).precision;
+    if fields.get("precision").is_some_and(|v| !v.as_f64().is_some_and(|p| add_vector_effects::PATHFINDER_EFFECT_PRECISION.contains(&p))) {
+        let evaluated = add_vector_effects::PathfinderEffectOptions::from_params(&json!({"precision": fields["precision"]})).precision;
         fields.insert("precision".into(), json!(evaluated));
     }
 }
 
 /// An applied effect's values over its defaults.
-fn params_of(e: &vectorcraft_doc::Effect) -> Map<String, Value> {
-    match vectorcraft_effects::merged_params(&e.id, &e.params) {
+fn params_of(e: &add_vector_doc::Effect) -> Map<String, Value> {
+    match add_vector_effects::merged_params(&e.id, &e.params) {
         Value::Object(m) => m,
         _ => Map::new(),
     }
@@ -268,23 +268,23 @@ fn params_of(e: &vectorcraft_doc::Effect) -> Map<String, Value> {
 
 /// The defaults of effect `id`.
 fn defaults_of(id: &str) -> Map<String, Value> {
-    vectorcraft_effects::default_params(id).and_then(|v| v.as_object().cloned()).unwrap_or_default()
+    add_vector_effects::default_params(id).and_then(|v| v.as_object().cloned()).unwrap_or_default()
 }
 
 /// `values` as the dialog's rows show them: in the effect's current form, a Pathfinder effect's
 /// options filled in, Duotone's tones padded, Radial Blur's centre within its bounds and Rasterize's
 /// resolution as its preset.
-fn normalized(app: &VectorcraftApp, id: &str, values: Map<String, Value>, fresh: bool) -> Map<String, Value> {
-    let mut values = match vectorcraft_effects::upgrade_params(id, &Value::Object(values)) {
+fn normalized(app: &AddVectorApp, id: &str, values: Map<String, Value>, fresh: bool) -> Map<String, Value> {
+    let mut values = match add_vector_effects::upgrade_params(id, &Value::Object(values)) {
         Value::Object(m) => m,
         _ => Map::new(),
     };
     fill_pathfinder_options(app, id, &mut values, fresh);
-    if id == vectorcraft_effects::addons::duotone::DUOTONE {
+    if id == add_vector_effects::addons::duotone::DUOTONE {
         super::duotone::pad_tones(&mut values);
     } else if id == super::effect_params::RADIAL_BLUR {
         super::effect_rows::clamp_blur_center(&mut values);
-    } else if id == vectorcraft_effects::RASTERIZE {
+    } else if id == add_vector_effects::RASTERIZE {
         super::raster_effects::preset_of(&mut values);
     }
     values
@@ -293,14 +293,14 @@ fn normalized(app: &VectorcraftApp, id: &str, values: Map<String, Value>, fresh:
 /// The params `rows` show for `fields`, as the effect `id` takes them: Rasterize's preset back to its resolution.
 fn params_of_rows(id: &str, rows: &[Param], fields: &DialogFields) -> Map<String, Value> {
     let mut params = form::json_of(rows, fields);
-    if id == vectorcraft_effects::RASTERIZE {
+    if id == add_vector_effects::RASTERIZE {
         super::raster_effects::resolution_of(&mut params);
     }
     params
 }
 
 /// Asks whether to edit the applied effect or add another one; [`pump`] reads the answer.
-fn ask(app: &mut VectorcraftApp, mut open: Open) -> Result<Value, String> {
+fn ask(app: &mut AddVectorApp, mut open: Open) -> Result<Value, String> {
     let name = label(&open.cx.id);
     let prompt = StandardPrompt::custom(crate::i18n::fmt(tl!("{effect} is already applied"), &[("effect", &name)]))
         .paragraph(tl!("Edit the applied effect, or add another one?").to_string())
@@ -319,7 +319,7 @@ fn ask(app: &mut VectorcraftApp, mut open: Open) -> Result<Value, String> {
 
 /// Opens the dialog of `open`: `baseline` is what the command's absent keys stand for, `seed`
 /// the values shown over it.
-fn launch(app: &mut VectorcraftApp, mut open: Open, baseline: Map<String, Value>, seed: Map<String, Value>) -> Result<Value, String> {
+fn launch(app: &mut AddVectorApp, mut open: Open, baseline: Map<String, Value>, seed: Map<String, Value>) -> Result<Value, String> {
     let ctx = app.ui_ctx.clone().ok_or("no window")?;
     if let Some(old) = app.effect_dialogs.effect.take() {
         old.cancel_preview(app);
@@ -329,7 +329,7 @@ fn launch(app: &mut VectorcraftApp, mut open: Open, baseline: Map<String, Value>
     let mut shown = baseline.clone();
     shown.extend(seed);
     // A 3D effect has its own dialog: it takes the resolved record and the values to start from.
-    if vectorcraft_effects::is_three_d(&id) {
+    if add_vector_effects::is_three_d(&id) {
         let params = normalized(app, &id, shown, fresh);
         let mut record = json!({"effect": id, "editTarget": open.edit_target, "aligned": open.aligned, "params": params});
         if let Some(item) = open.item {
@@ -361,7 +361,7 @@ fn launch(app: &mut VectorcraftApp, mut open: Open, baseline: Map<String, Value>
     });
     let cancelled = Arc::clone(&open.opening);
     let confirmed = Arc::clone(&open.opening);
-    let cancel: Box<dyn FnOnce(&mut VectorcraftApp)> = Box::new(move |app| {
+    let cancel: Box<dyn FnOnce(&mut AddVectorApp)> = Box::new(move |app| {
         if let Some(open) = take_opening(app, &cancelled) {
             open.cancel_preview(app);
         }
@@ -375,14 +375,14 @@ fn launch(app: &mut VectorcraftApp, mut open: Open, baseline: Map<String, Value>
 }
 
 /// Take the current effect only when it is the opening that registered the callback.
-fn take_opening(app: &mut VectorcraftApp, opening: &Arc<()>) -> Option<Open> {
+fn take_opening(app: &mut AddVectorApp, opening: &Arc<()>) -> Option<Open> {
     app.effect_dialogs.effect.as_ref().filter(|open| Arc::ptr_eq(opening, &open.opening))?;
     app.effect_dialogs.effect.take()
 }
 
 /// What OK runs: the command keeps the preview as one undo step. An `Err` keeps the dialog open
 /// with the reason, and the record with a fresh preview.
-fn finish(app: &mut VectorcraftApp, ctx: &egui::Context, opening: &Arc<()>, result: &ParamResult) -> Result<(), String> {
+fn finish(app: &mut AddVectorApp, ctx: &egui::Context, opening: &Arc<()>, result: &ParamResult) -> Result<(), String> {
     let Some(mut open) = take_opening(app, opening) else { return Ok(()) };
     if let Err(why) = open.check_source(app) {
         app.effect_dialogs.effect = Some(open);
@@ -479,7 +479,7 @@ pub(super) fn command_for(
 
 /// Each frame: the answer of the question, then the open dialog's live preview, colour and file
 /// requests.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     let _ = ctx;
     let Some(open) = app.effect_dialogs.effect.take() else { return };
     if open.asking {
@@ -490,7 +490,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
 }
 
 /// The answer of the Edit or Add New question; retain the opening while the question is still visible.
-fn answer(app: &mut VectorcraftApp, mut open: Open) {
+fn answer(app: &mut AddVectorApp, mut open: Open) {
     let Some(dialogs) = app.dialogs() else { return };
     let (waiting, result) = dialogs.with(|host| {
         if host.get_by_id::<StandardPrompt>(open.id).is_some() { (true, None) } else { (false, host.take_by_id::<StandardPrompt>(open.id)) }
@@ -531,7 +531,7 @@ fn answer(app: &mut VectorcraftApp, mut open: Open) {
 fn show_stored(cx: &EffectCx, d: &mut HostedParamDialog) {
     let rows = effect_params(cx, d.fields());
     let shown = form::json_of(&rows, d.fields());
-    let Value::Object(stored) = vectorcraft_effects::upgrade_params(&cx.id, &Value::Object(shown.clone())) else { return };
+    let Value::Object(stored) = add_vector_effects::upgrade_params(&cx.id, &Value::Object(shown.clone())) else { return };
     let same = |a: &Value, b: &Value| a.as_f64().zip(b.as_f64()).map_or(a == b, |(x, y)| x == y);
     let changed: Map<String, Value> = stored.into_iter().filter(|(k, v)| shown.get(k).is_some_and(|s| !same(s, v))).collect();
     if changed.is_empty() {
@@ -543,7 +543,7 @@ fn show_stored(cx: &EffectCx, d: &mut HostedParamDialog) {
 }
 
 /// One frame of the open dialog: the preview of its values, and the requests its rows filed.
-fn drive(app: &mut VectorcraftApp, mut open: Open) {
+fn drive(app: &mut AddVectorApp, mut open: Open) {
     let Some(dialogs) = app.dialogs() else { return };
     if open.check_source(app).is_err() {
         app.effect_dialogs.effect = Some(open);
@@ -562,7 +562,7 @@ fn drive(app: &mut VectorcraftApp, mut open: Open) {
         match open.ready_to_edit(app) {
             Ok(true) => {
                 let (cmd, params) = command(&open, &fields);
-                let english = vectorcraft_effects::effect_info(&open.cx.id).map(|i| i.label.trim_end_matches('…').to_string()).unwrap_or_default();
+                let english = add_vector_effects::effect_info(&open.cx.id).map(|i| i.label.trim_end_matches('…').to_string()).unwrap_or_default();
                 let ran = open.preview.run(app, previewing, &english, cmd, &params);
                 if !previewing {
                     open.preview_owner = None;
@@ -581,12 +581,12 @@ fn drive(app: &mut VectorcraftApp, mut open: Open) {
     if let Some(request) = path {
         let (id, key) = (open.id, request.key);
         let opening = Arc::clone(&open.opening);
-        let is_current = move |app: &VectorcraftApp| {
+        let is_current = move |app: &AddVectorApp| {
             app.effect_dialogs.effect.as_ref().is_some_and(|current| current.id == id && Arc::ptr_eq(&opening, &current.opening))
         };
         let same_opening = is_current.clone();
         let source = open.source;
-        let is_live = move |app: &VectorcraftApp| {
+        let is_live = move |app: &AddVectorApp| {
             same_opening(app)
                 && app.session.documents().iter().any(|doc| Some((doc.uid, doc.reverts)) == source)
                 && app.dialogs().is_some_and(|dialogs| dialogs.with(|host| host.get_by_id::<HostedParamDialog>(id).is_some()))
@@ -612,23 +612,23 @@ fn drive(app: &mut VectorcraftApp, mut open: Open) {
 /// Load Texture…: asks for a raster image, then gives `then` its path and the fields it sets. A file
 /// that can't be read or isn't an image is reported in the status bar.
 pub(super) fn pick_texture(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     owner: Owner,
-    then: impl FnOnce(&mut VectorcraftApp, PathBuf, [(&'static str, FieldValue); 2]) + 'static,
+    then: impl FnOnce(&mut AddVectorApp, PathBuf, [(&'static str, FieldValue); 2]) + 'static,
 ) {
     pick_texture_while(app, owner, |_| true, then);
 }
 
 fn pick_texture_while(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     owner: Owner,
-    current: impl FnOnce(&VectorcraftApp) -> bool + 'static,
-    then: impl FnOnce(&mut VectorcraftApp, PathBuf, [(&'static str, FieldValue); 2]) + 'static,
+    current: impl FnOnce(&AddVectorApp) -> bool + 'static,
+    then: impl FnOnce(&mut AddVectorApp, PathBuf, [(&'static str, FieldValue); 2]) + 'static,
 ) {
-    use vectorcraft_engine::cmd::fileio;
+    use add_vector_engine::cmd::fileio;
     let rasters = fileio::FORMATS.iter().filter(|f| f.read && f.raster);
     let request = rasters.fold(PickRequest::open("texture"), |r, f| r.filter(f.label, fileio::read_extensions(f)));
-    file_asks::ask_while(app, request, owner, current, move |app: &mut VectorcraftApp, picked: Picked| {
+    file_asks::ask_while(app, request, owner, current, move |app: &mut AddVectorApp, picked: Picked| {
         let Some(path) = picked.first_path() else { return Ok(Value::Null) };
         let bytes = match picked {
             Picked::Contents(mut files) if !files.is_empty() => files.swap_remove(0).1,
@@ -645,10 +645,10 @@ fn pick_texture_while(
 /// The fields a texture image sets: `textureImage` as the effect stores it and `texture` at Loaded
 /// Texture.
 pub(super) fn texture_fields(bytes: &[u8]) -> Result<[(&'static str, FieldValue); 2], String> {
-    let stored = vectorcraft_engine::cmd::fileio::texture_image(bytes).map_err(|e| e.to_string())?;
+    let stored = add_vector_engine::cmd::fileio::texture_image(bytes).map_err(|e| e.to_string())?;
     Ok([
-        (vectorcraft_effects::pixel::TEXTURE_IMAGE, FieldValue::Text(stored)),
-        ("texture", FieldValue::Text(vectorcraft_effects::pixel::LOADED.to_string())),
+        (add_vector_effects::pixel::TEXTURE_IMAGE, FieldValue::Text(stored)),
+        ("texture", FieldValue::Text(add_vector_effects::pixel::LOADED.to_string())),
     ])
 }
 
@@ -657,46 +657,46 @@ mod tests {
     use super::super::effect_params::{DROP_SHADOW, GLASS, RADIAL_BLUR, ROUGH_PASTELS, TEXTURIZER, choices, own_choices};
     use super::*;
 
-    fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+    fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), Default::default()));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app
     }
 
-    fn rect(app: &mut VectorcraftApp, x: u32) -> u64 {
+    fn rect(app: &mut AddVectorApp, x: u32) -> u64 {
         app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap()
     }
 
-    fn id(app: &VectorcraftApp) -> DialogId {
+    fn id(app: &AddVectorApp) -> DialogId {
         app.effect_dialogs.effect.as_ref().unwrap().id
     }
 
-    fn set(app: &mut VectorcraftApp, key: &str, value: Value) {
+    fn set(app: &mut AddVectorApp, key: &str, value: Value) {
         let (ctx, id) = (app.ui_ctx.clone().unwrap(), id(app));
         app.dialogs().unwrap().with(|h| h.set_json_field(&ctx, id, key, value)).unwrap();
     }
 
-    fn number(app: &mut VectorcraftApp, key: &str) -> Option<f64> {
+    fn number(app: &mut AddVectorApp, key: &str) -> Option<f64> {
         let id = id(app);
         fields(app, id).number(key)
     }
 
-    fn ok(app: &mut VectorcraftApp) {
+    fn ok(app: &mut AddVectorApp) {
         let (ctx, id) = (app.ui_ctx.clone().unwrap(), id(app));
         app.dialogs().unwrap().with(|h| h.confirm_by_id(&ctx, id));
         super::super::host::pump(app, &ctx);
     }
 
     /// The values of the open dialog `id`.
-    fn fields(app: &VectorcraftApp, id: DialogId) -> DialogFields {
+    fn fields(app: &AddVectorApp, id: DialogId) -> DialogFields {
         app.dialogs().unwrap().with(|h| h.get_mut_by_id::<HostedParamDialog>(id).unwrap().fields().clone())
     }
 
-    fn params(app: &VectorcraftApp, node: u64) -> Value {
-        app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(node)).unwrap().appearance.effects[0].params.clone()
+    fn params(app: &AddVectorApp, node: u64) -> Value {
+        app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(node)).unwrap().appearance.effects[0].params.clone()
     }
 
-    fn steps(app: &VectorcraftApp) -> usize {
+    fn steps(app: &AddVectorApp) -> usize {
         app.session.doc().unwrap().history.undo.len()
     }
 
@@ -772,7 +772,7 @@ mod tests {
     #[test]
     fn lists_drawn_in_a_dialogs_body_are_the_documented_values() {
         let documented = |effect: &str, key: &str| {
-            let doc = vectorcraft_effects::effect_info(effect).unwrap().params;
+            let doc = add_vector_effects::effect_info(effect).unwrap().params;
             doc.split(&format!("{key}: ")).nth(1).unwrap().split([',', '}', ' ']).next().unwrap().replace('"', "")
         };
         for (effect, key) in [
@@ -787,20 +787,20 @@ mod tests {
             assert_eq!(values.join("|"), documented(effect, key), "{effect} {key}");
         }
         for (effect, key) in [
-            (vectorcraft_effects::REVOLVE, "edge"),
-            (vectorcraft_effects::EXTRUDE, "bevel"),
-            (vectorcraft_effects::CLASSIC_EXTRUDE, "bevel"),
-            (vectorcraft_effects::CLASSIC_EXTRUDE, "surface"),
-            (vectorcraft_effects::CLASSIC_EXTRUDE, "shadingColor"),
-            (vectorcraft_effects::CLASSIC_REVOLVE, "edge"),
-            (vectorcraft_effects::CLASSIC_REVOLVE, "surface"),
-            (vectorcraft_effects::CLASSIC_REVOLVE, "shadingColor"),
-            (vectorcraft_effects::CLASSIC_ROTATE, "surface"),
-            (vectorcraft_effects::CLASSIC_ROTATE, "shadingColor"),
+            (add_vector_effects::REVOLVE, "edge"),
+            (add_vector_effects::EXTRUDE, "bevel"),
+            (add_vector_effects::CLASSIC_EXTRUDE, "bevel"),
+            (add_vector_effects::CLASSIC_EXTRUDE, "surface"),
+            (add_vector_effects::CLASSIC_EXTRUDE, "shadingColor"),
+            (add_vector_effects::CLASSIC_REVOLVE, "edge"),
+            (add_vector_effects::CLASSIC_REVOLVE, "surface"),
+            (add_vector_effects::CLASSIC_REVOLVE, "shadingColor"),
+            (add_vector_effects::CLASSIC_ROTATE, "surface"),
+            (add_vector_effects::CLASSIC_ROTATE, "shadingColor"),
             ("warp.arc", "orientation"),
             ("warp.twist", "orientation"),
-            (vectorcraft_effects::RASTERIZE, "background"),
-            (vectorcraft_effects::RASTERIZE, "antiAlias"),
+            (add_vector_effects::RASTERIZE, "background"),
+            (add_vector_effects::RASTERIZE, "antiAlias"),
             ("adjust.levels", "channel"),
             ("adjust.curves", "channel"),
         ] {
@@ -829,10 +829,10 @@ mod tests {
                     d.set_field(k, v);
                 }
                 assert_eq!(d.fields().text("texture"), Some("loaded"), "{effect}");
-                d.fields().text(vectorcraft_effects::pixel::TEXTURE_IMAGE).unwrap().to_string()
+                d.fields().text(add_vector_effects::pixel::TEXTURE_IMAGE).unwrap().to_string()
             });
             // The Texture menu lists Loaded Texture while the stored image reads as a texture.
-            assert!(vectorcraft_effects::pixel::texture(&stored).is_some(), "{effect}");
+            assert!(add_vector_effects::pixel::texture(&stored).is_some(), "{effect}");
             ok(&mut app);
             let p = params(&app, node);
             assert_eq!((&p["texture"], &p["textureImage"]), (&json!("loaded"), &json!(stored)), "{effect}");
@@ -844,8 +844,8 @@ mod tests {
         use std::cell::RefCell;
         use std::rc::Rc;
 
+        use add_vector_effects::pixel::TEXTURE_IMAGE;
         use craft::ui::testing::{Fixture, Room};
-        use vectorcraft_effects::pixel::TEXTURE_IMAGE;
 
         let mut png = Vec::new();
         let img: image::DynamicImage = image::RgbaImage::from_pixel(6, 4, image::Rgba([40, 60, 90, 255])).into();
@@ -905,7 +905,7 @@ mod tests {
                 assert_eq!(after.text(TEXTURE_IMAGE), before.text(TEXTURE_IMAGE), "the previous effect's image is absent");
             } else {
                 assert_eq!(after.text("texture"), Some("loaded"), "the originating effect loads the picked texture");
-                assert!(after.text(TEXTURE_IMAGE).and_then(vectorcraft_effects::pixel::texture).is_some());
+                assert!(after.text(TEXTURE_IMAGE).and_then(add_vector_effects::pixel::texture).is_some());
             }
         }
     }
@@ -920,7 +920,7 @@ mod tests {
         app.run("select.all", json!({})).unwrap();
         app.run("effect.apply", json!({"effect": "pathfinder.add", "params": {"precision": 0.5}})).unwrap();
         let g = app.session.doc().unwrap().selection.objects[0];
-        let open = |app: &mut VectorcraftApp| app.run("effect.dialog", json!({"effect": "pathfinder.add", "index": 0, "item": null})).unwrap();
+        let open = |app: &mut AddVectorApp| app.run("effect.dialog", json!({"effect": "pathfinder.add", "index": 0, "item": null})).unwrap();
         open(&mut app);
         let dialog = id(&app);
         let values = fields(&app, dialog);
@@ -970,9 +970,9 @@ mod tests {
         app.run("effect.apply", json!({"effect": "pathfinder.add", "params": {"precision": 8}})).unwrap();
         let g = app.session.doc().unwrap().selection.objects[0];
         app.run("object.scale", json!({"sx": 200, "strokes": true})).unwrap();
-        let stored = |app: &VectorcraftApp| app.session.doc().unwrap().doc.node(g).unwrap().appearance.effects[0].params.clone();
+        let stored = |app: &AddVectorApp| app.session.doc().unwrap().doc.node(g).unwrap().appearance.effects[0].params.clone();
         assert_eq!(stored(&app)["precision"].as_f64(), Some(16.0));
-        let open = |app: &mut VectorcraftApp| {
+        let open = |app: &mut AddVectorApp| {
             app.run("effect.dialog", json!({"effect": "pathfinder.add", "index": 0, "item": null})).unwrap();
             assert_eq!(number(app, "precision"), Some(10.0));
         };
@@ -1008,7 +1008,7 @@ mod tests {
         {
             let st = app.session.doc_mut().unwrap();
             let d = std::sync::Arc::make_mut(&mut st.doc);
-            let fx = &mut d.node_mut(vectorcraft_doc::NodeId(node)).unwrap().appearance.effects[0];
+            let fx = &mut d.node_mut(add_vector_doc::NodeId(node)).unwrap().appearance.effects[0];
             fx.params["centerX"] = json!(1.5);
             fx.params["centerY"] = json!(-0.25);
         }
@@ -1026,13 +1026,13 @@ mod tests {
         assert_eq!(params(&app, node)["centerX"].as_f64(), Some(0.5));
     }
 
-    fn standalone_effect_source(app: &mut VectorcraftApp) {
+    fn standalone_effect_source(app: &mut AddVectorApp) {
         app.run("effect.dialog", json!({"effect": "distort.roughen"})).unwrap();
         set(app, "size", json!(16.0));
         set(app, "preview", json!(true));
     }
 
-    fn effect_frame(app: &mut VectorcraftApp) {
+    fn effect_frame(app: &mut AddVectorApp) {
         let ctx = app.ui_ctx.clone().unwrap();
         super::super::host::pump(app, &ctx);
     }
@@ -1078,7 +1078,7 @@ mod tests {
         assert_eq!(params(&app, second)["size"], 28.0);
         assert_eq!(steps(&app), undo + 1);
         app.run("document.activate", json!({"index": 0})).unwrap();
-        assert!(app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(first)).unwrap().appearance.effects.is_empty());
+        assert!(app.session.active().unwrap().doc.node(add_vector_doc::NodeId(first)).unwrap().appearance.effects.is_empty());
     }
 
     #[test]
@@ -1172,7 +1172,7 @@ mod tests {
         let mut app = app();
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
-        let folder = vectorcraft_testkit::TempDir::new("effect-opening-revert");
+        let folder = add_vector_testkit::TempDir::new("effect-opening-revert");
         let path = folder.join("drawing.vectorcraft");
         let original = rect(&mut app, 10);
         app.run("file.saveAs", json!({"path": path})).unwrap();

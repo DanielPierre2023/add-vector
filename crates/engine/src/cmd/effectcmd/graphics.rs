@@ -4,9 +4,9 @@
 //! graphics an object shows are the `graphics` parameter of its 3D effect, which `effect.setParams`
 //! also edits.
 
+use add_vector_doc::{Effect, Node};
+use add_vector_render::effects;
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::{Effect, Node};
-use vectorcraft_render::effects;
 
 use super::super::appearance::{edit_targets, index_param, item_target};
 use super::super::brushsym::{normalize, selection_art, store_symbol};

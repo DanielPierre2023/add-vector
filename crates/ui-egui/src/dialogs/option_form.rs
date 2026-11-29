@@ -24,10 +24,10 @@ use serde_json::{Map, Value, json};
 use super::tile_edge_color::checked;
 pub(super) use super::tool_options::title as tool_title;
 use super::{layer_color, live_paint_bucket, live_paint_gaps, live_paint_selection, shape_builder_options, tile_edge_color};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// What OK does with a dialog's checked values and its extra value.
-type Run = fn(&mut VectorcraftApp, &Map<String, Value>, &Value) -> Result<Value, String>;
+type Run = fn(&mut AddVectorApp, &Map<String, Value>, &Value) -> Result<Value, String>;
 
 /// What one of the dialogs the form serves is.
 pub(super) struct OptionSpec {
@@ -48,7 +48,7 @@ pub(super) struct OptionSpec {
     /// What OK does with the checked values and [`OptionForm::extra`].
     pub run: Run,
     /// What closing the dialog without OK releases (a running preview).
-    pub cancelled: Option<fn(&mut VectorcraftApp)>,
+    pub cancelled: Option<fn(&mut AddVectorApp)>,
 }
 
 /// Every dialog the form serves, to find the spec of a finished dialog by its kind.
@@ -194,7 +194,7 @@ impl OptionForm {
 }
 
 /// Opens the dialog `spec` describes on `values`; `None` without a window.
-pub(super) fn open(app: &mut VectorcraftApp, spec: &'static OptionSpec, values: Map<String, Value>, extra: Value) -> Option<DialogId> {
+pub(super) fn open(app: &mut AddVectorApp, spec: &'static OptionSpec, values: Map<String, Value>, extra: Value) -> Option<DialogId> {
     let dialogs = app.dialogs()?;
     let lengths = crate::canvas::rulers::general_lengths(app);
     let form = OptionForm {
@@ -214,7 +214,7 @@ pub(super) fn open(app: &mut VectorcraftApp, spec: &'static OptionSpec, values: 
 }
 
 /// Opens the dialog `spec` describes on the options `tool` keeps for the spec's keys.
-pub(super) fn open_tool(app: &mut VectorcraftApp, spec: &'static OptionSpec, tool: &str) -> Result<Value, String> {
+pub(super) fn open_tool(app: &mut AddVectorApp, spec: &'static OptionSpec, tool: &str) -> Result<Value, String> {
     let options = app.session.tool_options_of(tool);
     let values = spec.keys.iter().filter_map(|key| Some((key.to_string(), options.get(*key)?.clone()))).collect();
     open(app, spec, values, Value::Null).ok_or("no window")?;
@@ -222,7 +222,7 @@ pub(super) fn open_tool(app: &mut VectorcraftApp, spec: &'static OptionSpec, too
 }
 
 /// Sets `tool`'s options to `values`; the tool refuses a value it cannot take and sets none.
-pub(super) fn set_tool_options(app: &mut VectorcraftApp, tool: &str, values: &Map<String, Value>) -> Result<Value, String> {
+pub(super) fn set_tool_options(app: &mut AddVectorApp, tool: &str, values: &Map<String, Value>) -> Result<Value, String> {
     app.run("tool.setOption", json!({ "tool": tool, "values": values }))
 }
 
@@ -362,7 +362,7 @@ impl StackDialog for OptionForm {
 
 /// Answers the OK the open dialog filed: its colours are checked, then its spec runs; a refusal keeps the dialog open
 /// with the reason. Releases what a dialog closed without OK held. Once per frame, after the shell pass.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &Context) {
     let Some(dialogs) = app.dialogs() else { return };
     let filed = dialogs.with(|host| {
         let form = host.get_mut::<OptionForm>()?;
@@ -385,7 +385,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &Context) {
 }
 
 /// `answer` accepted or refused: every colour is a colour, and the spec runs.
-fn accept(app: &mut VectorcraftApp, spec: &OptionSpec, answer: &Map<String, Value>, extra: &Value) -> Result<(), String> {
+fn accept(app: &mut AddVectorApp, spec: &OptionSpec, answer: &Map<String, Value>, extra: &Value) -> Result<(), String> {
     for key in spec.colors {
         if let Some(color) = answer.get(*key).and_then(Value::as_str) {
             checked(color)?;
@@ -397,38 +397,38 @@ fn accept(app: &mut VectorcraftApp, spec: &OptionSpec, answer: &Map<String, Valu
 #[cfg(test)]
 pub(super) mod tests {
     use crate::tests::panel_harness::Panel;
+    use add_vector_engine::Session;
     use craft::ui::contract::Role;
     use egui::{Key, Modifiers};
-    use vectorcraft_engine::Session;
 
     use super::*;
 
     /// An app with a window context for the dialog host and a blank document.
-    pub(in crate::dialogs) fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    pub(in crate::dialogs) fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         app
     }
 
     /// The pumps of the dialogs of the form, in the order a frame runs them.
-    pub(in crate::dialogs) fn pump_all(app: &mut VectorcraftApp) {
+    pub(in crate::dialogs) fn pump_all(app: &mut AddVectorApp) {
         let ctx = app.ui_ctx.clone().unwrap();
         pump(app, &ctx);
         live_paint_gaps::pump(app, &ctx);
     }
 
     /// Whether the form is open.
-    pub(in crate::dialogs) fn is_open(app: &VectorcraftApp) -> bool {
+    pub(in crate::dialogs) fn is_open(app: &AddVectorApp) -> bool {
         app.dialogs().unwrap().with(|host| host.is_open::<OptionForm>())
     }
 
     /// The fields of the open form, as automation lists them.
-    pub(in crate::dialogs) fn fields(app: &VectorcraftApp) -> Value {
+    pub(in crate::dialogs) fn fields(app: &AddVectorApp) -> Value {
         app.dialogs().unwrap().with(|host| host.get::<OptionForm>().expect("a dialog of the form is open").json_fields().unwrap())
     }
 
     /// Sets `field` of the open form as automation does.
-    pub(in crate::dialogs) fn set(app: &VectorcraftApp, field: &str, value: Value) -> Result<(), String> {
+    pub(in crate::dialogs) fn set(app: &AddVectorApp, field: &str, value: Value) -> Result<(), String> {
         let ctx = app.ui_ctx.clone().unwrap();
         app.dialogs().unwrap().with(|host| {
             let id = host.get::<OptionForm>().expect("a dialog of the form is open").id();
@@ -437,13 +437,13 @@ pub(super) mod tests {
     }
 
     /// Where the held OK of the open form stands.
-    pub(in crate::dialogs) fn held(app: &VectorcraftApp) -> Option<HeldOk> {
+    pub(in crate::dialogs) fn held(app: &AddVectorApp) -> Option<HeldOk> {
         app.dialogs().unwrap().with(|host| host.get::<OptionForm>().and_then(|form| form.held_state()))
     }
 
     /// Presses OK: the form files its values, the pumps answer them, and an accepted OK closes the dialog. Whether the
     /// dialog closed; a refused OK leaves it open with the reason.
-    pub(in crate::dialogs) fn press_ok(app: &mut VectorcraftApp) -> bool {
+    pub(in crate::dialogs) fn press_ok(app: &mut AddVectorApp) -> bool {
         let ctx = app.ui_ctx.clone().unwrap();
         let host = app.dialogs().unwrap();
         host.with(|host| host.confirm::<OptionForm>(&ctx));
@@ -453,7 +453,7 @@ pub(super) mod tests {
     }
 
     /// Closes the open form as Cancel or Escape does, then runs the pumps, which release what the dialog held.
-    pub(in crate::dialogs) fn cancel(app: &mut VectorcraftApp) {
+    pub(in crate::dialogs) fn cancel(app: &mut AddVectorApp) {
         let ctx = app.ui_ctx.clone().unwrap();
         app.dialogs().unwrap().with(|host| host.cancel::<OptionForm>(&ctx));
         pump_all(app);

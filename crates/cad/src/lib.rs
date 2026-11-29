@@ -27,8 +27,8 @@ pub mod hpgl;
 pub mod import;
 mod scene;
 
-use vectorcraft_doc::{Document, Unit};
-use vectorcraft_geom::Rect;
+use add_vector_doc::{Document, Unit};
+use add_vector_geom::Rect;
 
 pub use aci::{aci_rgb, nearest_aci};
 pub use import::{DxfInfo, ImportOptions, Imported, import, info, is_dxf};
@@ -452,8 +452,8 @@ pub fn export_drawings(doc: &Document, opts: &DxfOptions, drawings: &[(Rect, boo
 /// nothing changes.
 fn bake_for_drawings(doc: &Document) -> Option<Document> {
     // Symbols' art is placed without clipping, as the scene places it.
-    let layers = vectorcraft_effects::WrittenLayers { hidden: true, non_printing: true, hidden_objects: false };
-    vectorcraft_effects::bake_document_placing_symbols(doc, false, layers)
+    let layers = add_vector_effects::WrittenLayers { hidden: true, non_printing: true, hidden_objects: false };
+    add_vector_effects::bake_document_placing_symbols(doc, false, layers)
 }
 
 /// [`export_drawings`] with `bake` applying the live effects.

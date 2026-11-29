@@ -9,14 +9,14 @@
 
 use std::hash::{Hash, Hasher};
 
+use add_vector_color::Color;
+use add_vector_color::cms::{self, Cms};
 use craft::color_ui::ui::{ScreenColorPicker, ScreenPickGesture, ScreenPickerWords};
 use craft::theme::Srgba;
 use craft::ui::runtime::env::Env;
 use serde_json::{Value, json};
-use vectorcraft_color::Color;
-use vectorcraft_color::cms::{self, Cms};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::menus::opt_bool;
 
 /// The owner of a pick for the fill.
@@ -36,21 +36,21 @@ fn doc_key() -> egui::Id {
     egui::Id::unique("screen-color-doc")
 }
 
-fn remember_doc(app: &VectorcraftApp, ctx: &egui::Context) {
+fn remember_doc(app: &AddVectorApp, ctx: &egui::Context) {
     let uid = app.session.active().map(|d| d.uid);
     ctx.data_mut(|d| d.insert_temp(doc_key(), uid));
 }
 
 /// The platform can capture the screen: the shell's capabilities say so and no capture has said it
 /// cannot. Without a window there is nothing to capture.
-pub fn available(app: &VectorcraftApp) -> bool {
+pub fn available(app: &AddVectorApp) -> bool {
     let Some(ctx) = app.ui_ctx.as_ref() else { return false };
     app.screen_pick.available(Env::of_root(ctx).view().shell().caps)
 }
 
 /// `ui.sampleScreenColor {stroke?, picker?}`: start a pick for the fill, the stroke (default: the
 /// proxy in front) or, with `picker`, the open Color Picker.
-pub fn start(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn start(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let stroke = opt_bool(p, "stroke")?.unwrap_or(!app.session.fill_active);
     let picker = if opt_bool(p, "picker")?.unwrap_or(false) {
         Some(crate::dialogs::color_picker::open_picker(app).ok_or("the Color Picker is not open")?)
@@ -75,7 +75,7 @@ pub fn start(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 
 /// Follows a picker's pipette press for `owner`; the colour of a held drag or of a release inside
 /// the app comes back at once.
-pub(crate) fn hold(app: &mut VectorcraftApp, ctx: &egui::Context, owner: impl Hash, gesture: ScreenPickGesture) -> Option<Srgba> {
+pub(crate) fn hold(app: &mut AddVectorApp, ctx: &egui::Context, owner: impl Hash, gesture: ScreenPickGesture) -> Option<Srgba> {
     if !app.screen_pick.busy() {
         remember_doc(app, ctx);
     }
@@ -91,7 +91,7 @@ pub fn sampled(cms: &Cms, srgb: [f32; 3]) -> Color {
 
 /// The color `owner` picked, once. One that arrives after another document became active is
 /// dropped, and the status line says why.
-pub(crate) fn take(app: &mut VectorcraftApp, ctx: &egui::Context, owner: impl Hash) -> Option<Srgba> {
+pub(crate) fn take(app: &mut AddVectorApp, ctx: &egui::Context, owner: impl Hash) -> Option<Srgba> {
     let color = app.screen_pick.take(owner)?;
     let doc = ctx.data(|d| d.get_temp::<Option<u64>>(doc_key())).flatten();
     if app.session.active().map(|d| d.uid) != doc {
@@ -102,19 +102,19 @@ pub(crate) fn take(app: &mut VectorcraftApp, ctx: &egui::Context, owner: impl Ha
 }
 
 /// Each pass after the UI: runs the pick and settles what finished.
-pub(crate) fn tick(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn tick(app: &mut AddVectorApp, ctx: &egui::Context) {
     app.screen_pick.tick(ctx, target(ctx));
     settle(app, ctx);
 }
 
 /// The capture windows of a running pick; the last thing the app's UI shows in a pass.
-pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
-    ScreenColorPicker::new(&mut app.screen_pick, "VectorCraft").show(ui);
+pub(crate) fn show(app: &mut AddVectorApp, ui: &mut egui::Ui) {
+    ScreenColorPicker::new(&mut app.screen_pick, "ADD Vector").show(ui);
 }
 
 /// Applies the fill's and the stroke's color, and reports a failed capture. A Color Picker takes
 /// its own in its pass ([`crate::dialogs::color_picker::pump`]).
-fn settle(app: &mut VectorcraftApp, ctx: &egui::Context) {
+fn settle(app: &mut AddVectorApp, ctx: &egui::Context) {
     for (owner, cmd) in [(FILL, "paint.setFill"), (STROKE, "paint.setStroke")] {
         if let Some(c) = take(app, ctx, owner) {
             let color = crate::panels::color_json(&sampled(&cms::active(), [c.r, c.g, c.b]));

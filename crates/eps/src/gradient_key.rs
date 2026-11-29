@@ -5,7 +5,7 @@
 
 use std::hash::{Hash, Hasher};
 
-use vectorcraft_color::{Color, Gradient};
+use add_vector_color::{Color, Gradient};
 
 /// A key of `g`: the same gradients have the same key (each number by its bits, with -0 as 0);
 /// different gradients may share one.

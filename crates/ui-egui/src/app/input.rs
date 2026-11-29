@@ -1,6 +1,6 @@
-use super::{VectorcraftApp, menus, shortcuts};
+use super::{AddVectorApp, menus, shortcuts};
 
-impl VectorcraftApp {
+impl AddVectorApp {
     /// Each pass, before the UI: the Copy or Cut the last pass left to labels that copied nothing,
     /// the rich clipboard formats a paste into a text field must find written, the clicks of the
     /// native menu bar, and a Copy or Cut this pass leaves to the labels. egui gives a frame's

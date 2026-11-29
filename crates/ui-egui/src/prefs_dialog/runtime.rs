@@ -1,21 +1,21 @@
 //! The preferences' runtime half: carrying the engine preferences in the UI state, restoring them
 //! after a load, and pushing the UI-side ones into the renderer and the toolbar each frame.
 
-use vectorcraft_engine::Prefs;
-use vectorcraft_engine::cmd::prefscmds::GPU_PREFERENCES;
+use add_vector_engine::Prefs;
+use add_vector_engine::cmd::prefscmds::GPU_PREFERENCES;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::i18n::LangExt as _;
 use crate::theme::Brightness;
 
 /// Copy the engine prefs into `UiState` so the host persists them with the UI state.
-pub fn snapshot(app: &mut VectorcraftApp) {
+pub fn snapshot(app: &mut AddVectorApp) {
     app.ui.engine_prefs = app.session.prefs.to_json();
 }
 
 /// Restore engine prefs from `UiState` after the host loaded saved UI state, and hand its shortcut set to the key
 /// stage.
-pub fn restore(app: &mut VectorcraftApp) {
+pub fn restore(app: &mut AddVectorApp) {
     crate::shortcut_editor::use_active_set(app);
     let mut p: Prefs = serde_json::from_value(app.ui.engine_prefs.clone()).unwrap_or_default();
     if app.ui.engine_prefs.is_null() {
@@ -59,7 +59,7 @@ pub(crate) fn canvas_color(key: &str) -> Option<egui::Color32> {
 
 /// Per frame: push UI-side preferences into the renderer and the toolbar when they change. The
 /// theme, the UI scale and Show Tool Tips reach the framework through the frame's root values.
-pub fn apply_runtime(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub fn apply_runtime(app: &mut AddVectorApp, ctx: &egui::Context) {
     let p = &app.session.prefs;
     if let Some(b) = Brightness::parse(&p.ui_brightness)
         && b != app.ui.brightness
@@ -69,8 +69,8 @@ pub fn apply_runtime(app: &mut VectorcraftApp, ctx: &egui::Context) {
     let want = Applied { threads: p.render_threads };
     // The first push only records: the renderer starts with the saved count.
     if app.applied_prefs.replace(want).is_some_and(|prev| prev != want) {
-        vectorcraft_render::set_default_threads(u16::try_from(want.threads).ok());
-        app.canvas.renderer.threads = vectorcraft_render::default_threads();
+        add_vector_render::set_default_threads(u16::try_from(want.threads).ok());
+        app.canvas.renderer.threads = add_vector_render::default_threads();
         app.canvas.worker = None;
         app.canvas.worker_started = false;
         app.canvas.key = None;

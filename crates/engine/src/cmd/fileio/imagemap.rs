@@ -4,9 +4,9 @@
 
 use std::fmt::Write as _;
 
+use add_vector_doc::{Document, ImageMap, Node, NodeKind};
+use add_vector_geom::Rect;
 use kurbo::{PathEl, Shape};
-use vectorcraft_doc::{Document, ImageMap, Node, NodeKind};
-use vectorcraft_geom::Rect;
 
 /// Where the image map goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -74,7 +74,7 @@ pub fn build(doc: &Document, region: Rect, scale: f64, kind: MapKind, file: usiz
         collect(l, region, scale, &mut areas);
     }
     areas.reverse();
-    let (width, height) = vectorcraft_render::region_pixels(region, scale);
+    let (width, height) = add_vector_render::region_pixels(region, scale);
     (!areas.is_empty()).then_some(Map { kind, file, width, height, areas })
 }
 

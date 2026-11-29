@@ -3,8 +3,8 @@ use crate::i18n::LangExt as _;
 use crate::tests::panel_harness::Panel;
 
 /// A selected rectangle, for the panel's rows and footer.
-fn app_with_a_selected_rectangle() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+fn app_with_a_selected_rectangle() -> AddVectorApp {
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let id = app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
     app.run("select.set", json!({ "ids": [id] })).unwrap();
@@ -12,7 +12,7 @@ fn app_with_a_selected_rectangle() -> VectorcraftApp {
 }
 
 /// The object the panel lists, as the document holds it now.
-fn node(app: &VectorcraftApp) -> Arc<Node> {
+fn node(app: &AddVectorApp) -> Arc<Node> {
     first_subject(app).expect("an object")
 }
 
@@ -67,7 +67,7 @@ fn a_duplicate_highlights_the_copies_above_the_originals() {
 fn removing_items_keeps_a_surviving_item_opacity_row_selected() {
     let mut app = app_with_a_selected_rectangle();
     app.run("appearance.duplicateItem", json!({ "indices": [0] })).unwrap();
-    let remove = |app: &mut VectorcraftApp, k: usize| {
+    let remove = |app: &mut AddVectorApp, k: usize| {
         let n = node(app);
         let sel = current_sel(app, Some(&*n));
         app.run("appearance.removeItem", json!({ "indices": [k] })).unwrap();
@@ -157,11 +157,11 @@ fn the_effect_editor_sets_what_its_dialog_rows_change() {
 /// called `mode` and its value names a blend mode.
 #[test]
 fn a_plug_in_choice_lists_the_plug_ins_values() {
-    use vectorcraft_plugins::wat as tpl;
+    use add_vector_plugins::wat as tpl;
     let params = r#"{"mode":{"type":"choice","options":["normal","screen","dots"],"default":"screen"}}"#;
     let src = tpl::module(&tpl::manifest("test.ui.inlinechoice", "effect", params), tpl::ECHO, "", 1);
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
-    app.run("plugin.install", json!({"dataBase64": vectorcraft_format::base64_encode(&wat::parse_str(src).unwrap())})).unwrap();
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
+    app.run("plugin.install", json!({"dataBase64": add_vector_format::base64_encode(&wat::parse_str(src).unwrap())})).unwrap();
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20})).unwrap();
     app.run("effect.apply", json!({"effect": "plugin.test.ui.inlinechoice"})).unwrap();
@@ -185,14 +185,14 @@ fn a_plug_in_choice_lists_the_plug_ins_values() {
 /// list the same way.
 #[test]
 fn a_plug_in_effect_s_editor_follows_its_manifest() {
-    use vectorcraft_plugins::wat as tpl;
+    use add_vector_plugins::wat as tpl;
     let params = r#"{"outline":{"type":"bool","default":true,"label":"Outline"},
             "spacing":{"type":"number","min":0.1,"max":10,"default":1.5,"label":"Spacing","unit":"mm","help":"Distance between the lines."},
             "angles":{"type":"numberList","min":0,"max":360,"default":[45,135],"minItems":1,"maxItems":4,"unit":"°"},
             "width":{"type":"number","min":0,"max":10,"default":0.5,"label":"Width","unit":"pt","visibleWhen":{"outline":[true]}}}"#;
     let src = tpl::module(&tpl::manifest("test.ui.inlinekeys", "effect", params), tpl::ECHO, "", 1);
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
-    app.run("plugin.install", json!({"dataBase64": vectorcraft_format::base64_encode(&wat::parse_str(src).unwrap())})).unwrap();
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
+    app.run("plugin.install", json!({"dataBase64": add_vector_format::base64_encode(&wat::parse_str(src).unwrap())})).unwrap();
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20})).unwrap();
     app.run("effect.apply", json!({"effect": "plugin.test.ui.inlinekeys"})).unwrap();
@@ -254,7 +254,7 @@ fn the_effect_editor_lists_a_loaded_glass_texture() {
             .map(|__b| png.extend_from_slice(&__b))
     }
     .unwrap();
-    let stored = vectorcraft_engine::cmd::fileio::texture_image(&png).unwrap();
+    let stored = add_vector_engine::cmd::fileio::texture_image(&png).unwrap();
     let mut app = app_with_a_selected_rectangle();
     app.run("effect.apply", json!({"effect": "distort.glass"})).unwrap();
     app.run("effect.setParams", json!({"item": null, "index": 0, "params": {"texture": "loaded", "textureImage": stored}})).unwrap();
@@ -274,7 +274,7 @@ fn the_effect_editor_lists_a_loaded_glass_texture() {
 #[test]
 fn drops_pick_the_command() {
     use super::RowKey::{Contents, ItemEffect, ItemOpacity, Object, Opacity};
-    use vectorcraft_doc::FillLayer;
+    use add_vector_doc::FillLayer;
     let fx = |id: &str| Effect { id: id.into(), params: Value::Null, visible: true };
     let mv = |keys: &[RowKey], to: usize, copy: bool, parent: Option<RowKey>| ReorderMove::new(keys[0], keys.to_vec(), to, copy).in_group(parent);
     let fills = |count: usize, contents: usize| {
@@ -289,7 +289,7 @@ fn drops_pick_the_command() {
     let effects = |p: Value| Some(("effect.move", p));
 
     // A path [F0, S1 (twist, roughen), F2] with a Drop Shadow, the stroke open.
-    let mut path = Node::path(NodeId(1), vectorcraft_geom::PathData::default(), Appearance::default_art());
+    let mut path = Node::path(NodeId(1), add_vector_geom::PathData::default(), Appearance::default_art());
     path.appearance.items.push(AppearanceItem::Fill(FillLayer::new(Paint::None)));
     path.appearance.items[1].effects_mut().extend([fx("distort.twist"), fx("distort.roughen")]);
     path.appearance.effects.push(fx("stylize.dropShadow"));
@@ -335,7 +335,7 @@ fn drops_pick_the_command() {
     }
 
     // Effects a, b, c of a path, a and c dragged together.
-    let mut abc = Node::path(NodeId(2), vectorcraft_geom::PathData::default(), Appearance::default_art());
+    let mut abc = Node::path(NodeId(2), add_vector_geom::PathData::default(), Appearance::default_art());
     abc.appearance.effects.extend([fx("a"), fx("b"), fx("c")]);
     let order = [Object, item(1), item(0), effect(0), effect(1), effect(2), Opacity];
     let ac = [effect(0), effect(2)];
@@ -372,7 +372,7 @@ fn drops_pick_the_command() {
 
 #[test]
 fn groups_show_a_contents_row_and_type_a_characters_row_in_their_slot() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let a = app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20})).unwrap()["id"].clone();
     let b = app.run("shape.rectangle", json!({"x": 30, "y": 0, "width": 20, "height": 20})).unwrap()["id"].clone();
@@ -420,7 +420,7 @@ fn add_new_fill_selects_the_new_fill_alone() {
 
 #[test]
 fn images_show_a_contents_row_with_new_fills_and_strokes_below_it() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let mut png = vec![];
     {
@@ -458,7 +458,7 @@ fn images_show_a_contents_row_with_new_fills_and_strokes_below_it() {
             .map(|__b| png.extend_from_slice(&__b))
     }
     .unwrap();
-    app.run("file.place", json!({"name": "red.png", "dataBase64": vectorcraft_format::base64_encode(&png)})).unwrap();
+    app.run("file.place", json!({"name": "red.png", "dataBase64": add_vector_format::base64_encode(&png)})).unwrap();
     let mut panel = Panel::new(app, show);
     assert!(panel.shows("Contents") && !panel.shows("Fill:") && !panel.shows("Stroke:"));
     panel.app().run("appearance.addStroke", json!({})).unwrap();
@@ -468,7 +468,7 @@ fn images_show_a_contents_row_with_new_fills_and_strokes_below_it() {
 
 #[test]
 fn with_nothing_selected_it_lists_what_new_art_gets() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20})).unwrap();
     app.run("appearance.addFill", json!({})).unwrap();
@@ -512,7 +512,7 @@ fn with_nothing_selected_it_lists_what_new_art_gets() {
 /// Feather and the opacity, not the fills. A path with type names them "Mixed Objects".
 #[test]
 fn a_mixed_selection_lists_what_its_objects_share() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     let mut ids = vec![];
     for (x, color) in [(0, "#ffff00"), (150, "#ff0000")] {
@@ -554,7 +554,7 @@ fn a_mixed_selection_lists_what_its_objects_share() {
 
 /// The [`summary`] the canvas cache holds for the active document, checked field by field against
 /// what [`object_label`] and [`mixed`] work out from scratch.
-fn fresh_summary(app: &mut VectorcraftApp) -> Arc<Summary> {
+fn fresh_summary(app: &mut AddVectorApp) -> Arc<Summary> {
     let s = summary(app).unwrap();
     assert!(app.canvas.appearance_summary.as_ref().is_some_and(|held| Arc::ptr_eq(held, &s)), "the cache holds it");
     assert_eq!(s.label, object_label(app), "the kind label");
@@ -569,9 +569,9 @@ fn fresh_summary(app: &mut VectorcraftApp) -> Arc<Summary> {
 /// document at the same revision.
 #[test]
 fn the_selection_summary_is_reused_until_the_document_or_its_subjects_change() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
     let id = |v: Value| NodeId(v["id"].as_u64().unwrap());
-    let art = |app: &mut VectorcraftApp| -> (Vec<NodeId>, NodeId) {
+    let art = |app: &mut AddVectorApp| -> (Vec<NodeId>, NodeId) {
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         let r = (0..3).map(|i| id(app.run("shape.rectangle", json!({"x": i * 30, "y": 0, "width": 20, "height": 20})).unwrap())).collect();
         (r, id(app.run("text.create", json!({"x": 0, "y": 100, "text": "Hi"})).unwrap()))
@@ -618,7 +618,7 @@ fn the_selection_summary_is_reused_until_the_document_or_its_subjects_change() {
 #[test]
 fn first_subject_is_the_node_the_document_holds() {
     let mut app = app_with_a_selected_rectangle();
-    let held = |app: &VectorcraftApp| {
+    let held = |app: &AddVectorApp| {
         let st = app.session.active().unwrap();
         super::super::layers::node_arc(&st.doc, st.selection.subjects()[0]).unwrap()
     };

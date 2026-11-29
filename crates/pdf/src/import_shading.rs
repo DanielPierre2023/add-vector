@@ -11,13 +11,13 @@
 
 use std::sync::Arc;
 
+use add_vector_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
+use add_vector_doc::live::{GradientMesh, lerp_color};
+use add_vector_doc::{AppearanceItem, Node, NodeKind, OpacityMask};
+use add_vector_geom::PathData;
 use craft::pdf::interpret::pattern::ShadingPattern;
 use craft::pdf::interpret::shading::{ShadingFunction, ShadingType};
 use kurbo::{BezPath, Circle, Point, Rect, Shape, Vec2};
-use vectorcraft_color::{Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
-use vectorcraft_doc::live::{GradientMesh, lerp_color};
-use vectorcraft_doc::{AppearanceItem, Node, NodeKind, OpacityMask};
-use vectorcraft_geom::PathData;
 
 use crate::import::{closed_subpaths, round3};
 use crate::import_color::{Colors, Native, Space};
@@ -801,7 +801,7 @@ pub(crate) fn fold_stop_opacity(content: &Node, mask: &OpacityMask) -> Option<No
 }
 
 /// `node` (filling `bounds`) clipped to `clip`: a clip group.
-pub(crate) fn clipped(clip: Node, node: Node, id: vectorcraft_doc::NodeId) -> Node {
+pub(crate) fn clipped(clip: Node, node: Node, id: add_vector_doc::NodeId) -> Node {
     Node::new(id, NodeKind::Group { children: vec![Arc::new(clip), Arc::new(node)], clip: true })
 }
 

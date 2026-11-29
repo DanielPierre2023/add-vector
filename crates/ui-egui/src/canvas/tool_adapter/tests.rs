@@ -1,10 +1,10 @@
+use add_vector_engine::Session;
+use add_vector_tools::PointerKind;
 use craft::behavior::{CanvasView, PointerSample};
 use craft::ui::canvas::{CanvasSpace, ToolContext, ToolPointer};
-use vectorcraft_engine::Session;
-use vectorcraft_tools::PointerKind;
 
 use super::*;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 fn context(view: CanvasView) -> ToolContext<'static> {
     ToolContext::new(view.rect, Some(CanvasSpace::new(view, 1.0)))
@@ -33,7 +33,7 @@ fn a_pointer_event_carries_the_document_point_and_pressure() {
 /// A pick that consumed a press is not a click of the run: pick, then a single, then a double.
 #[test]
 fn a_consumed_pick_does_not_count_toward_the_click_run() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.ui.trace_pick_clicks = 1;
     assert_eq!(run_clicks(&mut app, 2), 1);
     assert_eq!(run_clicks(&mut app, 3), 2);
@@ -41,7 +41,7 @@ fn a_consumed_pick_does_not_count_toward_the_click_run() {
     assert_eq!(app.ui.trace_pick_clicks, 0);
 }
 
-fn frame(app: &mut VectorcraftApp, ctx: &egui::Context, events: Vec<egui::Event>) {
+fn frame(app: &mut AddVectorApp, ctx: &egui::Context, events: Vec<egui::Event>) {
     let raw =
         egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))), events, ..Default::default() };
     let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(app, ui));
@@ -51,13 +51,13 @@ fn frame(app: &mut VectorcraftApp, ctx: &egui::Context, events: Vec<egui::Event>
 /// With the Live Paint Bucket and the pointer still, an Alt-only pass changes the cursor and back.
 #[test]
 fn bucket_modifier_only_hover_updates_the_visible_cursor() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", serde_json::json!({"width": 400, "height": 300})).unwrap();
     app.select_tool("livePaintBucket");
     let ctx = crate::testing::ui_context();
     frame(&mut app, &ctx, vec![]);
     let at = app.canvas_view().unwrap().to_screen(Point::new(200.0, 150.0));
-    let shown = |app: &mut VectorcraftApp, mods: egui::Modifiers| {
+    let shown = |app: &mut AddVectorApp, mods: egui::Modifiers| {
         frame(app, &ctx, vec![egui::Event::ModifiersChanged(mods)]);
         craft::ui::runtime::cursor::current(&ctx)
     };
@@ -69,9 +69,9 @@ fn bucket_modifier_only_hover_updates_the_visible_cursor() {
 }
 
 /// The Blob Brush's or the Eraser's tip outline at the pointer, as the canvas draws it this pass.
-fn shows_tip(app: &mut VectorcraftApp) -> bool {
+fn shows_tip(app: &mut AddVectorApp) -> bool {
     let view = app.view_info();
-    app.session.overlays(view).iter().any(|o| matches!(o, vectorcraft_tools::Overlay::Path { .. }))
+    app.session.overlays(view).iter().any(|o| matches!(o, add_vector_tools::Overlay::Path { .. }))
 }
 
 /// Use Precise Cursors or Caps Lock, or both, gives the Blob Brush and the Eraser only the crosshair: the tool draws no
@@ -79,9 +79,9 @@ fn shows_tip(app: &mut VectorcraftApp) -> bool {
 #[test]
 fn precise_cursors_hide_the_brush_tip_outline() {
     use craft::ui::runtime::windows::WindowHost;
-    let crosshair = Some(crate::cursors::tool_cursor(vectorcraft_tools::Cursor::Crosshair));
+    let crosshair = Some(crate::cursors::tool_cursor(add_vector_tools::Cursor::Crosshair));
     for tool in ["blobBrush", "eraser"] {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", serde_json::json!({"width": 400, "height": 300})).unwrap();
         app.select_tool(tool);
         let ctx = crate::testing::ui_context();
@@ -106,8 +106,8 @@ fn precise_cursors_hide_the_brush_tip_outline() {
 #[test]
 fn the_caps_lock_command_gives_the_brushes_the_crosshair() {
     use craft::ui::runtime::windows::WindowHost;
-    let crosshair = Some(crate::cursors::tool_cursor(vectorcraft_tools::Cursor::Crosshair));
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let crosshair = Some(crate::cursors::tool_cursor(add_vector_tools::Cursor::Crosshair));
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", serde_json::json!({"width": 400, "height": 300})).unwrap();
     app.select_tool("blobBrush");
     let ctx = crate::testing::ui_context();
@@ -141,7 +141,7 @@ fn the_caps_lock_command_gives_the_brushes_the_crosshair() {
 #[test]
 fn the_caps_lock_command_before_the_first_frame_stays_in_place() {
     use craft::ui::runtime::windows::WindowHost;
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", serde_json::json!({"width": 400, "height": 300})).unwrap();
     app.select_tool("blobBrush");
     app.run("view.capsLock", serde_json::json!({"on": true})).unwrap();

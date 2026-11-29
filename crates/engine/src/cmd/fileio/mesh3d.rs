@@ -2,7 +2,7 @@
 //! its MTL materials, glTF 2.0 (one `.gltf` file, its buffer embedded as a data URI), USDA and
 //! USDZ (the USDA layer in an uncompressed ZIP, its data on a 64-byte boundary).
 //!
-//! Each solid of the object ([`vectorcraft_render::effects::three_d_meshes`]) is its own mesh, with a
+//! Each solid of the object ([`add_vector_render::effects::three_d_meshes`]) is its own mesh, with a
 //! material in the color it is painted (solids of one color share it). Positions are y up and
 //! about the point the object turns about: in points in OBJ and USD (whose layer says how many
 //! meters a unit is), in meters in glTF, as its specification asks. glTF and USD colors are linear,
@@ -24,11 +24,11 @@
 use std::fmt::Write as _;
 use std::sync::Arc;
 
+use add_vector_doc::color::{Color, Paint};
+use add_vector_doc::{Appearance, Document, Node, NodeId};
+use add_vector_geom::{Affine, Rect};
+use add_vector_render::effects::{MeshGraphics, SolidMesh};
 use serde_json::{Value, json};
-use vectorcraft_doc::color::{Color, Paint};
-use vectorcraft_doc::{Appearance, Document, Node, NodeId};
-use vectorcraft_geom::{Affine, Rect};
-use vectorcraft_render::effects::{MeshGraphics, SolidMesh};
 
 /// The formats a 3D asset exports to, as `assets.set3DFormat` names them: USDA first, the default.
 pub const FORMATS_3D: [&str; 4] = ["usda", "usdz", "gltf", "obj"];
@@ -195,7 +195,7 @@ impl Scene<'_> {
 
 /// An error when a part's mesh cannot be written as it is: its lists do not match, or a
 /// position, normal or texture coordinate is not a number
-/// ([`vectorcraft_render::effects::Mesh::check`]).
+/// ([`add_vector_render::effects::Mesh::check`]).
 fn check_parts(parts: &[SolidMesh]) -> Result<(), String> {
     parts.iter().try_for_each(|p| p.mesh.check())
 }
@@ -365,7 +365,7 @@ fn gltf(stem: &str, scene: &Scene) -> String {
         })
         .collect();
     let mut doc = json!({
-        "asset": { "version": "2.0", "generator": "VectorCraft" },
+        "asset": { "version": "2.0", "generator": "ADD Vector" },
         "scene": 0,
         "scenes": [{ "nodes": [0] }],
         "nodes": [{ "name": stem, "mesh": 0 }],
@@ -373,7 +373,7 @@ fn gltf(stem: &str, scene: &Scene) -> String {
         "materials": materials,
         "buffers": [{
             "byteLength": buffer.len(),
-            "uri": format!("data:application/octet-stream;base64,{}", vectorcraft_format::base64_encode(&buffer)),
+            "uri": format!("data:application/octet-stream;base64,{}", add_vector_format::base64_encode(&buffer)),
         }],
         "bufferViews": views,
         "accessors": accessors,
@@ -383,7 +383,7 @@ fn gltf(stem: &str, scene: &Scene) -> String {
         doc["samplers"] = json!([{ "magFilter": 9729, "minFilter": 9987, "wrapS": 33071, "wrapT": 33071 }]);
         doc["textures"] = Value::Array((0..scene.pictures.len()).map(|i| json!({ "sampler": 0, "source": i })).collect());
         doc["images"] = Value::Array(
-            scene.pictures.iter().map(|p| json!({ "uri": format!("data:image/png;base64,{}", vectorcraft_format::base64_encode(p)) })).collect(),
+            scene.pictures.iter().map(|p| json!({ "uri": format!("data:image/png;base64,{}", add_vector_format::base64_encode(p)) })).collect(),
         );
     }
     serde_json::to_string_pretty(&doc).unwrap_or_default()
@@ -490,12 +490,12 @@ fn usda(stem: &str, scene: &Scene) -> String {
 
 /// The pictures of the graphics on `parts` ([`SolidMesh::graphics`]), one for each part in order
 /// (`None` for a part without graphics, or whose graphics draw nothing): the part's color with its
-/// graphics drawn over it, flat and unshaded ([`vectorcraft_render::effects::mesh_graphics_art`]),
+/// graphics drawn over it, flat and unshaded ([`add_vector_render::effects::mesh_graphics_art`]),
 /// over the bounds of the art points of its corners, `size` pixels along the longer side. Parts with
 /// the same color, face, graphics and bounds share one picture. `pixels` counts the pixels drawn so
 /// far, and every call of one export shares it: an error when it passes [`MAX_TEXTURE_PIXELS`].
 pub(crate) fn textures(doc: &Document, parts: &[SolidMesh], size: u32, pixels: &mut u64) -> Result<Vec<Option<Texture>>, String> {
-    let mut renderer: Option<vectorcraft_render::Renderer> = None;
+    let mut renderer: Option<add_vector_render::Renderer> = None;
     // Each picture drawn: the part it was drawn for, its bounds, and the PNG with its opacity map
     // (`None`: nothing drawn).
     let mut drawn: Vec<Drawn> = vec![];
@@ -516,7 +516,7 @@ pub(crate) fn textures(doc: &Document, parts: &[SolidMesh], size: u32, pixels: &
         let png = match drawn.iter().find(same) {
             Some((_, _, png)) => png.clone(),
             None => {
-                let png = match vectorcraft_render::effects::mesh_graphics_art(doc, NodeId(0), g)? {
+                let png = match add_vector_render::effects::mesh_graphics_art(doc, NodeId(0), g)? {
                     None => None,
                     Some(art) => {
                         *pixels = pixels.saturating_add(u64::from(w) * u64::from(h));
@@ -525,7 +525,7 @@ pub(crate) fn textures(doc: &Document, parts: &[SolidMesh], size: u32, pixels: &
                                 "the graphics need more than {MAX_TEXTURE_PIXELS} pixels of textures: lower textureSize (now {size})"
                             ));
                         }
-                        let renderer = renderer.get_or_insert_with(vectorcraft_render::Renderer::new);
+                        let renderer = renderer.get_or_insert_with(add_vector_render::Renderer::new);
                         Some(picture(doc, renderer, (part.color, g.opacity, g.object), art, (frame, scale), (w, h))?)
                     }
                 };
@@ -547,7 +547,7 @@ pub fn draws_textures(doc: &Document, parts: &[SolidMesh]) -> bool {
     parts.iter().any(|p| {
         p.graphics
             .as_ref()
-            .is_some_and(|g| texture_frame(g).is_some() && matches!(vectorcraft_render::effects::mesh_graphics_art(doc, NodeId(0), g), Ok(Some(_))))
+            .is_some_and(|g| texture_frame(g).is_some() && matches!(add_vector_render::effects::mesh_graphics_art(doc, NodeId(0), g), Ok(Some(_))))
     })
 }
 
@@ -572,7 +572,7 @@ fn same_graphics(a: &MeshGraphics, b: &MeshGraphics) -> bool {
 /// picture.
 fn picture(
     doc: &Document,
-    renderer: &mut vectorcraft_render::Renderer,
+    renderer: &mut add_vector_render::Renderer,
     (color, face, object): ([f32; 4], f32, f32),
     mut art: Node,
     (frame, scale): (Rect, f64),
@@ -582,7 +582,7 @@ fn picture(
     let reach = 2.0 / scale;
     let back = Rect::new(frame.x0 - reach, frame.y0 - reach, frame.x0 + f64::from(w) / scale + reach, frame.y0 + f64::from(h) / scale + reach);
     let fill = Paint::solid(Color::rgb(color[0], color[1], color[2]));
-    let mut ground = Node::path(NodeId(0), vectorcraft_geom::shapes::rectangle(back), Appearance::basic(fill, Paint::None, 0.0));
+    let mut ground = Node::path(NodeId(0), add_vector_geom::shapes::rectangle(back), Appearance::basic(fill, Paint::None, 0.0));
     let unit = |v: f32| if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.0 };
     let object = unit(object);
     ground.opacity = if object > 0.0 { unit(color[3] / object) } else { 0.0 };

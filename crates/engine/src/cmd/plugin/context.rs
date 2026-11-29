@@ -3,9 +3,9 @@
 //! without a selection. It holds plain values only: names, flags, rectangles and colors, never an
 //! object, a file path or a link target.
 
+use add_vector_doc::{ColorMode, LayerColor, Node, NodeKind};
+use add_vector_plugins::ContextSection;
 use serde_json::{Value, json};
-use vectorcraft_doc::{ColorMode, LayerColor, Node, NodeKind};
-use vectorcraft_plugins::ContextSection;
 
 use super::super::{Result, bad};
 use crate::DocState;
@@ -126,7 +126,7 @@ struct LayerRow<'a> {
 
 /// Every layer and sublayer of `d`, depth first in document order (bottom first within each
 /// parent). The walk keeps its own stack, so deep nesting can't overflow the thread's.
-fn layer_rows(d: &vectorcraft_doc::Document) -> Vec<LayerRow<'_>> {
+fn layer_rows(d: &add_vector_doc::Document) -> Vec<LayerRow<'_>> {
     let mut out = Vec::new();
     let mut stack: Vec<(&Node, Option<u64>, usize)> = d.layers.iter().rev().map(|l| (l.as_ref(), None, 0)).collect();
     while let Some((node, parent, depth)) = stack.pop() {

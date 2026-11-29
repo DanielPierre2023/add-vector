@@ -2,10 +2,10 @@
 //! Selection, the Lasso, the Polygonal Lasso) stay picked when another of them is chosen, or lent
 //! for a Cmd-click, so a fill color then recolors just them.
 
+use add_vector_color::Color;
+use add_vector_doc::NodeKind;
+use add_vector_tools::{Mods, PointerEvent, PointerKind};
 use serde_json::json;
-use vectorcraft_color::Color;
-use vectorcraft_doc::NodeKind;
-use vectorcraft_tools::{Mods, PointerEvent, PointerKind};
 
 use crate::*;
 

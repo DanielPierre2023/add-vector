@@ -4,42 +4,42 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::NodeId;
+use add_vector_engine::Session;
+use add_vector_geom::Point;
 use craft::platform::clipboard::{ClipboardBackend, ClipboardError, ClipboardImage, Flavor};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::NodeId;
-use vectorcraft_engine::Session;
-use vectorcraft_geom::Point;
 
 use crate::addons::dialogs::tests as host;
-use crate::{Services, VectorcraftApp, dialogs, menus};
+use crate::{AddVectorApp, Services, dialogs, menus};
 
-fn run(app: &mut VectorcraftApp, id: &str, p: Value) -> Value {
+fn run(app: &mut AddVectorApp, id: &str, p: Value) -> Value {
     app.run(id, p).unwrap_or_else(|e| panic!("{id}: {e}"))
 }
 
-fn rect(app: &mut VectorcraftApp) -> NodeId {
+fn rect(app: &mut AddVectorApp) -> NodeId {
     NodeId(run(app, "shape.rectangle", json!({"x": 10, "y": 10, "width": 40, "height": 20}))["id"].as_u64().unwrap())
 }
 
-fn copy(app: &mut VectorcraftApp, id: NodeId) {
+fn copy(app: &mut AddVectorApp, id: NodeId) {
     run(app, "select.set", json!({"ids": [id.0]}));
     run(app, "edit.copy", json!({}));
 }
 
 /// Objects on the active document's first layer.
-fn objects(app: &VectorcraftApp) -> Vec<NodeId> {
+fn objects(app: &AddVectorApp) -> Vec<NodeId> {
     app.session.active().unwrap().doc.layers[0].children().unwrap().iter().map(|n| n.id).collect()
 }
 
-fn swatch(app: &mut VectorcraftApp, name: &str, hex: &str) {
+fn swatch(app: &mut AddVectorApp, name: &str, hex: &str) {
     run(app, "swatch.new", json!({"name": name, "color": hex, "global": true}));
 }
 
 /// A rectangle filled with global swatch Brand (red) and stroked with Ink (black) copied from one
 /// document, and a second document (active) whose Brand is blue and Ink green; in a window.
-fn conflicting() -> VectorcraftApp {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+fn conflicting() -> AddVectorApp {
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     swatch(&mut app, "Brand", "#ff0000");
     swatch(&mut app, "Ink", "#000000");
@@ -53,7 +53,7 @@ fn conflicting() -> VectorcraftApp {
     app
 }
 
-fn paints(app: &VectorcraftApp) -> (Paint, Paint) {
+fn paints(app: &AddVectorApp) -> (Paint, Paint) {
     let st = app.session.active().unwrap();
     let n = st.doc.node(objects(app)[0]).unwrap();
     (n.appearance.fill_paint(), n.appearance.stroke().unwrap().paint.clone())
@@ -64,12 +64,12 @@ fn linked(hex: &str, name: &str) -> Paint {
 }
 
 /// The open Swatch Conflict question.
-fn question(app: &VectorcraftApp) -> craft::ui::dialog::DialogId {
+fn question(app: &AddVectorApp) -> craft::ui::dialog::DialogId {
     dialogs::swatch_conflict::id(app).expect("Swatch Conflict is open")
 }
 
 /// Every string the window paints, its dialogs included, in the second of two passes.
-fn window_text(app: &mut VectorcraftApp) -> String {
+fn window_text(app: &mut AddVectorApp) -> String {
     let ctx = host::ctx(app);
     let raw = || egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0))), ..Default::default() };
     ctx.run_ui(raw(), |ui| app.ui(ui)).textures_delta.clear();
@@ -147,7 +147,7 @@ fn ok_pastes_nothing_after_another_document_became_active() {
 #[test]
 fn immediate_swatch_conflict_pastes_nothing_after_destination_revert() {
     let mut app = conflicting();
-    let dir = vectorcraft_testkit::TempDir::new("immediate-swatch-conflict-revert");
+    let dir = add_vector_testkit::TempDir::new("immediate-swatch-conflict-revert");
     let path = dir.join("destination.vectorcraft");
     app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|err| err.to_string())));
     app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|err| err.to_string())));
@@ -178,7 +178,7 @@ fn immediate_swatch_conflict_pastes_nothing_after_destination_revert() {
 
 #[test]
 fn paste_goes_to_the_centre_of_the_view() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     run(&mut app, "file.new", json!({"width": 400, "height": 300}));
     let r = rect(&mut app);
     copy(&mut app, r);
@@ -221,9 +221,9 @@ impl ClipboardBackend for PageText {
 }
 
 /// An app whose system clipboard holds `text`, with a document, after one frame.
-fn with_system_clipboard(text: &'static str) -> VectorcraftApp {
+fn with_system_clipboard(text: &'static str) -> AddVectorApp {
     let services = Services { clipboard: Some(Box::new(PageText(text))), ..Default::default() };
-    let mut app = VectorcraftApp::new(Session::new(), services);
+    let mut app = AddVectorApp::new(Session::new(), services);
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     assert!(!menus::enabled(&app, "edit.paste"), "not checked before a frame");
     let ctx = crate::testing::ui_context();
@@ -259,10 +259,10 @@ fn a_paste_check_runs_in_line_when_the_probe_has_stopped() {
         clipboard_probe: Some(Box::new(|| -> Box<dyn ClipboardBackend> { panic!("the probe's backend can't be made") })),
         ..Default::default()
     };
-    let mut app = VectorcraftApp::new(Session::new(), services);
+    let mut app = AddVectorApp::new(Session::new(), services);
     run(&mut app, "file.new", json!({"width": 100, "height": 100}));
-    super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::PNG, super::sysclip::blue_png())]);
-    let until = |app: &mut VectorcraftApp, enabled: bool| {
+    super::sysclip::copy_elsewhere(&board, vec![(add_vector_engine::cmd::clipboard::PNG, super::sysclip::blue_png())]);
+    let until = |app: &mut AddVectorApp, enabled: bool| {
         let end = Instant::now() + Duration::from_secs(60);
         while menus::enabled(app, "edit.paste") != enabled && Instant::now() < end {
             super::sysclip::frame(app, vec![]);
@@ -280,9 +280,9 @@ fn the_layers_panel_menu_toggles_paste_remembers_layers() {
     use craft::ui::menu::PanelRow;
     use craft::ui::runtime::commands::{CommandRef, CommandStates};
 
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
-    let item = |app: &VectorcraftApp| {
+    let item = |app: &AddVectorApp| {
         let rows = crate::panels::layers::menu_rows(app);
         let found = rows.into_iter().find_map(|row| match row {
             PanelRow::Command(command) if command.id == "layer.pasteRemembersLayers" => Some(command),
@@ -290,7 +290,7 @@ fn the_layers_panel_menu_toggles_paste_remembers_layers() {
         });
         found.expect("Paste Remembers Layers is in the menu")
     };
-    let checked = |app: &VectorcraftApp, command: &CommandRef| {
+    let checked = |app: &AddVectorApp, command: &CommandRef| {
         let mut states = CommandStates::new();
         crate::panels::layers::menu_states(app, &mut states);
         let state = states.get(command).expect("the row has a state");
@@ -309,7 +309,7 @@ static TEST_CLIP_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 #[test]
 fn copying_text_carries_formatting_across_documents() {
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     // Document 1
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     let id1 = run(&mut app, "text.create", json!({"x": 20, "y": 40, "text": "Styled Text", "size": 36, "color": "#ff0000"}))["id"].as_u64().unwrap();
@@ -324,14 +324,14 @@ fn copying_text_carries_formatting_across_documents() {
     app.session.select_tool("type", v).unwrap();
     app.session.set_tool_option("textSelection", &json!({"id": id2, "start": 5, "end": 5}));
     crate::panels::character::intercept_text_command(&mut app, "edit.paste");
-    let t2 = app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(id2)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t2) = &t2.kind else { panic!() };
+    let t2 = app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(id2)).unwrap();
+    let add_vector_doc::NodeKind::Text(t2) = &t2.kind else { panic!() };
     assert_eq!(t2.plain_text(), "OtherStyled");
     let pasted_run = &t2.runs[1];
     assert_eq!(pasted_run.style.size, 36.0, "pasted text keeps 36 pt size in document 2");
     assert_eq!(
         pasted_run.style.fill,
-        vectorcraft_doc::color::Paint::solid(vectorcraft_doc::color::Color::rgb8(255, 0, 0)),
+        add_vector_doc::color::Paint::solid(add_vector_doc::color::Color::rgb8(255, 0, 0)),
         "pasted text keeps red fill"
     );
 }
@@ -339,7 +339,7 @@ fn copying_text_carries_formatting_across_documents() {
 #[test]
 fn paste_without_formatting_takes_surrounding_style() {
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     let id1 = run(&mut app, "text.create", json!({"x": 20, "y": 40, "text": "Big Red", "size": 48, "color": "#ff0000"}))["id"].as_u64().unwrap();
     let v = app.view_info();
@@ -353,8 +353,8 @@ fn paste_without_formatting_takes_surrounding_style() {
     app.session.select_tool("type", v).unwrap();
     app.session.set_tool_option("textSelection", &json!({"id": id2, "start": 7, "end": 7}));
     crate::panels::character::intercept_text_command(&mut app, "edit.pasteWithoutFormatting");
-    let t2 = app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(id2)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t2) = &t2.kind else { panic!() };
+    let t2 = app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(id2)).unwrap();
+    let add_vector_doc::NodeKind::Text(t2) = &t2.kind else { panic!() };
     assert_eq!(t2.plain_text(), "Small: Big Red");
     assert!(t2.runs.iter().all(|r| r.style.size == 10.0), "all runs take 10 pt size: {:?}", t2.runs);
 }
@@ -376,13 +376,13 @@ fn external_plain_text_matching_an_old_copy_uses_destination_style() {
     app.session.set_tool_option("textSelection", &json!({"id": own_destination, "start": 5, "end": 5}));
     crate::panels::character::intercept_text_command(&mut app, "edit.paste");
     let node = app.session.doc().unwrap().doc.node(NodeId(own_destination)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
     assert_eq!(t.plain_text(), "Own: Hello");
     assert_eq!(t.runs.last().unwrap().style.size, 36.0, "our copy keeps its style");
 
     // Another app later copies plain text. Its style is unrelated (text equal to our copy would
     // be taken for the copy itself).
-    super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::TEXT, b"Howdy".to_vec())]);
+    super::sysclip::copy_elsewhere(&board, vec![(add_vector_engine::cmd::clipboard::TEXT, b"Howdy".to_vec())]);
     let destination =
         run(&mut app, "text.create", json!({"x": 20, "y": 80, "text": "Before ", "size": 12, "color": "#000000"}))["id"].as_u64().unwrap();
     app.session.select_tool("type", v).unwrap();
@@ -396,7 +396,7 @@ fn external_plain_text_matching_an_old_copy_uses_destination_style() {
     assert!(crate::panels::character::intercept_text_command(&mut app, "edit.paste").is_some());
 
     let node = app.session.doc().unwrap().doc.node(NodeId(destination)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
     assert_eq!(t.plain_text(), "Before HowdyHowdy");
     assert!(t.runs.iter().all(|run| run.style.size == 12.0 && run.style.fill == Paint::solid(Color::rgb8(0, 0, 0))));
 }
@@ -405,7 +405,7 @@ fn external_plain_text_matching_an_old_copy_uses_destination_style() {
 fn type_paste_keeps_a_copy_the_system_clipboard_refused_until_another_app_copies() {
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
     let (mut app, board) = super::sysclip::app();
-    super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::TEXT, b"Old".to_vec())]);
+    super::sysclip::copy_elsewhere(&board, vec![(add_vector_engine::cmd::clipboard::TEXT, b"Old".to_vec())]);
     super::sysclip::refuse_writes(&board, true);
     let source = run(&mut app, "text.create", json!({"x": 20, "y": 40, "text": "Hello", "size": 36, "color": "#ff0000"}))["id"].as_u64().unwrap();
     let v = app.view_info();
@@ -421,7 +421,7 @@ fn type_paste_keeps_a_copy_the_system_clipboard_refused_until_another_app_copies
     app.session.set_tool_option("textSelection", &json!({"id": destination, "start": 5, "end": 5}));
     crate::panels::character::intercept_text_command(&mut app, "edit.paste");
     let node = app.session.doc().unwrap().doc.node(NodeId(destination)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
     assert_eq!(t.plain_text(), "Own: Hello");
     assert_eq!(t.runs.last().unwrap().style.size, 36.0, "our copy keeps its style");
 
@@ -431,17 +431,17 @@ fn type_paste_keeps_a_copy_the_system_clipboard_refused_until_another_app_copies
     app.session.set_tool_option("textSelection", &json!({"id": destination, "start": 10, "end": 10}));
     super::sysclip::frame(&mut app, vec![egui::Event::Paste("Old".into())]);
     let node = app.session.doc().unwrap().doc.node(NodeId(destination)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
     assert_eq!(t.plain_text(), "Own: HelloHello");
 
     // Another app copies: Paste takes it, in the destination's style.
-    super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::TEXT, b"New".to_vec())]);
+    super::sysclip::copy_elsewhere(&board, vec![(add_vector_engine::cmd::clipboard::TEXT, b"New".to_vec())]);
     app.session.select_tool("selection", v).unwrap();
     app.session.select_tool("type", v).unwrap();
     app.session.set_tool_option("textSelection", &json!({"id": destination, "start": 5, "end": 5}));
     crate::panels::character::intercept_text_command(&mut app, "edit.paste");
     let node = app.session.doc().unwrap().doc.node(NodeId(destination)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
     assert_eq!(t.plain_text(), "Own: NewHelloHello");
     let new = t.runs.iter().find(|run| run.text.contains("New")).unwrap();
     assert_eq!(new.style.size, 12.0, "another app's text takes the destination's style");
@@ -452,7 +452,7 @@ fn type_paste_keeps_a_copy_the_system_clipboard_refused_until_another_app_copies
 fn refused_copy(
     held: (&'static str, Vec<u8>),
     before_copy: impl FnOnce(&std::sync::Arc<std::sync::Mutex<super::sysclip::Board>>),
-) -> (VectorcraftApp, std::sync::Arc<std::sync::Mutex<super::sysclip::Board>>, impl Fn(&mut VectorcraftApp, usize) -> String) {
+) -> (AddVectorApp, std::sync::Arc<std::sync::Mutex<super::sysclip::Board>>, impl Fn(&mut AddVectorApp, usize) -> String) {
     let (mut app, board) = super::sysclip::app();
     super::sysclip::copy_elsewhere(&board, vec![held]);
     before_copy(&board);
@@ -465,13 +465,13 @@ fn refused_copy(
 
     let destination =
         run(&mut app, "text.create", json!({"x": 20, "y": 60, "text": "Own: ", "size": 12, "color": "#000000"}))["id"].as_u64().unwrap();
-    let paste_at = move |app: &mut VectorcraftApp, at: usize| {
+    let paste_at = move |app: &mut AddVectorApp, at: usize| {
         app.session.select_tool("selection", v).unwrap();
         app.session.select_tool("type", v).unwrap();
         app.session.set_tool_option("textSelection", &json!({"id": destination, "start": at, "end": at}));
         crate::panels::character::intercept_text_command(app, "edit.paste");
         let node = app.session.doc().unwrap().doc.node(NodeId(destination)).unwrap();
-        let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+        let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
         t.plain_text()
     };
     (app, board, paste_at)
@@ -479,7 +479,7 @@ fn refused_copy(
 
 #[test]
 fn type_paste_keeps_a_refused_copy_while_the_text_is_unchanged() {
-    use vectorcraft_engine::cmd::clipboard::TEXT;
+    use add_vector_engine::cmd::clipboard::TEXT;
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
     let (mut app, board, paste_at) = refused_copy((TEXT, b"Old".to_vec()), |b| super::sysclip::refuse_writes(b, true));
     assert_eq!(paste_at(&mut app, 5), "Own: Hello");
@@ -489,7 +489,7 @@ fn type_paste_keeps_a_refused_copy_while_the_text_is_unchanged() {
 
 #[test]
 fn type_paste_drops_a_refused_copy_it_cannot_track() {
-    use vectorcraft_engine::cmd::clipboard::{PNG, TEXT};
+    use add_vector_engine::cmd::clipboard::{PNG, TEXT};
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
     // The clipboard can't be read when the write fails: its text read later may be another app's.
     let (mut app, board, paste_at) = refused_copy((TEXT, b"Old".to_vec()), |b| super::sysclip::lock(b, true));
@@ -511,7 +511,7 @@ fn type_paste_drops_a_refused_copy_it_cannot_track() {
 /// app left on the clipboard. A later copy in another app still pastes.
 #[test]
 fn a_paste_into_type_after_a_refused_textless_copy_takes_nothing() {
-    use vectorcraft_engine::cmd::clipboard::TEXT;
+    use add_vector_engine::cmd::clipboard::TEXT;
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
     let (mut app, board) = super::sysclip::app();
     run(&mut app, "prefs.set", json!({"key": "copyAsSvg", "value": false}));
@@ -526,12 +526,12 @@ fn a_paste_into_type_after_a_refused_textless_copy_takes_nothing() {
     let destination =
         run(&mut app, "text.create", json!({"x": 20, "y": 60, "text": "Own: ", "size": 12, "color": "#000000"}))["id"].as_u64().unwrap();
     let v = app.view_info();
-    let text = |app: &VectorcraftApp| {
+    let text = |app: &AddVectorApp| {
         let node = app.session.doc().unwrap().doc.node(NodeId(destination)).unwrap();
-        let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+        let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
         t.plain_text()
     };
-    let place = |app: &mut VectorcraftApp| {
+    let place = |app: &mut AddVectorApp| {
         app.session.select_tool("selection", v).unwrap();
         app.session.select_tool("type", v).unwrap();
         app.session.set_tool_option("textSelection", &json!({"id": destination, "start": 5, "end": 5}));
@@ -554,7 +554,7 @@ fn a_paste_event_waiting_on_a_refused_copy_pastes_that_copy() {
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
     // Another copy's formats hold the worker, so this Copy's formats wait.
     let (mut app, board, hold) = super::sysclip::app_with_busy_worker("");
-    super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::TEXT, b"Old".to_vec())]);
+    super::sysclip::copy_elsewhere(&board, vec![(add_vector_engine::cmd::clipboard::TEXT, b"Old".to_vec())]);
     let source = run(&mut app, "text.create", json!({"x": 20, "y": 40, "text": "Hello", "size": 36, "color": "#ff0000"}))["id"].as_u64().unwrap();
     let destination =
         run(&mut app, "text.create", json!({"x": 20, "y": 60, "text": "Own: ", "size": 12, "color": "#000000"}))["id"].as_u64().unwrap();
@@ -573,7 +573,7 @@ fn a_paste_event_waiting_on_a_refused_copy_pastes_that_copy() {
     app.session.set_tool_option("textSelection", &json!({"id": destination, "start": 5, "end": 5}));
     super::sysclip::frame(&mut app, vec![egui::Event::Paste("Old".into())]);
     let node = app.session.doc().unwrap().doc.node(NodeId(destination)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
     assert_eq!(t.plain_text(), "Own: Hello");
 }
 
@@ -591,7 +591,7 @@ fn a_copy_elsewhere_before_a_refused_write_wins_the_type_paste() {
     assert!(app.clipboard_publishing.is_pending());
 
     // Another app copies while the formats wait, and keeps the clipboard open for the write.
-    super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::TEXT, b"New".to_vec())]);
+    super::sysclip::copy_elsewhere(&board, vec![(add_vector_engine::cmd::clipboard::TEXT, b"New".to_vec())]);
     super::sysclip::lock(&board, true);
     drop(hold);
     crate::background::wait_all(&mut app);
@@ -602,7 +602,7 @@ fn a_copy_elsewhere_before_a_refused_write_wins_the_type_paste() {
     app.session.set_tool_option("textSelection", &json!({"id": destination, "start": 5, "end": 5}));
     crate::panels::character::intercept_text_command(&mut app, "edit.paste");
     let node = app.session.doc().unwrap().doc.node(NodeId(destination)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
     assert_eq!(t.plain_text(), "Own: New");
 }
 
@@ -618,7 +618,7 @@ fn type_paste_keeps_a_copy_whose_write_failed_after_emptying_the_clipboard() {
 /// after writing the formats other than text), then paste into "Own: ".
 fn paste_after_a_write_that_failed_after_emptying(keep_others: bool) -> String {
     let (mut app, board) = super::sysclip::app();
-    super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::TEXT, b"Old".to_vec())]);
+    super::sysclip::copy_elsewhere(&board, vec![(add_vector_engine::cmd::clipboard::TEXT, b"Old".to_vec())]);
     super::sysclip::fail_writes_after_emptying(&board, keep_others);
     let source = run(&mut app, "text.create", json!({"x": 20, "y": 40, "text": "Hello", "size": 36, "color": "#ff0000"}))["id"].as_u64().unwrap();
     let destination =
@@ -634,14 +634,14 @@ fn paste_after_a_write_that_failed_after_emptying(keep_others: bool) -> String {
     app.session.set_tool_option("textSelection", &json!({"id": destination, "start": 5, "end": 5}));
     crate::panels::character::intercept_text_command(&mut app, "edit.paste");
     let node = app.session.doc().unwrap().doc.node(NodeId(destination)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
     t.plain_text()
 }
 
 #[test]
 fn a_copy_elsewhere_during_a_refused_write_wins_the_type_paste() {
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
-    use vectorcraft_engine::cmd::clipboard::{PNG, TEXT};
+    use add_vector_engine::cmd::clipboard::{PNG, TEXT};
     assert_eq!(paste_after_a_copy_during_a_refused_write(TEXT, b"Race".to_vec(), false), "Own: Race");
     // Its other formats may match this copy's; its text still differs.
     assert_eq!(paste_after_a_copy_during_a_refused_write(TEXT, b"Race".to_vec(), true), "Own: Race");
@@ -653,7 +653,7 @@ fn a_copy_elsewhere_during_a_refused_write_wins_the_type_paste() {
 /// the copy's formats other than text) and the write fails, then paste into "Own: ".
 fn paste_after_a_copy_during_a_refused_write(mime: &'static str, data: Vec<u8>, our_formats: bool) -> String {
     let (mut app, board) = super::sysclip::app();
-    super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::TEXT, b"Old".to_vec())]);
+    super::sysclip::copy_elsewhere(&board, vec![(add_vector_engine::cmd::clipboard::TEXT, b"Old".to_vec())]);
     super::sysclip::copy_during_next_write(&board, mime, data, our_formats);
     let source = run(&mut app, "text.create", json!({"x": 20, "y": 40, "text": "Hello", "size": 36, "color": "#ff0000"}))["id"].as_u64().unwrap();
     let destination =
@@ -669,7 +669,7 @@ fn paste_after_a_copy_during_a_refused_write(mime: &'static str, data: Vec<u8>, 
     app.session.set_tool_option("textSelection", &json!({"id": destination, "start": 5, "end": 5}));
     crate::panels::character::intercept_text_command(&mut app, "edit.paste");
     let node = app.session.doc().unwrap().doc.node(NodeId(destination)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!() };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!() };
     t.plain_text()
 }
 
@@ -677,7 +677,7 @@ fn paste_after_a_copy_during_a_refused_write(mime: &'static str, data: Vec<u8>, 
 #[test]
 fn copying_single_character_carries_formatting_across_documents() {
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     let id1 = run(&mut app, "text.create", json!({"x": 20, "y": 40, "text": "X", "size": 36, "color": "#ff0000"}))["id"].as_u64().unwrap();
     let v = app.view_info();
@@ -691,8 +691,8 @@ fn copying_single_character_carries_formatting_across_documents() {
     app.session.select_tool("type", v).unwrap();
     app.session.set_tool_option("textSelection", &json!({"id": id2, "start": 1, "end": 1}));
     crate::panels::character::intercept_text_command(&mut app, "edit.paste");
-    let t2 = app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(id2)).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t2) = &t2.kind else { panic!() };
+    let t2 = app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(id2)).unwrap();
+    let add_vector_doc::NodeKind::Text(t2) = &t2.kind else { panic!() };
     assert_eq!(t2.plain_text(), "AX");
     assert_eq!(t2.runs[1].style.size, 36.0, "single character pasted carries styled size");
 }
@@ -700,7 +700,7 @@ fn copying_single_character_carries_formatting_across_documents() {
 #[test]
 fn copying_text_and_pasting_on_canvas_in_another_document() {
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     let id1 = run(&mut app, "text.create", json!({"x": 20, "y": 40, "text": "Hello", "size": 28, "color": "#00ff00"}))["id"].as_u64().unwrap();
     let v = app.view_info();
@@ -714,7 +714,7 @@ fn copying_text_and_pasting_on_canvas_in_another_document() {
     let pasted_nodes = objects(&app);
     assert_eq!(pasted_nodes.len(), 1);
     let node = app.session.doc().unwrap().doc.node(pasted_nodes[0]).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!("not text") };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!("not text") };
     assert_eq!(t.plain_text(), "Hello");
     assert_eq!(t.runs[0].style.size, 28.0);
 }
@@ -725,7 +725,7 @@ fn copying_text_and_pasting_on_canvas_in_another_document() {
 fn type_range_copy_stays_styled_when_pasted_as_art() {
     let _guard = TEST_CLIP_LOCK.lock().unwrap();
     let (mut app, board) = super::sysclip::app();
-    super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::TEXT, b"Older plain text".to_vec())]);
+    super::sysclip::copy_elsewhere(&board, vec![(add_vector_engine::cmd::clipboard::TEXT, b"Older plain text".to_vec())]);
     let source =
         run(&mut app, "text.create", json!({"x": 20, "y": 40, "text": "Hello", "font": "Source Serif 4", "size": 28, "color": "#00ff00"}))["id"]
             .as_u64()
@@ -737,14 +737,14 @@ fn type_range_copy_stays_styled_when_pasted_as_art() {
     app.session.set_tool_option("textSelection", &json!({"id": source, "start": 0, "end": 5}));
     crate::panels::character::intercept_text_command(&mut app, "edit.copy");
     crate::background::wait_all(&mut app);
-    assert!(super::sysclip::written(&board).contains(&vectorcraft_engine::cmd::clipboard::SVG), "desktop Copy publishes rich art");
+    assert!(super::sysclip::written(&board).contains(&add_vector_engine::cmd::clipboard::SVG), "desktop Copy publishes rich art");
     assert!(app.session.clipboard.char_styles.iter().any(|style| style.name == "Emphasis"), "rich Copy includes the referenced character style");
 
     app.session.select_tool("selection", view).unwrap();
     run(&mut app, "edit.paste", json!({}));
     let id = app.session.active().unwrap().selection.objects[0];
     let node = app.session.active().unwrap().doc.node(id).unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!("Paste did not create text art") };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!("Paste did not create text art") };
     assert_eq!(t.plain_text(), "Hello");
     assert_eq!(t.runs[0].style.font_family, "Source Serif 4");
     assert_eq!(t.runs[0].style.size, 28.0);
@@ -771,12 +771,12 @@ fn a_type_range_paste_into_new_point_type_keeps_its_formatting() {
     app.session.set_tool_option("textSelection", &json!({"id": source, "start": 0, "end": 5}));
     crate::panels::character::intercept_text_command(&mut app, "edit.copy");
     crate::background::wait_all(&mut app);
-    assert!(super::sysclip::written(&board).contains(&vectorcraft_engine::cmd::clipboard::TEXT));
+    assert!(super::sysclip::written(&board).contains(&add_vector_engine::cmd::clipboard::TEXT));
     // The first click ends editing the source; the second places new point type with its
     // placeholder text selected.
     for _ in 0..2 {
-        for kind in [vectorcraft_tools::PointerKind::Down, vectorcraft_tools::PointerKind::Up] {
-            app.session.pointer(&vectorcraft_tools::PointerEvent::new(kind, 300.0, 250.0), view).unwrap();
+        for kind in [add_vector_tools::PointerKind::Down, add_vector_tools::PointerKind::Up] {
+            app.session.pointer(&add_vector_tools::PointerEvent::new(kind, 300.0, 250.0), view).unwrap();
         }
     }
     let fresh = app.session.tool_options()["editing"].as_u64().expect("editing new point type");
@@ -784,7 +784,7 @@ fn a_type_range_paste_into_new_point_type_keeps_its_formatting() {
     crate::panels::character::intercept_text_command(&mut app, "edit.paste");
     app.session.select_tool("selection", view).unwrap();
     let node = app.session.active().unwrap().doc.node(NodeId(fresh)).unwrap().clone();
-    let vectorcraft_doc::NodeKind::Text(t) = &node.kind else { panic!("not text") };
+    let add_vector_doc::NodeKind::Text(t) = &node.kind else { panic!("not text") };
     assert_eq!(t.plain_text(), "Hello", "the paste replaces the placeholder");
     assert_eq!(t.runs[0].style.font_family, "Source Serif 4");
     assert_eq!(t.runs[0].style.size, 28.0);

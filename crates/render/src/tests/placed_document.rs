@@ -1,9 +1,9 @@
 //! Placed documents on screen: drawn from bitmaps made in the background (a placeholder until
 //! then), the same as drawn exactly; exports draw them exactly at once.
 
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, ImageBlob, LinkInfo, Node, NodeId, NodeKind, PlacedDocument};
-use vectorcraft_geom::shapes;
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, ImageBlob, LinkInfo, Node, NodeId, NodeKind, PlacedDocument};
+use add_vector_geom::shapes;
 
 use crate::*;
 
@@ -22,7 +22,7 @@ fn blue_page(p: &PlacedDocument, bytes: &[u8]) -> Option<(Document, Node, Rect)>
     let mut children = vec![Arc::new(Node::path(NodeId(1), shapes::rectangle(Rect::new(0.0, 0.0, 40.0, 20.0)), blue))];
     if bytes.starts_with(b"cut") {
         d.images.insert("cut-image".into(), ImageBlob::new("image/png", b"not a PNG: placed document".to_vec()));
-        let im = vectorcraft_doc::ImageObject {
+        let im = add_vector_doc::ImageObject {
             key: "cut-image".into(),
             width: 20,
             height: 20,
@@ -38,7 +38,7 @@ fn blue_page(p: &PlacedDocument, bytes: &[u8]) -> Option<(Document, Node, Rect)>
         let red = craft_image_codecs::Image::from_raw(4, 4, craft_image_codecs::ChannelLayout::Rgba, craft_image_codecs::SampleType::U8, raw).ok()?;
         let png = craft_image_codecs::encode(&red, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).ok()?;
         d.images.insert("pict-image".into(), ImageBlob::new("image/png", png.to_vec()));
-        let im = vectorcraft_doc::ImageObject {
+        let im = add_vector_doc::ImageObject {
             key: "pict-image".into(),
             width: 4,
             height: 4,
@@ -59,7 +59,7 @@ fn blue_page(p: &PlacedDocument, bytes: &[u8]) -> Option<(Document, Node, Rect)>
 
 /// A 100×100 document showing one placed file (`bytes` under `key`) in the box (10, 10)–(90, 50).
 fn doc_with(key: &str, bytes: &[u8]) -> Document {
-    vectorcraft_doc::placed_document::set_loader(gated_blue_page);
+    add_vector_doc::placed_document::set_loader(gated_blue_page);
     let mut d = Document::new(100.0, 100.0);
     d.images.insert(key.into(), ImageBlob::new("application/json", bytes.to_vec()));
     let l = d.layers[0].id;
@@ -179,7 +179,7 @@ fn outline_mode_draws_a_placed_document_as_its_box_crossed_unless_the_setup_show
     // A drop shadow does not change what Outline mode shows.
     let mut d = doc_with("outline-cross-2", b"loop");
     let params = serde_json::json!({"x": 4, "y": 4, "blur": 1, "opacity": 100});
-    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(vectorcraft_doc::Effect { id: "stylize.dropShadow".into(), params, visible: true });
+    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(add_vector_doc::Effect { id: "stylize.dropShadow".into(), params, visible: true });
     let r = outline(&d);
     assert!(inked(&r, 20, 15), "a placed document with a drop shadow is crossed");
     assert!(!inked(&r, 50, 20), "and none of the file's art is drawn");
@@ -198,11 +198,7 @@ fn outline_mode_draws_a_placed_document_as_its_box_crossed_unless_the_setup_show
     // A color adjustment changes no geometry either.
     let mut d = doc_with("outline-cross-3", b"loop");
     let params = serde_json::json!({"brightness": 50});
-    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(vectorcraft_doc::Effect {
-        id: "adjust.brightnessContrast".into(),
-        params,
-        visible: true,
-    });
+    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(add_vector_doc::Effect { id: "adjust.brightnessContrast".into(), params, visible: true });
     let r = outline(&d);
     assert!(inked(&r, 20, 15), "a placed document with a color adjustment is crossed");
     assert!(!inked(&r, 50, 20), "and none of its file's art is drawn");
@@ -213,7 +209,7 @@ fn outline_mode_draws_a_placed_document_as_its_box_crossed_unless_the_setup_show
     let mut d = doc_with("outline-cross-4", b"loop");
     assert!(inked(&outline(&d), 20, 15), "first drawn crossed");
     let params = serde_json::json!({"moveV": 40});
-    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(vectorcraft_doc::Effect { id: "distort.transform".into(), params, visible: true });
+    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(add_vector_doc::Effect { id: "distort.transform".into(), params, visible: true });
     let r = outline(&d);
     assert!(inked(&r, 50, 89) || inked(&r, 50, 90), "the box is drawn moved");
     assert!(inked(&r, 20, 55), "crossed");
@@ -222,14 +218,14 @@ fn outline_mode_draws_a_placed_document_as_its_box_crossed_unless_the_setup_show
     // The same when the box was first drawn crossed with a drop shadow.
     let mut d = doc_with("outline-cross-5", b"loop");
     let shadow = serde_json::json!({"x": 4, "y": 4, "blur": 1, "opacity": 100});
-    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(vectorcraft_doc::Effect {
+    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(add_vector_doc::Effect {
         id: "stylize.dropShadow".into(),
         params: shadow,
         visible: true,
     });
     assert!(inked(&outline(&d), 20, 15), "first drawn crossed with a drop shadow");
     let params = serde_json::json!({"moveV": 40});
-    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(vectorcraft_doc::Effect { id: "distort.transform".into(), params, visible: true });
+    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(add_vector_doc::Effect { id: "distort.transform".into(), params, visible: true });
     let r = outline(&d);
     assert!(inked(&r, 50, 89) || inked(&r, 50, 90), "the box is drawn moved after a drop shadow");
     assert!(inked(&r, 20, 55), "and crossed");
@@ -249,7 +245,7 @@ fn outline_mode_reshapes_the_crossed_box_of_a_placed_document_by_its_groups_effe
     let placed = d.remove(NodeId(50)).unwrap();
     let mut group = Node::group(NodeId(80), vec![placed]);
     let params = serde_json::json!({"moveV": 40});
-    group.appearance.effects.push(vectorcraft_doc::Effect { id: "distort.transform".into(), params, visible: true });
+    group.appearance.effects.push(add_vector_doc::Effect { id: "distort.transform".into(), params, visible: true });
     let l = d.layers[0].id;
     d.insert(Some(l), 0, group).unwrap();
     // Exporting the document as PDF, SVG or EPS reads the file.
@@ -276,7 +272,7 @@ fn a_template_layer_in_outline_mode_draws_a_placed_documents_art_its_effects_res
     // by a Transform effect fills (10, 50)–(90, 90), and is not crossed.
     let mut d = doc_with("outline-template-1", b"blue");
     let params = serde_json::json!({"moveV": 40});
-    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(vectorcraft_doc::Effect { id: "distort.transform".into(), params, visible: true });
+    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(add_vector_doc::Effect { id: "distort.transform".into(), params, visible: true });
     if let NodeKind::Layer { template, .. } = &mut Arc::make_mut(&mut d.layers[0]).kind {
         *template = true;
     }
@@ -302,7 +298,7 @@ fn outline_mode_draws_the_crossed_box_its_effects_move_into_view_after_a_preview
     // (30, 60), the pixel (30, 5).
     let mut d = doc_with("outline-cull-1", b"bad");
     let params = serde_json::json!({"moveV": 40});
-    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(vectorcraft_doc::Effect { id: "distort.transform".into(), params, visible: true });
+    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(add_vector_doc::Effect { id: "distort.transform".into(), params, visible: true });
     let view = Affine::translate((0.0, -55.0));
     let preview = RenderOptions { background: Some([255, 255, 255, 255]), ..Default::default() };
     let outline = RenderOptions { outline: true, ..preview.clone() };
@@ -322,7 +318,7 @@ fn outline_mode_draws_the_crossed_box_its_effects_move_into_view_after_a_preview
         *preview = true;
     }
     let placed = d.remove(NodeId(50)).unwrap();
-    let mut sub = Node::layer(NodeId(90), "Sublayer", vectorcraft_doc::LayerColor::Preset(1));
+    let mut sub = Node::layer(NodeId(90), "Sublayer", add_vector_doc::LayerColor::Preset(1));
     if let NodeKind::Layer { children, preview, .. } = &mut sub.kind {
         children.push(placed);
         *preview = false;
@@ -342,9 +338,9 @@ fn a_group_is_measured_again_when_show_images_in_outline_mode_changes_for_a_subl
     // crossed, and the same renderer measures the group again.
     let mut d = doc_with("outline-cull-2", b"bad");
     let params = serde_json::json!({"moveV": 40});
-    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(vectorcraft_doc::Effect { id: "distort.transform".into(), params, visible: true });
+    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(add_vector_doc::Effect { id: "distort.transform".into(), params, visible: true });
     let placed = d.remove(NodeId(50)).unwrap();
-    let mut sub = Node::layer(NodeId(90), "Sublayer", vectorcraft_doc::LayerColor::Preset(1));
+    let mut sub = Node::layer(NodeId(90), "Sublayer", add_vector_doc::LayerColor::Preset(1));
     if let NodeKind::Layer { children, preview, .. } = &mut sub.kind {
         children.push(placed);
         *preview = false;
@@ -368,16 +364,16 @@ fn a_group_with_a_drop_shadow_measures_a_sublayer_in_it_in_the_sublayers_own_mod
     // sublayer draws the moved box crossed, and the group's cull bounds reach it.
     let mut d = doc_with("outline-cull-3", b"bad");
     let params = serde_json::json!({"moveV": 40});
-    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(vectorcraft_doc::Effect { id: "distort.transform".into(), params, visible: true });
+    d.node_mut(NodeId(50)).unwrap().appearance.effects.push(add_vector_doc::Effect { id: "distort.transform".into(), params, visible: true });
     let placed = d.remove(NodeId(50)).unwrap();
-    let mut sub = Node::layer(NodeId(90), "Sublayer", vectorcraft_doc::LayerColor::Preset(1));
+    let mut sub = Node::layer(NodeId(90), "Sublayer", add_vector_doc::LayerColor::Preset(1));
     if let NodeKind::Layer { children, preview, .. } = &mut sub.kind {
         children.push(placed);
         *preview = false;
     }
     let shadow = serde_json::json!({"x": 0, "y": 0, "blur": 0, "opacity": 0});
     let mut g = Node::group(NodeId(91), vec![Arc::new(sub)]);
-    g.appearance.effects.push(vectorcraft_doc::Effect { id: "stylize.dropShadow".into(), params: shadow, visible: true });
+    g.appearance.effects.push(add_vector_doc::Effect { id: "stylize.dropShadow".into(), params: shadow, visible: true });
     let l = d.layers[0].id;
     d.insert(Some(l), 0, g).unwrap();
     let view = Affine::translate((0.0, -55.0));
@@ -393,7 +389,7 @@ fn an_edit_in_outline_mode_redraws_where_the_effects_move_the_crossed_box() {
     let old = doc_with("outline-changed-1", b"bad");
     let mut new = old.clone();
     let params = serde_json::json!({"moveV": 40});
-    new.node_mut(NodeId(50)).unwrap().appearance.effects.push(vectorcraft_doc::Effect { id: "distort.transform".into(), params, visible: true });
+    new.node_mut(NodeId(50)).unwrap().appearance.effects.push(add_vector_doc::Effect { id: "distort.transform".into(), params, visible: true });
     let opts = RenderOptions { background: Some([255, 255, 255, 255]), outline: true, ..Default::default() };
     let mut r = Renderer::new();
     r.render(&old, 100, 100, Affine::IDENTITY, &opts);
@@ -421,7 +417,7 @@ fn an_enveloped_placed_document_shows_its_file_once_read() {
     let placed = d.remove(NodeId(50)).unwrap();
     let NodeKind::PlacedDocument(p) = &placed.kind else { panic!("a placed document") };
     let p = (**p).clone();
-    let kind = vectorcraft_doc::EnvelopeKind::Warp { style: "arc".into(), bend: 30.0, h: 0.0, v: 0.0, horizontal: true, version: 0 };
+    let kind = add_vector_doc::EnvelopeKind::Warp { style: "arc".into(), bend: 30.0, h: 0.0, v: 0.0, horizontal: true, version: 0 };
     let envelope = NodeKind::Envelope {
         content: vec![placed],
         kind: Box::new(kind),
@@ -437,7 +433,7 @@ fn an_enveloped_placed_document_shows_its_file_once_read() {
     let before = r.render(&d, 100, 100, Affine::IDENTITY, &opts).pixels;
     // Exporting the document as PDF, SVG or EPS reads the file.
     d.with_placed_art();
-    assert!(vectorcraft_doc::placed_document::read_cached(&p).is_some(), "the file is read");
+    assert!(add_vector_doc::placed_document::read_cached(&p).is_some(), "the file is read");
     let after = r.render(&d, 100, 100, Affine::IDENTITY, &opts).pixels;
     assert!(after != before, "the file's art shows");
     assert!(after == Renderer::new().render(&d, 100, 100, Affine::IDENTITY, &opts).pixels, "as a new renderer draws it");
@@ -452,7 +448,7 @@ fn outline_mode_warps_an_enveloped_placed_documents_crossed_box() {
     // An Arc warp of the box (10, 10)–(90, 50), once holding the placed document and once holding
     // its crossed box as a plain path.
     let envelope = |content: Arc<Node>| {
-        let kind = vectorcraft_doc::EnvelopeKind::Warp { style: "arc".into(), bend: 30.0, h: 0.0, v: 0.0, horizontal: true, version: 0 };
+        let kind = add_vector_doc::EnvelopeKind::Warp { style: "arc".into(), bend: 30.0, h: 0.0, v: 0.0, horizontal: true, version: 0 };
         Node::new(
             NodeId(60),
             NodeKind::Envelope {
@@ -498,12 +494,12 @@ fn outline_mode_draws_each_step_of_a_blend_of_placed_documents_crossed() {
     // rectangle the size of the box.
     let mut d = Document::new(100.0, 100.0);
     d.images.insert("outline-blend-1".into(), ImageBlob::new("application/json", b"blue".to_vec()));
-    vectorcraft_doc::placed_document::set_loader(gated_blue_page);
+    add_vector_doc::placed_document::set_loader(gated_blue_page);
     let ends = vec![
         Arc::new(placed_node(51, "outline-blend-1", 40.0, 20.0, Affine::translate((5.0, 5.0)))),
         Arc::new(placed_node(52, "outline-blend-1", 40.0, 20.0, Affine::translate((55.0, 75.0)))),
     ];
-    let spec = vectorcraft_doc::live::BlendSpec { spacing: vectorcraft_doc::live::BlendSpacing::Steps(1), ..Default::default() };
+    let spec = add_vector_doc::live::BlendSpec { spacing: add_vector_doc::live::BlendSpacing::Steps(1), ..Default::default() };
     let l = d.layers[0].id;
     d.insert(Some(l), 0, Node::new(NodeId(60), NodeKind::Blend { children: ends, spec: Box::new(spec) })).unwrap();
     // Exporting the document as PDF, SVG or EPS reads the file.
@@ -524,7 +520,7 @@ fn a_placed_document_with_a_drop_shadow_shows_its_file_once_read() {
     let mut d = doc("shadowed-1");
     let n = d.node_mut(NodeId(50)).unwrap();
     let params = serde_json::json!({"x": 4, "y": 4, "blur": 1, "opacity": 100});
-    n.appearance.effects.push(vectorcraft_doc::Effect { id: "stylize.dropShadow".into(), params, visible: true });
+    n.appearance.effects.push(add_vector_doc::Effect { id: "stylize.dropShadow".into(), params, visible: true });
     let NodeKind::PlacedDocument(p) = &n.kind else { panic!("a placed document") };
     let p = (**p).clone();
     let opts = RenderOptions { background: Some([255, 255, 255, 255]), ..Default::default() };
@@ -532,7 +528,7 @@ fn a_placed_document_with_a_drop_shadow_shows_its_file_once_read() {
     let before = r.render(&d, 100, 100, Affine::IDENTITY, &opts).pixels;
     // Exporting the document as PDF, SVG or EPS reads the file.
     d.with_placed_art();
-    assert!(vectorcraft_doc::placed_document::read_cached(&p).is_some(), "the file is read");
+    assert!(add_vector_doc::placed_document::read_cached(&p).is_some(), "the file is read");
     let after = r.render(&d, 100, 100, Affine::IDENTITY, &opts).pixels;
     assert!(after != before, "the file's art shows");
     assert!(after == Renderer::new().render(&d, 100, 100, Affine::IDENTITY, &opts).pixels, "as a new renderer draws it");
@@ -580,7 +576,7 @@ fn copies_of_one_placed_document_share_its_bitmap() {
 #[test]
 fn nine_large_bitmaps_on_screen_are_not_made_again() {
     let _serial = serial();
-    vectorcraft_doc::placed_document::set_loader(gated_blue_page);
+    add_vector_doc::placed_document::set_loader(gated_blue_page);
     let mut d = Document::new(100.0, 100.0);
     let l = d.layers[0].id;
     let keys: Vec<String> = (0..9).map(|i| format!("nine-{i}")).collect();
@@ -668,7 +664,7 @@ fn bitmaps_with_and_without_undecoded_marks_are_asked_for_apart() {
 #[test]
 fn a_ready_bitmap_draws_again_where_its_file_shows() {
     let _serial = serial();
-    vectorcraft_doc::placed_document::set_loader(gated_blue_page);
+    add_vector_doc::placed_document::set_loader(gated_blue_page);
     let mut d = Document::new(100.0, 100.0);
     for key in ["area-a", "area-b"] {
         d.images.insert(key.into(), ImageBlob::new("application/json", format!("{{\"doc\": \"{key}\"}}").into_bytes()));
@@ -682,7 +678,7 @@ fn a_ready_bitmap_draws_again_where_its_file_shows() {
     d.insert(Some(l), 1, Node::new(NodeId(62), group)).unwrap();
     let mut shadowed = placed_node(63, "area-a", 40.0, 20.0, at(30.0, 40.0));
     let params = serde_json::json!({"x": 4, "y": 4, "blur": 1, "opacity": 100});
-    shadowed.appearance.effects.push(vectorcraft_doc::Effect { id: "stylize.dropShadow".into(), params, visible: true });
+    shadowed.appearance.effects.push(add_vector_doc::Effect { id: "stylize.dropShadow".into(), params, visible: true });
     d.insert(Some(l), 2, shadowed).unwrap();
     d.insert(Some(l), 3, placed_node(64, "area-b", 40.0, 20.0, at(75.0, 5.0))).unwrap();
     let opts = RenderOptions { background: Some([255, 255, 255, 255]), progressive_placed: true, ..Default::default() };
@@ -699,7 +695,7 @@ fn a_ready_bitmap_draws_again_where_its_file_shows() {
     let only_a = files(&["area-a"]);
     let Changed::Area(a) = placed_area(&d, &only_a) else { panic!("an area") };
     for (x, y) in [(6.0, 6.0), (24.0, 14.0), (31.0, 41.0), (53.0, 53.0), (6.0, 81.0), (24.0, 89.0)] {
-        assert!(a.contains(vectorcraft_geom::Point::new(x, y)), "({x}, {y}) in {a:?}");
+        assert!(a.contains(add_vector_geom::Point::new(x, y)), "({x}, {y}) in {a:?}");
     }
     assert!(a.x1 < 75.0, "not B: {a:?}");
     // Drawn again only there, it is what the whole frame drawn again shows.
@@ -717,11 +713,11 @@ fn a_ready_bitmap_draws_again_where_its_file_shows() {
     // Other files change nothing; art of a brush or a symbol showing the file changes everything.
     assert_eq!(placed_area(&d, &files(&["area-z"])), Changed::Nothing);
     let mut brushed = d.clone();
-    let scatter = vectorcraft_brush::Scatter { art: placed_node(66, "area-a", 40.0, 20.0, Affine::IDENTITY), ..Default::default() };
-    let brush = vectorcraft_brush::Brush { name: "Cards".into(), kind: vectorcraft_brush::BrushKind::Scatter(scatter) };
-    vectorcraft_brush::store(&mut brushed, &[brush]);
+    let scatter = add_vector_brush::Scatter { art: placed_node(66, "area-a", 40.0, 20.0, Affine::IDENTITY), ..Default::default() };
+    let brush = add_vector_brush::Brush { name: "Cards".into(), kind: add_vector_brush::BrushKind::Scatter(scatter) };
+    add_vector_brush::store(&mut brushed, &[brush]);
     assert_eq!(placed_area(&brushed, &only_a), Changed::Everything);
-    d.symbols.push(vectorcraft_doc::Symbol {
+    d.symbols.push(add_vector_doc::Symbol {
         dynamic: false,
         name: "Card".into(),
         art: Arc::new(placed_node(65, "area-a", 40.0, 20.0, Affine::IDENTITY)),
@@ -791,7 +787,7 @@ fn a_document_that_places_itself_draws_a_few_levels_deep_then_stops() {
     placed_document::reset_deepest();
     let r = render(&d, false);
     let deepest = placed_document::deepest();
-    assert!((2..=vectorcraft_doc::placed_document::MAX_DEPTH).contains(&deepest), "drawn {deepest} levels deep");
+    assert!((2..=add_vector_doc::placed_document::MAX_DEPTH).contains(&deepest), "drawn {deepest} levels deep");
     assert_eq!(&r.pixel(50, 30)[..3], &[0, 0, 255]);
     // On screen too.
     render(&d, true);

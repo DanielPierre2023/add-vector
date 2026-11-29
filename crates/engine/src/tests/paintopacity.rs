@@ -1,10 +1,10 @@
 //! `opacity` on `paint.setFill` and `paint.setStroke`: the opacity of the fill or stroke item the
 //! paint goes to, and `fillOpacity` and `strokeOpacity` on `paint.proxies`.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Node, NodeKind};
+use add_vector_tools::{PointerEvent, PointerKind};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Node, NodeKind};
-use vectorcraft_tools::{PointerEvent, PointerKind};
 
 use crate::tooling::ViewInfo;
 use crate::*;

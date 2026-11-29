@@ -15,8 +15,8 @@
 //! read. The file is untrusted: every read is checked, and the slice count, the strings and the
 //! descriptor's nesting and item count are capped.
 
-use vectorcraft_doc::{SliceKind, SliceOptions};
-use vectorcraft_geom::Rect;
+use add_vector_doc::{SliceKind, SliceOptions};
+use add_vector_geom::Rect;
 
 use super::psdread::{Reader, TRUNCATED, header, resource};
 

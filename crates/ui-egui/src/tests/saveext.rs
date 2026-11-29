@@ -7,17 +7,17 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use add_vector_engine::Session;
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
 
 use super::picks::{self, Picker, answer_dialog, answer_replace, cancel_dialog, open_dialogs, replace_asked, scripted};
-use crate::{Services, VectorcraftApp, io};
+use crate::{AddVectorApp, Services, io};
 
 type Written = Rc<RefCell<Vec<String>>>;
 
 /// An app over `services` with a held save panel and a document holding one rectangle.
-fn with_document(services: Services) -> (VectorcraftApp, Picker) {
-    let mut app = VectorcraftApp::new(Session::new(), services);
+fn with_document(services: Services) -> (AddVectorApp, Picker) {
+    let mut app = AddVectorApp::new(Session::new(), services);
     let picker = scripted(&mut app);
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
@@ -25,7 +25,7 @@ fn with_document(services: Services) -> (VectorcraftApp, Picker) {
 }
 
 /// An app whose writer records the paths it is given.
-fn saving_app() -> (VectorcraftApp, Picker, Written) {
+fn saving_app() -> (AddVectorApp, Picker, Written) {
     let written = Written::default();
     let w = written.clone();
     let (app, picker) = with_document(Services {
@@ -39,7 +39,7 @@ fn saving_app() -> (VectorcraftApp, Picker, Written) {
 }
 
 /// An app in a folder of its own named after `tag`, where files are written and found → (the app, the folder).
-fn on_disk(tag: &str) -> (VectorcraftApp, Picker, PathBuf) {
+fn on_disk(tag: &str) -> (AddVectorApp, Picker, PathBuf) {
     let dir = std::env::temp_dir().join(format!("vc-saveext-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -63,7 +63,7 @@ fn last(w: &Written) -> String {
     w.borrow().last().cloned().unwrap_or_default()
 }
 
-fn poll(app: &mut VectorcraftApp) {
+fn poll(app: &mut AddVectorApp) {
     picks::poll(app, &crate::testing::ui_context());
 }
 
@@ -107,7 +107,7 @@ fn type_index(picker: &Picker, ext: &str) -> Option<usize> {
 }
 
 /// Press OK (or Cancel) on the top dialog after setting `fields`.
-fn answer_top(app: &mut VectorcraftApp, fields: &[(&str, Value)], ok: bool) {
+fn answer_top(app: &mut AddVectorApp, fields: &[(&str, Value)], ok: bool) {
     let id = open_dialogs(app).pop().map(|d| d.id).expect("a dialog is open");
     answer_dialog(app, id, fields, ok);
     if !ok {
@@ -116,13 +116,13 @@ fn answer_top(app: &mut VectorcraftApp, fields: &[(&str, Value)], ok: bool) {
 }
 
 /// A field of the top dialog, as automation lists it.
-fn top_field(app: &VectorcraftApp, field: &str) -> Option<Value> {
+fn top_field(app: &AddVectorApp, field: &str) -> Option<Value> {
     open_dialogs(app).pop()?.fields?.get(field).cloned()
 }
 
 /// The path the top dialog holds: the options of the format being written. Save PDF's dialog lists its options only;
 /// the file it writes is the app's job.
-fn dialog_path(app: &VectorcraftApp) -> Option<String> {
+fn dialog_path(app: &AddVectorApp) -> Option<String> {
     let top = open_dialogs(app).pop()?;
     if let Some(open) = app.save_pdf.as_ref().filter(|open| open.id == top.id) {
         return open.job.as_ref()?.path.clone();
@@ -132,12 +132,7 @@ fn dialog_path(app: &VectorcraftApp) -> Option<String> {
 
 /// Run `run`, which opens a save panel, and answer the panel with `path` and the file type with
 /// extension `ext` (the Linux portal reports it; Windows and macOS answer `None`).
-fn save_via<R, E>(
-    app: &mut VectorcraftApp,
-    picker: &Picker,
-    run: impl FnOnce(&mut VectorcraftApp) -> Result<R, E>,
-    (path, ext): (&str, Option<&str>),
-) {
+fn save_via<R, E>(app: &mut AddVectorApp, picker: &Picker, run: impl FnOnce(&mut AddVectorApp) -> Result<R, E>, (path, ext): (&str, Option<&str>)) {
     // The reply is pending, or an error saying the command waits for its panel.
     let _ = run(app);
     let file_type = ext.map(|e| type_index(picker, e).expect("the panel offers the picked type"));
@@ -146,12 +141,12 @@ fn save_via<R, E>(
 }
 
 /// [`save_via`] for a command.
-fn save_with(app: &mut VectorcraftApp, picker: &Picker, cmd: &str, params: Value, answer: (&str, Option<&str>)) {
+fn save_with(app: &mut AddVectorApp, picker: &Picker, cmd: &str, params: Value, answer: (&str, Option<&str>)) {
     save_via(app, picker, |a| a.run(cmd, params), answer);
 }
 
 /// Export As with `params`: its own dialog's OK asks for the file.
-fn export_as(app: &mut VectorcraftApp, params: Value) -> Result<Value, String> {
+fn export_as(app: &mut AddVectorApp, params: Value) -> Result<Value, String> {
     let r = app.run("file.exportAs", params)?;
     answer_top(app, &[], true);
     Ok(r)
@@ -159,7 +154,7 @@ fn export_as(app: &mut VectorcraftApp, params: Value) -> Result<Value, String> {
 
 /// Run `cmd` and answer its save panel → the path the save goes on with: the one written, or the one
 /// the dialog that opens next holds (the options of SVG, PDF, and of native and .ai files on Save As).
-fn saved_from(app: &mut VectorcraftApp, picker: &Picker, written: &Written, cmd: &str, answer: (&str, Option<&str>)) -> String {
+fn saved_from(app: &mut AddVectorApp, picker: &Picker, written: &Written, cmd: &str, answer: (&str, Option<&str>)) -> String {
     written.borrow_mut().clear();
     save_with(app, picker, cmd, json!({}), answer);
     dialog_path(app).unwrap_or_else(|| last(written))
@@ -175,9 +170,9 @@ fn assert_saved(rows: &[(&str, &str, Option<&str>, &str)]) {
 
 /// Run `run`, then check the types the save panel it opened lists, and close the panel.
 fn shows(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     picker: &Picker,
-    run: impl FnOnce(&mut VectorcraftApp) -> Result<Value, String>,
+    run: impl FnOnce(&mut AddVectorApp) -> Result<Value, String>,
     expected: &[(&str, &[&str])],
     what: &str,
 ) {
@@ -195,28 +190,27 @@ fn shows(
 /// show the one file type they write in the save panel, as Save and Export show theirs.
 #[test]
 fn save_panels_show_the_file_type_they_write() {
-    use vectorcraft_engine::cmd::{flatten, pdfcmds, perspgrid, printpresets};
+    use add_vector_engine::cmd::{flatten, pdfcmds, perspgrid, printpresets};
     let (mut app, picker, _) = saving_app();
     shows(&mut app, &picker, |a| a.run("docInfo.save", json!({})), &[("Text", &["txt"])], "Document Info › Save");
     for format in ["vcswatches", "gpl", "ase", "css"] {
         let label = if format == "css" { "CSS" } else { "Swatch libraries" };
-        let run = |a: &mut VectorcraftApp| {
+        let run = |a: &mut AddVectorApp| {
             a.run("ui.saveSwatchLibrary", json!({}))?;
             answer_top(a, &[("format", json!(format))], true);
             Ok(Value::Null)
         };
         shows(&mut app, &picker, run, &[(label, &[format])], &format!("Save Swatch Library as .{format}"));
     }
-    let run = |a: &mut VectorcraftApp| {
+    let run = |a: &mut AddVectorApp| {
         a.run("ui.saveGraphicStyleLibrary", json!({}))?;
         answer_top(a, &[], true);
         Ok(Value::Null)
     };
     shows(&mut app, &picker, run, &[("Graphic Style Libraries", &["vcstyles"])], "Save Graphic Style Library");
     let id = app.run("library.create", json!({"name": "Brand"})).unwrap()["id"].as_str().unwrap().to_string();
-    let run = |a: &mut VectorcraftApp| {
-        io::save_command_output_named(a, "library.export", "Brand.vclibrary", json!({"library": id}), |_, _| Ok(Value::Null))
-    };
+    let run =
+        |a: &mut AddVectorApp| io::save_command_output_named(a, "library.export", "Brand.vclibrary", json!({"library": id}), |_, _| Ok(Value::Null));
     shows(&mut app, &picker, run, &[("Libraries", &["vclibrary"])], "Libraries panel › Export Library…");
     shows(&mut app, &picker, |a| a.run("css.exportFile", json!({"scope": "all"})), &[("CSS", &["css"])], "CSS Properties › Export All…");
     shows(&mut app, &picker, |a| a.run("file.print", json!({"format": "postscript"})), &[("PostScript", &["ps"])], "Print to a PostScript file");
@@ -245,12 +239,12 @@ fn save_panels_show_the_file_type_they_write() {
             json!({"name": "Mine", "settings": {"formats": [{"format": "svg"}]}}),
             "document.exportPresets.export",
             "Export presets",
-            vectorcraft_engine::cmd::fileio::SCREEN_EXPORT_PRESET_EXTS,
+            add_vector_engine::cmd::fileio::SCREEN_EXPORT_PRESET_EXTS,
         ),
     ];
     for (save, params, export, label, exts) in presets {
         app.run(save, params).unwrap();
-        let run = |a: &mut VectorcraftApp| crate::dialogs::preset_manager::export(a, export, exts[0], "Mine").map(|_| Value::Null);
+        let run = |a: &mut AddVectorApp| crate::dialogs::preset_manager::export(a, export, exts[0], "Mine").map(|_| Value::Null);
         shows(&mut app, &picker, run, &[(label, exts)], &format!("{export}: the presets dialog's Export…"));
     }
 }
@@ -342,13 +336,13 @@ fn a_replaced_extension_asks_before_replacing_a_file_there() {
 #[test]
 fn a_replace_question_after_a_save_panel_goes_on_under_the_access_of_the_request() {
     let (mut app, picker, w) = saving_app();
-    let inside = vectorcraft_testkit::TempDir::new("save-replace-scope");
+    let inside = add_vector_testkit::TempDir::new("save-replace-scope");
     let typed = inside.join("card.png").to_string_lossy().into_owned();
     let there = inside.join("card.vectorcraft").to_string_lossy().into_owned();
     let t = there.clone();
     app.services.exists = Some(Arc::new(move |p: &str| p == t));
-    let roots = vectorcraft_engine::file_access::AutomationRoots::new(&[inside.as_path()], &[inside.as_path()]).unwrap();
-    vectorcraft_engine::file_access::confine(roots.as_ref(), || {
+    let roots = add_vector_engine::file_access::AutomationRoots::new(&[inside.as_path()], &[inside.as_path()]).unwrap();
+    add_vector_engine::file_access::confine(roots.as_ref(), || {
         crate::file_asks::as_automated(&mut app, true, |app| {
             let _ = app.run("file.save", json!({}));
         })
@@ -362,7 +356,7 @@ fn a_replace_question_after_a_save_panel_goes_on_under_the_access_of_the_request
 }
 
 /// Save As to the type picked asks for that format's options: the .ai options (Version first),
-/// not VectorCraft's.
+/// not ADD Vector's.
 #[test]
 fn save_as_asks_for_the_options_of_the_file_type_picked() {
     let (mut app, picker, w) = saving_app();
@@ -370,7 +364,7 @@ fn save_as_asks_for_the_options_of_the_file_type_picked() {
     assert_eq!(top_field(&app, "format"), Some(json!("ai")));
 }
 
-/// A document saved as .ai lists .ai first: VectorCraft picked with a bare name or with the
+/// A document saved as .ai lists .ai first: ADD Vector picked with a bare name or with the
 /// suggested name saves a native file. Save a Copy and Save as Template follow the type picked too.
 #[test]
 fn a_document_in_another_format_saves_as_the_type_picked() {
@@ -511,7 +505,7 @@ fn an_export_replaces_a_typed_extension_of_another_format() {
     ] {
         let (mut app, picker, w) = saving_app();
         app.run("select.all", json!({})).unwrap();
-        let run = |a: &mut VectorcraftApp| match what {
+        let run = |a: &mut AddVectorApp| match what {
             "export" => io::export(a, Some("png"), None, &json!({})).map(|_| ()),
             "Save as PDF" => io::export_pdf(a, json!({})).map(|_| ()),
             "document.exportForOffice" => a.run(what, json!({"ppi": 150})).map(|_| ()),

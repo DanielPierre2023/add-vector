@@ -24,16 +24,16 @@ use craft::ui::display::{Shade, Text};
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::list::{List, ListRow};
 // PLAN: assumed `craft::ui::patterns::form_dialogs::FieldValue` and `craft::ui::runtime::env::Label` paths.
+use add_vector_engine::cmd::{TRACE_PRESET_EXTS, TRACE_PRESET_FORMAT, TRACE_PRESET_MAX_BYTES};
 use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, FieldRefusal, PromptChoice, StackDialog, StandardPrompt, dialog_id};
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use craft::ui::runtime::env::Label;
 use craft::ui::sections::{DialogRole, FooterButton};
 use craft::ui::style::TypeRole;
 use serde_json::{Value, json};
-use vectorcraft_engine::cmd::{TRACE_PRESET_EXTS, TRACE_PRESET_FORMAT, TRACE_PRESET_MAX_BYTES};
 
 use super::host::open_held;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::file_asks::{self, Owner};
 use crate::panels::image_trace::rows::{self, RowsData, RowsHost};
 use crate::panels::image_trace::{self, Preset, PresetList};
@@ -181,7 +181,7 @@ impl StackDialog for Manager {
 }
 
 /// Open the presets manager on `selected` (default: the first preset, Default).
-pub(crate) fn open(app: &mut VectorcraftApp, selected: Option<&str>) {
+pub(crate) fn open(app: &mut AddVectorApp, selected: Option<&str>) {
     let manager = Manager {
         list: image_trace::presets(app),
         selected: selected.unwrap_or("Default").to_string(),
@@ -198,12 +198,12 @@ pub(crate) fn open(app: &mut VectorcraftApp, selected: Option<&str>) {
 }
 
 /// Runs `f` on the open manager; `None` while it is closed.
-fn with_manager<R>(app: &VectorcraftApp, f: impl FnOnce(&mut Manager) -> R) -> Option<R> {
+fn with_manager<R>(app: &AddVectorApp, f: impl FnOnce(&mut Manager) -> R) -> Option<R> {
     app.dialogs()?.with(|host| host.get_mut::<Manager>().map(f))
 }
 
 /// Selects the preset `name` in the manager, when it is open.
-fn select(app: &VectorcraftApp, name: &str) {
+fn select(app: &AddVectorApp, name: &str) {
     // A closed manager has nothing to select in.
     let _ = with_manager(app, |m| m.selected = name.to_string());
 }
@@ -222,7 +222,7 @@ fn list_label(p: &Preset) -> String {
 
 /// Once per frame: does what a manager button asked for, keeps the manager's list current, and
 /// acts on the answer of the Replace question.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     answer_replace(app);
     let Some((action, current)) = with_manager(app, |m| (m.action.take(), m.current())) else { return };
     if let Some(action) = action {
@@ -244,7 +244,7 @@ impl Manager {
 }
 
 /// Does `act` on the preset `current`.
-fn run(app: &mut VectorcraftApp, act: Action, current: &str) -> Result<(), String> {
+fn run(app: &mut AddVectorApp, act: Action, current: &str) -> Result<(), String> {
     match act {
         Action::Select(name) => select(app, &name),
         Action::New => open_editor(app, current, false)?,
@@ -284,7 +284,7 @@ impl ImportSource {
         }
     }
 
-    fn select(&self, app: &VectorcraftApp, name: &str) {
+    fn select(&self, app: &AddVectorApp, name: &str) {
         let _ = with_manager(app, |manager| {
             if self.matches(manager) {
                 manager.selected = name.to_string();
@@ -294,7 +294,7 @@ impl ImportSource {
 }
 
 /// The file Import… picked, a path on the desktop or the file's bytes on the web.
-fn picked(app: &mut VectorcraftApp, picked: Picked, source: ImportSource) -> Result<Value, String> {
+fn picked(app: &mut AddVectorApp, picked: Picked, source: ImportSource) -> Result<Value, String> {
     let file = match picked {
         Picked::Paths(paths) => paths.first().map(|path| file_contents(app, json!({ "path": path.to_string_lossy() }))).transpose()?,
         Picked::Contents(files) => files.first().map(|(_, bytes)| checked_contents(bytes)).transpose()?,
@@ -308,7 +308,7 @@ fn picked(app: &mut VectorcraftApp, picked: Picked, source: ImportSource) -> Res
 
 /// Import the tracing presets file `file` (`{path}` or `{dataBase64}`) into the saved presets,
 /// keeping saved presets of the same names → the presets the file added and the names it skipped.
-fn import_file(app: &mut VectorcraftApp, file: &Value) -> Result<(Value, Vec<Value>), String> {
+fn import_file(app: &mut AddVectorApp, file: &Value) -> Result<(Value, Vec<Value>), String> {
     let r = crate::io::import_presets(app, "imageTrace.presets.import", "tracing presets", file.clone())?;
     let skipped = r["skipped"].as_array().cloned().unwrap_or_default();
     Ok((r["imported"].clone(), skipped))
@@ -329,7 +329,7 @@ crate::dialogs::confirm::wrapped_dialog!(ReplacePresets, StandardPrompt, REPLACE
 
 /// Asks whether the import of `file` replaces the saved presets `skipped` kept. It opens over the
 /// manager if the import targets that opening.
-fn ask_replace(app: &VectorcraftApp, skipped: &[Value], file: Value, source: ImportSource) {
+fn ask_replace(app: &AddVectorApp, skipped: &[Value], file: Value, source: ImportSource) {
     let names: Vec<Label> = skipped.iter().filter_map(Value::as_str).map(|n| Label::from(n.to_string())).collect();
     let first = skipped.first().and_then(Value::as_str).map(str::to_owned);
     let prompt = StandardPrompt::custom(tl!("Replace the saved presets that have these names?"))
@@ -351,7 +351,7 @@ fn ask_replace(app: &VectorcraftApp, skipped: &[Value], file: Value, source: Imp
 
 /// Replace: the file imports again, replacing the saved presets of its names, and the manager
 /// selects the first of them.
-fn answer_replace(app: &mut VectorcraftApp) {
+fn answer_replace(app: &mut AddVectorApp) {
     let Some(dialogs) = app.dialogs() else { return };
     // The host lock is released before any command runs.
     let Some(mut answer) = dialogs.with(|host| host.take::<ReplacePresets>()).and_then(|result| result.ok()) else { return };
@@ -377,9 +377,9 @@ fn too_big() -> String {
 
 /// The tracing presets file `file` as `{dataBase64}`: a `{path}` is read here, once, so the
 /// question and its Replace act on the contents the first import checked.
-fn file_contents(app: &VectorcraftApp, file: Value) -> Result<Value, String> {
+fn file_contents(app: &AddVectorApp, file: Value) -> Result<Value, String> {
     let Some(path) = file.get("path").and_then(Value::as_str) else { return Ok(file) };
-    vectorcraft_engine::file_access::check_read(path)?;
+    add_vector_engine::file_access::check_read(path)?;
     if std::fs::metadata(path).is_ok_and(|m| m.len() > TRACE_PRESET_MAX_BYTES as u64) {
         return Err(too_big());
     }
@@ -397,23 +397,23 @@ fn checked_contents(bytes: &[u8]) -> Result<Value, String> {
     if bytes.len() > TRACE_PRESET_MAX_BYTES {
         return Err(too_big());
     }
-    Ok(json!({ "dataBase64": vectorcraft_format::base64_encode(bytes) }))
+    Ok(json!({ "dataBase64": add_vector_format::base64_encode(bytes) }))
 }
 
 /// Imports a tracing presets file opened through File › Open or a drop. The open manager selects
 /// the first newly imported preset and hosts the question about duplicates.
-pub(crate) fn open_file(app: &mut VectorcraftApp, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn open_file(app: &mut AddVectorApp, bytes: &[u8]) -> Result<(), String> {
     open_import(app, checked_contents(bytes)?, ImportSource::FileOpen)
 }
 
 /// [`open_file`] for the file at `path`. Reads at most one byte past the size limit.
-pub(crate) fn open_path(app: &mut VectorcraftApp, path: &str) -> Result<(), String> {
+pub(crate) fn open_path(app: &mut AddVectorApp, path: &str) -> Result<(), String> {
     let file = file_contents(app, json!({ "path": path }))?;
     open_import(app, file, ImportSource::FileOpen)
 }
 
 /// Imports the file into the saved presets and directs its dialog changes to the import's source.
-fn open_import(app: &mut VectorcraftApp, file: Value, source: ImportSource) -> Result<(), String> {
+fn open_import(app: &mut AddVectorApp, file: Value, source: ImportSource) -> Result<(), String> {
     let (imported, skipped) = import_file(app, &file)?;
     if let Some(first) = imported.get(0).and_then(Value::as_str) {
         source.select(app, first);
@@ -426,7 +426,7 @@ fn open_import(app: &mut VectorcraftApp, file: Value, source: ImportSource) -> R
 
 /// The preset editor over the manager: on the saved preset `name` (`edit`), else on a new preset
 /// starting from the preset `name`, under the first free "Tracing Preset N".
-fn open_editor(app: &mut VectorcraftApp, name: &str, edit: bool) -> Result<(), String> {
+fn open_editor(app: &mut AddVectorApp, name: &str, edit: bool) -> Result<(), String> {
     let (editing, new_name, params) = if edit {
         let saved = app.session.trace_preset(name).ok_or_else(|| format!("no saved preset named `{name}`"))?;
         (saved.name.clone(), saved.name.clone(), serde_json::to_value(&saved.params).map_err(|e| e.to_string())?)
@@ -448,7 +448,7 @@ fn open_editor(app: &mut VectorcraftApp, name: &str, edit: bool) -> Result<(), S
     ]);
     let dialog = HostedParamDialog::new(&ctx, PRESET_KIND, fields, build(Arc::new(RowsData::of(app)))).held_ok();
     // A refusal keeps the editor open with the reason under its rows.
-    let ok = move |app: &mut VectorcraftApp, r: &ParamResult| {
+    let ok = move |app: &mut AddVectorApp, r: &ParamResult| {
         let params = match r.fields.get("params") {
             Some(FieldValue::Json(v)) => v.clone(),
             _ => Value::Null,
@@ -489,7 +489,7 @@ fn build(data: Arc<RowsData>) -> impl for<'b> Fn(&'b mut DialogFields) -> ParamD
 
 /// Save Preset (the editor's OK): `imageTrace.presets.save`. A preset may not take the name of a
 /// built-in preset, of Custom or of another saved preset: the editor stays open to change it.
-fn save_preset(app: &mut VectorcraftApp, name: &str, editing: &str, params: Value) -> Result<Value, String> {
+fn save_preset(app: &mut AddVectorApp, name: &str, editing: &str, params: Value) -> Result<Value, String> {
     let name = name.trim();
     let p = if editing.is_empty() {
         if app.session.trace_preset(name).is_some() {

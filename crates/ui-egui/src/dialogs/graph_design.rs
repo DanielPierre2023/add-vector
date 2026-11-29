@@ -24,6 +24,7 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
+use add_vector_doc::{Document, Node};
 use craft::behavior::{DisplayOrder, ItemSource, Selection};
 use craft::ui::buttons::Button;
 use craft::ui::contract::{Bind, Entry, Pad, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, clicked};
@@ -40,9 +41,8 @@ use craft::ui::sections::{DialogRole, FooterButton};
 use craft::ui::style::SurfaceKind;
 use craft::ui::text::{NumberField, TextField};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, Node};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kinds.
 pub const DESIGN: &str = "graphDesign";
@@ -185,7 +185,7 @@ pub(crate) struct ColumnOptions {
 
 impl Default for ColumnOptions {
     fn default() -> Self {
-        ColumnOptions { column_type: ColumnType::default(), each: vectorcraft_doc::ColumnDesign::EACH, fractions: Fractions::default() }
+        ColumnOptions { column_type: ColumnType::default(), each: add_vector_doc::ColumnDesign::EACH, fractions: Fractions::default() }
     }
 }
 
@@ -251,7 +251,7 @@ pub(crate) enum Answer {
 
 impl Answer {
     /// Runs the command; the refusal is its error.
-    fn run(&self, app: &mut VectorcraftApp, target: &GraphTarget) -> Result<(), Label> {
+    fn run(&self, app: &mut AddVectorApp, target: &GraphTarget) -> Result<(), Label> {
         let Some(active) = app.session.active().filter(|active| active.uid == target.document.0) else {
             return Err(Label::from(tl!("This graph design belongs to the document that opened the dialog.")));
         };
@@ -270,7 +270,7 @@ impl Answer {
             Answer::Marker { design: d } => ("graph.marker", design(d)),
         };
         // When selection still describes the opening target, let the command keep its selected series highlighted.
-        let selected = vectorcraft_engine::graph_type_subject(&app.session).ok();
+        let selected = add_vector_engine::graph_type_subject(&app.session).ok();
         if !selected.is_some_and(|selected| selected.id.0 == target.graph && selected.series == target.series) {
             params["id"] = json!(target.graph);
             if !target.series.is_empty() {
@@ -290,10 +290,10 @@ struct GraphTarget {
 }
 
 impl GraphTarget {
-    fn selected(app: &VectorcraftApp) -> Result<Self, String> {
+    fn selected(app: &AddVectorApp) -> Result<Self, String> {
         let active = app.session.active().ok_or("no document open")?;
         let document = (active.uid, active.reverts);
-        let selected = vectorcraft_engine::graph_type_subject(&app.session).map_err(|error| error.to_string())?;
+        let selected = add_vector_engine::graph_type_subject(&app.session).map_err(|error| error.to_string())?;
         Ok(Self { document, graph: selected.id.0, series: selected.series })
     }
 }
@@ -301,7 +301,7 @@ impl GraphTarget {
 /// A loaded library's document, for the thumbnails of its designs.
 struct LibraryDoc {
     id: String,
-    /// Which load of the library this is ([`vectorcraft_engine::cmd::swatchlib::DesignLibrary::generation`]).
+    /// Which load of the library this is ([`add_vector_engine::cmd::swatchlib::DesignLibrary::generation`]).
     generation: u64,
     doc: Arc<Document>,
 }
@@ -322,7 +322,7 @@ struct Lists {
 }
 
 impl Lists {
-    fn read(app: &VectorcraftApp) -> Result<Lists, String> {
+    fn read(app: &AddVectorApp) -> Result<Lists, String> {
         let designs = names(app)?;
         let st = app.session.active().ok_or("no document open")?;
         Ok(Lists {
@@ -669,7 +669,7 @@ fn blank() -> egui::ColorImage {
 /// `art` drawn on white at the preview's side.
 fn thumbnail(doc: &Document, art: &Node) -> egui::ColorImage {
     thread_local! {
-        static RENDERER: RefCell<vectorcraft_render::Renderer> = RefCell::new(vectorcraft_render::Renderer::new());
+        static RENDERER: RefCell<add_vector_render::Renderer> = RefCell::new(add_vector_render::Renderer::new());
     }
     RENDERER
         .with(|r| r.borrow_mut().render_node_thumbnail(doc, art, PREVIEW_PX, Some([255, 255, 255, 255])))
@@ -798,7 +798,7 @@ impl StackDialog for GraphDesignDialog {
 }
 
 /// Open Graph Design.
-pub fn open_design(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open_design(app: &mut AddVectorApp) -> Result<Value, String> {
     let lists = Lists::read(app)?;
     let first = lists.designs.first().map(|n| DesignKey::document(n));
     open(app, GraphDesignDialog::new(Kind::Design, lists, first.into_iter().collect(), ColumnOptions::default(), None))
@@ -806,11 +806,11 @@ pub fn open_design(app: &mut VectorcraftApp) -> Result<Value, String> {
 
 /// Open Column for the selected graph series, on the design and options they draw their columns with (None for plain
 /// columns).
-pub fn open_column(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open_column(app: &mut AddVectorApp) -> Result<Value, String> {
     let v = app.session.execute("graph.column", &json!({})).map_err(|e| e.to_string())?;
     let options = ColumnOptions {
         column_type: v["columnType"].as_str().and_then(ColumnType::parse).unwrap_or_default(),
-        each: v["each"].as_f64().unwrap_or(vectorcraft_doc::ColumnDesign::EACH),
+        each: v["each"].as_f64().unwrap_or(add_vector_doc::ColumnDesign::EACH),
         fractions: v["fractions"].as_str().and_then(Fractions::parse).unwrap_or_default(),
     };
     let chosen = v["design"].as_str().map(DesignKey::document);
@@ -819,20 +819,20 @@ pub fn open_column(app: &mut VectorcraftApp) -> Result<Value, String> {
 }
 
 /// Open Marker for the selected graph series, on the design they draw with (None for the default).
-pub fn open_marker(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open_marker(app: &mut AddVectorApp) -> Result<Value, String> {
     let v = app.session.execute("graph.marker", &json!({})).map_err(|e| e.to_string())?;
     let chosen = v["design"].as_str().map(DesignKey::document);
     let target = GraphTarget::selected(app)?;
     open(app, GraphDesignDialog::new(Kind::Marker, Lists::read(app)?, chosen.into_iter().collect(), ColumnOptions::default(), Some(target)))
 }
 
-fn open(app: &VectorcraftApp, dialog: GraphDesignDialog) -> Result<Value, String> {
+fn open(app: &AddVectorApp, dialog: GraphDesignDialog) -> Result<Value, String> {
     app.dialogs().ok_or("no window")?.with(|host| host.open(dialog));
     Ok(Value::Null)
 }
 
 /// The document's design names, read from the document.
-fn names(app: &VectorcraftApp) -> Result<Vec<String>, String> {
+fn names(app: &AddVectorApp) -> Result<Vec<String>, String> {
     let st = app.session.active().ok_or("no document open")?;
     Ok(st.doc.graph_designs.iter().map(|d| d.name.clone()).collect())
 }
@@ -840,7 +840,7 @@ fn names(app: &VectorcraftApp) -> Result<Vec<String>, String> {
 /// The designs of the loaded libraries that the document lacks (the document's own design of a name
 /// is the one used), by library: its id, its name and the design names, libraries with none left
 /// out.
-fn library_designs(app: &VectorcraftApp) -> Vec<(String, String, Vec<String>)> {
+fn library_designs(app: &AddVectorApp) -> Vec<(String, String, Vec<String>)> {
     let own = names(app).unwrap_or_default();
     app.session
         .graph_design_libraries
@@ -852,7 +852,7 @@ fn library_designs(app: &VectorcraftApp) -> Vec<(String, String, Vec<String>)> {
 
 /// Runs the open dialog's buttons and held OK, and pushes the app's lists into it. Every pass: the lists change
 /// without a pass of the dialog (an undo, a library loaded). The commands run outside the host's lock.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     let Some(dialogs) = app.dialogs() else { return };
     let Some(work) = dialogs.with(|host| host.get_mut::<GraphDesignDialog>().map(GraphDesignDialog::take_work)) else { return };
     let mut effects = Effects::default();
@@ -891,10 +891,10 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::{Action, GraphDesignDialog};
-    use crate::VectorcraftApp;
+    use crate::AddVectorApp;
 
-    fn app_with_design() -> (VectorcraftApp, egui::Context) {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    fn app_with_design() -> (AddVectorApp, egui::Context) {
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         let ctx = crate::testing::ui_context();
         app.ui_ctx = Some(ctx.clone());
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
@@ -904,18 +904,18 @@ mod tests {
         (app, ctx)
     }
 
-    fn select_graph(app: &mut VectorcraftApp, kind: &str) {
+    fn select_graph(app: &mut AddVectorApp, kind: &str) {
         let g = app.run("graph.create", json!({"type": kind, "x": 100, "y": 100, "width": 200, "height": 100})).unwrap()["id"].as_u64().unwrap();
         app.run("select.set", json!({"ids": [g]})).unwrap();
     }
 
     /// The open dialog's fields, as automation lists them.
-    fn fields(app: &VectorcraftApp) -> Value {
+    fn fields(app: &AddVectorApp) -> Value {
         app.dialogs().unwrap().with(|host| host.open_dialogs()).last().unwrap().fields.clone().unwrap()
     }
 
     /// `ui.dialog.set` on the open dialog.
-    fn set(app: &VectorcraftApp, ctx: &egui::Context, field: &str, value: Value) -> Result<(), String> {
+    fn set(app: &AddVectorApp, ctx: &egui::Context, field: &str, value: Value) -> Result<(), String> {
         app.dialogs().unwrap().with(|host| {
             let id = host.open_dialogs().last().unwrap().id;
             host.set_json_field(ctx, id, field, value)
@@ -923,7 +923,7 @@ mod tests {
     }
 
     /// OK through the host: it files the held answer, the pump runs the command, and OK closes the dialog.
-    fn ok(app: &mut VectorcraftApp, ctx: &egui::Context) {
+    fn ok(app: &mut AddVectorApp, ctx: &egui::Context) {
         let dialogs = app.dialogs().unwrap();
         assert!(!dialogs.with(|host| host.confirm::<GraphDesignDialog>(ctx)), "OK holds its answer for the pump");
         super::pump(app, ctx);
@@ -934,7 +934,7 @@ mod tests {
     fn graph_design_manager_changes_drawing(queued_rename: bool) {
         for revert in [false, true] {
             let (mut app, ctx) = app_with_design();
-            let dir = vectorcraft_testkit::TempDir::new("graph-design-manager-drawing");
+            let dir = add_vector_testkit::TempDir::new("graph-design-manager-drawing");
             if revert {
                 let path = dir.join("graph-designs.vectorcraft");
                 app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
@@ -953,7 +953,7 @@ mod tests {
 
             let mut fonts = false;
             let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(900.0, 700.0)).build_ui_state(
-                move |ui, app: &mut VectorcraftApp| {
+                move |ui, app: &mut AddVectorApp| {
                     if !std::mem::replace(&mut fonts, true) {
                         crate::testing::install(ui.ctx());
                         return;
@@ -1019,8 +1019,8 @@ mod tests {
             app.run("graph.design", json!({"new": true})).unwrap();
             select_graph(&mut app, graph_kind);
             assert_eq!(app.session.active().unwrap().selection.objects[0].0, graph);
-            let activate = |app: &mut VectorcraftApp, index| app.run("document.activate", json!({"index": index})).unwrap();
-            let design = |app: &mut VectorcraftApp, id| app.session.execute(command, &json!({"id": id})).unwrap()["design"].clone();
+            let activate = |app: &mut AddVectorApp, index| app.run("document.activate", json!({"index": index})).unwrap();
+            let design = |app: &mut AddVectorApp, id| app.session.execute(command, &json!({"id": id})).unwrap()["design"].clone();
 
             activate(&mut app, 0);
             crate::menus::invoke(&mut app, command, json!({}));
@@ -1069,7 +1069,7 @@ mod tests {
         let state = app.session.active().unwrap();
         assert_eq!((state.uid, state.reverts), (uid, reverts + 1));
         app.run("select.set", json!({"ids": [graph]})).unwrap();
-        let selected_design = |app: &mut VectorcraftApp| app.session.execute(command, &json!({"id": graph})).unwrap()["design"].clone();
+        let selected_design = |app: &mut AddVectorApp| app.session.execute(command, &json!({"id": graph})).unwrap()["design"].clone();
         assert_eq!(selected_design(&mut app), Value::Null);
         let undo = app.session.active().unwrap().history.undo.len();
 
@@ -1105,7 +1105,7 @@ mod tests {
 
             let mut fonts = false;
             let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(900.0, 700.0)).build_ui_state(
-                move |ui, app: &mut VectorcraftApp| {
+                move |ui, app: &mut AddVectorApp| {
                     if !std::mem::replace(&mut fonts, true) {
                         crate::testing::install(ui.ctx());
                         return;
@@ -1187,11 +1187,11 @@ mod tests {
     fn marker_lists_a_loaded_documents_designs_and_ok_copies_the_one_picked_in() {
         // A document with design "New Design", loaded as a swatch library (Other Library…).
         let (src, _) = app_with_design();
-        let bytes = vectorcraft_format::save_file(&src.session.active().unwrap().doc);
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let bytes = add_vector_format::save_file(&src.session.active().unwrap().doc);
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         let ctx = crate::testing::ui_context();
         app.ui_ctx = Some(ctx.clone());
-        let p = json!({"dataBase64": vectorcraft_format::base64_encode(&bytes), "name": "Dots.vectorcraft"});
+        let p = json!({"dataBase64": add_vector_format::base64_encode(&bytes), "name": "Dots.vectorcraft"});
         app.run("swatch.library.load", p).unwrap();
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         select_graph(&mut app, "line");

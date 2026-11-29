@@ -1,6 +1,6 @@
 [package]
-name = "vectorcraft-plugins"
-description = "Sandboxed plug-ins for VectorCraft: a resource-limited wasmi host for object filters and live effects, and JavaScript object filters"
+name = "add-vector-plugins"
+description = "Sandboxed plug-ins for ADD Vector: a resource-limited wasmi host for object filters and live effects, and JavaScript object filters"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,9 +9,9 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-vectorcraft-geom = { workspace = true }
-vectorcraft-color = { workspace = true }
-vectorcraft-doc = { workspace = true }
+add-vector-geom = { workspace = true }
+add-vector-color = { workspace = true }
+add-vector-doc = { workspace = true }
 log = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -22,7 +22,7 @@ craft-vectorcraft-format = { workspace = true }
 sha2 = { version = "0.10", default-features = false }
 thiserror = { workspace = true }
 # The interpreter of JavaScript plug-ins (`js.rs`).
-vectorcraft-js = { workspace = true }
+add-vector-js = { workspace = true }
 wasmi = { workspace = true }
 wasmparser = { workspace = true }
 # The monotonic clock of run deadlines and the first-view budget: `std::time::Instant` on the

@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::actions::{ActionDialog, ActionOptions, Form, automatic_align_options, key_and_color, key_and_color_params, key_reason, label};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::actions::{NEW_ACTION, model};
 
 /// The key the dialog answers for.
@@ -74,7 +74,7 @@ impl NewActionDialog {
 }
 
 /// Whether New Action can open: there is a set to put the action in and nothing is recording.
-pub fn can_open(app: &VectorcraftApp) -> bool {
+pub fn can_open(app: &AddVectorApp) -> bool {
     !app.ui.actions.sets().is_empty() && app.ui.recording.is_none()
 }
 
@@ -88,7 +88,7 @@ fn free_name(list: &ActionList, set: &str) -> String {
 
 /// Opens New Action for the current set, else the first set, named by [`free_name`], with no
 /// function key and no color.
-pub fn open(app: &mut VectorcraftApp) -> Result<(), String> {
+pub fn open(app: &mut AddVectorApp) -> Result<(), String> {
     if app.ui.recording.is_some() {
         return Err("an action is already recording".into());
     }
@@ -111,7 +111,7 @@ impl ActionDialog for NewActionDialog {
         self.form.answer(answer);
     }
 
-    fn run(app: &mut VectorcraftApp, fields: NewActionFields) -> Result<(), String> {
+    fn run(app: &mut AddVectorApp, fields: NewActionFields) -> Result<(), String> {
         let mut params = key_and_color_params(&fields.options);
         params["set"] = json!(fields.set);
         params["name"] = json!(fields.name.trim());
@@ -175,7 +175,7 @@ mod tests {
     use crate::tests::panel_harness::Panel;
 
     fn panel() -> Panel {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), Default::default()));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.ui.actions = ActionList::new();
         app.ui.actions.new_set("First").unwrap();

@@ -10,6 +10,9 @@
 // framework crates' layout (racheck-fw); none of them is imported anywhere else in the app yet.
 use std::borrow::Cow;
 
+use add_vector_color::Color;
+use add_vector_color::harmony::{self, Harmony, THEME_SIZE, in_model_of, move_on_wheel};
+use add_vector_engine::cmd::colortheme::ColorTheme;
 use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection, SelectionChange};
 use craft::color_ui::ui::{ChannelRow, ColorPanelMode, HarmonyWheel};
 use craft::theme::variant::Tone;
@@ -30,13 +33,10 @@ use craft::ui::tabs::{Tab, TabKind, TabStrip};
 use craft::ui::text::{HexField, TextField};
 use egui::{Rect, Ui, vec2};
 use serde_json::{Value, json};
-use vectorcraft_color::Color;
-use vectorcraft_color::harmony::{self, Harmony, THEME_SIZE, in_model_of, move_on_wheel};
-use vectorcraft_engine::cmd::colortheme::ColorTheme;
 
 use super::color::{color_of_values, working_rgb};
 use super::{active_paint, c32, color_json, proxy_cmd, srgba};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The rule a new theme starts with.
 const DEFAULT_RULE: Harmony = Harmony::Analogous2;
@@ -148,7 +148,7 @@ fn colors_json(colors: &[Color]) -> Vec<Value> {
 }
 
 /// The theme being made: from the current colour when the panel first shows.
-fn draft_mut(app: &mut VectorcraftApp) -> &mut Draft {
+fn draft_mut(app: &mut AddVectorApp) -> &mut Draft {
     if app.ui.color_themes_panel.draft.is_none() {
         let d = Draft::new(active_paint(app).color().unwrap_or(DEFAULT_BASE), Some(DEFAULT_RULE));
         app.ui.color_themes_panel.draft = Some(d);
@@ -156,11 +156,11 @@ fn draft_mut(app: &mut VectorcraftApp) -> &mut Draft {
     app.ui.color_themes_panel.draft.get_or_insert_with(Draft::default)
 }
 
-fn draft(app: &mut VectorcraftApp) -> Draft {
+fn draft(app: &mut AddVectorApp) -> Draft {
     draft_mut(app).clone()
 }
 
-fn set_draft(app: &mut VectorcraftApp, d: Draft) {
+fn set_draft(app: &mut AddVectorApp, d: Draft) {
     app.ui.color_themes_panel.draft = Some(d);
 }
 
@@ -171,14 +171,14 @@ fn matches(name: &str, query: &str) -> bool {
 }
 
 /// The saved themes the My Themes list shows, in their saved order: the ones the find field keeps.
-fn shown_themes(app: &VectorcraftApp) -> impl Iterator<Item = &ColorTheme> {
+fn shown_themes(app: &AddVectorApp) -> impl Iterator<Item = &ColorTheme> {
     let q = app.ui.color_themes_panel.query();
     app.session.prefs.color_themes.iter().filter(move |t| matches(&t.name, &q))
 }
 
 /// The saved theme picked on the My Themes tab, while the list shows it: a theme that the find
 /// field hides stays picked, but nothing acts on it until the list shows it again.
-fn picked(app: &VectorcraftApp) -> Option<String> {
+fn picked(app: &AddVectorApp) -> Option<String> {
     let name = app.ui.color_themes_panel.picked.as_ref()?;
     shown_themes(app).any(|t| t.name == *name).then(|| name.clone())
 }
@@ -338,7 +338,7 @@ fn hex_rgba(c: &Color) -> Rgba {
 }
 
 /// Save the theme being made (overwriting the theme it edits); it then edits the saved theme.
-fn save(app: &mut VectorcraftApp) {
+fn save(app: &mut AddVectorApp) {
     let params = draft_mut(app).save_params();
     if let Ok(r) = app.run("colorTheme.save", params) {
         let name = r["name"].as_str().unwrap_or_default().to_string();
@@ -352,7 +352,7 @@ fn save(app: &mut VectorcraftApp) {
 }
 
 /// Add the theme being made to Swatches as a colour group (one undo step).
-fn add_draft_to_swatches(app: &mut VectorcraftApp) {
+fn add_draft_to_swatches(app: &mut AddVectorApp) {
     let d = draft(app);
     let name = if d.name.trim().is_empty() { "Color Theme" } else { d.name.trim() };
     app.run("swatch.newGroup", json!({ "name": name, "colors": colors_json(&d.colors), "keepModel": true })).ok();
@@ -363,21 +363,21 @@ fn add_draft_to_swatches(app: &mut VectorcraftApp) {
 /// step, and no step when the art already has it. With characters selected with the Type tool,
 /// only those characters take it and the new-art default stays as it was, as with a swatch click.
 /// The theme stays as it is.
-fn set_active_color(app: &mut VectorcraftApp, d: &Draft) {
+fn set_active_color(app: &mut AddVectorApp, d: &Draft) {
     if let Some(c) = d.colors.get(d.sel) {
         app.run(proxy_cmd(app, false), json!({ "color": color_json(c), "keepModel": true })).ok();
     }
 }
 
 /// Edit saved theme `name` on the Create tab.
-fn edit_saved(app: &mut VectorcraftApp, name: &str) {
+fn edit_saved(app: &mut AddVectorApp, name: &str) {
     if let Some(th) = app.session.prefs.color_themes.iter().find(|t| t.name == name) {
         app.ui.color_themes_panel.edit(th);
     }
 }
 
 /// Delete saved theme `name`; the theme being made no longer edits it.
-fn delete(app: &mut VectorcraftApp, name: &str) {
+fn delete(app: &mut AddVectorApp, name: &str) {
     if app.run("colorTheme.delete", json!({ "name": name })).is_ok()
         && let Some(d) = app.ui.color_themes_panel.draft.as_mut().filter(|d| d.editing.as_deref() == Some(name))
     {
@@ -387,7 +387,7 @@ fn delete(app: &mut VectorcraftApp, name: &str) {
 
 /// Whether command `id` can run now: Edit, Delete and (on My Themes) Add to Swatches need a shown pick,
 /// Add to Swatches a document. The menu rows and the footer buttons read this one rule.
-fn enabled(app: &VectorcraftApp, id: &str) -> bool {
+fn enabled(app: &AddVectorApp, id: &str) -> bool {
     let pick = picked(app).is_some();
     match id {
         ADD_TO_SWATCHES => app.session.active().is_some() && (app.ui.color_themes_panel.tab == CREATE || pick),
@@ -398,7 +398,7 @@ fn enabled(app: &VectorcraftApp, id: &str) -> bool {
 
 /// The rows of the panel menu: Save Theme and Add to Swatches on Create; Edit Theme, Add to Swatches,
 /// Delete Theme and Show Find Field on My Themes.
-pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(app: &AddVectorApp) -> Vec<PanelRow> {
     let row = |id: &str| PanelRow::Command(CommandRef::new(id));
     if app.ui.color_themes_panel.tab == MY_THEMES {
         vec![row(EDIT), row(ADD_TO_SWATCHES), row(DELETE), PanelRow::Separator, row(SHOW_FIND)]
@@ -408,7 +408,7 @@ pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
 }
 
 /// The enabled and checked state of the panel menu's rows.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     for id in [SAVE, ADD_TO_SWATCHES, EDIT, DELETE] {
         states.set(CommandRef::new(id), CommandState::new().enabled(enabled(app, id)));
     }
@@ -416,7 +416,7 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// Run panel command `id`; `None` when it is not this panel's. A command that is off does nothing.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     let known = [SAVE, ADD_TO_SWATCHES, EDIT, DELETE, SHOW_FIND, NEW_THEME];
     if !known.contains(&id) {
         return None;
@@ -448,7 +448,7 @@ fn icon(name: &'static str) -> IconSpec<'static> {
 
 /// The footer under a tab: one action per command of `ids`, from the end edge, with `icons`; a click runs
 /// the command the same way the panel menu does.
-fn footer(app: &mut VectorcraftApp, ui: &mut Ui, ids: &[&str], icons: &[&'static str], labels: Vec<Label>) {
+fn footer(app: &mut AddVectorApp, ui: &mut Ui, ids: &[&str], icons: &[&'static str], labels: Vec<Label>) {
     let actions: Vec<_> =
         ids.iter().zip(icons).zip(labels).map(|((id, name), label)| FooterAction::new(icon(name), label).enabled(enabled(app, id))).collect();
     let out = FooterBar::actions(actions).show_footer(ui);
@@ -461,7 +461,7 @@ fn footer(app: &mut VectorcraftApp, ui: &mut Ui, ids: &[&str], icons: &[&'static
     }
 }
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let titles = [tl!("Create").to_string(), tl!("My Themes").to_string()];
     let cur = app.ui.color_themes_panel.tab;
     let strip = TabStrip::new(tl!("Color Themes"))
@@ -478,7 +478,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
     if app.ui.color_themes_panel.tab == MY_THEMES { my_themes(app, ui) } else { create(app, ui) }
 }
 
-fn create(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn create(app: &mut AddVectorApp, ui: &mut Ui) {
     let mut d = draft(app);
     // The label is translated around the theme's name, not looked up whole.
     let save_label = match &d.editing {
@@ -507,7 +507,7 @@ fn create(app: &mut VectorcraftApp, ui: &mut Ui) {
     }
 }
 
-fn create_controls(app: &mut VectorcraftApp, ui: &mut Ui, d: &mut Draft) {
+fn create_controls(app: &mut AddVectorApp, ui: &mut Ui, d: &mut Draft) {
     let before = d.clone();
     let (mut mode, mut held) = (app.ui.color_themes_panel.mode, app.ui.color_themes_panel.held.clone());
     let labels: Vec<&str> = std::iter::once("Custom").chain(Harmony::ALL.into_iter().map(harmony::label)).collect();
@@ -579,7 +579,7 @@ fn create_controls(app: &mut VectorcraftApp, ui: &mut Ui, d: &mut Draft) {
     }
 }
 
-fn my_themes(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn my_themes(app: &mut AddVectorApp, ui: &mut Ui) {
     if app.ui.color_themes_panel.show_find {
         let mut find = app.ui.color_themes_panel.find.clone();
         TextField::search(tl!("Find"), Bind::bound(&mut find)).show(ui);
@@ -640,17 +640,17 @@ mod tests {
     use std::rc::Rc;
 
     use super::*;
+    use add_vector_engine::Session;
     use craft::ui::contract::Role;
     use craft::ui::testing::Fixture;
-    use vectorcraft_engine::Session;
 
-    fn app() -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    fn app() -> AddVectorApp {
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
         app
     }
 
-    fn themes(app: &VectorcraftApp) -> &[ColorTheme] {
+    fn themes(app: &AddVectorApp) -> &[ColorTheme] {
         &app.session.prefs.color_themes
     }
 
@@ -740,7 +740,7 @@ mod tests {
     }
 
     /// The panel over `app` in a fixture, settled; the app stays reachable through the `Rc`.
-    fn fixture(app: &Rc<RefCell<VectorcraftApp>>) -> Fixture {
+    fn fixture(app: &Rc<RefCell<AddVectorApp>>) -> Fixture {
         let shared = Rc::clone(app);
         let mut fx = Fixture::new(move |ui| show(&mut shared.borrow_mut(), ui));
         fx.room(vec2(300.0, 700.0)).settle();
@@ -756,7 +756,7 @@ mod tests {
     }
 
     /// Three saved themes and the find field holding `text`, on My Themes.
-    fn three_themes(text: &str) -> VectorcraftApp {
+    fn three_themes(text: &str) -> AddVectorApp {
         let mut app = app();
         for (name, color) in [("Harbor", "#2266aa"), ("Harvest", "#cc8822"), ("Forest", "#227744")] {
             app.run("colorTheme.save", json!({"color": color, "rule": "complementary", "name": name})).unwrap();
@@ -766,7 +766,7 @@ mod tests {
         app
     }
 
-    fn shown_names(app: &VectorcraftApp) -> Vec<&str> {
+    fn shown_names(app: &AddVectorApp) -> Vec<&str> {
         shown_themes(app).map(|t| t.name.as_str()).collect()
     }
 
@@ -890,7 +890,7 @@ mod tests {
     fn footer_buttons_are_off_for_a_hidden_pick() {
         let mut app = three_themes("har");
         app.ui.color_themes_panel.picked = Some("Forest".to_string());
-        let on = |app: &VectorcraftApp, id: &str| {
+        let on = |app: &AddVectorApp, id: &str| {
             let mut states = CommandStates::new();
             menu_states(app, &mut states);
             // PLAN: assumed `CommandState::is_enabled()` (the Fixture-free read of a state).
@@ -906,7 +906,7 @@ mod tests {
     }
 
     /// A Custom theme of five different colours with the third selected.
-    fn five_colors(app: &mut VectorcraftApp) -> Draft {
+    fn five_colors(app: &mut AddVectorApp) -> Draft {
         let colors = ["#cc2200", "#22aa44", "#3355dd", "#ddbb11", "#884499"].map(|h| Color::from_hex(h).unwrap()).to_vec();
         let d = Draft { colors, rule: None, sel: 2, name: "Mine".into(), editing: None };
         set_draft(app, d.clone());
@@ -914,12 +914,12 @@ mod tests {
     }
 
     /// The fill and stroke paints of object `id`.
-    fn paints(app: &VectorcraftApp, id: vectorcraft_doc::NodeId) -> (vectorcraft_color::Paint, vectorcraft_color::Paint) {
+    fn paints(app: &AddVectorApp, id: add_vector_doc::NodeId) -> (add_vector_color::Paint, add_vector_color::Paint) {
         let n = app.session.doc().unwrap().doc.node(id).unwrap();
         (n.appearance.fill().unwrap().paint.clone(), n.appearance.stroke().unwrap().paint.clone())
     }
 
-    fn undo_len(app: &VectorcraftApp) -> usize {
+    fn undo_len(app: &AddVectorApp) -> usize {
         app.session.doc().unwrap().history.undo.len()
     }
 
@@ -934,7 +934,7 @@ mod tests {
         let (_, stroke) = paints(&app, id);
         let undo = undo_len(&app);
         set_active_color(&mut app, &d);
-        assert_eq!(paints(&app, id), (vectorcraft_color::Paint::solid(d.colors[2]), stroke.clone()), "the selected colour, not the first");
+        assert_eq!(paints(&app, id), (add_vector_color::Paint::solid(d.colors[2]), stroke.clone()), "the selected colour, not the first");
         assert_eq!(undo_len(&app), undo + 1, "one undo step");
         set_active_color(&mut app, &d);
         assert_eq!(undo_len(&app), undo + 1, "no step when the fill already has the colour");
@@ -943,7 +943,7 @@ mod tests {
         let d3 = Draft { sel: 3, ..d.clone() };
         set_draft(&mut app, d3.clone());
         set_active_color(&mut app, &d3);
-        let solid = |i: usize| vectorcraft_color::Paint::solid(d.colors[i]);
+        let solid = |i: usize| add_vector_color::Paint::solid(d.colors[i]);
         assert_eq!(paints(&app, id), (solid(2), solid(3)));
         assert_eq!(undo_len(&app), undo + 2);
         app.run("edit.undo", json!({})).unwrap();
@@ -963,11 +963,11 @@ mod tests {
         let d = five_colors(&mut app);
         let undo = undo_len(&app);
         set_active_color(&mut app, &d);
-        assert_eq!(app.session.paint.fill, vectorcraft_color::Paint::solid(d.colors[2]));
+        assert_eq!(app.session.paint.fill, add_vector_color::Paint::solid(d.colors[2]));
         assert_eq!(undo_len(&app), undo, "no art changed");
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
         let id = app.session.doc().unwrap().selection.objects[0];
-        assert_eq!(paints(&app, id).0, vectorcraft_color::Paint::solid(d.colors[2]));
+        assert_eq!(paints(&app, id).0, add_vector_color::Paint::solid(d.colors[2]));
     }
 
     /// In a CMYK document Set Active Color keeps an RGB theme colour in RGB.
@@ -988,19 +988,19 @@ mod tests {
     /// the same color, and the new-art default stays as it was.
     #[test]
     fn set_active_color_paints_selected_characters_as_a_swatch_click_does() {
-        use vectorcraft_doc::{NodeId, NodeKind};
+        use add_vector_doc::{NodeId, NodeKind};
         // The editing handshake of text_styles::tests::select_type_range.
         let typed = || {
             let mut app = app();
             let id = NodeId(app.run("text.create", json!({"x": 10, "y": 50, "text": "ABcdef", "size": 18})).unwrap()["id"].as_u64().unwrap());
             app.session.select_tool("type", Default::default()).unwrap();
-            app.session.apply_actions(vec![vectorcraft_tools::Action::Notify("text.editNew".into())]).unwrap();
+            app.session.apply_actions(vec![add_vector_tools::Action::Notify("text.editNew".into())]).unwrap();
             app.session.set_tool_option("select", &json!({"start": 2, "end": 4}));
             super::super::character::end_typing(&mut app);
             assert_eq!(super::super::character::text_editing(&app), Some((id, 2, 4)));
             (app, id)
         };
-        let runs = |app: &VectorcraftApp, id: NodeId| match &app.session.doc().unwrap().doc.node(id).unwrap().kind {
+        let runs = |app: &AddVectorApp, id: NodeId| match &app.session.doc().unwrap().doc.node(id).unwrap().kind {
             NodeKind::Text(t) => t.runs.clone(),
             _ => panic!("not type"),
         };
@@ -1008,13 +1008,13 @@ mod tests {
         let d = five_colors(&mut by_button);
         let undo = undo_len(&by_button);
         let default = (by_button.session.paint.fill.clone(), by_button.session.paint.stroke.clone());
-        assert_ne!(default.0, vectorcraft_color::Paint::solid(d.colors[2]));
+        assert_ne!(default.0, add_vector_color::Paint::solid(d.colors[2]));
         set_active_color(&mut by_button, &d);
         let (mut by_command, _) = typed();
         by_command.run("paint.setFill", json!({"color": color_json(&d.colors[2]), "keepModel": true})).unwrap();
         let painted = runs(&by_button, id);
-        assert!(painted.iter().any(|r| r.style.fill == vectorcraft_color::Paint::solid(d.colors[2])), "the characters take the color");
-        assert!(painted.iter().any(|r| r.style.fill != vectorcraft_color::Paint::solid(d.colors[2])), "the other characters keep theirs");
+        assert!(painted.iter().any(|r| r.style.fill == add_vector_color::Paint::solid(d.colors[2])), "the characters take the color");
+        assert!(painted.iter().any(|r| r.style.fill != add_vector_color::Paint::solid(d.colors[2])), "the other characters keep theirs");
         assert_eq!(painted, runs(&by_command, id));
         assert_eq!((&by_button.session.paint.fill, &by_button.session.paint.stroke), (&default.0, &default.1), "the default stays");
         assert_eq!(

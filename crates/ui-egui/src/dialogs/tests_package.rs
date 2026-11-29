@@ -4,23 +4,23 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use add_vector_engine::Session;
+use add_vector_engine::file_access::{Access, AutomationRoots};
 use craft::ui::dialog::{DialogId, HeldOk, dialog_id};
 use craft::ui::patterns::form_dialogs::HostedParamDialog;
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
-use vectorcraft_engine::file_access::{Access, AutomationRoots};
 
 use super::*;
 use crate::i18n::LangExt as _;
 use crate::tests_background::{Files, Gate, written};
-use crate::{VectorcraftApp, background};
+use crate::{AddVectorApp, background};
 
 /// A fresh folder for one test (removed when dropped).
 struct Folder(std::path::PathBuf);
 
 impl Folder {
     fn new(name: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("vectorcraft-ui-package-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("add-vector-ui-package-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         Self(dir)
@@ -37,8 +37,8 @@ impl Drop for Folder {
 }
 
 /// An app with a window, so its dialogs have a host.
-fn windowed() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn windowed() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     // A window context and a held file service.
     let _ = crate::tests::picks::scripted(&mut app);
     app
@@ -50,19 +50,19 @@ fn package_id() -> DialogId {
 }
 
 /// Runs `f` on the open Package dialog.
-fn with_package<R>(app: &VectorcraftApp, f: impl FnOnce(&mut HostedParamDialog) -> R) -> Option<R> {
+fn with_package<R>(app: &AddVectorApp, f: impl FnOnce(&mut HostedParamDialog) -> R) -> Option<R> {
     app.dialogs()?.with(|host| host.get_mut_by_id::<HostedParamDialog>(package_id()).map(f))
 }
 
 /// Sets the Package dialog's field `field`, as automation does.
-fn set(app: &VectorcraftApp, field: &str, value: Value) -> Result<(), String> {
+fn set(app: &AddVectorApp, field: &str, value: Value) -> Result<(), String> {
     let ctx = app.ui_ctx.clone().unwrap_or_default();
     app.dialogs().unwrap().with(|host| host.set_json_field(&ctx, package_id(), field, value))
 }
 
 /// Presses OK on the dialog `id`: it files its answer, the pump runs the app's OK and answers it, and a second OK
 /// closes the dialog when the answer was accepted. Whether it closed.
-fn press_ok_on(app: &mut VectorcraftApp, id: DialogId) -> bool {
+fn press_ok_on(app: &mut AddVectorApp, id: DialogId) -> bool {
     let ctx = app.ui_ctx.clone().unwrap_or_default();
     let dialogs = app.dialogs().unwrap();
     dialogs.with(|host| host.confirm_by_id(&ctx, id));
@@ -75,34 +75,34 @@ fn press_ok_on(app: &mut VectorcraftApp, id: DialogId) -> bool {
 }
 
 /// [`press_ok_on`] the Package dialog.
-fn press_ok(app: &mut VectorcraftApp) -> bool {
+fn press_ok(app: &mut AddVectorApp) -> bool {
     press_ok_on(app, package_id())
 }
 
-fn held_state(app: &VectorcraftApp) -> Option<HeldOk> {
+fn held_state(app: &AddVectorApp) -> Option<HeldOk> {
     app.dialogs().unwrap().with(|host| host.held_state(package_id()))
 }
 
 /// What OK does with the dialog's values, for a test that reads the reply (the dialog stays open).
-fn reply(app: &mut VectorcraftApp) -> Result<Value, String> {
+fn reply(app: &mut AddVectorApp) -> Result<Value, String> {
     let fields = with_package(app, |d| d.fields().clone()).expect("the Package dialog is open");
     package::confirm(app, &fields)
 }
 
 /// The question the package asked (the one that is not the Package dialog), if one is open.
-fn question_id(app: &VectorcraftApp) -> Option<DialogId> {
+fn question_id(app: &AddVectorApp) -> Option<DialogId> {
     let opened = app.dialogs()?.with(|host| host.open_dialogs());
     opened.into_iter().rev().find(|d| d.id != package_id()).map(|d| d.id)
 }
 
 /// Answers the question the package asked with OK, and runs what it asks for.
-fn answer_question(app: &mut VectorcraftApp) {
+fn answer_question(app: &mut AddVectorApp) {
     let id = question_id(app).expect("a question is open");
     press_ok_on(app, id);
 }
 
 /// Closes every open dialog, as Escape would.
-fn close_all(app: &VectorcraftApp) {
+fn close_all(app: &AddVectorApp) {
     let ctx = app.ui_ctx.clone().unwrap_or_default();
     app.dialogs().unwrap().with(|host| {
         for d in host.open_dialogs().into_iter().rev() {
@@ -112,7 +112,7 @@ fn close_all(app: &VectorcraftApp) {
 }
 
 /// An app writing through `std::fs`, with a saved document holding a placed linked image.
-fn saved(dir: &Folder) -> VectorcraftApp {
+fn saved(dir: &Folder) -> AddVectorApp {
     let mut app = windowed();
     app.services.write = Some(Box::new(|p: &str, b: &[u8]| std::fs::write(p, b).map_err(|e| e.to_string())));
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
@@ -206,7 +206,7 @@ fn package_writes_the_folder_then_offers_to_show_it() {
 
 /// [`saved`] with a thread-safe writer, the background thread's, that records the files it is
 /// given once `gate` opens.
-fn saved_with_worker(dir: &Folder, gate: &Gate) -> (VectorcraftApp, Files) {
+fn saved_with_worker(dir: &Folder, gate: &Gate) -> (AddVectorApp, Files) {
     let mut app = saved(dir);
     let (files, g) = (Files::default(), gate.clone());
     let recorded = files.clone();
@@ -219,7 +219,7 @@ fn saved_with_worker(dir: &Folder, gate: &Gate) -> (VectorcraftApp, Files) {
 }
 
 /// Open the Package dialog for a package in `out`.
-fn package_dialog(app: &mut VectorcraftApp, out: &str) {
+fn package_dialog(app: &mut AddVectorApp, out: &str) {
     app.run("ui.packageDialog", json!({})).unwrap();
     set(app, "folder", json!(out)).unwrap();
 }
@@ -311,7 +311,7 @@ fn edits_after_ok_do_not_reach_the_package() {
     assert!(app.ui.status.starts_with("Packaged 3 files in "), "{}", app.ui.status);
     let files = files.lock().unwrap();
     let (_, bytes) = files.iter().find(|(p, _)| p.ends_with("card.vectorcraft")).unwrap();
-    assert_eq!(vectorcraft_format::load(bytes).unwrap().node_count(), nodes, "the document as it was at OK");
+    assert_eq!(add_vector_format::load(bytes).unwrap().node_count(), nodes, "the document as it was at OK");
     assert!(files.iter().any(|(p, _)| p.ends_with("pic.png")), "its linked file");
 }
 
@@ -422,14 +422,14 @@ fn a_package_started_after_its_save_keeps_the_automation_roots() {
     let files = Files::default();
     let recorded = files.clone();
     app.services.write_shared = Some(Arc::new(move |p: &str, b: &[u8]| {
-        vectorcraft_engine::file_access::check_write(p)?;
+        add_vector_engine::file_access::check_write(p)?;
         recorded.lock().unwrap().push((p.to_string(), b.to_vec()));
         Ok(())
     }));
     let roots = AutomationRoots::new(&[dir.0.as_path()], &[dir.0.as_path()]).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
     package_dialog(&mut app, &out);
-    let r = vectorcraft_engine::file_access::confine(roots.as_ref(), || reply(&mut app)).unwrap();
+    let r = add_vector_engine::file_access::confine(roots.as_ref(), || reply(&mut app)).unwrap();
     assert_eq!(r["background"], true, "{r}");
     // The save's result is applied outside the request, as the next frame does.
     background::wait_all(&mut app);

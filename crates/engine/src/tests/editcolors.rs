@@ -1,9 +1,9 @@
 //! Edit → Edit Colors: Adjust Color Balance modes and the live preview.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::Node;
+use add_vector_tools::{PointerEvent, PointerKind};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::Node;
-use vectorcraft_tools::{PointerEvent, PointerKind};
 
 use crate::tooling::ViewInfo;
 use crate::*;
@@ -321,7 +321,7 @@ fn picked_mesh_points_take_the_fill_opacity_and_drag_together() {
         let NodeKind::Mesh(g) = &s.doc().unwrap().doc.node(m).unwrap().kind else { panic!("not a mesh") };
         g.points[i].p
     };
-    let pointer = |s: &mut Session, kind: PointerKind, q: vectorcraft_geom::Point, shift: bool| {
+    let pointer = |s: &mut Session, kind: PointerKind, q: add_vector_geom::Point, shift: bool| {
         let mut ev = PointerEvent::new(kind, q.x, q.y);
         ev.mods.shift = shift;
         s.pointer(&ev, v).unwrap();
@@ -357,8 +357,8 @@ fn picked_mesh_points_take_the_fill_opacity_and_drag_together() {
     // Direct Selection: a marquee over the top-left patch picks its four points.
     s.select_tool("directSelection", v).unwrap();
     let corner = point(&s, 0);
-    pointer(&mut s, PointerKind::Down, corner - vectorcraft_geom::Vec2::new(8.0, 8.0), false);
-    let far = point(&s, 4) + vectorcraft_geom::Vec2::new(5.0, 5.0);
+    pointer(&mut s, PointerKind::Down, corner - add_vector_geom::Vec2::new(8.0, 8.0), false);
+    let far = point(&s, 4) + add_vector_geom::Vec2::new(5.0, 5.0);
     pointer(&mut s, PointerKind::Drag, far, false);
     pointer(&mut s, PointerKind::Up, far, false);
     assert_eq!(s.doc().unwrap().selection.objects, [m], "the marquee selects the mesh");
@@ -368,7 +368,7 @@ fn picked_mesh_points_take_the_fill_opacity_and_drag_together() {
     // A drag of one picked point moves all four by the same offset, in one step.
     let before: Vec<_> = (0..9).map(|i| point(&s, i)).collect();
     let undo = s.doc().unwrap().history.undo.len();
-    let d = vectorcraft_geom::Vec2::new(4.0, 6.0);
+    let d = add_vector_geom::Vec2::new(4.0, 6.0);
     pointer(&mut s, PointerKind::Down, before[4], false);
     pointer(&mut s, PointerKind::Drag, before[4] + d, false);
     pointer(&mut s, PointerKind::Up, before[4] + d, false);
@@ -476,9 +476,9 @@ fn image_node(s: &mut Session) -> NodeId {
 fn image_of(s: &mut Session, px: [[u8; 4]; 4]) -> NodeId {
     let bytes = png(px);
     s.edit("Place", |d, sel| {
-        d.images.insert("pic".into(), vectorcraft_doc::ImageBlob::png(bytes));
+        d.images.insert("pic".into(), add_vector_doc::ImageBlob::png(bytes));
         let id = d.alloc_id();
-        let im = vectorcraft_doc::ImageObject {
+        let im = add_vector_doc::ImageObject {
             key: "pic".into(),
             width: 2,
             height: 2,
@@ -531,7 +531,7 @@ fn convert_to_grayscale_stores_an_image_as_grayscale() {
     let key = image_key(&s, id);
     let source = s.doc().unwrap().doc.images[&key].gray_source();
     assert!(source.is_some_and(|g| g.alpha && !g.one_bit), "a grayscale file with alpha: {source:?}");
-    let gray = |hex: &str| Color::from_hex(hex).unwrap().in_model(vectorcraft_color::cms::Model::Gray).to_rgba8(1.0)[0];
+    let gray = |hex: &str| Color::from_hex(hex).unwrap().in_model(add_vector_color::cms::Model::Gray).to_rgba8(1.0)[0];
     let (r_, g_, b_, w) = (gray("#ff0000"), gray("#00ff00"), gray("#0000ff"), gray("#ffffff"));
     assert_eq!(pixels(&s, id), [[r_, r_, r_, 255], [g_, g_, g_, 255], [b_, b_, b_, 255], [w, w, w, 128]]);
     s.execute("edit.undo", &json!({})).unwrap();
@@ -666,9 +666,9 @@ fn png_header(w: u32, h: u32) -> Vec<u8> {
 fn convert_to_indexed_refuses_an_image_too_large_to_convert() {
     let mut s = session();
     let id = image_node(&mut s);
-    assert_eq!(vectorcraft_doc::ImageBlob::png(png_header(30_000, 30_000)).pixel_size(), Some((30_000, 30_000)));
+    assert_eq!(add_vector_doc::ImageBlob::png(png_header(30_000, 30_000)).pixel_size(), Some((30_000, 30_000)));
     s.edit("Swap", |d, _| {
-        d.images.insert("pic".into(), vectorcraft_doc::ImageBlob::png(png_header(30_000, 30_000)));
+        d.images.insert("pic".into(), add_vector_doc::ImageBlob::png(png_header(30_000, 30_000)));
         Ok(())
     })
     .unwrap();
@@ -741,7 +741,7 @@ fn placed(s: &mut Session, w: u32, h: u32, f: impl Fn(u32, u32) -> [u8; 4]) -> N
             .map(|__b| png.extend_from_slice(&__b))
     }
     .unwrap();
-    let r = s.execute("file.place", &json!({"name": "art.png", "dataBase64": vectorcraft_format::base64_encode(&png)})).unwrap();
+    let r = s.execute("file.place", &json!({"name": "art.png", "dataBase64": add_vector_format::base64_encode(&png)})).unwrap();
     NodeId(r["ids"][0].as_u64().unwrap())
 }
 
@@ -759,7 +759,7 @@ fn convert_to_indexed_takes_ids_and_leaves_linked_and_colorized_images() {
     assert_ne!(image_key(&s, b), kb);
     s.edit("Link", |d, _| {
         let NodeKind::Image(im) = &mut d.node_mut(a).unwrap().kind else { panic!("not an image") };
-        im.link = Some(vectorcraft_doc::LinkInfo::new("art.png"));
+        im.link = Some(add_vector_doc::LinkInfo::new("art.png"));
         Ok(())
     })
     .unwrap();
@@ -804,7 +804,7 @@ fn convert_to_indexed_takes_ids_and_leaves_linked_and_colorized_images() {
             .map(|__b| png.extend_from_slice(&__b))
     }
     .unwrap();
-    let r = s.execute("file.place", &json!({"name": "gray.png", "dataBase64": vectorcraft_format::base64_encode(&png)})).unwrap();
+    let r = s.execute("file.place", &json!({"name": "gray.png", "dataBase64": add_vector_format::base64_encode(&png)})).unwrap();
     let gray = NodeId(r["ids"][0].as_u64().unwrap());
     s.execute("paint.setFill", &json!({"ids": [gray.0], "color": "#ff0000"})).unwrap();
     assert!(s.doc().unwrap().doc.node(gray).unwrap().extras().colorize.is_some(), "the fill colorizes the image");
@@ -825,7 +825,7 @@ fn convert_to_indexed_counts_left_out_images() {
     s.edit("Huge", |d, _| {
         let NodeKind::Image(im) = &mut d.node_mut(locked).unwrap().kind else { panic!("not an image") };
         im.key = "huge".into();
-        d.images.insert("huge".into(), vectorcraft_doc::ImageBlob::png(png_header(30_000, 30_000)));
+        d.images.insert("huge".into(), add_vector_doc::ImageBlob::png(png_header(30_000, 30_000)));
         Ok(())
     })
     .unwrap();
@@ -865,7 +865,7 @@ fn convert_to_indexed_sizes_the_uniform_and_document_palettes() {
     s.edit("Many swatches", |d, _| {
         for i in 0..256u32 {
             let paint = Paint::solid(Color::rgb8(i as u8, 7, 9));
-            d.swatches.push(vectorcraft_color::swatch::Swatch { name: format!("c{i}"), paint, global: false, spot: false });
+            d.swatches.push(add_vector_color::swatch::Swatch { name: format!("c{i}"), paint, global: false, spot: false });
         }
         Ok(())
     })
@@ -899,8 +899,8 @@ fn a_converted_image_is_written_to_pdf_as_gray_in_a_cmyk_document() {
     s.execute("file.documentColorMode", &json!({"mode": "cmyk"})).unwrap();
     image_of(&mut s, [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [10, 200, 30, 255]]);
     s.execute("edit.colors.toGrayscale", &json!({})).unwrap();
-    let opts = vectorcraft_pdf::PdfOptions { created: Some(0), ..vectorcraft_pdf::PdfOptions::uncompressed() };
-    let pdf = String::from_utf8_lossy(&vectorcraft_pdf::export(&s.doc().unwrap().doc, &opts).unwrap()).into_owned();
+    let opts = add_vector_pdf::PdfOptions { created: Some(0), ..add_vector_pdf::PdfOptions::uncompressed() };
+    let pdf = String::from_utf8_lossy(&add_vector_pdf::export(&s.doc().unwrap().doc, &opts).unwrap()).into_owned();
     let image = pdf.split("/Subtype/Image").nth(1).or_else(|| pdf.split("/Subtype /Image").nth(1)).expect("an image in the PDF");
     let image = &image[..image.find("stream").unwrap_or(image.len())];
     assert!(image.contains("/DeviceGray") && !image.contains("/DeviceRGB"), "one color channel: {image}");

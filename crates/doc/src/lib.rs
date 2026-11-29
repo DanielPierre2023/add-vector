@@ -1,4 +1,4 @@
-//! VectorCraft document model: artboards, layers and objects, appearance, swatches (pure data + serde).
+//! ADD Vector document model: artboards, layers and objects, appearance, swatches (pure data + serde).
 //!
 //! Documents are persistent trees: children are `Arc<Node>`, and edits go through
 //! [`Document::node_mut`], which clones only the nodes on the path from the root to the edited node.
@@ -94,6 +94,8 @@ use std::sync::Arc;
 /// `skip_serializing_if` predicates: fields equal to their serde default are not written.
 pub(crate) mod skip;
 
+pub use add_vector_color as color;
+pub use add_vector_geom as geom;
 pub use appearance::StrokeGradientMode;
 pub use appearance::{
     AngleProfile, Appearance, AppearanceItem, ArrowAlign, Arrowhead, CustomArrowhead, Dash, Effect, FillLayer, LineCap, LineJoin, PressureProfile,
@@ -142,12 +144,10 @@ pub use text::{
 pub use text::{CharClass, CompositeClass, CompositeFont, CompositePart, CompositeParts, CustomCharSet, KinsokuSet};
 pub use trace::TraceView;
 pub use variables::{DataSet, DataValue, Variable, VariableKind, Variables};
-pub use vectorcraft_color as color;
-pub use vectorcraft_geom as geom;
 
+use add_vector_color::{Swatch, SwatchGroup};
+use add_vector_geom::{Affine, Point, Rect, Vec2};
 use serde::{Deserialize, Serialize};
-use vectorcraft_color::{Swatch, SwatchGroup};
-use vectorcraft_geom::{Affine, Point, Rect, Vec2};
 
 mod artboard;
 mod canvas_range;
@@ -334,7 +334,7 @@ pub struct Document {
     /// them (on, the default); off, auto slices cover the art and the slices.
     #[serde(default = "yes", skip_serializing_if = "skip::is_true")]
     pub slices_clip_to_artboard: bool,
-    /// File → Print: the print settings saved with the document (`vectorcraft_pdf::PrintSettings`
+    /// File → Print: the print settings saved with the document (`add_vector_pdf::PrintSettings`
     /// as JSON: the print engine sits above this crate); `None` until they are set up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub print_setup: Option<serde_json::Value>,
@@ -391,7 +391,7 @@ pub struct Document {
     #[serde(skip)]
     inline_cycles: inline::InlineCycles,
     /// Art kept elsewhere in the document's data (the art of the stored brushes, which
-    /// `vectorcraft-brush` reads from [`Self::unknown`]) while it is set here, each root with the
+    /// `add-vector-brush` reads from [`Self::unknown`]) while it is set here, each root with the
     /// `owner` the Links panel names for it, so the stored-art lookups ([`StoredRoot::Mounted`])
     /// find its objects too. Empty otherwise; never saved.
     #[serde(skip)]

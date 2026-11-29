@@ -1,10 +1,10 @@
 //! The user's interface choices (brightness, accent, colour scheme) and how they select the root theme.
 
+use add_vector_engine::Prefs;
 use craft::theme::{AppSizes, ModeChoice, Rgba, ThemeId};
 use egui::{FontFamily, FontId};
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, LazyLock};
-use vectorcraft_engine::Prefs;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Brightness {

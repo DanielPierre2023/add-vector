@@ -3,9 +3,9 @@
 //! symbols their art uses along, one undo step, deduped, renamed on a clash, applied), other
 //! documents' brushes, and files that can't be read.
 
+use add_vector_brush::BrushKind;
+use add_vector_doc::{NodeId, NodeKind};
 use serde_json::{Value, json};
-use vectorcraft_brush::BrushKind;
-use vectorcraft_doc::{NodeId, NodeKind};
 
 use crate::*;
 
@@ -19,7 +19,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
     s.execute(id, &p).unwrap_or_else(|e| panic!("{id} {p}: {e}"))
 }
 
-fn doc(s: &Session) -> &vectorcraft_doc::Document {
+fn doc(s: &Session) -> &add_vector_doc::Document {
     &s.doc().unwrap().doc
 }
 
@@ -28,11 +28,11 @@ fn undo_len(s: &Session) -> usize {
 }
 
 fn brushes(s: &Session) -> Vec<String> {
-    vectorcraft_brush::library(doc(s)).into_iter().map(|b| b.name).collect()
+    add_vector_brush::library(doc(s)).into_iter().map(|b| b.name).collect()
 }
 
-fn brush(s: &Session, name: &str) -> vectorcraft_brush::Brush {
-    vectorcraft_brush::find(doc(s), name).unwrap_or_else(|| panic!("no brush {name}"))
+fn brush(s: &Session, name: &str) -> add_vector_brush::Brush {
+    add_vector_brush::find(doc(s), name).unwrap_or_else(|| panic!("no brush {name}"))
 }
 
 fn strs(v: &Value) -> Vec<&str> {
@@ -40,12 +40,12 @@ fn strs(v: &Value) -> Vec<&str> {
 }
 
 /// The patterns a brush's art fills with.
-fn art_patterns(b: &vectorcraft_brush::Brush) -> Vec<String> {
+fn art_patterns(b: &add_vector_brush::Brush) -> Vec<String> {
     let mut out = vec![];
     for a in b.art() {
         a.walk(&mut |n| {
             for it in &n.appearance.items {
-                if let vectorcraft_color::Paint::Pattern { pattern, .. } = it.paint() {
+                if let add_vector_color::Paint::Pattern { pattern, .. } = it.paint() {
                     out.push(pattern.clone());
                 }
             }
@@ -63,20 +63,20 @@ fn folder(name: &str) -> std::path::PathBuf {
 
 /// Pattern `name` (a 4 pt dot of `color` in a 10 pt tile) with its swatch, as one step.
 fn add_pattern(s: &mut Session, name: &str, color: &str) {
-    let color = vectorcraft_color::Color::from_hex(color).unwrap();
+    let color = add_vector_color::Color::from_hex(color).unwrap();
     s.edit("Pattern", |d, _| {
-        let dot = vectorcraft_doc::Node::path(
+        let dot = add_vector_doc::Node::path(
             d.alloc_id(),
-            vectorcraft_geom::shapes::ellipse(vectorcraft_geom::Rect::new(0.0, 0.0, 4.0, 4.0)),
-            vectorcraft_doc::Appearance::basic(vectorcraft_color::Paint::solid(color), vectorcraft_color::Paint::None, 0.0),
+            add_vector_geom::shapes::ellipse(add_vector_geom::Rect::new(0.0, 0.0, 4.0, 4.0)),
+            add_vector_doc::Appearance::basic(add_vector_color::Paint::solid(color), add_vector_color::Paint::None, 0.0),
         );
-        let def = vectorcraft_doc::PatternDef {
-            tile: vectorcraft_geom::Rect::new(0.0, 0.0, 10.0, 10.0),
-            ..vectorcraft_doc::PatternDef::new(name, vec![std::sync::Arc::new(dot)])
+        let def = add_vector_doc::PatternDef {
+            tile: add_vector_geom::Rect::new(0.0, 0.0, 10.0, 10.0),
+            ..add_vector_doc::PatternDef::new(name, vec![std::sync::Arc::new(dot)])
         };
-        d.swatches.push(vectorcraft_color::Swatch {
+        d.swatches.push(add_vector_color::Swatch {
             name: name.into(),
-            paint: vectorcraft_color::Paint::Pattern { pattern: name.into(), xf: Default::default() },
+            paint: add_vector_color::Paint::Pattern { pattern: name.into(), xf: Default::default() },
             global: false,
             spot: false,
         });
@@ -131,7 +131,7 @@ fn the_builtin_libraries_are_original_brushes_generated_in_code() {
     );
     assert!(libs.iter().all(|l| l["category"] == "builtIn"));
     // None of them is a default brush.
-    let defaults: Vec<&str> = vectorcraft_brush::defaults().iter().map(|b| b.name.as_str()).collect();
+    let defaults: Vec<&str> = add_vector_brush::defaults().iter().map(|b| b.name.as_str()).collect();
     for id in ids {
         let (_, lib) = cmd::brushlib::library(&s, id).unwrap();
         assert!(lib.brushes.iter().all(|b| !defaults.contains(&b.name.as_str())), "{id}");
@@ -214,11 +214,11 @@ fn every_builtin_library_brush_has_its_kind_and_draws() {
         for b in &lib.brushes {
             let kind = if ["Brush Pen", "Round Flow", "Chisel Flow"].contains(&b.name.as_str()) { "calligraphic" } else { kind };
             assert_eq!(b.kind.type_id(), kind, "{}", b.name);
-            let mut line = vectorcraft_geom::BezPath::new();
+            let mut line = add_vector_geom::BezPath::new();
             line.move_to((0.0, 0.0));
             line.curve_to((60.0, -40.0), (140.0, 40.0), (200.0, 0.0));
-            let stroke = vectorcraft_doc::StrokeLayer::new(vectorcraft_color::Paint::solid(vectorcraft_color::Color::BLACK), 1.0);
-            assert!(!vectorcraft_brush::stroke_pieces(&lib.doc, b, &line, &stroke).is_empty(), "{} draws nothing", b.name);
+            let stroke = add_vector_doc::StrokeLayer::new(add_vector_color::Paint::solid(add_vector_color::Color::BLACK), 1.0);
+            assert!(!add_vector_brush::stroke_pieces(&lib.doc, b, &line, &stroke).is_empty(), "{} draws nothing", b.name);
         }
     }
 }
@@ -246,16 +246,16 @@ fn artistic_library_strokes_are_editable_and_reopen_from_a_saved_library() {
     let names = ["Orbit Lines", "Petal Garland", "Lattice Braid", "Facet Sweep"];
     assert_eq!(lib.brushes.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), names);
     let line = run(&mut s, "shape.line", json!({"x1": 10, "y1": 50, "x2": 190, "y2": 50}))["id"].as_u64().unwrap();
-    let red = vectorcraft_doc::StrokeLayer::new(vectorcraft_color::Paint::solid(vectorcraft_color::Color::rgb(1.0, 0.0, 0.0)), 1.0);
+    let red = add_vector_doc::StrokeLayer::new(add_vector_color::Paint::solid(add_vector_color::Color::rgb(1.0, 0.0, 0.0)), 1.0);
     for b in &lib.brushes {
         let BrushKind::Art(a) = &b.kind else { panic!("{} is not an art brush", b.name) };
         assert!(art_paths(&a.art).len() >= 2, "{} has no editable vector art", b.name);
         for path in [line_to(180.0), line_to(1.0)] {
-            assert!(!vectorcraft_brush::stroke_pieces(&lib.doc, b, &path, &black_stroke()).is_empty(), "{} draws nothing", b.name);
+            assert!(!add_vector_brush::stroke_pieces(&lib.doc, b, &path, &black_stroke()).is_empty(), "{} draws nothing", b.name);
         }
         // The art is black, so with Tints every path takes the stroke color itself.
         let mut fills = vec![];
-        for piece in vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(180.0), &red) {
+        for piece in add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(180.0), &red) {
             piece.walk(&mut |n| {
                 if n.path_data().is_some() {
                     fills.push(n.appearance.fill_paint().color().map(|c| c.to_rgb()));
@@ -271,9 +271,9 @@ fn artistic_library_strokes_are_editable_and_reopen_from_a_saved_library() {
         assert_eq!(undo_len(&s), before + 1);
     }
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": names}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    assert_eq!(vectorcraft_brush::library(&reopened), lib.brushes);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    assert_eq!(add_vector_brush::library(&reopened), lib.brushes);
 }
 
 #[test]
@@ -286,13 +286,13 @@ fn vector_packs_marks_are_editable_and_survive_a_saved_library() {
     for b in &lib.brushes {
         let BrushKind::Scatter(sc) = &b.kind else { panic!("{} is not a scatter brush", b.name) };
         assert!(art_paths(&sc.art).len() >= 2, "{} has no editable vector mark", b.name);
-        let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(180.0), &black_stroke());
+        let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(180.0), &black_stroke());
         assert!(pieces.len() >= 3, "{} does not repeat along a path", b.name);
         // The black marks take a non-black stroke color as their fill.
-        let teal = vectorcraft_color::Color::rgb(0.1, 0.6, 0.5);
-        let stroke = vectorcraft_doc::StrokeLayer::new(vectorcraft_color::Paint::solid(teal), 1.0);
+        let teal = add_vector_color::Color::rgb(0.1, 0.6, 0.5);
+        let stroke = add_vector_doc::StrokeLayer::new(add_vector_color::Paint::solid(teal), 1.0);
         let mut fills = vec![];
-        for piece in vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(180.0), &stroke) {
+        for piece in add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(180.0), &stroke) {
             piece.walk(&mut |c| {
                 if c.path_data().is_some() {
                     fills.push(c.appearance.fill().map(|f| f.paint.clone()));
@@ -301,7 +301,7 @@ fn vector_packs_marks_are_editable_and_survive_a_saved_library() {
         }
         assert!(!fills.is_empty(), "{} draws no paths", b.name);
         for fill in fills {
-            let Some(vectorcraft_color::Paint::Solid { color, .. }) = fill else { panic!("{} draws a path without a solid fill: {fill:?}", b.name) };
+            let Some(add_vector_color::Paint::Solid { color, .. }) = fill else { panic!("{} draws a path without a solid fill: {fill:?}", b.name) };
             let (got, want) = (color.to_rgb(), teal.to_rgb());
             assert!(got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-3), "{} fills {got:?}, not the stroke color {want:?}", b.name);
         }
@@ -313,9 +313,9 @@ fn vector_packs_marks_are_editable_and_survive_a_saved_library() {
         assert_eq!(doc(&s).node(NodeId(line)).unwrap().appearance.stroke().unwrap().brush.as_deref(), Some(b.name.as_str()));
     }
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": names}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    assert_eq!(vectorcraft_brush::library(&reopened), lib.brushes);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    assert_eq!(add_vector_brush::library(&reopened), lib.brushes);
 }
 
 #[test]
@@ -330,10 +330,10 @@ fn image_brush_stamps_draw_and_carry_their_pixels_when_added_and_saved() {
         let BrushKind::Scatter(sc) = &b.kind else { panic!("{} is not a scatter brush", b.name) };
         let NodeKind::Image(image) = &sc.art.kind else { panic!("{} has no image stamp", b.name) };
         assert!(lib.doc.images.get(&image.key).is_some_and(|blob| blob.bytes.starts_with(b"\x89PNG\r\n\x1a\n")));
-        let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(180.0), &black_stroke());
+        let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(180.0), &black_stroke());
         assert!(pieces.len() >= 3 && pieces.iter().all(|p| matches!(p.kind, NodeKind::Image(_))), "{}", b.name);
         // A short accent shows at least one stamp at a 1 pt stroke.
-        let short = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(10.0), &black_stroke());
+        let short = add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(10.0), &black_stroke());
         assert!(!short.is_empty() && short.iter().all(|p| matches!(p.kind, NodeKind::Image(_))), "{} on a 10 pt line", b.name);
         let before = undo_len(&s);
         let added = run(&mut s, "brush.addFromLibrary", json!({"library": "image-brush", "name": b.name, "apply": true, "ids": [path]}));
@@ -343,9 +343,9 @@ fn image_brush_stamps_draw_and_carry_their_pixels_when_added_and_saved() {
         assert!(doc(&s).images.contains_key(&image.key), "{} pixels were not copied", b.name);
     }
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": names}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    let mut saved_brushes = vectorcraft_brush::library(&reopened);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    let mut saved_brushes = add_vector_brush::library(&reopened);
     for brush in &mut saved_brushes {
         if let BrushKind::Scatter(sc) = &mut brush.kind {
             sc.art.id = NodeId(0); // Loaded image art is given a fresh document node ID.
@@ -357,9 +357,9 @@ fn image_brush_stamps_draw_and_carry_their_pixels_when_added_and_saved() {
 
 #[test]
 fn a_loaded_library_named_artistic_keeps_its_name_ahead_of_the_builtin_alias() {
-    let mut file = vectorcraft_doc::Document::new(100.0, 100.0);
-    vectorcraft_brush::store(&mut file, &[vectorcraft_brush::defaults()[0].clone()]);
-    let b64 = vectorcraft_format::base64_encode(&vectorcraft_format::save_file(&file));
+    let mut file = add_vector_doc::Document::new(100.0, 100.0);
+    add_vector_brush::store(&mut file, &[add_vector_brush::defaults()[0].clone()]);
+    let b64 = add_vector_format::base64_encode(&add_vector_format::save_file(&file));
     let mut s = session();
     let loaded = run(&mut s, "brush.loadLibrary", json!({"dataBase64": b64, "name": "Artistic.vectorcraft"}));
     assert_eq!(loaded["name"], "Artistic");
@@ -376,7 +376,7 @@ fn a_loaded_library_named_artistic_keeps_its_name_ahead_of_the_builtin_alias() {
 }
 
 /// Every path of brush art `n`: (anchors, opacity).
-fn art_paths(n: &vectorcraft_doc::Node) -> Vec<(usize, f32)> {
+fn art_paths(n: &add_vector_doc::Node) -> Vec<(usize, f32)> {
     let mut out = vec![];
     n.walk(&mut |c| {
         if let Some(p) = c.path_data() {
@@ -392,15 +392,15 @@ fn inks(s: &Session) -> std::sync::Arc<cmd::brushlib::BrushLibrary> {
 }
 
 /// A straight line from the origin to (`x`, 0).
-fn line_to(x: f64) -> vectorcraft_geom::BezPath {
-    let mut line = vectorcraft_geom::BezPath::new();
+fn line_to(x: f64) -> add_vector_geom::BezPath {
+    let mut line = add_vector_geom::BezPath::new();
     line.move_to((0.0, 0.0));
     line.line_to((x, 0.0));
     line
 }
 
-fn black_stroke() -> vectorcraft_doc::StrokeLayer {
-    vectorcraft_doc::StrokeLayer::new(vectorcraft_color::Paint::solid(vectorcraft_color::Color::BLACK), 1.0)
+fn black_stroke() -> add_vector_doc::StrokeLayer {
+    add_vector_doc::StrokeLayer::new(add_vector_color::Paint::solid(add_vector_color::Color::BLACK), 1.0)
 }
 
 #[test]
@@ -412,7 +412,7 @@ fn engraving_library_draws_fine_parallel_strokes_and_survives_save() {
     let (_, lib) = cmd::brushlib::library(&s, "Engraving").unwrap();
     for b in &lib.brushes {
         for length in [2.0, 200.0] {
-            let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(length), &black_stroke());
+            let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(length), &black_stroke());
             let pts = anchors(&pieces.iter().collect::<Vec<_>>());
             assert!(!pts.is_empty() && pts.iter().all(|p| p.x.is_finite() && p.y.is_finite()), "{} at {length} pt", b.name);
         }
@@ -422,9 +422,9 @@ fn engraving_library_draws_fine_parallel_strokes_and_survives_save() {
     assert_eq!(strs(&added["added"]), ["Fine Hatching"]);
     assert_eq!(added["applied"], json!([path]));
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": ["Fine Hatching"]}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    assert_eq!(vectorcraft_brush::find(&reopened, "Fine Hatching").unwrap(), lib.brushes[0]);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    assert_eq!(add_vector_brush::find(&reopened, "Fine Hatching").unwrap(), lib.brushes[0]);
 }
 
 #[test]
@@ -436,12 +436,12 @@ fn stipple_library_draws_dot_textures_and_survives_save() {
     let path = run(&mut s, "shape.line", json!({"x1": 10, "y1": 20, "x2": 210, "y2": 20}))["id"].as_u64().unwrap();
     for b in &lib.brushes {
         let BrushKind::Scatter(scatter) = &b.kind else { panic!("{} is not a scatter brush", b.name) };
-        assert_eq!(scatter.colorization, vectorcraft_brush::Colorization::Tints);
+        assert_eq!(scatter.colorization, add_vector_brush::Colorization::Tints);
         assert!(scatter.spacing.0 > 0.0 && scatter.spacing.1 >= scatter.spacing.0);
         // A red stroke: the black dots take it as their color, and Soft Stipple's dots stay translucent.
-        let red = vectorcraft_color::Color::rgb(0.8, 0.1, 0.2);
-        let stroke = vectorcraft_doc::StrokeLayer::new(vectorcraft_color::Paint::solid(red), 1.0);
-        let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(200.0), &stroke);
+        let red = add_vector_color::Color::rgb(0.8, 0.1, 0.2);
+        let stroke = add_vector_doc::StrokeLayer::new(add_vector_color::Paint::solid(red), 1.0);
+        let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(200.0), &stroke);
         let points = anchors(&pieces.iter().collect::<Vec<_>>());
         assert!(!points.is_empty() && points.iter().all(|p| p.x.is_finite() && p.y.is_finite()), "{}", b.name);
         let mut dots = vec![];
@@ -470,9 +470,9 @@ fn stipple_library_draws_dot_textures_and_survives_save() {
         assert_eq!(doc(&s).node(NodeId(path)).unwrap().appearance.stroke().unwrap().brush.as_deref(), Some(b.name.as_str()));
     }
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": names}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    assert_eq!(vectorcraft_brush::library(&reopened), lib.brushes);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    assert_eq!(add_vector_brush::library(&reopened), lib.brushes);
 }
 
 #[test]
@@ -488,7 +488,7 @@ fn arrows_library_lists_renders_and_applies_original_brushes() {
     );
     for b in &lib.brushes {
         for length in [2.0, 200.0] {
-            let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(length), &black_stroke());
+            let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(length), &black_stroke());
             let pts = anchors(&pieces.iter().collect::<Vec<_>>());
             assert!(!pts.is_empty() && pts.iter().all(|p| p.x.is_finite() && p.y.is_finite()), "{} at {length} pt", b.name);
         }
@@ -501,7 +501,7 @@ fn arrows_library_lists_renders_and_applies_original_brushes() {
     assert_eq!(undo_len(&s), before + 1);
     assert_eq!(doc(&s).node(NodeId(path)).unwrap().appearance.stroke().unwrap().brush.as_deref(), Some("Double Arrow"));
     run(&mut s, "edit.undo", json!({}));
-    assert!(vectorcraft_brush::find(doc(&s), "Double Arrow").is_none());
+    assert!(add_vector_brush::find(doc(&s), "Double Arrow").is_none());
     run(&mut s, "edit.redo", json!({}));
     assert_eq!(brush(&s, "Double Arrow"), lib.brushes[2]);
 }
@@ -512,7 +512,7 @@ fn the_chevron_arrows_second_chevron_keeps_its_length_on_a_long_path() {
     let (_, lib) = cmd::brushlib::library(&s, "Arrows").unwrap();
     let b = lib.brush("Chevron Arrow").unwrap();
     let widths = |length: f64| {
-        let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(length), &black_stroke());
+        let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(length), &black_stroke());
         let children = pieces[0].children().unwrap();
         assert_eq!(children.len(), 3, "shaft, head and second chevron");
         children[1..].iter().map(|n| n.geometric_bounds().unwrap().width()).collect::<Vec<_>>()
@@ -531,20 +531,20 @@ fn dashed_arrow_keeps_separate_dashes_and_survives_library_save() {
     let mut curve = line_to(40.0);
     curve.curve_to((60.0, -40.0), (140.0, 40.0), (200.0, 0.0));
     for path in [line_to(2.0), line_to(200.0), curve] {
-        let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &path, &black_stroke());
+        let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &path, &black_stroke());
         let pts = anchors(&pieces.iter().collect::<Vec<_>>());
         assert!(!pts.is_empty() && pts.iter().all(|p| p.x.is_finite() && p.y.is_finite()));
     }
-    let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(200.0), &black_stroke());
+    let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(200.0), &black_stroke());
     let children = pieces[0].children().unwrap();
     assert_eq!(children.len(), 6, "five separate dashes and one head");
     let bounds: Vec<_> = children.iter().map(|n| n.geometric_bounds().unwrap()).collect();
     assert!(bounds.windows(2).all(|p| p[0].x1 < p[1].x0), "the dashes and head remain separated");
     run(&mut s, "brush.addFromLibrary", json!({"library": "arrows", "name": "Dashed Arrow"}));
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": ["Dashed Arrow"]}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    assert_eq!(vectorcraft_brush::find(&reopened, "Dashed Arrow").unwrap(), *b);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    assert_eq!(add_vector_brush::find(&reopened, "Dashed Arrow").unwrap(), *b);
 }
 
 /// Original circuit art and repeat tiles survive adding, applying and saving a library.
@@ -563,7 +563,7 @@ fn the_tech_circuit_library_constructs_adds_and_applies_each_brush() {
         p.curve_to((60.0, -40.0), (140.0, 40.0), (200.0, 0.0));
         p
     };
-    let corner = vectorcraft_geom::shapes::rectangle(vectorcraft_geom::Rect::new(0.0, 0.0, 80.0, 60.0)).to_bezpath();
+    let corner = add_vector_geom::shapes::rectangle(add_vector_geom::Rect::new(0.0, 0.0, 80.0, 60.0)).to_bezpath();
     for b in &lib.brushes {
         let mut sanitized = b.clone();
         sanitized.sanitize();
@@ -579,7 +579,7 @@ fn the_tech_circuit_library_constructs_adds_and_applies_each_brush() {
             });
         }
         if let BrushKind::Pattern(p) = &b.kind {
-            assert_eq!(p.colorization, vectorcraft_brush::Colorization::Tints);
+            assert_eq!(p.colorization, add_vector_brush::Colorization::Tints);
             assert_eq!(p.spacing, 0.0, "conductors join adjacent tiles");
             if b.name == "Bus Lines" {
                 let lanes = p.side.children().unwrap();
@@ -593,7 +593,7 @@ fn the_tech_circuit_library_constructs_adds_and_applies_each_brush() {
             if b.name == "Terminal Nodes" {
                 let mut rings = 0;
                 p.side.walk(&mut |n| {
-                    if matches!(n.kind, NodeKind::Compound { rule: vectorcraft_geom::FillRule::EvenOdd, .. }) {
+                    if matches!(n.kind, NodeKind::Compound { rule: add_vector_geom::FillRule::EvenOdd, .. }) {
                         rings += 1;
                     }
                 });
@@ -601,7 +601,7 @@ fn the_tech_circuit_library_constructs_adds_and_applies_each_brush() {
             }
         }
         for p in [line_to(200.0), line_to(2.0), curve.clone(), corner.clone()] {
-            let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &p, &black_stroke());
+            let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &p, &black_stroke());
             let pts = anchors(&pieces.iter().collect::<Vec<_>>());
             assert!(!pts.is_empty() && pts.iter().all(|p| p.x.is_finite() && p.y.is_finite()), "{}", b.name);
         }
@@ -613,7 +613,7 @@ fn the_tech_circuit_library_constructs_adds_and_applies_each_brush() {
         assert_eq!(brush(&s, &b.name), *b);
         assert_eq!(doc(&s).node(NodeId(path)).unwrap().appearance.stroke().unwrap().brush.as_deref(), Some(b.name.as_str()));
         run(&mut s, "edit.undo", json!({}));
-        assert!(vectorcraft_brush::find(doc(&s), &b.name).is_none());
+        assert!(add_vector_brush::find(doc(&s), &b.name).is_none());
         run(&mut s, "edit.redo", json!({}));
         let before = undo_len(&s);
         let again = run(&mut s, "brush.addFromLibrary", json!({"library": "tech-circuit", "name": b.name}));
@@ -623,9 +623,9 @@ fn the_tech_circuit_library_constructs_adds_and_applies_each_brush() {
     }
     let names: Vec<&str> = expected.iter().map(|(name, _)| *name).collect();
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": names}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    assert_eq!(vectorcraft_brush::library(&reopened), lib.brushes);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    assert_eq!(add_vector_brush::library(&reopened), lib.brushes);
 }
 
 #[test]
@@ -638,8 +638,8 @@ fn decorative_brushes_repeat_distinct_art_and_survive_a_saved_library() {
     let mut signatures = std::collections::HashSet::new();
     for b in &lib.brushes {
         let BrushKind::Pattern(pattern) = &b.kind else { panic!("{} is not a pattern brush", b.name) };
-        assert_eq!(pattern.colorization, vectorcraft_brush::Colorization::Tints);
-        let points = |len: f64| anchors(&vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(len), &black_stroke()).iter().collect::<Vec<_>>());
+        assert_eq!(pattern.colorization, add_vector_brush::Colorization::Tints);
+        let points = |len: f64| anchors(&add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(len), &black_stroke()).iter().collect::<Vec<_>>());
         let (one, four) = (points(48.0), points(192.0));
         assert!(!one.is_empty() && four.iter().all(|p| p.x.is_finite() && p.y.is_finite()), "{}", b.name);
         // A path four tiles long places the motif four times, each copy one tile further along.
@@ -658,9 +658,9 @@ fn decorative_brushes_repeat_distinct_art_and_survive_a_saved_library() {
     }
     assert_eq!(signatures.len(), names.len(), "each design produces a different repeating shape");
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": names}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    assert_eq!(vectorcraft_brush::library(&reopened), lib.brushes);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    assert_eq!(add_vector_brush::library(&reopened), lib.brushes);
 }
 
 #[test]
@@ -674,10 +674,10 @@ fn ornamental_brushes_draw_flourishes_and_survive_a_saved_library() {
     curve.curve_to((60.0, -25.0), (140.0, 25.0), (180.0, 0.0));
     for b in &lib.brushes {
         let BrushKind::Art(art) = &b.kind else { panic!("{} is not an art brush", b.name) };
-        assert_eq!(art.colorization, vectorcraft_brush::Colorization::Tints);
+        assert_eq!(art.colorization, add_vector_brush::Colorization::Tints);
         assert_eq!(art.width, 300.0);
         for line in [line_to(2.0), line_to(180.0), curve.clone()] {
-            let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line, &black_stroke());
+            let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line, &black_stroke());
             let points = anchors(&pieces.iter().collect::<Vec<_>>());
             assert!(!points.is_empty() && points.iter().all(|p| p.x.is_finite() && p.y.is_finite()), "{}", b.name);
         }
@@ -689,9 +689,9 @@ fn ornamental_brushes_draw_flourishes_and_survive_a_saved_library() {
         assert_eq!(doc(&s).node(NodeId(path)).unwrap().appearance.stroke().unwrap().brush.as_deref(), Some(b.name.as_str()));
     }
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": names}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    assert_eq!(vectorcraft_brush::library(&reopened), lib.brushes);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    assert_eq!(add_vector_brush::library(&reopened), lib.brushes);
 }
 
 /// Filigree Arrow's shaft runs into its head with no gap, so a straight stroke draws one arrow.
@@ -708,7 +708,7 @@ fn the_filigree_arrow_shaft_meets_its_head() {
     });
     for y in [-0.6, 0.0, 0.6] {
         for i in 0..=930 {
-            let p = vectorcraft_geom::Point::new(4.05 + 0.1 * f64::from(i), y);
+            let p = add_vector_geom::Point::new(4.05 + 0.1 * f64::from(i), y);
             assert!(parts.iter().any(|inside| inside(p)), "gap at {p:?}");
         }
     }
@@ -725,11 +725,11 @@ fn pressure_sensitive_brushes_widen_with_pen_pressure_and_survive_a_saved_librar
     curve.curve_to((60.0, -25.0), (140.0, 25.0), (180.0, 0.0));
     for b in &lib.brushes {
         let width_at = |pressure| {
-            let stroke = vectorcraft_doc::StrokeLayer {
-                pressure: Some(vectorcraft_doc::PressureProfile { points: vec![(0.0, pressure), (1.0, pressure)] }),
+            let stroke = add_vector_doc::StrokeLayer {
+                pressure: Some(add_vector_doc::PressureProfile { points: vec![(0.0, pressure), (1.0, pressure)] }),
                 ..black_stroke()
             };
-            let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line_to(180.0), &stroke);
+            let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line_to(180.0), &stroke);
             let points = anchors(&pieces.iter().collect::<Vec<_>>());
             assert!(!points.is_empty() && points.iter().all(|p| p.x.is_finite() && p.y.is_finite()), "{} at pressure {pressure}", b.name);
             let min = points.iter().map(|p| p.y).fold(f64::INFINITY, f64::min);
@@ -743,7 +743,7 @@ fn pressure_sensitive_brushes_widen_with_pen_pressure_and_survive_a_saved_librar
         }
         assert!(heavy > light * 1.3, "{}: light={light}, heavy={heavy}", b.name);
         for line in [line_to(2.0), curve.clone()] {
-            let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line, &black_stroke());
+            let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line, &black_stroke());
             let points = anchors(&pieces.iter().collect::<Vec<_>>());
             assert!(!points.is_empty() && points.iter().all(|p| p.x.is_finite() && p.y.is_finite()), "{}", b.name);
         }
@@ -755,9 +755,9 @@ fn pressure_sensitive_brushes_widen_with_pen_pressure_and_survive_a_saved_librar
         assert_eq!(doc(&s).node(NodeId(path)).unwrap().appearance.stroke().unwrap().brush.as_deref(), Some(b.name.as_str()));
     }
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": names}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    assert_eq!(vectorcraft_brush::library(&reopened), lib.brushes);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    assert_eq!(add_vector_brush::library(&reopened), lib.brushes);
 }
 
 #[test]
@@ -771,10 +771,10 @@ fn paint_brushes_draw_distinct_marks_and_survive_a_saved_library() {
     curve.curve_to((60.0, -25.0), (140.0, 25.0), (180.0, 0.0));
     for b in &lib.brushes {
         let BrushKind::Art(art) = &b.kind else { panic!("{} is not an art brush", b.name) };
-        assert_eq!(art.colorization, vectorcraft_brush::Colorization::Tints);
+        assert_eq!(art.colorization, add_vector_brush::Colorization::Tints);
         assert_eq!(art.width, 150.0);
         for line in [line_to(2.0), line_to(180.0), curve.clone()] {
-            let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &line, &black_stroke());
+            let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &line, &black_stroke());
             let points = anchors(&pieces.iter().collect::<Vec<_>>());
             assert!(!points.is_empty() && points.iter().all(|p| p.x.is_finite() && p.y.is_finite()), "{}", b.name);
         }
@@ -786,9 +786,9 @@ fn paint_brushes_draw_distinct_marks_and_survive_a_saved_library() {
         assert_eq!(doc(&s).node(NodeId(path)).unwrap().appearance.stroke().unwrap().brush.as_deref(), Some(b.name.as_str()));
     }
     let saved = run(&mut s, "brush.saveLibrary", json!({"names": names}));
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    let reopened = vectorcraft_format::load(&bytes).unwrap();
-    assert_eq!(vectorcraft_brush::library(&reopened), lib.brushes);
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    let reopened = add_vector_format::load(&bytes).unwrap();
+    assert_eq!(add_vector_brush::library(&reopened), lib.brushes);
 }
 
 /// Ink and Wash: a tapered ink art brush, a brush pen whose size follows the pen pressure and two
@@ -812,7 +812,7 @@ fn the_ink_and_wash_library_has_tapered_ink_a_brush_pen_and_two_washes() {
     let mut anchors = 0;
     for name in ["Tapered Ink", "Soft Wash", "Pooling Wash"] {
         let BrushKind::Art(a) = &inks.brush(name).unwrap().kind else { panic!("{name} is not an art brush") };
-        assert_eq!((a.scale, a.colorization), (vectorcraft_brush::ArtScale::Stretch, vectorcraft_brush::Colorization::Tints), "{name}");
+        assert_eq!((a.scale, a.colorization), (add_vector_brush::ArtScale::Stretch, add_vector_brush::Colorization::Tints), "{name}");
         let b = a.art.geometric_bounds().unwrap();
         assert!([b.x0, b.y0, b.x1, b.y1].iter().all(|v| v.is_finite()), "{name}");
         assert!(b.x0 >= 0.0 && b.x1 <= 100.0 && b.x1 - b.x0 > 99.0, "{name}: {b:?}");
@@ -831,7 +831,7 @@ fn the_ink_and_wash_library_has_tapered_ink_a_brush_pen_and_two_washes() {
     }
     assert!(anchors <= 1200, "{anchors} anchors");
     let BrushKind::Calligraphic(pen) = &inks.brush("Brush Pen").unwrap().kind else { panic!("Brush Pen is not calligraphic") };
-    use vectorcraft_brush::Variation::{Fixed, Pressure};
+    use add_vector_brush::Variation::{Fixed, Pressure};
     assert_eq!((pen.size, pen.modes(), pen.variation), (5.0, [Fixed, Fixed, Pressure], [0.0, 0.0, 2.5]), "no random variation");
 }
 
@@ -840,20 +840,20 @@ fn the_ink_and_wash_library_has_tapered_ink_a_brush_pen_and_two_washes() {
 #[test]
 fn ink_and_wash_brushes_draw_along_straight_curved_short_and_tight_paths() {
     let inks = inks(&Session::new());
-    let mut curve = vectorcraft_geom::BezPath::new();
+    let mut curve = add_vector_geom::BezPath::new();
     curve.move_to((0.0, 0.0));
     curve.curve_to((60.0, -40.0), (140.0, 40.0), (200.0, 0.0));
-    let tight = vectorcraft_geom::shapes::ellipse(vectorcraft_geom::Rect::new(0.0, 0.0, 6.0, 6.0)).to_bezpath();
+    let tight = add_vector_geom::shapes::ellipse(add_vector_geom::Rect::new(0.0, 0.0, 6.0, 6.0)).to_bezpath();
     let paths = [line_to(200.0), line_to(3.0), curve, tight];
     for b in &inks.brushes {
         for line in &paths {
-            let pieces = vectorcraft_brush::stroke_pieces(&inks.doc, b, line, &black_stroke());
+            let pieces = add_vector_brush::stroke_pieces(&inks.doc, b, line, &black_stroke());
             assert!(!pieces.is_empty(), "{} draws nothing", b.name);
             let bounds: Vec<_> = pieces.iter().map(|p| p.geometric_bounds()).collect();
             assert!(bounds.iter().all(|r| r.is_some_and(|r| [r.x0, r.y0, r.x1, r.y1].iter().all(|v| v.is_finite()))), "{}", b.name);
         }
     }
-    let pieces = vectorcraft_brush::stroke_pieces(&inks.doc, inks.brush("Tapered Ink").unwrap(), &line_to(100.0), &black_stroke());
+    let pieces = add_vector_brush::stroke_pieces(&inks.doc, inks.brush("Tapered Ink").unwrap(), &line_to(100.0), &black_stroke());
     let widest = |from: f64, to: f64| {
         pieces
             .iter()
@@ -898,20 +898,20 @@ fn ink_and_wash_brushes_add_apply_undo_and_survive_a_saved_document() {
 
     // Saved and opened again, the document keeps the definitions and the brushed stroke.
     let b64 = run(&mut s, "document.serialize", json!({}))["dataBase64"].as_str().unwrap().to_string();
-    let reopened = vectorcraft_format::load(&vectorcraft_format::base64_decode(&b64).unwrap()).unwrap();
+    let reopened = add_vector_format::load(&add_vector_format::base64_decode(&b64).unwrap()).unwrap();
     for n in names {
-        assert_eq!(vectorcraft_brush::find(&reopened, n).as_ref(), inks.brush(n), "{n}");
+        assert_eq!(add_vector_brush::find(&reopened, n).as_ref(), inks.brush(n), "{n}");
     }
     let n = reopened.node(NodeId(path)).unwrap();
     assert_eq!(n.appearance.stroke().and_then(|st| st.brush.clone()).as_deref(), Some("Soft Wash"));
     assert_eq!(
-        vectorcraft_brush::node_pieces(&reopened, n).map(|p| p.len()),
-        vectorcraft_brush::node_pieces(doc(&s), doc(&s).node(NodeId(path)).unwrap()).map(|p| p.len())
+        add_vector_brush::node_pieces(&reopened, n).map(|p| p.len()),
+        add_vector_brush::node_pieces(doc(&s), doc(&s).node(NodeId(path)).unwrap()).map(|p| p.len())
     );
 }
 
 /// Whether `p` lies inside the polygon through `pts` (even-odd ray cast).
-fn inside(p: vectorcraft_geom::Point, pts: &[vectorcraft_geom::Point]) -> bool {
+fn inside(p: add_vector_geom::Point, pts: &[add_vector_geom::Point]) -> bool {
     let mut odd = false;
     for (i, a) in pts.iter().enumerate() {
         let b = pts[(i + 1) % pts.len()];
@@ -923,7 +923,7 @@ fn inside(p: vectorcraft_geom::Point, pts: &[vectorcraft_geom::Point]) -> bool {
 }
 
 /// Every anchor of the paths in `nodes` and their descendants.
-fn anchors(nodes: &[&vectorcraft_doc::Node]) -> Vec<vectorcraft_geom::Point> {
+fn anchors(nodes: &[&add_vector_doc::Node]) -> Vec<add_vector_geom::Point> {
     let mut out = vec![];
     for n in nodes {
         n.walk(&mut |c| out.extend(c.path_data().into_iter().flat_map(|p| p.subpaths.iter().flat_map(|sp| sp.anchors.iter().map(|a| a.p)))));
@@ -938,8 +938,8 @@ fn anchors(nodes: &[&vectorcraft_doc::Node]) -> Vec<vectorcraft_geom::Point> {
 /// undo step, once, applied, and through a saved library unchanged.
 #[test]
 fn the_dry_media_library_holds_grainy_art_brushes_with_bounded_art() {
-    use vectorcraft_brush::{ArtScale, Colorization};
-    use vectorcraft_geom::FillRule;
+    use add_vector_brush::{ArtScale, Colorization};
+    use add_vector_geom::FillRule;
     let mut s = session();
     let (info, lib) = cmd::brushlib::library(&s, "dry-media").unwrap();
     assert_eq!((info.name.as_str(), info.category, lib.name.as_str()), ("Dry Media", "builtIn", "Dry Media"));
@@ -959,7 +959,7 @@ fn the_dry_media_library_holds_grainy_art_brushes_with_bounded_art() {
                 assert_eq!(*rule, FillRule::EvenOdd, "{}", b.name);
                 // The gaps lie inside the band and apart from each other, so each one is a hole.
                 let body = anchors(&[&*children[0]]);
-                let boxes: Vec<vectorcraft_geom::Rect> = children[1..].iter().map(|c| c.path_data().unwrap().bounds().unwrap()).collect();
+                let boxes: Vec<add_vector_geom::Rect> = children[1..].iter().map(|c| c.path_data().unwrap().bounds().unwrap()).collect();
                 for (i, c) in children[1..].iter().enumerate() {
                     assert!(anchors(&[&**c]).iter().all(|p| inside(*p, &body)), "{}: gap {i} leaves the band", b.name);
                     let r = boxes[i];
@@ -974,22 +974,22 @@ fn the_dry_media_library_holds_grainy_art_brushes_with_bounded_art() {
         assert!(pts.iter().all(|p| p.x.is_finite() && p.y.is_finite()));
         assert!(paths <= 80 && pts.len() <= 500, "{}: {paths} paths, {} anchors", b.name, pts.len());
         assert_eq!(holes > 0, gaps, "{}: {holes} gaps", b.name);
-        let r = vectorcraft_geom::Rect::from_points(pts[0], pts[0]);
+        let r = add_vector_geom::Rect::from_points(pts[0], pts[0]);
         let r = pts.iter().fold(r, |r, p| r.union_pt(*p));
         assert!(r.x0 >= 0.0 && r.x0 < 0.5 && r.x1 <= 100.0 && r.x1 > 99.5, "{}: {r:?}", b.name);
         assert!((r.height() - height).abs() <= height * 0.25 && r.y0 < 0.0 && r.y1 > 0.0, "{}: {r:?}", b.name);
         total += pts.len();
         // Finite art on a curve and on a 2 pt path.
         for (line, width) in [(vec![(0.0, 0.0), (60.0, -40.0), (140.0, 40.0), (200.0, 0.0)], 1.0), (vec![(0.0, 0.0), (2.0, 0.0)], 3.0)] {
-            let mut bp = vectorcraft_geom::BezPath::new();
+            let mut bp = add_vector_geom::BezPath::new();
             bp.move_to(line[0]);
             if line.len() == 4 {
                 bp.curve_to(line[1], line[2], line[3]);
             } else {
                 bp.line_to(line[1]);
             }
-            let stroke = vectorcraft_doc::StrokeLayer::new(vectorcraft_color::Paint::solid(vectorcraft_color::Color::BLACK), width);
-            let pieces = vectorcraft_brush::stroke_pieces(&lib.doc, b, &bp, &stroke);
+            let stroke = add_vector_doc::StrokeLayer::new(add_vector_color::Paint::solid(add_vector_color::Color::BLACK), width);
+            let pieces = add_vector_brush::stroke_pieces(&lib.doc, b, &bp, &stroke);
             let drawn = anchors(&pieces.iter().collect::<Vec<_>>());
             assert!(!drawn.is_empty() && drawn.iter().all(|p| p.x.is_finite() && p.y.is_finite()), "{} on {line:?}", b.name);
         }
@@ -1001,7 +1001,7 @@ fn the_dry_media_library_holds_grainy_art_brushes_with_bounded_art() {
     let fnv = bytes.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
     assert_eq!(fnv, 12_859_086_488_513_909_464, "the Dry Media art changed");
     // Names of their own: no default brush's, no other built-in library's.
-    let defaults: Vec<&str> = vectorcraft_brush::defaults().iter().map(|b| b.name.as_str()).collect();
+    let defaults: Vec<&str> = add_vector_brush::defaults().iter().map(|b| b.name.as_str()).collect();
     let others: Vec<String> = cmd::brushlib::BUILTIN
         .iter()
         .filter(|b| b.id != "dry-media")
@@ -1046,7 +1046,7 @@ fn the_dry_media_library_holds_grainy_art_brushes_with_bounded_art() {
 /// in one step, not twice, and saved as a library they reopen unchanged.
 #[test]
 fn the_bristle_brushes_library_covers_every_tip_shape_within_the_bristle_ranges() {
-    use vectorcraft_brush::{Bristle, BristleShape};
+    use add_vector_brush::{Bristle, BristleShape};
     let mut s = session();
     let (_, lib) = cmd::brushlib::library(&s, "bristle-brushes").unwrap();
     assert_eq!(lib.name, "Bristle Brushes");
@@ -1082,7 +1082,7 @@ fn the_bristle_brushes_library_covers_every_tip_shape_within_the_bristle_ranges(
     ];
     assert!(every.iter().all(|x| shapes.contains(x)), "{shapes:?}");
     // Names of its own: no default brush's, no other built-in library's, none twice.
-    let defaults: Vec<&str> = vectorcraft_brush::defaults().iter().map(|b| b.name.as_str()).collect();
+    let defaults: Vec<&str> = add_vector_brush::defaults().iter().map(|b| b.name.as_str()).collect();
     let others: Vec<String> = cmd::brushlib::BUILTIN
         .iter()
         .filter(|b| b.id != "bristle-brushes")
@@ -1125,8 +1125,8 @@ fn a_saved_library_reopens_and_its_brushes_join_another_document_in_one_step() {
     assert_eq!(user.len(), 1);
     assert_eq!((user[0]["name"].as_str(), user[0]["count"].as_u64()), (Some("Inks"), Some(2)));
     // The file is a document: the two brushes and the pattern their art uses, no art.
-    let saved = vectorcraft_format::load(&std::fs::read(&path).unwrap()).unwrap();
-    let names: Vec<String> = vectorcraft_brush::library(&saved).into_iter().map(|b| b.name).collect();
+    let saved = add_vector_format::load(&std::fs::read(&path).unwrap()).unwrap();
+    let names: Vec<String> = add_vector_brush::library(&saved).into_iter().map(|b| b.name).collect();
     assert_eq!(names, ["My Nib", "Dotted Band"]);
     assert_eq!(saved.patterns.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Dots"]);
     assert!(saved.layers.iter().all(|l| l.children().is_none_or(|c| c.is_empty())));
@@ -1195,10 +1195,10 @@ fn library_brushes_bring_their_patterns_and_symbols_rename_clashes_and_apply() {
     let r = run(&mut s, "brush.addFromLibrary", json!({"library": "art-ribbons", "names": ["Striped Ribbon", "Wave"]}));
     assert_eq!((strs(&r["names"]), strs(&r["existing"])), (vec!["Striped Ribbon", "Wave 2"], vec!["Striped Ribbon", "Wave 2"]));
     assert_eq!(undo_len(&s), before);
-    assert!(doc(&s).pattern("Pinstripes 3").is_none() && vectorcraft_brush::find(doc(&s), "Striped Ribbon 2").is_none());
+    assert!(doc(&s).pattern("Pinstripes 3").is_none() && add_vector_brush::find(doc(&s), "Striped Ribbon 2").is_none());
     // Undo of the first add takes the brushes, the pattern and the brush stroke back.
     run(&mut s, "edit.undo", json!({}));
-    assert!(vectorcraft_brush::find(doc(&s), "Striped Ribbon").is_none() && doc(&s).pattern("Pinstripes 2").is_none());
+    assert!(add_vector_brush::find(doc(&s), "Striped Ribbon").is_none() && doc(&s).pattern("Pinstripes 2").is_none());
     assert!(doc(&s).node(NodeId(path)).unwrap().appearance.stroke().is_none_or(|st| st.brush.is_none()));
     // A scatter brush brings the symbol it scatters.
     let r = run(&mut s, "brush.addFromLibrary", json!({"library": "Scatter Shapes", "name": "Sparkles"}));
@@ -1249,7 +1249,7 @@ fn pasted_brushed_art_brings_the_patterns_its_brush_art_uses() {
     run(&mut s, "edit.copy", json!({}));
     run(&mut s, "file.new", json!({"width": 200, "height": 200}));
     run(&mut s, "edit.paste", json!({}));
-    assert!(vectorcraft_brush::find(doc(&s), "Dotted Band").is_some());
+    assert!(add_vector_brush::find(doc(&s), "Dotted Band").is_some());
     assert!(doc(&s).pattern("Dots").is_some(), "the brush's art is filled with it");
 }
 
@@ -1267,7 +1267,7 @@ fn other_documents_brushes_load_and_unreadable_files_are_errors() {
     // An SVG has the default brushes, as it does opened.
     let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="10" height="10"/></svg>"##;
     let r = run(&mut s, "brush.loadLibrary", json!({"data": svg, "name": "Box.svg"}));
-    assert_eq!(r["count"].as_u64(), Some(vectorcraft_brush::defaults().len() as u64), "{r}");
+    assert_eq!(r["count"].as_u64(), Some(add_vector_brush::defaults().len() as u64), "{r}");
     // Files that aren't documents, missing files and damaged native files are errors.
     assert!(s.execute("brush.loadLibrary", &json!({"data": "hello", "name": "x.txt"})).is_err());
     assert!(s.execute("brush.loadLibrary", &json!({"path": "/no/such/Library.vectorcraft"})).is_err());
@@ -1292,19 +1292,19 @@ fn other_documents_brushes_load_and_unreadable_files_are_errors() {
     // Without a path the library comes back as the file's bytes.
     let mut s = kit();
     let r = run(&mut s, "brush.saveLibrary", json!({"names": ["My Nib"]}));
-    let bytes = vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
-    assert_eq!(vectorcraft_brush::library(&vectorcraft_format::load(&bytes).unwrap()).len(), 1);
+    let bytes = add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
+    assert_eq!(add_vector_brush::library(&add_vector_format::load(&bytes).unwrap()).len(), 1);
 }
 
 /// A library file whose brushes repeat a name loads with the later brush numbered, and each one
 /// can be added to a document by its own name.
 #[test]
 fn a_library_file_that_repeats_a_brush_name_loads_with_the_later_one_numbered() {
-    use vectorcraft_brush::{Brush, Calligraphic};
+    use add_vector_brush::{Brush, Calligraphic};
     let nib = |size: f64| Brush { name: "Nib".into(), kind: BrushKind::Calligraphic(Calligraphic { size, ..Default::default() }) };
-    let mut file = vectorcraft_doc::Document::new(100.0, 100.0);
-    vectorcraft_brush::store(&mut file, &[nib(1.0), nib(2.0)]);
-    let b64 = vectorcraft_format::base64_encode(&vectorcraft_format::save_file(&file));
+    let mut file = add_vector_doc::Document::new(100.0, 100.0);
+    add_vector_brush::store(&mut file, &[nib(1.0), nib(2.0)]);
+    let b64 = add_vector_format::base64_encode(&add_vector_format::save_file(&file));
     let mut s = session();
     let r = run(&mut s, "brush.loadLibrary", json!({"dataBase64": b64, "name": "Nibs.vectorcraft"}));
     let library = r["library"].as_str().unwrap().to_string();

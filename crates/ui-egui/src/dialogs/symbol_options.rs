@@ -20,7 +20,7 @@ use craft::ui::pickers::{Anchor9, ReferencePoint, ReferencePointLook};
 use craft::ui::runtime::env::{Label, UnitKind};
 use serde_json::{Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kind of Symbol Options.
 pub const KIND: &str = "symbolOptions";
@@ -32,12 +32,12 @@ const SLICE_KEYS: [&str; 4] = ["sliceLeft", "sliceTop", "sliceRight", "sliceBott
 const DEFAULT_SLICE_PERCENT: f64 = 25.0;
 
 /// The range of a guide field, in percent: a guide may lie outside the art, up to
-/// [`vectorcraft_doc::MAX_GUIDE_FRACTION`] times its size from its edge.
-const SLICE_PERCENT_RANGE: std::ops::RangeInclusive<f64> = -vectorcraft_doc::MAX_GUIDE_FRACTION * 100.0..=vectorcraft_doc::MAX_GUIDE_FRACTION * 100.0;
+/// [`add_vector_doc::MAX_GUIDE_FRACTION`] times its size from its edge.
+const SLICE_PERCENT_RANGE: std::ops::RangeInclusive<f64> = -add_vector_doc::MAX_GUIDE_FRACTION * 100.0..=add_vector_doc::MAX_GUIDE_FRACTION * 100.0;
 
 /// Sets the 9-slice fields for `guides` (percent of the symbol's size, unrounded; a quarter each when
 /// off) and returns the guides as fractions, `[left, top, right, bottom]`, for [`slice_params`].
-fn slice_fields(fields: &mut DialogFields, guides: Option<vectorcraft_doc::SymbolNineSlice>) -> [f64; 4] {
+fn slice_fields(fields: &mut DialogFields, guides: Option<add_vector_doc::SymbolNineSlice>) -> [f64; 4] {
     let g = guides.unwrap_or_default();
     fields.set("nineSlice", FieldValue::Bool(guides.is_some()));
     let opened = [g.left, g.top, g.right, g.bottom];
@@ -101,7 +101,7 @@ fn rows(name: &str) -> Vec<Param> {
 /// Opens Symbol Options on `fields`. OK makes a new symbol, or, with `edit` (the symbol being
 /// edited), applies the fields to it; `keep_art` leaves the selection as ordinary art for a new one;
 /// `opened` are the guides the dialog opened with.
-fn open_dialog(app: &mut VectorcraftApp, fields: DialogFields, edit: Option<String>, keep_art: bool, opened: [f64; 4]) -> Result<Value, String> {
+fn open_dialog(app: &mut AddVectorApp, fields: DialogFields, edit: Option<String>, keep_art: bool, opened: [f64; 4]) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let (document, reverts) = (st.uid, st.reverts);
     let selection = edit.is_none().then(|| st.selection.objects.iter().copied().collect::<HashSet<_>>());
@@ -110,7 +110,7 @@ fn open_dialog(app: &mut VectorcraftApp, fields: DialogFields, edit: Option<Stri
     let dialog = HostedParamDialog::new(&ctx, KIND, fields, move |fields| {
         ParamDialog::new(KIND, tl!("Symbol Options"), rows(&name)).values(Bind::bound(fields))
     });
-    let ok = move |app: &mut VectorcraftApp, result: &ParamResult| -> Result<(), String> {
+    let ok = move |app: &mut AddVectorApp, result: &ParamResult| -> Result<(), String> {
         let Some(active) = app.session.active().filter(|st| st.uid == document) else {
             return Err(tl!("This symbol belongs to the document that opened the dialog.").into());
         };
@@ -155,7 +155,7 @@ fn open_dialog(app: &mut VectorcraftApp, fields: DialogFields, edit: Option<Stri
 
 /// Open Symbol Options to name a new symbol made from the selection. With `keep_art`, OK leaves
 /// the selection as ordinary art instead of replacing it with an instance.
-pub fn open(app: &mut VectorcraftApp, keep_art: bool) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, keep_art: bool) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     if st.selection.is_empty() {
         return Err("nothing selected".into());
@@ -171,7 +171,7 @@ pub fn open(app: &mut VectorcraftApp, keep_art: bool) -> Result<Value, String> {
 }
 
 /// Open Symbol Options on an existing symbol (`name`, else the Symbols panel's current).
-pub fn open_edit(app: &mut VectorcraftApp, name: Option<&str>) -> Result<Value, String> {
+pub fn open_edit(app: &mut AddVectorApp, name: Option<&str>) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let name = match name.filter(|n| !n.is_empty()) {
         Some(n) if st.doc.symbols.iter().any(|s| s.name == n) => n.to_string(),
@@ -208,9 +208,9 @@ fn merge(into: &mut Value, extra: Value) {
 
 #[cfg(test)]
 mod document_tests {
+    use add_vector_doc::NodeId;
+    use add_vector_engine::Session;
     use craft::ui::dialog::dialog_id;
-    use vectorcraft_doc::NodeId;
-    use vectorcraft_engine::Session;
 
     use super::super::tests_warp::{accept, dismiss, set, windowed};
     use super::*;
@@ -221,7 +221,7 @@ mod document_tests {
         use crate::tests::panel_harness::Panel;
         use craft::ui::contract::Role;
 
-        fn draw(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+        fn draw(app: &mut AddVectorApp, ui: &mut egui::Ui) {
             if let Some(dialogs) = app.dialogs() {
                 dialogs.with(|host| host.run(ui));
             }
@@ -229,7 +229,7 @@ mod document_tests {
         }
 
         for editing in [false, true] {
-            let mut app = windowed(VectorcraftApp::new(Session::new(), Default::default()));
+            let mut app = windowed(AddVectorApp::new(Session::new(), Default::default()));
             app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
             app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 60, "height": 40})).unwrap();
             if editing {
@@ -280,7 +280,7 @@ mod document_tests {
             assert_eq!(state.doc.symbol_pixel_aligned("Keyboard badge"), !editing);
             assert_eq!(
                 state.doc.symbol_nine_slice("Keyboard badge"),
-                Some(vectorcraft_doc::SymbolNineSlice { left: 0.1, top: 0.2, right: 0.3, bottom: 0.4 })
+                Some(add_vector_doc::SymbolNineSlice { left: 0.1, top: 0.2, right: 0.3, bottom: 0.4 })
             );
             assert_eq!(state.doc.symbols.len(), 1);
             assert_eq!(state.history.undo.len(), undo + 1);
@@ -289,13 +289,13 @@ mod document_tests {
 
     #[test]
     fn editing_symbol_options_does_not_rename_another_drawings_symbol() {
-        let mut app = windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = windowed(AddVectorApp::new(Session::new(), Default::default()));
         for side in [30, 50] {
             app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
             app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": side, "height": side})).unwrap();
             app.run("symbol.new", json!({"name": "Badge"})).unwrap();
         }
-        let activate = |app: &mut VectorcraftApp, index| app.run("document.activate", json!({"index": index})).unwrap();
+        let activate = |app: &mut AddVectorApp, index| app.run("document.activate", json!({"index": index})).unwrap();
         let other = app.session.active().unwrap().doc.clone();
         let undo = app.session.active().unwrap().history.undo.len();
 
@@ -315,7 +315,7 @@ mod document_tests {
 
     #[test]
     fn new_symbol_does_not_replace_art_selected_after_opening() {
-        let mut app = windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         let original = app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 30, "height": 30})).unwrap()["id"].as_u64().unwrap();
         let other = app.run("shape.rectangle", json!({"x": 60, "y": 0, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap();
@@ -341,11 +341,11 @@ mod document_tests {
 
     #[test]
     fn editing_symbol_options_keeps_the_definition_restored_by_revert() {
-        let mut app = windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 30, "height": 30})).unwrap();
         app.run("symbol.new", json!({"name": "Badge"})).unwrap();
-        let file = std::env::temp_dir().join(format!("vectorcraft-symbol-options-revert-{}.vectorcraft", std::process::id()));
+        let file = std::env::temp_dir().join(format!("add-vector-symbol-options-revert-{}.vectorcraft", std::process::id()));
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|err| err.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|err| err.to_string())));
         app.run("file.saveAs", json!({"path": file.to_string_lossy()})).unwrap();

@@ -4,15 +4,15 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use add_vector_doc::color::{BlendMode, Color, Paint};
+use add_vector_doc::{Appearance, AppearanceItem, Effect, FillLayer, Node, NodeId};
+use add_vector_three_d::{Shadow, ShadowCaster, ShadowPlane, ShadowPosition};
 use serde_json::{Value, json};
-use vectorcraft_doc::color::{BlendMode, Color, Paint};
-use vectorcraft_doc::{Appearance, AppearanceItem, Effect, FillLayer, Node, NodeId};
-use vectorcraft_three_d::{Shadow, ShadowCaster, ShadowPlane, ShadowPosition};
 
 use super::Scope;
 use crate::util::{flag, num, text};
 
-/// The shadow's paint: black at this opacity. VectorCraft's own values.
+/// The shadow's paint: black at this opacity. ADD Vector's own values.
 const SHADOW_OPACITY: f32 = 0.5;
 
 /// Blur radii below this, in points, leave the shadow hard-edged.

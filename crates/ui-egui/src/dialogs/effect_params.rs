@@ -1,13 +1,13 @@
 //! The rows of an effect's dialog: [`effect_params`] dispatches to the effect's own builder or to
 //! [`generic`], and the tables of the values the rows pick from live here.
 
+use add_vector_color::Color;
 use craft::ui::patterns::form_dialogs::{DialogFields, Param, ParamKind};
 use craft::ui::runtime::env::{LengthUnits, UnitKind};
 use serde_json::{Map, Value};
-use vectorcraft_color::Color;
 
 use super::{duotone, effect_adjust, effect_rows, form, free_distort, halftone, raster_effects, warp_effect};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::canvas::general_lengths;
 
 /// What an effect's rows need from the app, built once for the dialog, the gallery catalog and
@@ -30,7 +30,7 @@ pub(crate) struct EffectCx {
 
 impl EffectCx {
     /// The context of effect `id` in the active document.
-    pub(crate) fn new(app: &VectorcraftApp, id: &str, editing: bool) -> EffectCx {
+    pub(crate) fn new(app: &AddVectorApp, id: &str, editing: bool) -> EffectCx {
         let swatches = app
             .session
             .active()
@@ -39,7 +39,7 @@ impl EffectCx {
         EffectCx {
             id: id.to_string(),
             lengths: general_lengths(app),
-            cmyk: app.session.active().is_some_and(|s| s.doc.color_mode == vectorcraft_doc::ColorMode::Cmyk),
+            cmyk: app.session.active().is_some_and(|s| s.doc.color_mode == add_vector_doc::ColorMode::Cmyk),
             editing,
             aspect: f64::from(free_distort::aspect(app)),
             swatches,
@@ -79,14 +79,14 @@ pub(crate) fn effect_params(cx: &EffectCx, fields: &DialogFields) -> Vec<Param> 
     if warp_effect::is_warp(id) {
         return warp_effect::params(cx, fields);
     }
-    if let Some(plugin) = vectorcraft_plugins::effect::installed(id) {
+    if let Some(plugin) = add_vector_plugins::effect::installed(id) {
         // With no rows every key passes through: the values the manifest's visibility reads.
         return form::plugin_params(plugin.manifest(), &form::json_of(&[], fields));
     }
     match id {
-        _ if vectorcraft_effects::is_adjustment(id) && !vectorcraft_effects::addons::color::is_color_effect(id) => effect_adjust::params(cx, fields),
-        vectorcraft_effects::addons::halftone::HALFTONE => halftone::screen_params(true, fields),
-        vectorcraft_effects::addons::duotone::DUOTONE => duotone::params(cx, fields),
+        _ if add_vector_effects::is_adjustment(id) && !add_vector_effects::addons::color::is_color_effect(id) => effect_adjust::params(cx, fields),
+        add_vector_effects::addons::halftone::HALFTONE => halftone::screen_params(true, fields),
+        add_vector_effects::addons::duotone::DUOTONE => duotone::params(cx, fields),
         GLASS | TEXTURIZER | ROUGH_PASTELS => effect_rows::textured(cx, fields),
         TRANSFORM => effect_rows::transform(cx, fields),
         SCRIBBLE => effect_rows::scribble(cx, fields),
@@ -97,8 +97,8 @@ pub(crate) fn effect_params(cx: &EffectCx, fields: &DialogFields) -> Vec<Param> 
         FILM_GRAIN => effect_rows::film_grain(cx, fields),
         RADIAL_BLUR => effect_rows::radial_blur(cx, fields),
         free_distort::FREE_DISTORT => free_distort::params(cx, fields),
-        vectorcraft_effects::RASTERIZE => raster_effects::params(cx, true),
-        _ if vectorcraft_effects::takes_pathfinder_options(id) => effect_rows::pathfinder(cx, fields),
+        add_vector_effects::RASTERIZE => raster_effects::params(cx, true),
+        _ if add_vector_effects::takes_pathfinder_options(id) => effect_rows::pathfinder(cx, fields),
         _ => generic(cx, fields),
     }
 }
@@ -107,7 +107,7 @@ pub(crate) fn effect_params(cx: &EffectCx, fields: &DialogFields) -> Vec<Param> 
 /// the kind, labels use the UI language, and the rows follow the effect's parameter documentation.
 pub(super) fn generic(cx: &EffectCx, fields: &DialogFields) -> Vec<Param> {
     let id = cx.id.as_str();
-    let Some(info) = vectorcraft_effects::effect_info(id) else { return Vec::new() };
+    let Some(info) = add_vector_effects::effect_info(id) else { return Vec::new() };
     let relative = fields.contains("relative") && effect_rows::is_relative(fields);
     let mut defaults: Vec<(&String, &Value)> = info.defaults.as_object().into_iter().flatten().collect();
     defaults.sort_by_key(|(key, _)| doc_rank(info.params, key));
@@ -147,9 +147,9 @@ fn generic_row(cx: &EffectCx, key: &str, default: &Value, relative: bool) -> Opt
         Value::Bool(on) => Param::new(key, label, ParamKind::bool(*on)),
         Value::Number(n) => {
             let n = n.as_f64()?;
-            if vectorcraft_effects::is_length(id, key, relative) {
+            if add_vector_effects::is_length(id, key, relative) {
                 Param::number(key, label, n, 1.0, 2).length(cx.lengths)
-            } else if let Some(range) = vectorcraft_effects::raster_px_range(id, key) {
+            } else if let Some(range) = add_vector_effects::raster_px_range(id, key) {
                 Param::number(key, label, n, 1.0, 0).bounds(Some(*range.start()), Some(*range.end())).unit(UnitKind::Pixels)
             } else if default.is_i64() || default.is_u64() {
                 Param::new(key, label, ParamKind::int(None, None, n as i64))
@@ -158,8 +158,8 @@ fn generic_row(cx: &EffectCx, key: &str, default: &Value, relative: bool) -> Opt
             }
         }
         // The blend mode the effect draws in: the mode it draws a name in, Normal for one it doesn't know.
-        Value::String(text) if vectorcraft_effects::takes_blend_mode(id, key) => {
-            let mode = vectorcraft_effects::blend_mode_id(vectorcraft_effects::blend_mode(text));
+        Value::String(text) if add_vector_effects::takes_blend_mode(id, key) => {
+            let mode = add_vector_effects::blend_mode_id(add_vector_effects::blend_mode(text));
             Param::new(key, label, ParamKind::blend(crate::fields::effect_blend_modes(), Some(mode)))
         }
         Value::String(text) => match options() {
@@ -187,8 +187,8 @@ pub(crate) fn heading(cx: &EffectCx) -> String {
 /// The effect's name in the UI language as the Effect menu shows it ([`crate::i18n::effect_name`]).
 /// A plug-in effect's name is shown as it is.
 pub(crate) fn label(id: &str) -> String {
-    let name = vectorcraft_effects::effect_info(id).map(|i| i.label.trim_end_matches('…').to_string()).unwrap_or_else(|| id.to_string());
-    if vectorcraft_plugins::effect::plugin_id(id).is_some() {
+    let name = add_vector_effects::effect_info(id).map(|i| i.label.trim_end_matches('…').to_string()).unwrap_or_else(|| id.to_string());
+    if add_vector_plugins::effect::plugin_id(id).is_some() {
         return name;
     }
     crate::i18n::effect_name(crate::i18n::current(), id).unwrap_or(name)
@@ -198,7 +198,7 @@ pub(crate) fn label(id: &str) -> String {
 pub(crate) const FILM_GRAIN_FIELDS: [(&str, &str, f64); 3] =
     [("grain", "Grain", 20.0), ("highlightArea", "Highlight Area", 20.0), ("intensity", "Intensity", 10.0)];
 
-/// Paint Daubs › Brush Type labels ([`vectorcraft_effects::pixel::PAINT_DAUB_BRUSH_TYPES`]); extend
+/// Paint Daubs › Brush Type labels ([`add_vector_effects::pixel::PAINT_DAUB_BRUSH_TYPES`]); extend
 /// [`crate::menus::menu_strings`] with these like [`FILM_GRAIN_FIELDS`].
 pub(crate) const PAINT_DAUB_BRUSH_TYPE_LABELS: [&str; 6] = ["Simple", "Light Rough", "Dark Rough", "Wide Sharp", "Wide Blurry", "Sparkle"];
 
@@ -207,14 +207,14 @@ pub(crate) const SHADES: form::Choices = &[("Color", "color"), ("Darkness", "dar
 
 /// Glass's Texture menu, ending with Loaded Texture once a texture is `loaded`.
 pub(super) fn glass_textures(loaded: bool) -> form::Choices {
-    use vectorcraft_effects::pixel::{GLASS_TEXTURES, GLASS_TEXTURES_LOADED};
+    use add_vector_effects::pixel::{GLASS_TEXTURES, GLASS_TEXTURES_LOADED};
     if loaded { &GLASS_TEXTURES_LOADED } else { &GLASS_TEXTURES }
 }
 
 /// Texturizer's and Rough Pastels' Texture menu, ending with Loaded Texture once a texture is
 /// `loaded`.
 pub(super) fn texturizer_textures(loaded: bool) -> form::Choices {
-    use vectorcraft_effects::pixel::{TEXTURES, TEXTURES_LOADED};
+    use add_vector_effects::pixel::{TEXTURES, TEXTURES_LOADED};
     if loaded { &TEXTURES_LOADED } else { &TEXTURES }
 }
 
@@ -224,20 +224,20 @@ pub(super) fn choices(effect: &str, key: &str) -> Option<form::Choices> {
         ("blur.radial", "method") => Some(&[("Spin", "spin"), ("Zoom", "zoom")]),
         ("blur.radial", "quality") => Some(&[("Draft", "draft"), ("Good", "good"), ("Best", "best")]),
         ("blur.smart", "quality") => Some(&[("Low", "low"), ("Medium", "medium"), ("High", "high")]),
-        ("blur.smart", "blurMode") => Some(&vectorcraft_effects::pixel::SMART_BLUR_MODES),
-        ("brushStrokes.sprayedStrokes", "strokeDirection") => Some(&vectorcraft_effects::pixel::STROKE_DIRECTIONS),
-        ("distort.glass", "texture") => Some(&vectorcraft_effects::pixel::GLASS_TEXTURES),
-        ("pixelate.mezzotint", "type") => Some(&vectorcraft_effects::pixel::MEZZOTINT_TYPES),
-        ("artistic.paintDaubs", "brushType") => Some(&vectorcraft_effects::pixel::PAINT_DAUB_BRUSH_TYPES),
-        ("sketch.graphicPen", "strokeDirection") => Some(&vectorcraft_effects::pixel::STROKE_DIRECTIONS),
-        ("sketch.halftonePattern", "patternType") => Some(&vectorcraft_effects::pixel::HALFTONE_TYPES),
-        ("sketch.plaster", "lightDirection") => Some(&vectorcraft_effects::pixel::LIGHT_DIRECTIONS),
-        ("texture.grain", "grainType") => Some(&vectorcraft_effects::pixel::GRAIN_TYPES),
+        ("blur.smart", "blurMode") => Some(&add_vector_effects::pixel::SMART_BLUR_MODES),
+        ("brushStrokes.sprayedStrokes", "strokeDirection") => Some(&add_vector_effects::pixel::STROKE_DIRECTIONS),
+        ("distort.glass", "texture") => Some(&add_vector_effects::pixel::GLASS_TEXTURES),
+        ("pixelate.mezzotint", "type") => Some(&add_vector_effects::pixel::MEZZOTINT_TYPES),
+        ("artistic.paintDaubs", "brushType") => Some(&add_vector_effects::pixel::PAINT_DAUB_BRUSH_TYPES),
+        ("sketch.graphicPen", "strokeDirection") => Some(&add_vector_effects::pixel::STROKE_DIRECTIONS),
+        ("sketch.halftonePattern", "patternType") => Some(&add_vector_effects::pixel::HALFTONE_TYPES),
+        ("sketch.plaster", "lightDirection") => Some(&add_vector_effects::pixel::LIGHT_DIRECTIONS),
+        ("texture.grain", "grainType") => Some(&add_vector_effects::pixel::GRAIN_TYPES),
         ("texture.texturizer" | "artistic.underpainting" | "artistic.roughPastels" | "sketch.conteCrayon", "texture") => {
-            Some(&vectorcraft_effects::pixel::TEXTURES)
+            Some(&add_vector_effects::pixel::TEXTURES)
         }
         ("sketch.basRelief" | "texture.texturizer" | "artistic.underpainting" | "artistic.roughPastels" | "sketch.conteCrayon", "lightDirection") => {
-            Some(&vectorcraft_effects::pixel::LIGHT_DIRECTIONS)
+            Some(&add_vector_effects::pixel::LIGHT_DIRECTIONS)
         }
         ("video.deinterlace", "eliminate") => Some(&[("Odd Fields", "odd"), ("Even Fields", "even")]),
         ("video.deinterlace", "create") => Some(&[("Duplication", "duplication"), ("Interpolation", "interpolation")]),
@@ -259,21 +259,18 @@ pub(super) fn choices(effect: &str, key: &str) -> Option<form::Choices> {
 pub(super) fn own_choices(effect: &str, key: &str, cmyk: bool) -> Option<Vec<(&'static str, &'static str)>> {
     let c3 = |s: &'static str| crate::i18n::tr_ctx(crate::i18n::current(), "3d", s);
     Some(match (effect, key) {
-        (vectorcraft_effects::REVOLVE | vectorcraft_effects::CLASSIC_REVOLVE, "edge") => vec![(tl!("Left"), "left"), (tl!("Right"), "right")],
-        (
-            vectorcraft_effects::REVOLVE | vectorcraft_effects::EXTRUDE | vectorcraft_effects::INFLATE | vectorcraft_effects::ROTATE,
-            "shadowPosition",
-        ) => {
+        (add_vector_effects::REVOLVE | add_vector_effects::CLASSIC_REVOLVE, "edge") => vec![(tl!("Left"), "left"), (tl!("Right"), "right")],
+        (add_vector_effects::REVOLVE | add_vector_effects::EXTRUDE | add_vector_effects::INFLATE | add_vector_effects::ROTATE, "shadowPosition") => {
             vec![(tl!("Behind Object"), "behind"), (tl!("Below Object"), "below")]
         }
-        (vectorcraft_effects::CLASSIC_EXTRUDE | vectorcraft_effects::CLASSIC_REVOLVE, "surface") => {
+        (add_vector_effects::CLASSIC_EXTRUDE | add_vector_effects::CLASSIC_REVOLVE, "surface") => {
             vec![(tl!("Wireframe"), "wireframe"), (tl!("No Shading"), "none"), (tl!("Diffuse"), "diffuse"), (tl!("Plastic"), "plastic")]
         }
-        (vectorcraft_effects::CLASSIC_ROTATE, "surface") => vec![(tl!("No Shading"), "none"), (tl!("Diffuse"), "diffuse")],
-        (vectorcraft_effects::CLASSIC_EXTRUDE | vectorcraft_effects::CLASSIC_REVOLVE | vectorcraft_effects::CLASSIC_ROTATE, "shadingColor") => {
+        (add_vector_effects::CLASSIC_ROTATE, "surface") => vec![(tl!("No Shading"), "none"), (tl!("Diffuse"), "diffuse")],
+        (add_vector_effects::CLASSIC_EXTRUDE | add_vector_effects::CLASSIC_REVOLVE | add_vector_effects::CLASSIC_ROTATE, "shadingColor") => {
             vec![(tl!("Black"), "black"), (tl!("Custom"), "custom"), (tl!("None"), "none"), (tl!("Black Overprint"), "blackOverprint")]
         }
-        (vectorcraft_effects::EXTRUDE | vectorcraft_effects::CLASSIC_EXTRUDE, "bevel") => vec![
+        (add_vector_effects::EXTRUDE | add_vector_effects::CLASSIC_EXTRUDE, "bevel") => vec![
             (tl!("None"), "none"),
             (tl!("Classic"), "classic"),
             (c3("Rounded"), "rounded"),
@@ -282,11 +279,11 @@ pub(super) fn own_choices(effect: &str, key: &str, cmyk: bool) -> Option<Vec<(&'
             (tl!("Ogee"), "ogee"),
         ],
         (_, "orientation") if super::warp_effect::is_warp(effect) => vec![(tl!("Horizontal"), "horizontal"), (tl!("Vertical"), "vertical")],
-        (vectorcraft_effects::RASTERIZE, "colorModel") => {
+        (add_vector_effects::RASTERIZE, "colorModel") => {
             vec![(if cmyk { "CMYK" } else { "RGB" }, "document"), (tl!("Grayscale"), "grayscale"), (tl!("Bitmap"), "bitmap")]
         }
-        (vectorcraft_effects::RASTERIZE, "background") => vec![(tl!("White"), "white"), (tl!("Transparent"), "transparent")],
-        (vectorcraft_effects::RASTERIZE, "antiAlias") => vectorcraft_render::AntiAlias::ALL.iter().map(|a| (a.label(), a.id())).collect(),
+        (add_vector_effects::RASTERIZE, "background") => vec![(tl!("White"), "white"), (tl!("Transparent"), "transparent")],
+        (add_vector_effects::RASTERIZE, "antiAlias") => add_vector_render::AntiAlias::ALL.iter().map(|a| (a.label(), a.id())).collect(),
         ("adjust.levels" | "adjust.curves", "channel") => vec![("RGB", "rgb"), (tl!("Red"), "red"), (tl!("Green"), "green"), (tl!("Blue"), "blue")],
         _ => return None,
     })
@@ -304,24 +301,24 @@ pub(super) fn doc_rank(doc: &str, key: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_doc::NodeId;
+    use add_vector_engine::Session;
     use egui::{Event, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2, vec2};
     use serde_json::json;
-    use vectorcraft_doc::NodeId;
-    use vectorcraft_engine::Session;
 
-    use crate::VectorcraftApp;
+    use crate::AddVectorApp;
 
     #[test]
     fn gallery_cutout_setting_uses_its_localized_label() {
         let viewport = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 500.0));
         let mut shown_labels = Vec::new();
         for (language, expected) in [("en", "Levels"), ("de", "Stufen"), ("ja", "レベル数")] {
-            let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+            let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
             app.session.prefs.interface_language = language.to_owned();
             let lang = app.ui_language();
             let ctx = app.ui_ctx.clone().unwrap();
             let mut time = 0.0;
-            let mut frame = |app: &mut VectorcraftApp, events: Vec<Event>| {
+            let mut frame = |app: &mut AddVectorApp, events: Vec<Event>| {
                 ctx.enable_accesskit();
                 time += 0.1;
                 crate::testing::app_frame(app, &ctx, RawInput { events, time: Some(time), screen_rect: Some(viewport), ..Default::default() })

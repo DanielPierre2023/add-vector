@@ -20,14 +20,14 @@ use serde_json::{Value, json};
 use super::labels::holds_plugin_commands;
 use super::{Listed, PLACEHOLDER, TODO, display_label, menu_tree_named, plugin_revision, shown_label, shown_state, why_off};
 use crate::i18n::LangExt as _;
-use crate::{UiState, VectorcraftApp};
+use crate::{AddVectorApp, UiState};
 
 /// The application's name in the application menu and in the layout's own rows.
-pub(crate) const APP_NAME: &str = "VectorCraft";
+pub(crate) const APP_NAME: &str = "ADD Vector";
 
 /// The English labels of the rows a Mac layout writes itself, which the catalogs translate.
 pub(crate) const MAC_LABELS: &[&str] =
-    &["Settings", "Appearance", "Services", "Hide VectorCraft", "Hide Others", "Show All", "Minimize", "Zoom", "Bring All to Front"];
+    &["Settings", "Appearance", "Services", "Hide ADD Vector", "Hide Others", "Show All", "Minimize", "Zoom", "Bring All to Front"];
 
 /// The tooltip of a row that is not built yet.
 const TODO_TOOLTIP: &str = "Coming soon — tracked in the parity plan";
@@ -56,19 +56,19 @@ impl Menus {
 
 /// What the Home screen remembers when it opens (`app.home`): the active document and the
 /// document count. When either changes, the Home screen gives way to the document.
-pub(crate) fn home_key(app: &VectorcraftApp) -> (Option<u64>, usize) {
+pub(crate) fn home_key(app: &AddVectorApp) -> (Option<u64>, usize) {
     (app.session.active().map(|d| d.uid), app.session.documents().len())
 }
 
 /// Whether the Home screen is up: chosen with the Home button (`app.home`), or no document is open
 /// and Preferences › General › Show The Home Screen When No Documents Are Open is on (#394). Off,
 /// an app with no document shows an empty window, and the Home button still opens the screen.
-pub(crate) fn home_showing(app: &VectorcraftApp) -> bool {
+pub(crate) fn home_showing(app: &AddVectorApp) -> bool {
     app.ui.home.is_some() || (app.session.active().is_none() && app.session.prefs.show_home_screen)
 }
 
 /// A label the layout writes itself, in the UI language: `{app}` is filled in before the lookup
-/// because the catalog's rows read `Hide VectorCraft`, and the layout fills it in only afterwards.
+/// because the catalog's rows read `Hide ADD Vector`, and the layout fills it in only afterwards.
 pub(crate) fn translate_label(english: &'static str) -> String {
     let source = english.replace("{app}", APP_NAME);
     crate::i18n::tr(crate::i18n::current(), &source).to_owned()
@@ -82,7 +82,7 @@ pub(crate) fn translate_label(english: &'static str) -> String {
 /// interaction is open (for example a move, scale or shape drag, a dialog's or the font menu's
 /// preview, or a typing session), the revision, which each of its previews changes, is left out:
 /// the hash changes as the interaction begins and as it ends.
-pub(crate) fn state_key(app: &VectorcraftApp, input: Option<u64>) -> u64 {
+pub(crate) fn state_key(app: &AddVectorApp, input: Option<u64>) -> u64 {
     let mut h = DefaultHasher::new();
     input.hash(&mut h);
     app.run_count.hash(&mut h);
@@ -101,7 +101,7 @@ pub(crate) fn state_key(app: &VectorcraftApp, input: Option<u64>) -> u64 {
     app.file_dialog_open().hash(&mut h);
     (crate::i18n::current().code(), plugin_revision(), crate::scripts_menu::revision(), crate::dialogs::proof_setup::saved_revision()).hash(&mut h);
     hash_listed_names(&app.ui, &mut h);
-    let fonts = vectorcraft_text::FontDb::global();
+    let fonts = add_vector_text::FontDb::global();
     (fonts.generation(), fonts.installed_fonts_ready()).hash(&mut h);
     // What the in-window labels read.
     let (prefs, v) = (&s.prefs, &app.ui.view);
@@ -118,7 +118,7 @@ pub(crate) fn state_key(app: &VectorcraftApp, input: Option<u64>) -> u64 {
 
 /// Brings the menus up to date once per frame, before the frame's input: the model is built again
 /// when the rows' state ([`state_key`]) or the shell's target changed.
-pub(crate) fn refresh(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn refresh(app: &mut AddVectorApp, ctx: &egui::Context) {
     let target = Target::of_shell(&WindowHost::of(ctx).shell());
     let key = state_key(app, pressed_pass(ctx));
     if app.menus.key == Some(key) && app.menus.target == Some(target) {
@@ -137,7 +137,7 @@ pub(crate) fn pressed_pass(ctx: &egui::Context) -> Option<u64> {
 }
 
 /// Whether Keyboard Shortcuts records a chord: menu commands wait meanwhile.
-pub(crate) fn recording_shortcut(app: &VectorcraftApp) -> bool {
+pub(crate) fn recording_shortcut(app: &AddVectorApp) -> bool {
     app.shortcuts_dialog.as_ref().is_some_and(|d| d.state.is_recording())
 }
 
@@ -145,7 +145,7 @@ pub(crate) fn recording_shortcut(app: &VectorcraftApp) -> bool {
 /// shortcuts while they are on (kb.C14), and the gate that refuses commands while a file dialog is
 /// open or the shortcuts dialog records a chord, and in Presentation Mode every command but
 /// leaving it.
-pub(crate) fn command_input(app: &VectorcraftApp) -> CommandInput {
+pub(crate) fn command_input(app: &AddVectorApp) -> CommandInput {
     let prefs = &app.session.prefs;
     let mut input = CommandInput::new()
         .states(&app.menus.states)
@@ -159,7 +159,7 @@ pub(crate) fn command_input(app: &VectorcraftApp) -> CommandInput {
 
 /// What the commands' gate reads: whether a file dialog is open or a shortcut is being recorded, and whether the app
 /// presents.
-fn gate_state(app: &VectorcraftApp) -> (bool, bool) {
+fn gate_state(app: &AddVectorApp) -> (bool, bool) {
     (app.file_dialog_open() || recording_shortcut(app), app.ui.screen_mode == 3)
 }
 
@@ -170,13 +170,13 @@ fn gate_open(&(blocked, presenting): &(bool, bool), command: &CommandRef) -> boo
 }
 
 /// [`gate_open`] for `command` in the app's state now.
-pub(crate) fn gate_lets(app: &VectorcraftApp, command: &CommandRef) -> bool {
+pub(crate) fn gate_lets(app: &AddVectorApp, command: &CommandRef) -> bool {
     gate_open(&gate_state(app), command)
 }
 
 fn role(title: &str) -> MenuRole {
     match title {
-        "VectorCraft" => MenuRole::App,
+        "ADD Vector" => MenuRole::App,
         "File" => MenuRole::File,
         "Edit" => MenuRole::Edit,
         "Window" => MenuRole::Window,
@@ -189,7 +189,7 @@ fn role(title: &str) -> MenuRole {
 /// actions' function keys, a row each, and `type_keys` the chords the Type tool's commands take.
 fn generation(listed: &Listed, plays: &[(String, craft::keymap::Chord)], type_keys: &[(&str, Vec<Binding>)]) -> u64 {
     let mut h = DefaultHasher::new();
-    (crate::i18n::current().code(), plugin_revision(), crate::scripts_menu::revision(), vectorcraft_text::FontDb::global().generation()).hash(&mut h);
+    (crate::i18n::current().code(), plugin_revision(), crate::scripts_menu::revision(), add_vector_text::FontDb::global().generation()).hash(&mut h);
     (listed, plays, type_keys).hash(&mut h);
     h.finish()
 }
@@ -204,11 +204,11 @@ fn hash_listed_names(ui: &UiState, h: &mut DefaultHasher) {
     }
 }
 
-/// The prefixes of linked command sets made for other apps, which VectorCraft does not route: their keys (Shift+=
+/// The prefixes of linked command sets made for other apps, which ADD Vector does not route: their keys (Shift+=
 /// and Alt+Shift+letters for blend modes, Cmd+[ and Cmd+] for layer order, Cmd+G and F3 for a find bar, Insert for
 /// warp pins, a rich text editor's Cmd+Enter and Cmd+Shift+B, which the Type tool's editor has, digits and Shift+digits
 /// for a painting tool's opacity, the shell's F and Shift+F screen-mode cycle, which `view.screenMode` is) are
-/// VectorCraft's own commands' keys, so the catalog drops them.
+/// ADD Vector's own commands' keys, so the catalog drops them.
 const UNROUTED_SETS: [&str; 8] =
     ["blendMode.", "layersPanel.", "find.", "pinWarp.", "perspectiveWarp.", "textEditor.", "toolOpacity.", "screenMode."];
 
@@ -222,7 +222,7 @@ static UNROUTED: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| 
         .collect()
 });
 
-fn rebuild(app: &mut VectorcraftApp, target: Target) {
+fn rebuild(app: &mut AddVectorApp, target: Target) {
     // A plug-in effect installed or removed, or back with other options, keeps its shortcut under what its item runs now.
     let moved = crate::keymap::effect_keys_in(&app.shortcut_overrides, &crate::shortcut_editor::snapshot().effects);
     if moved.iter().any(|(k, _)| app.shortcut_overrides.get(k).is_none()) {
@@ -277,7 +277,7 @@ fn rebuild(app: &mut VectorcraftApp, target: Target) {
 // PLAN: the Shift+Space row for MomentaryCommands::RotateView (S-CV8) is the canvas area's: that
 // command is not in the app scope, which `AppCatalog` accepts.
 // PLAN: ActionsPanelCommands' defs (area plan X6) are menus-w18's; their signature is not visible here.
-fn catalog_defs(app: &VectorcraftApp, refs: &[(CommandRef, String, bool)], states: &mut CommandStates) -> Vec<CommandDef> {
+fn catalog_defs(app: &AddVectorApp, refs: &[(CommandRef, String, bool)], states: &mut CommandStates) -> Vec<CommandDef> {
     let snapshot = crate::shortcut_editor::snapshot();
     // An action's function key comes first: it takes priority over the command shortcuts.
     let plays = crate::panels::actions::function_keys(&app.ui.actions).into_iter().map(|(name, chord)| {
@@ -351,7 +351,7 @@ fn linked_defaults(command: &CommandRef) -> Option<Vec<Binding>> {
 
 /// The state of the row `command`, named `label` in the catalog: on or dimmed with its reason, checked, and its title
 /// where the app shows another.
-fn row_state(app: &VectorcraftApp, command: &CommandRef, label: &str) -> CommandState {
+fn row_state(app: &AddVectorApp, command: &CommandRef, label: &str) -> CommandState {
     let (enabled, checked) = shown_state(app, crate::keymap::state_id(command), &command.params).unwrap_or((false, None));
     let mut state = CommandState::new().enabled(enabled);
     if let Some(on) = checked {
@@ -369,7 +369,7 @@ fn row_state(app: &VectorcraftApp, command: &CommandRef, label: &str) -> Command
 
 /// What the dimmed row `command`, named `label`, says in the interface language: the engine's reason, the panels' in
 /// Presentation Mode, else that the command is not available right now.
-pub(crate) fn off_reason(app: &VectorcraftApp, command: &CommandRef, label: &str) -> String {
+pub(crate) fn off_reason(app: &AddVectorApp, command: &CommandRef, label: &str) -> String {
     why_off(app, crate::keymap::state_id(command))
         .flatten()
         .or_else(|| crate::palette::refusal(app, command).filter(|_| command.id == "window.panel"))
@@ -377,7 +377,7 @@ pub(crate) fn off_reason(app: &VectorcraftApp, command: &CommandRef, label: &str
 }
 
 /// The title a row shows in `lang`: the Settings pages read `Page…`, the other rows their label as the menus draw it.
-pub(crate) fn item_title(app: &VectorcraftApp, lang: crate::i18n::Lang, id: &str, params: &Value, label: &str) -> String {
+pub(crate) fn item_title(app: &AddVectorApp, lang: crate::i18n::Lang, id: &str, params: &Value, label: &str) -> String {
     if id == "edit.preferences"
         && let Some(page) = params.get("category").and_then(Value::as_str)
     {
@@ -388,7 +388,7 @@ pub(crate) fn item_title(app: &VectorcraftApp, lang: crate::i18n::Lang, id: &str
 
 /// The tree turned into the bar's nodes, with the state of every item it keeps.
 struct Build<'a> {
-    app: &'a VectorcraftApp,
+    app: &'a AddVectorApp,
     lang: crate::i18n::Lang,
     states: CommandStates,
     /// Every command reference the tree holds, its English label, and whether it is checkable.
@@ -454,7 +454,7 @@ impl Build<'_> {
             state = state.checked(on);
         }
         let mut item = item;
-        let tip = if id == "ui.expandDialog" && vectorcraft_engine::cmd::expand::has_appearance(&self.app.session) {
+        let tip = if id == "ui.expandDialog" && add_vector_engine::cmd::expand::has_appearance(&self.app.session) {
             Some(crate::i18n::tr(self.lang, crate::dialogs::expand::appearance_first()).to_string())
         } else if enabled {
             None

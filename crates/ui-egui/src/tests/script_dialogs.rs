@@ -3,60 +3,60 @@
 //! given by a run with nobody to ask. The helpers over the dialog host are shared with the other
 //! script tests.
 
+use add_vector_engine::Session;
 use craft::ui::dialog::{DialogId, StackDialog, StandardPrompt};
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
 
 use crate::dialogs::script_run::{self, CLOSE_KIND, CloseQuestion, NOTICE_KIND, ScriptNotice};
-use crate::{VectorcraftApp, menus, script_runs};
+use crate::{AddVectorApp, menus, script_runs};
 
-pub(super) fn app() -> VectorcraftApp {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), crate::Services::default()));
+pub(super) fn app() -> AddVectorApp {
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), crate::Services::default()));
     app.run("file.new", json!({})).unwrap();
     app.session.prefs.show_external_script_warning = false;
     app
 }
 
-fn objects(app: &VectorcraftApp) -> usize {
+fn objects(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().doc.layers.iter().map(|l| l.children().map_or(0, Vec::len)).sum()
 }
 
 const DRAW: &str = "vc.run('shape.rectangle', {x:0,y:0,width:10,height:10});";
 
-fn start(app: &mut VectorcraftApp, source: &str) {
+fn start(app: &mut AddVectorApp, source: &str) {
     menus::run_ui_command(app, "ui.runScript", &json!({"source": source, "name": "d.js"})).unwrap().unwrap();
 }
 
 /// Takes the answers the dialogs gave, as the frame's pump does.
-pub(super) fn pump(app: &mut VectorcraftApp) {
+pub(super) fn pump(app: &mut AddVectorApp) {
     let ctx = app.ui_ctx.clone().unwrap();
     script_run::pump(app, &ctx);
 }
 
-pub(super) fn is_open<D: StackDialog>(app: &VectorcraftApp) -> bool {
+pub(super) fn is_open<D: StackDialog>(app: &AddVectorApp) -> bool {
     script_run::with_host(app, |host, _| host.is_open::<D>()).unwrap()
 }
 
 /// The id of the open dialog with `key`.
-pub(super) fn open_id(app: &VectorcraftApp, key: &str) -> DialogId {
+pub(super) fn open_id(app: &AddVectorApp, key: &str) -> DialogId {
     let open = script_run::with_host(app, |host, _| host.open_dialogs()).unwrap();
     open.into_iter().find(|d| d.key.as_deref() == Some(key)).unwrap_or_else(|| panic!("no open dialog {key}")).id
 }
 
 /// The fields of the open dialog with `key`.
-pub(super) fn fields(app: &VectorcraftApp, key: &str) -> Value {
+pub(super) fn fields(app: &AddVectorApp, key: &str) -> Value {
     let open = script_run::with_host(app, |host, _| host.open_dialogs()).unwrap();
     open.into_iter().find(|d| d.key.as_deref() == Some(key)).and_then(|d| d.fields).unwrap()
 }
 
 /// `ui.dialog.set` of one field.
-pub(super) fn set(app: &VectorcraftApp, key: &str, field: &str, value: Value) -> Result<(), String> {
+pub(super) fn set(app: &AddVectorApp, key: &str, field: &str, value: Value) -> Result<(), String> {
     let id = open_id(app, key);
     script_run::with_host(app, |host, ctx| host.set_json_field(ctx, id, field, value)).unwrap()
 }
 
 /// `ui.dialog.confirm`, then the frame's pump.
-pub(super) fn confirm(app: &mut VectorcraftApp, key: &str) -> bool {
+pub(super) fn confirm(app: &mut AddVectorApp, key: &str) -> bool {
     let id = open_id(app, key);
     let done = script_run::with_host(app, |host, ctx| host.confirm_by_id(ctx, id)).unwrap();
     pump(app);
@@ -64,21 +64,21 @@ pub(super) fn confirm(app: &mut VectorcraftApp, key: &str) -> bool {
 }
 
 /// `ui.dialog.cancel`, then the frame's pump.
-pub(super) fn cancel(app: &mut VectorcraftApp, key: &str) {
+pub(super) fn cancel(app: &mut AddVectorApp, key: &str) {
     let id = open_id(app, key);
     script_run::with_host(app, |host, ctx| host.cancel_by_id(ctx, id)).unwrap();
     pump(app);
 }
 
 /// Opens a question the run knows nothing about, over whatever is open.
-pub(super) fn open_blocker(app: &VectorcraftApp) {
+pub(super) fn open_blocker(app: &AddVectorApp) {
     let blocker = StandardPrompt::custom("Blocked").button(craft::ui::dialog::PromptChoice::Proceed, "OK");
     script_run::with_host(app, |host, _| host.open(CloseQuestion(blocker))).unwrap();
 }
 
 /// One pass of the dialog host with `events`; a key pressed in it is let go in a second pass, as a
 /// person lets go of it. Returns the last pass's output.
-pub(super) fn frame(app: &VectorcraftApp, events: Vec<egui::Event>) -> egui::FullOutput {
+pub(super) fn frame(app: &AddVectorApp, events: Vec<egui::Event>) -> egui::FullOutput {
     let ctx = app.ui_ctx.clone().unwrap();
     let dialogs = app.dialogs().unwrap();
     let released: Vec<egui::Event> = events
@@ -105,7 +105,7 @@ pub(super) fn key(k: egui::Key) -> egui::Event {
 }
 
 /// Polls the run until it ends, or until its dialog is open (true).
-fn until_dialog(app: &mut VectorcraftApp) -> bool {
+fn until_dialog(app: &mut AddVectorApp) -> bool {
     for _ in 0..10_000 {
         if !app.session.script_running() {
             return false;
@@ -118,7 +118,7 @@ fn until_dialog(app: &mut VectorcraftApp) -> bool {
     panic!("the script neither ended nor opened a dialog");
 }
 
-fn log(app: &VectorcraftApp) -> Value {
+fn log(app: &AddVectorApp) -> Value {
     app.session.script_report().unwrap()["log"].clone()
 }
 
@@ -214,7 +214,7 @@ fn a_prompt_text_past_the_limit_keeps_the_dialog_open() {
     let mut app = app();
     start(&mut app, "vc.log(prompt('Name', ''));");
     assert!(until_dialog(&mut app));
-    let long = "x".repeat(vectorcraft_engine::script::dialogs::MAX_PROMPT_BYTES + 1);
+    let long = "x".repeat(add_vector_engine::script::dialogs::MAX_PROMPT_BYTES + 1);
     let e = set(&app, NOTICE_KIND, "value", json!(long)).unwrap_err();
     assert!(e.contains("bytes"), "{e}");
     assert!(is_open::<ScriptNotice>(&app), "the refused value leaves the dialog open");

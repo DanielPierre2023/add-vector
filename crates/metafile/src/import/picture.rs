@@ -33,14 +33,14 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Weak};
 
-use craft_metafile::{Cap, ClipPath, HAlign, Item, Join, LineStyle, Seg, VAlign};
-use vectorcraft_color::Paint;
-use vectorcraft_doc::clipnest::{Clip, Drawn, MAX_NEST, deep_clips, nest};
-use vectorcraft_doc::{
+use add_vector_color::Paint;
+use add_vector_doc::clipnest::{Clip, Drawn, MAX_NEST, deep_clips, nest};
+use add_vector_doc::{
     Appearance, AppearanceItem, CharStyle, Dash, Document, FillLayer, ImageBlob, ImageObject, Justify, LayerColor, LineCap, LineJoin, Node, NodeId,
     NodeKind, StrokeLayer, TextObject, TextRun,
 };
-use vectorcraft_geom::{Affine, BezPath, FillRule, PathData, PathEl, Point, Rect, Shape, shapes};
+use add_vector_geom::{Affine, BezPath, FillRule, PathData, PathEl, Point, Rect, Shape, shapes};
+use craft_metafile::{Cap, ClipPath, HAlign, Item, Join, LineStyle, Seg, VAlign};
 
 use super::{BAD_IMAGE, FAR_AWAY, HAIRLINE, LIMIT, MAX_NODES, around, rgb, sane};
 use crate::dib::Rgba;
@@ -62,7 +62,7 @@ const PT_PER_MM: f64 = 72.0 / 25.4;
 /// Points a picture unit across and down. `craft_metafile` gives a placeable WMF with a box and an
 /// EMF with a frame in points, and other files in their logical units (WMF; pixels in a metric map
 /// mode) or device units (EMF). The file's frame and unit facts come from
-/// [`craft_metafile::unit_facts`]; the fallback scales here are VectorCraft's policy.
+/// [`craft_metafile::unit_facts`]; the fallback scales here are ADD Vector's policy.
 fn unit(bytes: &[u8]) -> (f64, f64) {
     use craft_metafile::{EmfPhysicalSize, UnitFacts};
     match craft_metafile::unit_facts(bytes) {
@@ -498,7 +498,7 @@ impl Mapper {
         .into();
         // The face the font maps to (the fallback face for a font that isn't installed). Characters
         // it has no glyph for are drawn from other faces at the same size and Horizontal Scale.
-        let face = vectorcraft_text::FontDb::global().style_face(&style);
+        let face = add_vector_text::FontDb::global().style_face(&style);
         // A negative height is the em. A positive height is the character cell, and the em is
         // the cell times unitsPerEm divided by the face's OS/2 usWinAscent plus usWinDescent at
         // its instance of a variable font (its own ascent plus descent when it has no OS/2 table).
@@ -525,7 +525,7 @@ impl Mapper {
         }
         style.underline = f.underline;
         style.strikethrough = f.strike;
-        let db = vectorcraft_text::FontDb::global();
+        let db = add_vector_text::FontDb::global();
         // Characters placed by their advances take no pair kerning: the advances place them.
         if !dx.is_empty() {
             style.kerning = Some(0.0);
@@ -582,7 +582,7 @@ impl Mapper {
         let mut out = TextOut::default();
         if dx.is_empty() {
             let mut text = whole;
-            let laid = vectorcraft_text::layout(db, &text);
+            let laid = add_vector_text::layout(db, &text);
             text.xf = base * Affine::translate((0.0, drop));
             text.cached_bounds = Some(laid.bounds);
             if background.is_some() {
@@ -627,7 +627,7 @@ impl Mapper {
         // Type on more than one line is placed a line at a time, each line aligned by its own
         // advances (layout leaves the tracking after a line's last character out of the width it
         // aligns, and each line ends with its own) and its underline carried on to its own end.
-        let laid = vectorcraft_text::layout(db, &whole);
+        let laid = add_vector_text::layout(db, &whole);
         if laid.lines.len() > 1 {
             // Where each character starts (bytes): the character a byte offset starts is found by
             // a search.
@@ -697,7 +697,7 @@ impl Mapper {
         if chars.is_empty() || !draws(chars) {
             return;
         }
-        let db = vectorcraft_text::FontDb::global();
+        let db = add_vector_text::FontDb::global();
         let s: String = chars.iter().collect();
         let (pieces, text, laid) = pieces((line.point)(&s), db, dx);
         let split = pieces.len() > 1;
@@ -754,7 +754,7 @@ impl Mapper {
         let was = |n: u32| if n == 1 { "was" } else { "were" };
         let n = lost.skipped;
         if n > 0 {
-            self.warnings.push(format!("{n} record{} of kinds VectorCraft doesn't read {} skipped", s(n), was(n)));
+            self.warnings.push(format!("{n} record{} of kinds ADD Vector doesn't read {} skipped", s(n), was(n)));
         }
         let n = lost.images;
         if n > 0 {
@@ -865,7 +865,7 @@ fn cell_rect(x0: f64, x1: f64, y: f64, cell: (f64, f64)) -> BezPath {
 /// out of the width it aligns). A line of blanks alone runs across its glyphs' advances when
 /// the type draws its underline or strikethrough (`decorated`), and otherwise as wide as their
 /// advances, where `align` puts a line that long.
-fn cells(laid: &vectorcraft_text::TextLayout, s: &str, cell: (f64, f64), align: &HAlign, decorated: bool) -> BezPath {
+fn cells(laid: &add_vector_text::TextLayout, s: &str, cell: (f64, f64), align: &HAlign, decorated: bool) -> BezPath {
     // Each line's baseline, the sum of its glyphs' advances, how far before and after the
     // reference point they reach, and whether they are all blanks. Glyphs come line by line.
     type Row = (usize, f64, f64, (f64, f64), bool);
@@ -907,7 +907,7 @@ const ADVANCE_PASSES: usize = 3;
 /// times at most. A tracking that would pass the attribute's range is held at its end. When the
 /// corrections still miss (a ligature that forms at one tracking and breaks at the next), standard
 /// ligatures are turned off and the tracking is corrected again.
-fn advanced(t: &mut TextObject, db: &vectorcraft_text::FontDb, dx: &[f64]) -> vectorcraft_text::TextLayout {
+fn advanced(t: &mut TextObject, db: &add_vector_text::FontDb, dx: &[f64]) -> add_vector_text::TextLayout {
     let laid = tracked(t, db, dx);
     let (_, clusters) = clusters(t, &laid, dx);
     let settled = clusters.iter().all(|c| (c.want - c.has).abs() <= c.em * 1e-4 || !(TRACKING.0..=TRACKING.1).contains(&c.wanted()));
@@ -923,14 +923,14 @@ fn advanced(t: &mut TextObject, db: &vectorcraft_text::FontDb, dx: &[f64]) -> ve
 }
 
 /// `t` laid out with its tracking corrected towards `dx` at most [`ADVANCE_PASSES`] times.
-fn tracked(t: &mut TextObject, db: &vectorcraft_text::FontDb, dx: &[f64]) -> vectorcraft_text::TextLayout {
-    let mut laid = vectorcraft_text::layout(db, t);
+fn tracked(t: &mut TextObject, db: &add_vector_text::FontDb, dx: &[f64]) -> add_vector_text::TextLayout {
+    let mut laid = add_vector_text::layout(db, t);
     for _ in 0..ADVANCE_PASSES {
         match retracked(t, &laid, dx) {
             Some(runs) => t.runs = runs,
             None => break,
         }
-        laid = vectorcraft_text::layout(db, t);
+        laid = add_vector_text::layout(db, t);
     }
     laid
 }
@@ -957,7 +957,7 @@ impl Cluster {
 
 /// `t`'s clusters as `laid` sets them, with the sum of their characters' entries of `dx`, and the
 /// cluster of each character.
-fn clusters(t: &TextObject, laid: &vectorcraft_text::TextLayout, dx: &[f64]) -> (Vec<usize>, Vec<Cluster>) {
+fn clusters(t: &TextObject, laid: &add_vector_text::TextLayout, dx: &[f64]) -> (Vec<usize>, Vec<Cluster>) {
     // The advance of the cluster that starts at each byte offset.
     let mut own: HashMap<usize, f64> = HashMap::new();
     for g in &laid.glyphs {
@@ -967,7 +967,7 @@ fn clusters(t: &TextObject, laid: &vectorcraft_text::TextLayout, dx: &[f64]) -> 
     let mut clusters: Vec<Cluster> = Vec::new();
     let mut byte = 0;
     for r in &t.runs {
-        let em = (r.style.size * vectorcraft_text::spacing_scale(&r.style, false)).max(1e-3);
+        let em = (r.style.size * add_vector_text::spacing_scale(&r.style, false)).max(1e-3);
         for c in r.text.chars() {
             let want = dx.get(cluster.len()).copied().unwrap_or(0.0);
             match (own.get(&byte), clusters.last_mut()) {
@@ -989,7 +989,7 @@ fn clusters(t: &TextObject, laid: &vectorcraft_text::TextLayout, dx: &[f64]) -> 
 /// Type laid out right to left, or on more than one line, stays in one piece: pieces are placed
 /// one after another left to right along a single line. Also gives `t` tracked to its advances and
 /// its layout, for the type that stays in one piece.
-fn pieces(mut t: TextObject, db: &vectorcraft_text::FontDb, dx: &[f64]) -> (Vec<(usize, usize)>, TextObject, vectorcraft_text::TextLayout) {
+fn pieces(mut t: TextObject, db: &add_vector_text::FontDb, dx: &[f64]) -> (Vec<(usize, usize)>, TextObject, add_vector_text::TextLayout) {
     let laid = advanced(&mut t, db, dx);
     let (cluster, clusters) = clusters(&t, &laid, dx);
     let mut out = vec![];
@@ -1012,8 +1012,8 @@ fn pieces(mut t: TextObject, db: &vectorcraft_text::FontDb, dx: &[f64]) -> (Vec<
 /// The underline and strikethrough of `t` (laid out as `laid`) carried on to `end` along the
 /// baseline, in text space: the runs of a piece each draw bars of their own, and only the bars
 /// that end the piece (furthest along) are carried on.
-fn gaps(laid: &vectorcraft_text::TextLayout, db: &vectorcraft_text::FontDb, t: &TextObject, end: f64) -> BezPath {
-    let bars: Vec<Rect> = vectorcraft_text::decorations(laid, db, t).iter().map(|(_, bar)| bar.bounding_box()).collect();
+fn gaps(laid: &add_vector_text::TextLayout, db: &add_vector_text::FontDb, t: &TextObject, end: f64) -> BezPath {
+    let bars: Vec<Rect> = add_vector_text::decorations(laid, db, t).iter().map(|(_, bar)| bar.bounding_box()).collect();
     let far = bars.iter().map(|b| b.x1).fold(f64::NEG_INFINITY, f64::max);
     let mut bp = BezPath::new();
     for b in bars.into_iter().filter(|b| b.x1 >= far - 1e-6) {
@@ -1030,7 +1030,7 @@ fn gaps(laid: &vectorcraft_text::TextLayout, db: &vectorcraft_text::FontDb, t: &
 /// thousandth of an em of it. Layout adds a cluster's tracking once, so every character of a
 /// cluster takes the same value and a cluster stays in one run. Characters with the same tracking
 /// share a run.
-fn retracked(t: &TextObject, laid: &vectorcraft_text::TextLayout, dx: &[f64]) -> Option<Vec<TextRun>> {
+fn retracked(t: &TextObject, laid: &add_vector_text::TextLayout, dx: &[f64]) -> Option<Vec<TextRun>> {
     let (cluster, clusters) = clusters(t, laid, dx);
     if clusters.iter().all(|c| (c.want - c.has).abs() <= c.em * 1e-4) {
         return None;
@@ -1099,7 +1099,7 @@ pub(crate) fn convert(pic: craft_metafile::Picture) -> crate::Picture {
     let imported = m.finish(Kind::Wmf, lost);
     let mut p = crate::Picture { document: imported.document, warnings: imported.warnings };
     if p.document.layers.iter().all(|l| l.children().is_none_or(|c| c.is_empty())) {
-        p.warnings.push("the picture draws nothing VectorCraft reads".to_string());
+        p.warnings.push("the picture draws nothing ADD Vector reads".to_string());
     }
     p
 }

@@ -2,9 +2,9 @@
 use super::dialogs;
 use craft::ui::runtime::windows::WindowHost;
 
-use super::{VectorcraftApp, browsable_url};
+use super::{AddVectorApp, browsable_url};
 
-impl VectorcraftApp {
+impl AddVectorApp {
     /// Open a link in the browser (Help → Discord, website, GitHub…).
     pub fn open_url(&mut self, url: &str) {
         self.pending_url = Some(url.to_string());
@@ -59,7 +59,7 @@ impl VectorcraftApp {
     /// Linked files another app changed while their document is open: every two seconds, and as
     /// soon as the window comes back to the front, stamp the active document's linked files on a
     /// worker thread and act on the changed ones as Preferences › File Handling › Update Links
-    /// says ([`vectorcraft_engine::link_watch`]). No look starts while a dialog is open, so an
+    /// says ([`add_vector_engine::link_watch`]). No look starts while a dialog is open, so an
     /// Ask When Modified question never goes unseen.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn tick_link_updates(&mut self, ctx: &egui::Context, now: f64) {

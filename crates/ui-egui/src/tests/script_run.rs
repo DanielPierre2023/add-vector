@@ -1,26 +1,26 @@
 //! File › Scripts › Other Script… (`ui.runScript`): the chooser, the warning and its preference,
 //! a run advanced frame by frame, Stop, and the questions a run and quitting ask.
 
+use add_vector_engine::Session;
+use add_vector_engine::cmd::scripts::TOO_LARGE;
+use add_vector_engine::script::MAX_SOURCE_BYTES;
+use add_vector_engine::script::folder::Clock;
 use craft::host::{PickKind, Picked};
 use craft::ui::dialog::{DialogResult, StackDialog};
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
-use vectorcraft_engine::cmd::scripts::TOO_LARGE;
-use vectorcraft_engine::script::MAX_SOURCE_BYTES;
-use vectorcraft_engine::script::folder::Clock;
 
 use super::script_dialogs::{cancel, confirm, frame, is_open, key, open_id, pump, set};
 use crate::dialogs::script_run::{
     self, BY_PERSON, CLOSE_KIND, FilesAnswer, GROWTH_KIND, GrowthQuestion, KIND, PICKER_KIND, RunQuestion, ScriptFiles,
 };
 use crate::tests::picks::{Picker, scripted};
-use crate::{VectorcraftApp, menus, script_runs};
+use crate::{AddVectorApp, menus, script_runs};
 
 /// An app with a document, whose folder listings take no time.
-fn app() -> VectorcraftApp {
+fn app() -> AddVectorApp {
     let mut session = Session::new();
     session.set_script_listing_clock(Clock::Fixed(std::time::Duration::ZERO));
-    let mut app = crate::testing::windowed(VectorcraftApp::new(session, crate::Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(session, crate::Services::default()));
     app.run("file.new", json!({})).unwrap();
     app
 }
@@ -32,11 +32,11 @@ fn folder(name: &str) -> std::path::PathBuf {
     dir
 }
 
-fn objects(app: &VectorcraftApp) -> usize {
+fn objects(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().doc.layers.iter().map(|l| l.children().map_or(0, Vec::len)).sum()
 }
 
-fn finish(app: &mut VectorcraftApp) {
+fn finish(app: &mut AddVectorApp) {
     for _ in 0..10_000 {
         if !app.session.script_running() {
             return;
@@ -49,18 +49,18 @@ fn finish(app: &mut VectorcraftApp) {
 const DRAW: &str = "vc.run('shape.rectangle', {x:0,y:0,width:10,height:10}); vc.run('shape.rectangle', {x:20,y:0,width:10,height:10});";
 
 /// The open file dialog's fields, as automation lists them.
-fn files_fields(app: &VectorcraftApp) -> Option<Value> {
+fn files_fields(app: &AddVectorApp) -> Option<Value> {
     script_run::with_host(app, |host, _| host.get::<ScriptFiles>().and_then(|d| d.json_fields())).unwrap()
 }
 
 /// The paths the open file dialog holds.
-fn picked(app: &VectorcraftApp) -> Vec<String> {
+fn picked(app: &AddVectorApp) -> Vec<String> {
     files_fields(app).and_then(|f| serde_json::from_value(f["paths"].clone()).ok()).unwrap_or_default()
 }
 
 /// Presses Choose… in the open file dialog, answers the host's file dialog with `paths`, and lets
 /// the answer arrive.
-fn choose(app: &mut VectorcraftApp, picker: &Picker, paths: &[&str]) {
+fn choose(app: &mut AddVectorApp, picker: &Picker, paths: &[&str]) {
     script_run::with_host(app, |host, _| host.get_mut::<ScriptFiles>().map(|d| d.choose = true)).unwrap().expect("the script's file dialog");
     pump(app);
     picker.answer(paths);
@@ -68,7 +68,7 @@ fn choose(app: &mut VectorcraftApp, picker: &Picker, paths: &[&str]) {
 }
 
 /// The person's click on Allow Once with what the dialog holds: the dialog closes with that answer.
-fn allow_once(app: &mut VectorcraftApp) {
+fn allow_once(app: &mut AddVectorApp) {
     let paths = picked(app);
     script_run::forget::<ScriptFiles>(app);
     script_run::settle_files(app, DialogResult::Ok(FilesAnswer { answer: "once", paths, left_out: false, automated: false }));
@@ -139,8 +139,8 @@ fn the_warning_runs_the_script_under_the_access_it_was_asked_with() {
     let (inside, outside) = (folder("scope-in"), folder("scope-out"));
     let path = outside.join("draw.js");
     std::fs::write(&path, DRAW).unwrap();
-    let roots = vectorcraft_engine::file_access::AutomationRoots::new(&[inside.as_path()], &[inside.as_path()]).unwrap();
-    vectorcraft_engine::file_access::confine(roots.as_ref(), || {
+    let roots = add_vector_engine::file_access::AutomationRoots::new(&[inside.as_path()], &[inside.as_path()]).unwrap();
+    add_vector_engine::file_access::confine(roots.as_ref(), || {
         crate::file_asks::as_automated(&mut app, true, |app| {
             menus::run_ui_command(app, "ui.runScript", &json!({"path": path.to_string_lossy()})).unwrap().unwrap();
         })
@@ -163,8 +163,8 @@ fn the_warning_answered_under_narrower_access_keeps_it() {
     let path = outside.join("draw.js");
     std::fs::write(&path, DRAW).unwrap();
     menus::run_ui_command(&mut app, "ui.runScript", &json!({"path": path.to_string_lossy()})).unwrap().unwrap();
-    let roots = vectorcraft_engine::file_access::AutomationRoots::new(&[inside.as_path()], &[inside.as_path()]).unwrap();
-    assert!(vectorcraft_engine::file_access::confine(roots.as_ref(), || confirm(&mut app, KIND)));
+    let roots = add_vector_engine::file_access::AutomationRoots::new(&[inside.as_path()], &[inside.as_path()]).unwrap();
+    assert!(add_vector_engine::file_access::confine(roots.as_ref(), || confirm(&mut app, KIND)));
     assert!(app.ui.status.contains("outside the read root"), "the script outside the folder is refused: {}", app.ui.status);
     assert!(!app.session.script_running());
     let _ = std::fs::remove_dir_all(&inside);
@@ -263,7 +263,7 @@ fn a_web_pick_too_large_to_read_is_reported() {
 }
 
 /// A run that never ends, with the growth question up.
-fn at_the_growth_question(app: &mut VectorcraftApp) {
+fn at_the_growth_question(app: &mut AddVectorApp) {
     app.session.prefs.show_external_script_warning = false;
     let source = format!("{DRAW} while (true) {{}}");
     menus::run_ui_command(app, "ui.runScript", &json!({ "source": source })).unwrap().unwrap();
@@ -299,7 +299,7 @@ fn a_stopped_run_closes_its_growth_question() {
 fn finished_background_work_waits_for_the_run_to_end() {
     let mut app = app();
     app.session.prefs.show_external_script_warning = false;
-    app.opening.activate.push(("no such document".to_string(), vectorcraft_engine::file_access::ScopeHandle::capture()));
+    app.opening.activate.push(("no such document".to_string(), add_vector_engine::file_access::ScopeHandle::capture()));
     menus::run_ui_command(&mut app, "ui.runScript", &json!({"source": "while (true) {}"})).unwrap().unwrap();
     app.poll_finished_work();
     assert_eq!(app.opening.activate.len(), 1);
@@ -415,7 +415,7 @@ fn a_stop_names_the_files_the_run_left_written() {
     script_runs::poll(&mut app);
     assert!(is_open::<ScriptFiles>(&app), "the run waits at its folder dialog");
     let paths = vec![dir.to_string_lossy().into_owned()];
-    assert!(app.session.script_pick(vectorcraft_engine::script::files::PickAnswer::Allow { paths, always: false }));
+    assert!(app.session.script_pick(add_vector_engine::script::files::PickAnswer::Allow { paths, always: false }));
     script_runs::poll(&mut app);
     assert!(path.exists());
     script_run::ask_to_close(&mut app);

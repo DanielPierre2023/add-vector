@@ -1,8 +1,8 @@
 //! The fonts an EPS carries (embeds) for type whose fonts aren't available here, kept with the
 //! document as PDF import keeps a PDF's (#4568): the glyphs its type is shown in, gathered as the
-//! program runs, become one font per family and style ([`vectorcraft_text::build_file_font`]),
+//! program runs, become one font per family and style ([`add_vector_text::build_file_font`]),
 //! which draws that type as the file draws it until its text is edited
-//! ([`vectorcraft_doc::FileFonts`]).
+//! ([`add_vector_doc::FileFonts`]).
 //!
 //! Each glyph comes from the font program the file carries (a Type 1 font's charstrings, a Type 42
 //! font's TrueType glyph): its outline and advance, for the character its code shows. The first
@@ -12,8 +12,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-use vectorcraft_doc::{FILE_FONT_MIME, FileFont, FileFonts, ImageBlob, Node, NodeKind};
-use vectorcraft_text::{FileFontInfo, FileGlyph, MAX_FILE_GLYPHS, build_file_font};
+use add_vector_doc::{FILE_FONT_MIME, FileFont, FileFonts, ImageBlob, Node, NodeKind};
+use add_vector_text::{FileFontInfo, FileGlyph, MAX_FILE_GLYPHS, build_file_font};
 
 /// The most glyphs gathered from one file, in all its fonts (an outline is some hundreds of bytes).
 const MAX_GLYPHS: usize = 200_000;
@@ -114,7 +114,7 @@ pub(crate) fn keep_file_fonts(nodes: &mut [Arc<Node>], kept: &HashMap<(String, S
     if kept.is_empty() {
         return;
     }
-    let db = vectorcraft_text::FontDb::global();
+    let db = add_vector_text::FontDb::global();
     for n in nodes.iter_mut() {
         if n.children().is_some_and(|c| !c.is_empty())
             && let Some(children) = Arc::make_mut(n).children_mut()
@@ -141,14 +141,14 @@ pub(crate) fn keep_file_fonts(nodes: &mut [Arc<Node>], kept: &HashMap<(String, S
             }
             t.file_fonts = Some(Box::new(FileFonts::new(fonts, &t.plain_text())));
             db.bind_file_fonts(t, |key| images.get(key));
-            t.cached_bounds = Some(vectorcraft_text::layout(db, t).bounds);
+            t.cached_bounds = Some(add_vector_text::layout(db, t).bounds);
         }
     }
 }
 
 /// Mark type `t` as shown in a font the file carries, so that [`keep_file_fonts`] gives it the font
 /// kept for its family and style (the key is filled in then).
-pub(crate) fn mark(t: &mut vectorcraft_doc::TextObject) {
+pub(crate) fn mark(t: &mut add_vector_doc::TextObject) {
     let fonts = t.runs.first().map(|r| FileFont { family: r.style.font_family.clone(), style: r.style.font_style.clone(), key: String::new() });
     t.file_fonts = Some(Box::new(FileFonts::new(fonts.into_iter().collect(), &t.plain_text())));
 }

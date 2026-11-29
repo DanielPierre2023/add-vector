@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, Symbol};
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, Document, Node, NodeId, NodeKind, Symbol};
 
 use super::*;
 
@@ -109,7 +109,7 @@ fn an_instance_paints_its_art_scaled_about_bounds_with_the_lone_anchor() {
     let pts: Vec<Point> = painted
         .iter()
         .filter_map(|(bp, _, _)| match bp.elements().first() {
-            Some(vectorcraft_geom::PathEl::MoveTo(p)) => Some(*p),
+            Some(add_vector_geom::PathEl::MoveTo(p)) => Some(*p),
             _ => None,
         })
         .collect();

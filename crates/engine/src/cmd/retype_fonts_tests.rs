@@ -1,7 +1,7 @@
 use std::sync::OnceLock;
 
+use add_vector_text::FontDb;
 use serde_json::{Value, json};
-use vectorcraft_text::FontDb;
 
 use crate::Session;
 
@@ -140,7 +140,7 @@ fn shapes_past_the_limits_are_reported_as_left_out() {
 /// that version is compared, and a font whose other version alone matches is not listed.
 #[test]
 fn of_two_versions_only_the_one_the_name_gives_is_listed() {
-    use vectorcraft_text::test_fonts::named_copy;
+    use add_vector_text::test_fonts::named_copy;
     const FAMILY: &str = "Versiontest Sans";
     // A database of its own, so that no other test sees these fonts.
     let db = FontDb::with_font_dirs(vec![]);
@@ -163,8 +163,8 @@ fn of_two_versions_only_the_one_the_name_gives_is_listed() {
 
 #[test]
 fn installed_fonts_not_loaded_are_ranked_too_unless_left_out() {
-    use vectorcraft_text::test_fonts::named_copy;
-    let dir = vectorcraft_testkit::temp_dir("retype-fonts-installed");
+    use add_vector_text::test_fonts::named_copy;
+    let dir = add_vector_testkit::temp_dir("retype-fonts-installed");
     let file = dir.join("RetypeListed-Regular.ttf");
     std::fs::write(&file, named_copy(true, ("Retype Listed", "Regular", "Version 1.000", "RetypeListed-Regular")).unwrap()).unwrap();
     let db = FontDb::with_font_dirs(vec![dir]);
@@ -187,7 +187,7 @@ fn installed_fonts_not_loaded_are_ranked_too_unless_left_out() {
 
 #[test]
 fn installed_fonts_fill_the_list_up_to_96_fonts_in_all() {
-    use vectorcraft_text::test_fonts::named_copy;
+    use add_vector_text::test_fonts::named_copy;
     let copy = |family: &str| {
         let postscript = format!("{}-Regular", family.replace(' ', ""));
         (named_copy(false, (family, "Regular", "Version 1.000", &postscript)).unwrap(), postscript)
@@ -203,7 +203,7 @@ fn installed_fonts_fill_the_list_up_to_96_fonts_in_all() {
     let listed = names(&query(&mut s, json!({"count": 96, "installed": false}), &loaded)).len();
     assert!(listed < super::MAX_COUNT, "{listed}");
     // Installed copies, two more than the places left.
-    let dir = vectorcraft_testkit::temp_dir("retype-fonts-installed-full");
+    let dir = add_vector_testkit::temp_dir("retype-fonts-installed-full");
     for i in 0..super::MAX_COUNT - listed + 2 {
         let (data, postscript) = copy(&format!("Installed {i:02}"));
         std::fs::write(dir.join(format!("{postscript}.ttf")), data).unwrap();
@@ -224,7 +224,7 @@ fn shapes_that_stay_outlines_still_name_their_font() {
     // A glyph with paint type cannot take (two fills) is not retyped, but it is still that font's glyph.
     let mut s = session();
     let g = outlined(&mut s, json!({"x": 40, "y": 100, "text": "M", "size": 40, "font": "Source Serif 4", "style": "Regular"}));
-    let glyph = s.doc().unwrap().doc.node(vectorcraft_doc::NodeId(g)).unwrap().children().unwrap()[0].id.0;
+    let glyph = s.doc().unwrap().doc.node(add_vector_doc::NodeId(g)).unwrap().children().unwrap()[0].id.0;
     s.execute("select.set", &json!({"ids": [glyph]})).unwrap();
     s.execute("appearance.addFill", &json!({})).unwrap();
     let r = query(&mut s, json!({}), bundled());

@@ -133,13 +133,13 @@ pub(super) fn pucker_bloat(_cx: &EffectCx, _fields: &DialogFields) -> Vec<Param>
 /// The id of the Settings preset the values match, `custom` when none does.
 fn scribble_setting(fields: &DialogFields) -> &'static str {
     let values: Map<String, Value> = fields.iter().filter_map(|(k, v)| Some((k.to_owned(), serde_json::to_value(v).ok()?))).collect();
-    vectorcraft_effects::scribble_setting_id(&Value::Object(values)).unwrap_or("custom")
+    add_vector_effects::scribble_setting_id(&Value::Object(values)).unwrap_or("custom")
 }
 
 /// Scribble: a Settings menu whose pick fills the other rows, then the effect's own rows.
 pub(super) fn scribble(cx: &EffectCx, fields: &DialogFields) -> Vec<Param> {
     let settings = Param::custom("__scribbleSetting", lbl!("Settings"), |ui, fields, _| {
-        let presets = vectorcraft_effects::scribble_settings();
+        let presets = add_vector_effects::scribble_settings();
         let entries: Vec<Entry<String>> = presets
             .iter()
             .map(|p| Entry::new(p.id.to_owned(), data_label(p.label)))
@@ -190,12 +190,12 @@ pub(super) fn film_grain(_cx: &EffectCx, _fields: &DialogFields) -> Vec<Param> {
 /// Glass, Texturizer and Rough Pastels: the Texture menu with the loaded texture's size, a path to load one from,
 /// then the other rows. The list does not depend on the values, so one list serves the dialog and the gallery.
 pub(super) fn textured(cx: &EffectCx, fields: &DialogFields) -> Vec<Param> {
-    use vectorcraft_effects::pixel::{TEXTURE_IMAGE, texture};
+    use add_vector_effects::pixel::{TEXTURE_IMAGE, texture};
     let menu: fn(bool) -> form::Choices = if cx.id == GLASS { glass_textures } else { texturizer_textures };
-    let exts: Vec<String> = vectorcraft_engine::cmd::fileio::FORMATS
+    let exts: Vec<String> = add_vector_engine::cmd::fileio::FORMATS
         .iter()
         .filter(|f| f.read && f.raster)
-        .flat_map(|f| vectorcraft_engine::cmd::fileio::read_extensions(f).iter().map(|e| e.to_string()))
+        .flat_map(|f| add_vector_engine::cmd::fileio::read_extensions(f).iter().map(|e| e.to_string()))
         .collect();
     let exts: Vec<&str> = exts.iter().map(String::as_str).collect();
     let picker = Param::custom("texture", lbl!("Texture:"), move |ui, fields, cx| {
@@ -232,7 +232,7 @@ pub(super) fn pathfinder(cx: &EffectCx, fields: &DialogFields) -> Vec<Param> {
     let own: Vec<Param> = if super::effect::has_only_pathfinder_options(&cx.id) {
         Vec::new()
     } else {
-        generic(cx, fields).into_iter().filter(|p| !vectorcraft_effects::PATHFINDER_OPTION_KEYS.contains(&p.key.as_str())).collect()
+        generic(cx, fields).into_iter().filter(|p| !add_vector_effects::PATHFINDER_OPTION_KEYS.contains(&p.key.as_str())).collect()
     };
     own.into_iter().chain(super::pathfinder_options::params()).collect()
 }

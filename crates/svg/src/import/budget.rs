@@ -44,11 +44,11 @@ use crate::{MAX_ELEMENT_DEPTH, SvgError};
 pub(crate) const MAX_SVG_ELEMENTS: usize = if MAX_NODES < 999_999 { MAX_NODES } else { 999_999 };
 
 /// Most bytes of style values usvg may copy into the elements of an SVG and the SVG images it
-/// shows, all together: VectorCraft's own limit.
+/// shows, all together: ADD Vector's own limit.
 pub(crate) const MAX_COPIED_STYLES: u64 = 64 << 20;
 
 /// Most tests of a style sheet selector's parts against elements an SVG and the SVG images it
-/// shows may take, all together: VectorCraft's own limit.
+/// shows may take, all together: ADD Vector's own limit.
 pub(crate) const MAX_SELECTOR_TESTS: u64 = 50_000_000;
 
 /// What usvg keeps for each value it copies besides its bytes (the count and length of a shared
@@ -653,8 +653,8 @@ mod tests {
     fn a_linked_svg_with_a_long_rule_is_refused_before_the_cascade_reads_it() {
         let linked =
             svg(&format!("<style>g{{font-family:{}}}</style>{}<image href='b.png' width='1' height='1'/>", "a".repeat(100_000), "<g/>".repeat(1000)));
-        let read = |path: &str| path.ends_with("a.svg").then(|| (linked.clone().into_bytes(), vectorcraft_doc::LinkInfo::new(path)));
-        let folder = std::env::temp_dir().join("vectorcraft-svg-budget");
+        let read = |path: &str| path.ends_with("a.svg").then(|| (linked.clone().into_bytes(), add_vector_doc::LinkInfo::new(path)));
+        let folder = std::env::temp_dir().join("add-vector-svg-budget");
         let folder = folder.to_string_lossy();
         let opts = crate::ImportOptions { folder: Some(&folder), read: Some(&read) };
         let before = super::super::css::selector_tests();

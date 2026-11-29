@@ -3,8 +3,8 @@
 
 use std::collections::BTreeSet;
 
+use add_vector_geom::{Anchor, AnchorKind, SubPath};
 use kurbo::{CubicBez, ParamCurve, ParamCurveArclen};
-use vectorcraft_geom::{Anchor, AnchorKind, SubPath};
 
 use super::{ACCURACY, TINY};
 

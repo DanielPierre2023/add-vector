@@ -4,17 +4,17 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use add_vector_engine::Session;
 use craft::keymap::CommandRef;
 use craft::ui::dialog::StackDialog;
 use craft::ui::menu::PanelRow;
 use craft::ui::runtime::commands::CommandStates;
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
 
 use super::asset_export::{menu_rows, menu_states};
 use crate::dialogs::ExportForScreensDialog;
 use crate::tests::panel_harness::Panel;
-use crate::{Services, VectorcraftApp};
+use crate::{AddVectorApp, Services};
 
 type Log = Rc<RefCell<Vec<(String, Vec<u8>)>>>;
 
@@ -23,7 +23,7 @@ const OPEN_LOCATION: &str = "ui.assetExport.openLocation";
 const APPLY_PRESET: &str = "ui.assetExport.applyPreset";
 
 /// An app with two unstroked squares; `web` gives it a download service (recorded in the log).
-fn app(web: bool) -> (VectorcraftApp, Log, [u64; 2]) {
+fn app(web: bool) -> (AddVectorApp, Log, [u64; 2]) {
     let log = Log::default();
     let l = log.clone();
     let mut services = Services::default();
@@ -33,16 +33,16 @@ fn app(web: bool) -> (VectorcraftApp, Log, [u64; 2]) {
             Ok(())
         }));
     }
-    let mut app = VectorcraftApp::new(Session::new(), services);
+    let mut app = AddVectorApp::new(Session::new(), services);
     app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
-    app.session.paint.stroke = vectorcraft_color::Paint::None;
+    app.session.paint.stroke = add_vector_color::Paint::None;
     let mut rect = |x: f64| app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 30, "height": 20})).unwrap()["id"].as_u64().unwrap();
     let ids = [rect(10.0), rect(100.0)];
     (app, log, ids)
 }
 
 /// The panel over `app`, drawn once so its document state exists.
-fn panel(app: VectorcraftApp) -> Panel {
+fn panel(app: AddVectorApp) -> Panel {
     let mut p = Panel::new(app, super::asset_export::show);
     p.frame();
     p
@@ -52,12 +52,12 @@ fn run(p: &Panel, id: &str, params: Value) -> Value {
     p.app().run(id, params).unwrap()
 }
 
-fn assets(app: &mut VectorcraftApp) -> Vec<Value> {
+fn assets(app: &mut AddVectorApp) -> Vec<Value> {
     app.run("assets.list", json!({})).unwrap()["assets"].as_array().unwrap().clone()
 }
 
 /// Draws a row carrying the selected artwork's payload above the Asset Export panel.
-fn art_and_assets(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+fn art_and_assets(app: &mut AddVectorApp, ui: &mut egui::Ui) {
     use craft::ui::contract::{ListDrag, ShowCollection as _};
     use craft::ui::list::{List, ListRow};
 
@@ -74,7 +74,7 @@ fn art_and_assets(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
 
 #[test]
 fn asset_export_accepts_artwork_only_from_its_document() {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     let mut rectangle = |x| {
         app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
         app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 30, "height": 20})).unwrap()["id"].as_u64().unwrap()
@@ -163,7 +163,7 @@ fn save_preset_as(p: &mut Panel, name: &str) {
 }
 
 /// The values of the open Export for Screens dialog.
-fn screens(app: &VectorcraftApp) -> Option<Value> {
+fn screens(app: &AddVectorApp) -> Option<Value> {
     app.dialogs()?.with(|host| host.get::<ExportForScreensDialog>().and_then(|d| d.json_fields()))
 }
 
@@ -357,7 +357,7 @@ fn asset_export_replaces_applied_format_choice_when_saving() {
 
     run(&p, "assets.settings.set", json!({"exportPreset": "Named Rows"}));
     run(&p, "file.exportForScreens", json!({}));
-    assert_eq!(screens(&p.app()).unwrap()["formats"], json!(vectorcraft_engine::cmd::fileio::screen_preset_rows("mobile").unwrap()));
+    assert_eq!(screens(&p.app()).unwrap()["formats"], json!(add_vector_engine::cmd::fileio::screen_preset_rows("mobile").unwrap()));
     assert!(close_screens(&p, false));
 
     run(&p, "document.exportPresets.save", json!({"name": "Mobile First", "settings": {"preset": "mobile", "name": "<name>-###"}}));
@@ -444,7 +444,7 @@ fn the_preset_menu_saves_changes_and_opens_import_and_export() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn export_writes_into_the_picked_folder() {
-    let dir = vectorcraft_testkit::TempDir::new("asset-panel");
+    let dir = add_vector_testkit::TempDir::new("asset-panel");
     let folder = dir.to_string_lossy().replace('\\', "/");
     let (mut app, _, [a, _]) = app(false);
     let picker = crate::tests::picks::scripted(&mut app);
@@ -463,7 +463,7 @@ fn export_writes_into_the_picked_folder() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn the_menu_sets_create_subfolders_and_open_location_and_export_follows_them() {
-    let dir = vectorcraft_testkit::TempDir::new("asset-panel-menu");
+    let dir = add_vector_testkit::TempDir::new("asset-panel-menu");
     let folder = dir.to_string_lossy().replace('\\', "/");
     let (mut app, _, [a, _]) = app(false);
     let picker = crate::tests::picks::scripted(&mut app);
@@ -516,7 +516,7 @@ fn the_menu_sets_create_subfolders_and_open_location_and_export_follows_them() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn export_uses_a_remembered_folder_per_format() {
-    let dir = vectorcraft_testkit::TempDir::new("asset-panel-format");
+    let dir = add_vector_testkit::TempDir::new("asset-panel-format");
     let folder = dir.to_string_lossy().replace('\\', "/");
     let (mut app, _, [a, _]) = app(false);
     let picker = crate::tests::picks::scripted(&mut app);
@@ -764,7 +764,7 @@ fn tiff_panel_preserves_shared_antialias_and_explicit_overrides() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn tiff_saved_aliases_use_document_defaults_and_explicit_rgb() {
-    let dir = vectorcraft_testkit::TempDir::new("asset-tiff-aliases");
+    let dir = add_vector_testkit::TempDir::new("asset-tiff-aliases");
     // The first case is the historical control: saved tif without an explicit model must be CMYK.
     // Native picked folders let the mixed-row case inspect each file without introducing a ZIP decoder.
     for (case, (alias, rgb_override, mixed)) in
@@ -868,7 +868,7 @@ fn a_failed_3d_export_stops_the_picture_export() {
 }
 
 /// The panel over `app`'s assets, with the tiles `picked` picked by clicks (Cmd adding after the first).
-fn picking(app: VectorcraftApp, picked: &[&str]) -> Panel {
+fn picking(app: AddVectorApp, picked: &[&str]) -> Panel {
     let mut p = panel(app);
     for (i, name) in picked.iter().enumerate() {
         p.click_with(name, if i == 0 { egui::Modifiers::NONE } else { egui::Modifiers::COMMAND });
@@ -883,7 +883,7 @@ fn picked(p: &Panel) -> Vec<u64> {
     ids
 }
 
-fn asset_ids(app: &mut VectorcraftApp) -> Vec<u64> {
+fn asset_ids(app: &mut AddVectorApp) -> Vec<u64> {
     assets(app).iter().map(|v| v["id"].as_u64().unwrap()).collect()
 }
 
@@ -925,7 +925,7 @@ fn tile_menu_remove_uses_one_undo_step_for_one_or_multiple_assets() {
         }
         assert!(!p.shows("Asset 1"));
         assert!(picked(&p).is_empty());
-        assert!(p.app().session.active().unwrap().doc.node(vectorcraft_doc::NodeId(a)).is_some(), "removing an asset keeps the artwork");
+        assert!(p.app().session.active().unwrap().doc.node(add_vector_doc::NodeId(a)).is_some(), "removing an asset keeps the artwork");
         run(&p, "edit.undo", json!({}));
         assert_eq!(assets(&mut p.app()), before, "one undo restores every removed asset");
         run(&p, "edit.redo", json!({}));

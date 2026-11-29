@@ -4,9 +4,9 @@
 
 use std::path::PathBuf;
 
-use vectorcraft_doc::{Document, ImageObject, LinkInfo, Node, NodeKind};
-use vectorcraft_geom::Rect;
-use vectorcraft_svg::{ImportOptions, base64_encode, import_with, import_with_report};
+use add_vector_doc::{Document, ImageObject, LinkInfo, Node, NodeKind};
+use add_vector_geom::Rect;
+use add_vector_svg::{ImportOptions, base64_encode, import_with, import_with_report};
 
 fn svg(body: &str) -> String {
     format!(r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120">{body}</svg>"#)
@@ -40,7 +40,7 @@ fn import_one(body: &str, dir: Option<&PathBuf>) -> (Document, ImageObject) {
 
 /// A fresh folder for one test's files.
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("vectorcraft-svg-orientation-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("add-vector-svg-orientation-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -182,7 +182,7 @@ fn a_turned_jpeg_imports_upright() {
         assert!(near(placed(&im), Rect::new(30.0, 20.0, 70.0, 100.0)), "{what}: fitted as turned: {:?}", placed(&im));
         let px = pixels(&d, &im);
         assert!(red(px.get_pixel(4, 3)) && !red(px.get_pixel(4, 12)), "{what}: the left half is on top");
-        assert_eq!(vectorcraft_doc::cmyk::exif_orientation(&d.images[&im.key].bytes), None, "{what}: not turned again");
+        assert_eq!(add_vector_doc::cmyk::exif_orientation(&d.images[&im.key].bytes), None, "{what}: not turned again");
         assert_eq!(im.link.is_some(), href == "photo.jpg", "{what}");
     }
 }
@@ -274,14 +274,14 @@ fn a_tiff_with_more_strips_than_can_be_counted_is_refused() {
     let mut tif = tiff(3, 1 << 31 | 1, 5, &[0; 30], 6);
     tif[ROWS_AT..ROWS_AT + 4].copy_from_slice(&1u32.to_le_bytes());
     tif[PLANAR_AT..PLANAR_AT + 2].copy_from_slice(&2u16.to_le_bytes());
-    assert_eq!(vectorcraft_doc::cmyk::oversized_tiff(&tif), Some((3, 1 << 31 | 1)));
+    assert_eq!(add_vector_doc::cmyk::oversized_tiff(&tif), Some((3, 1 << 31 | 1)));
     let dir = folder("oversized");
     std::fs::write(dir.join("huge.tif"), &tif).unwrap();
     let read = |path: &str| std::fs::read(path).ok().map(|b| (b, LinkInfo::new(path)));
     let f = dir.to_string_lossy();
     let (d, w) =
         import_with(&svg(r#"<image href="huge.tif" width="20" height="40"/>"#), &ImportOptions { folder: Some(&f), read: Some(&read) }).unwrap();
-    assert!(w.iter().any(|w| w.contains("huge.tif") && w.contains("is not an image VectorCraft reads")), "{w:?}");
+    assert!(w.iter().any(|w| w.contains("huge.tif") && w.contains("is not an image ADD Vector reads")), "{w:?}");
     let [(_, im)] = images(&d)[..] else { panic!("{} images", images(&d).len()) };
     assert!(d.images[&im.key].is_proxy(), "a placeholder");
     let data = format!("data:image/tiff;base64,{}", base64_encode(&tif));
@@ -314,7 +314,7 @@ fn jpeg_at(orientation: Option<u16>, (x, y): (u16, u16)) -> Vec<u8> {
 
 /// The resolution the stored image of `im` declares.
 fn stored_ppi(d: &Document, im: &ImageObject) -> Option<(f64, f64)> {
-    vectorcraft_doc::ppi::resolution(&d.images[&im.key].bytes)
+    add_vector_doc::ppi::resolution(&d.images[&im.key].bytes)
 }
 
 /// A raster that import writes again as PNG keeps the resolution its file declares, linked, as a

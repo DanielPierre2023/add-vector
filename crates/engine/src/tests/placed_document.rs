@@ -1,17 +1,17 @@
-//! Placed documents: a VectorCraft document placed linked (`file.place`'s default for one read
+//! Placed documents: an ADD Vector document placed linked (`file.place`'s default for one read
 //! from a file), drawn and output as vectors, saved with its preview, checked, updated and
 //! relinked when the file changes, and turned into an editable copy (Break Link, Expand). A PDF
 //! or `.ai` page places the same way.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, Document, Node, NodeKind, PlacedDocument};
+use add_vector_geom::{Rect, shapes};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, Document, Node, NodeKind, PlacedDocument};
-use vectorcraft_geom::{Rect, shapes};
 
 use crate::tests_links::{BLUE, Folder, RED, centre_colour, near, open, save, session, write};
 use crate::*;
 
-/// A VectorCraft document at `path`: one `w`×`h` artboard filled with `rgb` (and `extra` more
+/// An ADD Vector document at `path`: one `w`×`h` artboard filled with `rgb` (and `extra` more
 /// rectangles, which change the file's size).
 fn source(path: &str, w: f64, h: f64, rgb: [u8; 3], extra: usize) {
     let mut d = Document::new(w, h);
@@ -22,7 +22,7 @@ fn source(path: &str, w: f64, h: f64, rgb: [u8; 3], extra: usize) {
         let look = Appearance::basic(Paint::solid(Color::rgb8(r, g, b)), Paint::None, 0.0);
         d.insert(Some(layer), i, Node::path(id, shapes::rectangle(Rect::new(0.0, 0.0, w, h)), look)).unwrap();
     }
-    write(path, &vectorcraft_format::save_file(&d));
+    write(path, &add_vector_format::save_file(&d));
 }
 
 /// A document drawing symbol `Star` (a blue 100×50 rectangle) at `path`, titled `title` (tests
@@ -31,11 +31,11 @@ fn star_source(path: &str, title: &str) {
     let mut d = Document::new(100.0, 50.0);
     d.title = title.into();
     let layer = d.layers[0].id;
-    let art = Node::path(vectorcraft_doc::NodeId(900), shapes::rectangle(Rect::new(0.0, 0.0, 100.0, 50.0)), look(BLUE));
-    d.symbols.push(vectorcraft_doc::Symbol { dynamic: false, name: "Star".into(), art: std::sync::Arc::new(art) });
+    let art = Node::path(add_vector_doc::NodeId(900), shapes::rectangle(Rect::new(0.0, 0.0, 100.0, 50.0)), look(BLUE));
+    d.symbols.push(add_vector_doc::Symbol { dynamic: false, name: "Star".into(), art: std::sync::Arc::new(art) });
     let id = d.alloc_id();
-    d.insert(Some(layer), 0, Node::new(id, NodeKind::SymbolInstance { symbol: "Star".into(), xf: vectorcraft_geom::Affine::IDENTITY })).unwrap();
-    write(path, &vectorcraft_format::save_file(&d));
+    d.insert(Some(layer), 0, Node::new(id, NodeKind::SymbolInstance { symbol: "Star".into(), xf: add_vector_geom::Affine::IDENTITY })).unwrap();
+    write(path, &add_vector_format::save_file(&d));
 }
 
 fn look(c: [u8; 3]) -> Appearance {
@@ -44,8 +44,8 @@ fn look(c: [u8; 3]) -> Appearance {
 
 /// The active document gets a red symbol named `Star` of its own.
 fn parent_star(s: &mut Session) {
-    let star = Node::path(vectorcraft_doc::NodeId(901), shapes::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)), look(RED));
-    std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc).symbols.push(vectorcraft_doc::Symbol {
+    let star = Node::path(add_vector_doc::NodeId(901), shapes::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)), look(RED));
+    std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc).symbols.push(add_vector_doc::Symbol {
         dynamic: false,
         name: "Star".into(),
         art: std::sync::Arc::new(star),
@@ -71,12 +71,12 @@ fn bounds(s: &Session, id: NodeId) -> Rect {
 }
 
 fn decode(v: &Value) -> Vec<u8> {
-    vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap()
+    add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap()
 }
 
 /// Images and paths in `bytes`, a PDF, read back.
 fn pdf_contents(bytes: &[u8]) -> (usize, usize) {
-    // The page as drawn (not the VectorCraft document the PDF carries).
+    // The page as drawn (not the ADD Vector document the PDF carries).
     let (doc, _) = crate::cmd::fileio::page_document(bytes, 0, &Default::default()).unwrap();
     let (mut images, mut paths) = (0, 0);
     doc.walk(|n| match n.kind {
@@ -89,7 +89,7 @@ fn pdf_contents(bytes: &[u8]) -> (usize, usize) {
 
 /// The JSON of a `.vectorcraft` file (the data after it left out).
 fn file_json(bytes: &[u8]) -> Value {
-    let end = bytes.windows(vectorcraft_format::BLOB_MAGIC.len()).position(|w| w == vectorcraft_format::BLOB_MAGIC).unwrap_or(bytes.len());
+    let end = bytes.windows(add_vector_format::BLOB_MAGIC.len()).position(|w| w == add_vector_format::BLOB_MAGIC).unwrap_or(bytes.len());
     serde_json::from_slice(&bytes[..end]).unwrap()
 }
 
@@ -116,7 +116,7 @@ fn a_document_places_linked_by_default_at_its_artboard_size() {
     let id2 = d.alloc_id();
     d.insert(Some(layer), 0, Node::path(id2, shapes::rectangle(Rect::new(10.0, 10.0, 40.0, 30.0)), look(RED))).unwrap();
     let small = dir.file("small.vectorcraft");
-    write(&small, &vectorcraft_format::save_file(&d));
+    write(&small, &add_vector_format::save_file(&d));
     let r = s.execute("file.place", &json!({"path": small, "crop": "bounding", "at": [200, 150]})).unwrap();
     let p = placed(&s, NodeId(r["ids"][0].as_u64().unwrap()));
     assert!(p.bounding && (p.width - 30.0).abs() < 1e-6 && (p.height - 20.0).abs() < 1e-6, "{p:?}");
@@ -128,7 +128,7 @@ fn without_link_or_a_file_a_document_places_as_an_editable_copy() {
     let src = dir.file("logo.vectorcraft");
     source(&src, 100.0, 50.0, RED, 0);
     let mut s = session();
-    let data = vectorcraft_format::base64_encode(&std::fs::read(&src).unwrap());
+    let data = add_vector_format::base64_encode(&std::fs::read(&src).unwrap());
     for p in [json!({"path": src, "link": false}), json!({"name": "logo.vectorcraft", "dataBase64": data})] {
         let r = s.execute("file.place", &p).unwrap();
         assert_eq!(r["linked"], false, "{r}");
@@ -187,13 +187,13 @@ fn a_placed_documents_spot_color_stays_a_spot_color_in_a_cmx_file() {
     let src = dir.file("logo.vectorcraft");
     let mut d = Document::new(100.0, 50.0);
     let gold = Color::cmyk(0.0, 0.2, 0.8, 0.1);
-    d.swatches.push(vectorcraft_color::Swatch { name: "Gold".into(), paint: Paint::solid(gold), global: true, spot: true });
+    d.swatches.push(add_vector_color::Swatch { name: "Gold".into(), paint: Paint::solid(gold), global: true, spot: true });
     let layer = d.layers[0].id;
     let id = d.alloc_id();
     let paint = Paint::Solid { color: gold, swatch: Some("Gold".into()), tint: 1.0 };
     let look = Appearance::basic(paint, Paint::None, 0.0);
     d.insert(Some(layer), 0, Node::path(id, shapes::rectangle(Rect::new(0.0, 0.0, 100.0, 50.0)), look)).unwrap();
-    write(&src, &vectorcraft_format::save_file(&d));
+    write(&src, &add_vector_format::save_file(&d));
     let mut s = session();
     place(&mut s, &src);
     assert!(s.doc().unwrap().doc.swatch("Gold").is_none(), "the placing document has no swatch of that name");
@@ -287,8 +287,8 @@ fn ai_export_preserves_placed_links_while_drawing_full_art_or_previews() {
             {
                 let out = s.execute(command, &json!({"format": "ai", "pdfCompatible": pdf_compatible, "includeLinked": include_linked})).unwrap();
                 let bytes = decode(&out);
-                let editing = vectorcraft_pdf::editing(&bytes).unwrap();
-                let native = vectorcraft_format::load(&editing.data).unwrap();
+                let editing = add_vector_pdf::editing(&bytes).unwrap();
+                let native = add_vector_format::load(&editing.data).unwrap();
                 assert_eq!(
                     native.images[&original.key].is_proxy(),
                     missing || !include_linked,
@@ -305,9 +305,8 @@ fn ai_export_preserves_placed_links_while_drawing_full_art_or_previews() {
                     }
                 }
                 let mut restored = session();
-                let result = restored
-                    .execute("document.open", &json!({"name": "export.ai", "dataBase64": vectorcraft_format::base64_encode(&bytes)}))
-                    .unwrap();
+                let result =
+                    restored.execute("document.open", &json!({"name": "export.ai", "dataBase64": add_vector_format::base64_encode(&bytes)})).unwrap();
                 assert_eq!(result["restored"], true);
                 assert_eq!(placed(&restored, id), original, "link metadata stays editable");
                 assert_eq!(placed(&s, id), original, "export leaves the source intact");
@@ -344,8 +343,8 @@ fn ai_export_public_aliases_preserve_missing_placed_links() {
         let canonical = cmd::fileio::format(alias).unwrap().id;
         let enc = cmd::fileio::encode_all(&s.doc().unwrap().doc, alias, &json!({"pdfCompatible": false, "includeLinked": false})).unwrap();
         let bytes = &enc.files[0].1;
-        let raw = if canonical == "ai" { vectorcraft_pdf::editing(bytes).unwrap().data } else { bytes.clone() };
-        let native = vectorcraft_format::load(&raw).unwrap();
+        let raw = if canonical == "ai" { add_vector_pdf::editing(bytes).unwrap().data } else { bytes.clone() };
+        let native = add_vector_format::load(&raw).unwrap();
         assert!(
             matches!(&native.node(id).unwrap().kind, NodeKind::PlacedDocument(p) if **p == original),
             "{alias}: preparation discarded the editable placed link"
@@ -393,7 +392,7 @@ fn native_included_links_keep_missing_placed_documents_editable() {
         if missing {
             std::fs::remove_file(&src).unwrap();
         }
-        s.execute("document.open", &json!({"name": "parent.vectorcraft", "dataBase64": vectorcraft_format::base64_encode(&parent)})).unwrap();
+        s.execute("document.open", &json!({"name": "parent.vectorcraft", "dataBase64": add_vector_format::base64_encode(&parent)})).unwrap();
         let original = placed(&s, id);
         assert!(s.doc().unwrap().doc.images[&original.key].is_proxy());
         let before = s.execute("document.json", &json!({})).unwrap();
@@ -402,8 +401,8 @@ fn native_included_links_keep_missing_placed_documents_editable() {
                 for include_linked in [true, false] {
                     let out = s.execute(command, &json!({"format": format, "includeLinked": include_linked, "compress": false})).unwrap();
                     let bytes = decode(&out);
-                    let native = vectorcraft_format::load(&bytes).unwrap();
-                    assert_eq!(file_json(&bytes)["version"], vectorcraft_format::VERSION);
+                    let native = add_vector_format::load(&bytes).unwrap();
+                    assert_eq!(file_json(&bytes)["version"], add_vector_format::VERSION);
                     assert!(
                         matches!(&native.node(id).unwrap().kind, NodeKind::PlacedDocument(p) if **p == original),
                         "{command}/{format}/{missing}/{include_linked}: discarded the editable link"
@@ -419,7 +418,7 @@ fn native_included_links_keep_missing_placed_documents_editable() {
                         restored
                             .execute(
                                 "document.open",
-                                &json!({"name": "included.vectorcraft", "dataBase64": vectorcraft_format::base64_encode(&bytes)}),
+                                &json!({"name": "included.vectorcraft", "dataBase64": add_vector_format::base64_encode(&bytes)}),
                             )
                             .unwrap();
                         assert_eq!(placed(&restored, id), original);
@@ -455,7 +454,7 @@ fn a_confined_export_does_not_reuse_full_art_read_for_another_caller() {
         }
     }
     let d = s.doc().unwrap().doc.clone();
-    let preview = |d: &Document| d.images.keys().any(|k| k.starts_with(vectorcraft_doc::placed_document::RESOURCE_PREFIX) && k.ends_with("/preview"));
+    let preview = |d: &Document| d.images.keys().any(|k| k.starts_with(add_vector_doc::placed_document::RESOURCE_PREFIX) && k.ends_with("/preview"));
     assert!(!preview(&d.with_placed_art()), "the file is read in full");
     let roots = crate::file_access::AutomationRoots::new(&[&other.0], &[]).unwrap().unwrap();
     let confined = crate::file_access::confine(Some(&roots), || d.with_placed_art().into_owned());
@@ -499,7 +498,7 @@ fn a_changed_file_is_modified_and_update_links_reads_it_again() {
     assert_eq!((c["modified"].as_u64(), c["links"][0]["status"].as_str()), (Some(0), Some("ok")), "{c}");
     let list = s.execute("links.list", &json!({})).unwrap();
     let row = &list["links"][0];
-    assert_eq!((row["format"].as_str(), row["document"].as_bool(), row["status"].as_str()), (Some("VectorCraft"), Some(true), Some("ok")), "{row}");
+    assert_eq!((row["format"].as_str(), row["document"].as_bool(), row["status"].as_str()), (Some("ADD Vector"), Some(true), Some("ok")), "{row}");
     // A blue document, wider, and a different file size.
     source(&src, 200.0, 50.0, BLUE, 1);
     assert_eq!(s.execute("links.check", &json!({})).unwrap()["links"][0]["status"], "modified");
@@ -666,7 +665,7 @@ fn with_link_a_pdf_page_places_linked() {
 
 /// The colour at the centre of `r` in `doc`.
 fn colour_at(doc: &Document, r: Rect) -> [u8; 3] {
-    let img = vectorcraft_render::Renderer::new().render_region(doc, r, 1.0, true);
+    let img = add_vector_render::Renderer::new().render_region(doc, r, 1.0, true);
     let [red, g, b, _] = img.pixel((r.width() / 2.0) as u32, (r.height() / 2.0) as u32);
     [red, g, b]
 }
@@ -715,7 +714,7 @@ fn link_pages_opens_each_picked_pdf_page_as_a_linked_placed_document() {
 
 #[test]
 fn linked_pages_share_one_copy_of_the_file_and_open_in_the_pages_color_mode() {
-    use vectorcraft_testkit::pdf::{PdfPage, pdf};
+    use add_vector_testkit::pdf::{PdfPage, pdf};
     let dir = Folder::new("open-pdf-link-pages-cmyk");
     let src = dir.file("cmyk.pdf");
     let page = || PdfPage::new(100.0, 50.0, "0 0.5 1 0 k 0 0 100 50 re f");
@@ -723,17 +722,17 @@ fn linked_pages_share_one_copy_of_the_file_and_open_in_the_pages_color_mode() {
     let mut s = Session::new();
     s.execute("document.open", &json!({"path": src, "linkPages": true})).unwrap();
     let d = &s.doc().unwrap().doc;
-    assert_eq!(d.color_mode, vectorcraft_doc::ColorMode::Cmyk, "pages painted in CMYK open as a CMYK document");
+    assert_eq!(d.color_mode, add_vector_doc::ColorMode::Cmyk, "pages painted in CMYK open as a CMYK document");
     let blobs: Vec<_> = d.images.values().map(|b| b.bytes.clone()).collect();
     assert_eq!(blobs.len(), 3);
     assert!(blobs.iter().all(|b| std::sync::Arc::ptr_eq(b, &blobs[0])), "one copy of the file for every page");
     s.execute("document.open", &json!({"path": src, "linkPages": true, "colorMode": "rgb"})).unwrap();
-    assert_eq!(s.doc().unwrap().doc.color_mode, vectorcraft_doc::ColorMode::Rgb, "colorMode wins");
+    assert_eq!(s.doc().unwrap().doc.color_mode, add_vector_doc::ColorMode::Rgb, "colorMode wins");
 }
 
 #[test]
 fn linked_pages_read_the_file_once_and_a_blank_page_keeps_its_crop_box() {
-    use vectorcraft_testkit::pdf::{PdfPage, pdf};
+    use add_vector_testkit::pdf::{PdfPage, pdf};
     let dir = Folder::new("open-pdf-link-pages-blank");
     let src = dir.file("blank.pdf");
     let art = || PdfPage::new(100.0, 50.0, "1 0 0 rg 10 10 20 20 re f");
@@ -748,7 +747,7 @@ fn linked_pages_read_the_file_once_and_a_blank_page_keeps_its_crop_box() {
     // The pages are read from the one copy every page's blob keeps: a page that read the file
     // again would count here.
     let blob = d.images.values().next().map(|b| b.bytes.clone()).unwrap();
-    assert_eq!(vectorcraft_pdf::reads_of(&blob), 0, "the pages are read from the file read once");
+    assert_eq!(add_vector_pdf::reads_of(&blob), 0, "the pages are read from the file read once");
 }
 
 #[test]
@@ -761,7 +760,7 @@ fn link_pages_is_refused_without_a_path_for_other_files_and_with_a_password_or_o
     source(&logo, 100.0, 50.0, RED, 0);
     let mut s = Session::new();
     let cases = [
-        (json!({"name": "flyer.pdf", "dataBase64": vectorcraft_format::base64_encode(&bytes), "linkPages": true}), "needs the file's path"),
+        (json!({"name": "flyer.pdf", "dataBase64": add_vector_format::base64_encode(&bytes), "linkPages": true}), "needs the file's path"),
         (json!({"path": logo, "linkPages": true}), "isn't a PDF"),
         (json!({"path": src, "linkPages": true, "password": "secret"}), "password"),
         (json!({"path": src, "linkPages": true, "textAs": "outlines"}), "textAs: outlines"),
@@ -802,7 +801,7 @@ fn a_changed_pdf_is_modified_and_update_links_reads_it_again() {
     let notes = dir.file("notes.txt");
     write(&notes, b"not a page");
     let e = s.execute("links.relink", &json!({"ids": [id.0], "path": notes})).unwrap_err().to_string();
-    assert!(e.contains("isn't a VectorCraft document, a PDF or a PDF-compatible .ai file"), "{e}");
+    assert!(e.contains("isn't an ADD Vector document, a PDF or a PDF-compatible .ai file"), "{e}");
     assert_eq!(placed(&s, id).link.path, other);
 }
 
@@ -841,7 +840,7 @@ fn saving_and_reopening_keeps_a_linked_pdf_pages_number_and_box() {
     assert_eq!(r["linked"], true, "{r}");
     let id = NodeId(r["ids"][0].as_u64().unwrap());
     let before = placed(&s, id);
-    assert_eq!((before.link.page, before.page_box), (Some(2), vectorcraft_doc::PageBox::Media), "{before:?}");
+    assert_eq!((before.link.page, before.page_box), (Some(2), add_vector_doc::PageBox::Media), "{before:?}");
     assert!(near(centre_colour(&s.doc().unwrap().doc), BLUE), "page 2");
     let doc_path = dir.file("poster.vectorcraft");
     save(&mut s, &doc_path);
@@ -858,7 +857,7 @@ fn saving_and_reopening_keeps_a_linked_pdf_pages_number_and_box() {
     pdf_source(&src, "pdf", &[RED, RED], 5);
     s.execute("links.update", &json!({})).unwrap();
     let after = placed(&s, id);
-    assert_eq!((after.link.page, after.page_box), (Some(2), vectorcraft_doc::PageBox::Media));
+    assert_eq!((after.link.page, after.page_box), (Some(2), add_vector_doc::PageBox::Media));
     assert!(near(centre_colour(&s.doc().unwrap().doc), RED));
 }
 
@@ -867,7 +866,7 @@ fn saving_and_reopening_keeps_a_linked_pdf_pages_number_and_box() {
 /// place. Its file found in the folder kept relative to the document, it shows that page.
 #[test]
 fn a_pdf_page_placed_in_an_ai_files_editing_data_opens_as_a_placed_document() {
-    use vectorcraft_testkit::ai;
+    use add_vector_testkit::ai;
     let dir = Folder::new("placed-pdf-in-ai");
     let place = "%AI5_BeginPlace\n%%FileType: 1\n[0.1 0 0 -0.1 20 80] 0 0 600 600 4 4 0\n(/no/such/folder/src/flyer.pdf)`\n\
          %%IncludeFile:/no/such/folder/src/flyer.pdf\n%AI17_Begin_Content_if_version_gt:24 12\n%AI28_BeginPlacedRelativePath\n(src/)\n\
@@ -879,7 +878,7 @@ fn a_pdf_page_placed_in_an_ai_files_editing_data_opens_as_a_placed_document() {
     // The page draws what the half-covering preview draws over white.
     write(&doc_path, &ai::ai(data.as_bytes(), "0.54 0.54 0.95 rg 20 20 60 60 re f"));
     let shown = |s: &Session| {
-        let img = vectorcraft_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, true);
+        let img = add_vector_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, true);
         let [r, g, b, _] = img.pixel(50, 50);
         [r, g, b]
     };
@@ -895,7 +894,7 @@ fn a_pdf_page_placed_in_an_ai_files_editing_data_opens_as_a_placed_document() {
     assert_eq!(r["missingLinks"][0]["name"].as_str(), Some("flyer.pdf"), "{r}");
     let (id, p, proxy) = one(&s);
     assert!(proxy, "the preview");
-    assert_eq!((p.link.page, p.page_box, p.bounding), (Some(2), vectorcraft_doc::PageBox::Media, false));
+    assert_eq!((p.link.page, p.page_box, p.bounding), (Some(2), add_vector_doc::PageBox::Media, false));
     assert_eq!(p.link.relative.as_deref(), Some("src/flyer.pdf"));
     let place = bounds(&s, id);
     assert!((place.x0 - 20.0).abs() < 0.01 && (place.width() - 60.0).abs() < 0.01 && (place.height() - 60.0).abs() < 0.01, "{place:?}");
@@ -906,7 +905,7 @@ fn a_pdf_page_placed_in_an_ai_files_editing_data_opens_as_a_placed_document() {
     assert_eq!((r["missingLinks"].clone(), r["modifiedLinks"].clone()), (json!([]), json!([])), "{r}");
     let (id, p, proxy) = one(&s);
     assert!(!proxy, "the file's bytes, not the preview");
-    assert_eq!((p.link.page, p.page_box, p.bounding), (Some(2), vectorcraft_doc::PageBox::Media, false));
+    assert_eq!((p.link.page, p.page_box, p.bounding), (Some(2), add_vector_doc::PageBox::Media, false));
     assert!(p.link.hash.is_some() && p.link.size.is_some(), "{:?}", p.link);
     assert_eq!(bounds(&s, id), place, "the same place");
     assert!(near(shown(&s), RED), "page 2 of the file shows: {:?}", shown(&s));
@@ -916,7 +915,7 @@ fn a_pdf_page_placed_in_an_ai_files_editing_data_opens_as_a_placed_document() {
 /// read once inside itself: the copy inside keeps its link as stored, and the file opens.
 #[test]
 fn an_ai_file_that_places_itself_opens() {
-    use vectorcraft_testkit::ai;
+    use add_vector_testkit::ai;
     let dir = Folder::new("ai-places-itself");
     let doc_path = dir.file("poster.ai");
     let at = doc_path.replace('\\', "/");
@@ -967,7 +966,7 @@ fn eps_source(path: &str, rgb: [u8; 3], extra: usize) {
     write(path, ps.as_bytes());
 }
 
-/// An EPS file at `path` written by VectorCraft's EPS export: a 100×50 artboard filled with `rgb`
+/// An EPS file at `path` written by ADD Vector's EPS export: a 100×50 artboard filled with `rgb`
 /// (`extra` more rectangles change the file's size).
 fn exported_eps(path: &str, rgb: [u8; 3], extra: usize) {
     let mut d = Document::new(100.0, 50.0);
@@ -1030,7 +1029,7 @@ fn with_link_an_eps_file_places_linked_framed_as_without_link() {
     let n = s.doc().unwrap().doc.node(id).unwrap().clone();
     assert_eq!((kinds(&n), n.geometric_bounds()), (kinds(&copy), copy.geometric_bounds()), "{r}");
     // Placed from its bytes, it is embedded.
-    let data = vectorcraft_format::base64_encode(&std::fs::read(&src).unwrap());
+    let data = add_vector_format::base64_encode(&std::fs::read(&src).unwrap());
     let r = s.execute("file.place", &json!({"name": "badge.eps", "dataBase64": data})).unwrap();
     assert_eq!(r["linked"], false, "{r}");
 }
@@ -1059,7 +1058,7 @@ fn a_changed_eps_file_is_modified_and_update_links_reads_it_again() {
     let notes = dir.file("notes.txt");
     write(&notes, b"not a page");
     let e = s.execute("links.relink", &json!({"ids": [id.0], "path": notes})).unwrap_err().to_string();
-    assert!(e.contains("isn't a VectorCraft document"), "{e}");
+    assert!(e.contains("isn't an ADD Vector document"), "{e}");
     assert_eq!(placed(&s, id).link.path, other);
     // Its file replaced by one that isn't PostScript: updating keeps the art it shows.
     write(&other, b"not a page");
@@ -1190,7 +1189,7 @@ fn what_cant_be_placed_linked_is_an_error() {
     let e = place(&mut s, json!({"path": src, "crop": "art"}));
     assert!(e.contains("crop"), "{e}");
     let empty = dir.file("empty.vectorcraft");
-    write(&empty, &vectorcraft_format::save_file(&Document::new(100.0, 50.0)));
+    write(&empty, &add_vector_format::save_file(&Document::new(100.0, 50.0)));
     let e = place(&mut s, json!({"path": empty, "crop": "bounding"}));
     assert!(e.contains("no art to place"), "{e}");
     // Junk params are errors, not crashes.
@@ -1212,7 +1211,7 @@ fn a_placed_documents_resources_stay_its_own() {
     assert!(near(centre_colour(&s.doc().unwrap().doc), BLUE), "the file's own Star");
     let doc = &s.doc().unwrap().doc;
     assert_eq!(doc.symbols.len(), 1, "nothing joins the document");
-    let prefix = vectorcraft_doc::placed_document::RESOURCE_PREFIX;
+    let prefix = add_vector_doc::placed_document::RESOURCE_PREFIX;
     assert!(doc.images.keys().all(|k| !k.starts_with(prefix)));
     let svg = s.execute("document.serialize", &json!({"format": "svg"})).unwrap();
     assert!(!svg["text"].as_str().unwrap().contains("<image"));
@@ -1220,7 +1219,7 @@ fn a_placed_documents_resources_stay_its_own() {
     let saved = String::from_utf8(decode(&s.execute("document.serialize", &json!({"format": "vectorcraft"})).unwrap())).unwrap();
     assert!(!saved.contains(prefix), "{saved}");
     // Saved for older apps: the art and its resources, as plain objects.
-    let old = vectorcraft_format::load(&decode(&s.execute("document.serialize", &json!({"format": "vectorcraft", "version": 2})).unwrap())).unwrap();
+    let old = add_vector_format::load(&decode(&s.execute("document.serialize", &json!({"format": "vectorcraft", "version": 2})).unwrap())).unwrap();
     assert!(!old.has_placed());
     assert!(near(centre_colour(&old), BLUE));
 }
@@ -1232,10 +1231,10 @@ fn saved_for_older_apps_with_a_precision_the_placed_art_is_rounded_too() {
     let mut d = Document::new(100.0, 100.0);
     let layer = d.layers[0].id;
     let id = d.alloc_id();
-    let points = [(3.4876474632797176, 1.0), (90.0, 2.123456789), (40.0, 80.0)].map(|(x, y)| vectorcraft_geom::Point::new(x, y));
-    let path = vectorcraft_geom::PathData::single(vectorcraft_geom::path::SubPath::polyline(&points, true));
+    let points = [(3.4876474632797176, 1.0), (90.0, 2.123456789), (40.0, 80.0)].map(|(x, y)| add_vector_geom::Point::new(x, y));
+    let path = add_vector_geom::PathData::single(add_vector_geom::path::SubPath::polyline(&points, true));
     d.insert(Some(layer), 0, Node::path(id, path, look(BLUE))).unwrap();
-    write(&src, &vectorcraft_format::save_file(&d));
+    write(&src, &add_vector_format::save_file(&d));
     let mut s = session();
     place(&mut s, &src);
     // The coordinates of every anchor and handle in a file's layers.
@@ -1266,9 +1265,9 @@ fn saved_for_older_apps_with_a_precision_the_placed_art_is_rounded_too() {
     assert!(rounded.iter().all(|x| at4(*x)), "{rounded:?}");
     // The preview shows the rounded art the older app opens, not the placed file's exact art.
     let file = decode(&s.execute("file.saveCopy", &json!({"version": 3, "precision": 0, "preview": true})).unwrap());
-    let preview = vectorcraft_format::preview(&file);
+    let preview = add_vector_format::preview(&file);
     assert!(preview.is_some());
-    assert_eq!(preview, crate::cmd::fileio::preview_png(&vectorcraft_format::load(&file).unwrap()).unwrap());
+    assert_eq!(preview, crate::cmd::fileio::preview_png(&add_vector_format::load(&file).unwrap()).unwrap());
     assert_ne!(preview, crate::cmd::fileio::preview_png(&s.doc().unwrap().doc).unwrap());
 }
 
@@ -1283,28 +1282,28 @@ fn saved_for_older_apps_placed_documents_in_brush_art_become_their_art() {
     // A symbol `Star` and a triangle off the whole-point grid.
     let mut d = Document::new(100.0, 100.0);
     let layer = d.layers[0].id;
-    let star = Node::path(vectorcraft_doc::NodeId(900), shapes::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)), look(BLUE));
-    d.symbols.push(vectorcraft_doc::Symbol { dynamic: false, name: "Star".into(), art: std::sync::Arc::new(star) });
+    let star = Node::path(add_vector_doc::NodeId(900), shapes::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)), look(BLUE));
+    d.symbols.push(add_vector_doc::Symbol { dynamic: false, name: "Star".into(), art: std::sync::Arc::new(star) });
     let id = d.alloc_id();
-    d.insert(Some(layer), 0, Node::new(id, NodeKind::SymbolInstance { symbol: "Star".into(), xf: vectorcraft_geom::Affine::IDENTITY })).unwrap();
-    let points = [(3.4876474632797176, 10.5), (96.5, 2.4876), (40.4876, 97.5)].map(|(x, y)| vectorcraft_geom::Point::new(x, y));
-    let path = vectorcraft_geom::PathData::single(vectorcraft_geom::path::SubPath::polyline(&points, true));
+    d.insert(Some(layer), 0, Node::new(id, NodeKind::SymbolInstance { symbol: "Star".into(), xf: add_vector_geom::Affine::IDENTITY })).unwrap();
+    let points = [(3.4876474632797176, 10.5), (96.5, 2.4876), (40.4876, 97.5)].map(|(x, y)| add_vector_geom::Point::new(x, y));
+    let path = add_vector_geom::PathData::single(add_vector_geom::path::SubPath::polyline(&points, true));
     let id = d.alloc_id();
     d.insert(Some(layer), 1, Node::path(id, path, look(RED))).unwrap();
-    write(&src, &vectorcraft_format::save_file(&d));
+    write(&src, &add_vector_format::save_file(&d));
     let mut s = session();
     let id = place(&mut s, &src);
     let art = s.doc().unwrap().doc.node(id).unwrap().clone();
     s.execute("edit.clear", &json!({"ids": [id.0]})).unwrap();
     {
         let d = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc);
-        let scatter = vectorcraft_brush::Scatter { art: art.clone(), ..Default::default() };
-        let pattern = vectorcraft_brush::PatternBrush { side: art, ..Default::default() };
-        vectorcraft_brush::store(
+        let scatter = add_vector_brush::Scatter { art: art.clone(), ..Default::default() };
+        let pattern = add_vector_brush::PatternBrush { side: art, ..Default::default() };
+        add_vector_brush::store(
             d,
             &[
-                vectorcraft_brush::Brush { name: "Badge Dots".into(), kind: vectorcraft_brush::BrushKind::Scatter(scatter) },
-                vectorcraft_brush::Brush { name: "Badge Band".into(), kind: vectorcraft_brush::BrushKind::Pattern(pattern) },
+                add_vector_brush::Brush { name: "Badge Dots".into(), kind: add_vector_brush::BrushKind::Scatter(scatter) },
+                add_vector_brush::Brush { name: "Badge Band".into(), kind: add_vector_brush::BrushKind::Pattern(pattern) },
             ],
         );
         assert!(!d.has_placed(), "only the brushes hold it");
@@ -1314,31 +1313,31 @@ fn saved_for_older_apps_placed_documents_in_brush_art_become_their_art() {
     // The placed documents in each brush's art.
     let placed_in_brushes = |d: &Document| {
         let mut n = 0;
-        for b in vectorcraft_brush::library(d) {
+        for b in add_vector_brush::library(d) {
             for art in b.art() {
                 art.walk(&mut |c| n += usize::from(matches!(c.kind, NodeKind::PlacedDocument(_))));
             }
         }
         n
     };
-    let prefix = vectorcraft_doc::placed_document::RESOURCE_PREFIX;
-    let older = vectorcraft_format::VERSION - 1;
+    let prefix = add_vector_doc::placed_document::RESOURCE_PREFIX;
+    let older = add_vector_format::VERSION - 1;
     let old =
-        vectorcraft_format::load(&decode(&s.execute("document.serialize", &json!({"format": "vectorcraft", "version": older})).unwrap())).unwrap();
-    assert_eq!(placed_in_brushes(&old), 0, "{}", old.unknown[vectorcraft_brush::DOC_KEY]);
-    assert_eq!(vectorcraft_brush::library(&old).len(), 2);
-    for b in vectorcraft_brush::library(&old) {
+        add_vector_format::load(&decode(&s.execute("document.serialize", &json!({"format": "vectorcraft", "version": older})).unwrap())).unwrap();
+    assert_eq!(placed_in_brushes(&old), 0, "{}", old.unknown[add_vector_brush::DOC_KEY]);
+    assert_eq!(add_vector_brush::library(&old).len(), 2);
+    for b in add_vector_brush::library(&old) {
         assert!(matches!(b.art()[0].kind, NodeKind::Group { .. }), "{}: {}", b.name, b.art()[0].kind_label());
     }
     assert!(old.symbols.iter().any(|s| s.name.starts_with(prefix)), "the art's symbol is saved with it");
-    let current = vectorcraft_format::load(&decode(&s.execute("document.serialize", &json!({"format": "vectorcraft"})).unwrap())).unwrap();
+    let current = add_vector_format::load(&decode(&s.execute("document.serialize", &json!({"format": "vectorcraft"})).unwrap())).unwrap();
     assert_eq!(placed_in_brushes(&current), 2, "the current version keeps them placed");
     assert!(current.symbols.iter().all(|s| !s.name.starts_with(prefix)));
     // With a precision, the preview shows the brushes' art as the file holds it, rounded.
     let file = decode(&s.execute("file.saveCopy", &json!({"version": older, "precision": 0, "preview": true})).unwrap());
-    let saved = vectorcraft_format::load(&file).unwrap();
+    let saved = add_vector_format::load(&file).unwrap();
     assert_eq!(placed_in_brushes(&saved), 0);
-    let preview = vectorcraft_format::preview(&file);
+    let preview = add_vector_format::preview(&file);
     assert!(preview.is_some());
     assert_eq!(preview, crate::cmd::fileio::preview_png(&saved).unwrap());
     assert_ne!(preview, crate::cmd::fileio::preview_png(&s.doc().unwrap().doc).unwrap());
@@ -1401,8 +1400,8 @@ fn expand_turns_a_placed_document_into_editable_art_with_its_resources() {
     let after = n.geometric_bounds().unwrap();
     assert!((after.width() - before.width()).abs() < 0.5 && (after.height() - before.height()).abs() < 0.5, "{after:?} vs {before:?}");
     assert!(near(centre_colour(doc), BLUE));
-    let saved = vectorcraft_format::save_file(doc);
-    assert!(near(centre_colour(&vectorcraft_format::load(&saved).unwrap()), BLUE), "saved with its resources");
+    let saved = add_vector_format::save_file(doc);
+    assert!(near(centre_colour(&add_vector_format::load(&saved).unwrap()), BLUE), "saved with its resources");
     let info = s.execute("object.expand.info", &json!({})).unwrap();
     assert_eq!(info["object"], false, "nothing left to expand: {info}");
 }
@@ -1468,7 +1467,7 @@ fn saving_a_document_refreshes_its_placed_copies_inside_symbols_and_patterns() {
     s.execute("select.all", &json!({})).unwrap();
     s.execute("paint.setFill", &json!({"color": "#1414e6"})).unwrap();
     s.execute("document.save", &json!({})).unwrap();
-    let hash = Some(vectorcraft_doc::links::hash_bytes(&std::fs::read(&src).unwrap()));
+    let hash = Some(add_vector_doc::links::hash_bytes(&std::fs::read(&src).unwrap()));
     let doc = &s.documents()[parent];
     assert_eq!(doc.history.undo.last().unwrap().label, "Update Links");
     assert!(near(centre_colour(&doc.doc), BLUE), "the symbol's instance shows the saved version");
@@ -1493,10 +1492,10 @@ fn saving_a_document_refreshes_its_placed_copy_in_a_stored_brush() {
     s.execute("select.all", &json!({})).unwrap();
     s.execute("paint.setFill", &json!({"color": "#1414e6"})).unwrap();
     s.execute("document.save", &json!({})).unwrap();
-    let hash = Some(vectorcraft_doc::links::hash_bytes(&std::fs::read(&src).unwrap()));
+    let hash = Some(add_vector_doc::links::hash_bytes(&std::fs::read(&src).unwrap()));
     let doc = &s.documents()[parent];
     assert_eq!(doc.history.undo.last().unwrap().label, "Update Links");
-    let brush = vectorcraft_brush::find(&doc.doc, "Logos").unwrap();
+    let brush = add_vector_brush::find(&doc.doc, "Logos").unwrap();
     let mut hashes = vec![];
     brush.art()[0].walk(&mut |n| {
         if let NodeKind::PlacedDocument(p) = &n.kind {
@@ -1652,7 +1651,7 @@ fn document_json_checks_brush_art_and_relative_paths_against_the_read_roots() {
     save(&mut s, &home.file("poster.vectorcraft"));
     {
         let d = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc);
-        let lib = d.unknown.get_mut(vectorcraft_brush::DOC_KEY).and_then(Value::as_array_mut).unwrap();
+        let lib = d.unknown.get_mut(add_vector_brush::DOC_KEY).and_then(Value::as_array_mut).unwrap();
         lib.push(json!({"name": "Broken Band", "type": "unknown kind", "note": pic}));
         d.update_links(|l| {
             if l.name() == "near.png" {
@@ -1671,7 +1670,7 @@ fn document_json_checks_brush_art_and_relative_paths_against_the_read_roots() {
     assert!(text.contains("\"path\":\"photo.png\"") && text.contains("Photo Band"), "{text}");
     assert!(text.contains(&json!(near_pic).to_string()), "{text}");
     // The document keeps its brushes and links.
-    let stored = s.doc().unwrap().doc.unknown.get(vectorcraft_brush::DOC_KEY).unwrap().to_string();
+    let stored = s.doc().unwrap().doc.unknown.get(add_vector_brush::DOC_KEY).unwrap().to_string();
     assert!(stored.contains("Broken Band") && stored.contains(&json!(pic).to_string()), "{stored}");
 }
 
@@ -1692,13 +1691,13 @@ fn native_save_catalog_defaults_keep_placed_documents_editable() {
         let saved = dir.file("default-options.vectorcraft");
         s.execute("document.save", &json!({"path": saved, "version": options["options"]["version"]["value"]})).unwrap();
         let bytes = std::fs::read(&saved).unwrap();
-        let native = vectorcraft_format::load(&bytes).unwrap();
+        let native = add_vector_format::load(&bytes).unwrap();
         let mut written = original.clone();
         // Native saves record a sibling link relative to the destination as well as its
         // absolute path. This is relocation metadata, not a change to the placed object.
         written.link.relative = Some("logo.vectorcraft".into());
         assert!(matches!(&native.node(id).unwrap().kind, NodeKind::PlacedDocument(p) if **p == written), "source missing: {missing}");
-        assert_eq!(file_json(&bytes)["version"], vectorcraft_format::VERSION);
+        assert_eq!(file_json(&bytes)["version"], add_vector_format::VERSION);
         assert_eq!(placed(&s, id), original, "saving does not rewrite the live link");
         let mut reopened = Session::new();
         open(&mut reopened, &saved);
@@ -1722,16 +1721,16 @@ fn pdf_editing_keeps_placed_links_separate_from_drawn_previews() {
         if missing {
             std::fs::remove_file(&src).unwrap();
         }
-        s.execute("document.open", &json!({"name": "parent.vectorcraft", "dataBase64": vectorcraft_format::base64_encode(&parent)})).unwrap();
+        s.execute("document.open", &json!({"name": "parent.vectorcraft", "dataBase64": add_vector_format::base64_encode(&parent)})).unwrap();
         let original = placed(&s, id);
         assert!(s.doc().unwrap().doc.images[&original.key].is_proxy());
         let before = s.execute("document.json", &json!({})).unwrap();
         for command in ["document.serialize", "document.export", "document.save", "document.exportPdf"] {
             let out = s.execute(command, &json!({"format":"pdf","preserveEditing":true,"range":"all","thumbnails":false})).unwrap();
             let bytes = decode(&out);
-            let editing = vectorcraft_pdf::editing(&bytes).unwrap();
+            let editing = add_vector_pdf::editing(&bytes).unwrap();
             assert!(editing.intact);
-            let native = vectorcraft_format::load(&editing.data).unwrap();
+            let native = add_vector_format::load(&editing.data).unwrap();
             assert!(matches!(&native.node(id).unwrap().kind, NodeKind::PlacedDocument(p) if **p == original), "{command}: discarded editable link");
             let (images, paths) = pdf_contents(&bytes);
             assert_eq!(images > 0, missing, "{command}: pages still draw previews or vectors");
@@ -1745,7 +1744,7 @@ fn pdf_editing_keeps_placed_links_separate_from_drawn_previews() {
             );
             let mut restored = Session::new();
             assert_eq!(
-                restored.execute("document.open", &json!({"name":"editable.pdf","dataBase64":vectorcraft_format::base64_encode(&bytes)})).unwrap()["restored"],
+                restored.execute("document.open", &json!({"name":"editable.pdf","dataBase64":add_vector_format::base64_encode(&bytes)})).unwrap()["restored"],
                 true
             );
             assert_eq!(placed(&restored, id), original);
@@ -1759,14 +1758,14 @@ fn pdf_editing_keeps_placed_links_separate_from_drawn_previews() {
         }
         for alias in ["PDF", ".pdf"] {
             let enc = cmd::fileio::encode_all(&s.doc().unwrap().doc, alias, &json!({"preserveEditing":true})).unwrap();
-            let editing = vectorcraft_pdf::editing(&enc.files[0].1).unwrap();
-            let native = vectorcraft_format::load(&editing.data).unwrap();
+            let editing = add_vector_pdf::editing(&enc.files[0].1).unwrap();
+            let native = add_vector_format::load(&editing.data).unwrap();
             assert!(matches!(&native.node(id).unwrap().kind, NodeKind::PlacedDocument(p) if **p == original), "{alias}");
         }
         for params in [json!({"format":"pdf","preserveEditing":false}), json!({"format":"pdf","preserveEditing":true,"range":"1"})] {
             let out = s.execute("document.serialize", &params).unwrap();
             let bytes = decode(&out);
-            assert!(vectorcraft_pdf::editing(&bytes).is_none(), "{params}");
+            assert!(add_vector_pdf::editing(&bytes).is_none(), "{params}");
             assert_eq!(pdf_contents(&bytes).0 > 0, missing);
         }
     }
@@ -1787,7 +1786,7 @@ fn eps_editing_keeps_placed_links_and_requested_source_bytes() {
         if missing {
             std::fs::remove_file(&src).unwrap();
         }
-        s.execute("document.open", &json!({"name":"parent.vectorcraft","dataBase64":vectorcraft_format::base64_encode(&parent)})).unwrap();
+        s.execute("document.open", &json!({"name":"parent.vectorcraft","dataBase64":add_vector_format::base64_encode(&parent)})).unwrap();
         let original = placed(&s, id);
         assert!(s.doc().unwrap().doc.images[&original.key].is_proxy());
         let before = s.execute("document.json", &json!({})).unwrap();
@@ -1796,8 +1795,8 @@ fn eps_editing_keeps_placed_links_and_requested_source_bytes() {
             for command in ["document.serialize", "document.export", "document.exportEps"] {
                 let out = s.execute(command, &params).unwrap();
                 let bytes = decode(&out);
-                let raw = vectorcraft_eps::native(&bytes).unwrap();
-                let native = vectorcraft_format::load(&raw).unwrap();
+                let raw = add_vector_eps::native(&bytes).unwrap();
+                let native = add_vector_format::load(&raw).unwrap();
                 assert!(
                     matches!(&native.node(id).unwrap().kind, NodeKind::PlacedDocument(p) if **p == original),
                     "{command}/{missing}/{include_linked}: editable link lost"
@@ -1813,7 +1812,7 @@ fn eps_editing_keeps_placed_links_and_requested_source_bytes() {
                     "{out}"
                 );
                 // Read the printed page, independently of the native editing attachment.
-                let drawn = vectorcraft_eps::import_with(&bytes, false).unwrap();
+                let drawn = add_vector_eps::import_with(&bytes, false).unwrap();
                 assert!(!drawn.preview);
                 let (mut images, mut paths) = (0, 0);
                 drawn.document.walk(|n| match n.kind {
@@ -1827,9 +1826,8 @@ fn eps_editing_keeps_placed_links_and_requested_source_bytes() {
                 }
                 let mut restored = Session::new();
                 assert_eq!(
-                    restored
-                        .execute("document.open", &json!({"name":"editable.eps","dataBase64":vectorcraft_format::base64_encode(&bytes)}))
-                        .unwrap()["restored"],
+                    restored.execute("document.open", &json!({"name":"editable.eps","dataBase64":add_vector_format::base64_encode(&bytes)})).unwrap()
+                        ["restored"],
                     true
                 );
                 assert_eq!(placed(&restored, id), original);
@@ -1844,7 +1842,7 @@ fn eps_editing_keeps_placed_links_and_requested_source_bytes() {
         }
         for alias in ["EPS", ".eps"] {
             let enc = cmd::fileio::encode_all(&s.doc().unwrap().doc, alias, &json!({"previewFormat":"none","thumbnails":false})).unwrap();
-            let native = vectorcraft_format::load(&vectorcraft_eps::native(&enc.files[0].1).unwrap()).unwrap();
+            let native = add_vector_format::load(&add_vector_eps::native(&enc.files[0].1).unwrap()).unwrap();
             assert!(matches!(&native.node(id).unwrap().kind, NodeKind::PlacedDocument(p) if **p == original), "{alias}");
         }
     }
@@ -1864,7 +1862,7 @@ fn svg_editing_keeps_placed_links_separate_from_drawn_previews() {
         if missing {
             std::fs::remove_file(&src).unwrap();
         }
-        s.execute("document.open", &json!({"name": "parent.vectorcraft", "dataBase64": vectorcraft_format::base64_encode(&parent)})).unwrap();
+        s.execute("document.open", &json!({"name": "parent.vectorcraft", "dataBase64": add_vector_format::base64_encode(&parent)})).unwrap();
         let original = placed(&s, id);
         assert!(s.doc().unwrap().doc.images[&original.key].is_proxy());
         let before = s.execute("document.json", &json!({})).unwrap();
@@ -1873,9 +1871,9 @@ fn svg_editing_keeps_placed_links_separate_from_drawn_previews() {
                 let out = s.execute(command, &json!({"format": format, "svg": {"preserveEditing": true, "range": "1"}})).unwrap();
                 let bytes = out
                     .get("dataBase64")
-                    .map(|b| vectorcraft_format::base64_decode(b.as_str().unwrap()).unwrap())
+                    .map(|b| add_vector_format::base64_decode(b.as_str().unwrap()).unwrap())
                     .unwrap_or_else(|| out["text"].as_str().unwrap().as_bytes().to_vec());
-                let text = vectorcraft_svg::text_of(&bytes).unwrap();
+                let text = add_vector_svg::text_of(&bytes).unwrap();
                 assert_eq!(text.contains("<image"), missing, "{format}/{command}: {text}");
                 assert_eq!(
                     out["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("1 placed document output as its preview")),
@@ -1884,7 +1882,7 @@ fn svg_editing_keeps_placed_links_separate_from_drawn_previews() {
                 );
                 let mut restored = Session::new();
                 let opened = restored
-                    .execute("document.open", &json!({"name": format!("editable.{format}"), "dataBase64": vectorcraft_format::base64_encode(&bytes)}))
+                    .execute("document.open", &json!({"name": format!("editable.{format}"), "dataBase64": add_vector_format::base64_encode(&bytes)}))
                     .unwrap();
                 assert_eq!(opened["restored"], true, "{opened}");
                 eprintln!("SVG_EDITING_RESTORED_READY missing={missing} format={format} command={command}");
@@ -1901,13 +1899,13 @@ fn svg_editing_keeps_placed_links_separate_from_drawn_previews() {
             let out = s.execute("document.serialize", &json!({"format": format, "preserveEditing": false})).unwrap();
             let bytes = out
                 .get("dataBase64")
-                .map(|b| vectorcraft_format::base64_decode(b.as_str().unwrap()).unwrap())
+                .map(|b| add_vector_format::base64_decode(b.as_str().unwrap()).unwrap())
                 .unwrap_or_else(|| out["text"].as_str().unwrap().as_bytes().to_vec());
-            assert_eq!(vectorcraft_svg::text_of(&bytes).unwrap().contains("<image"), missing);
+            assert_eq!(add_vector_svg::text_of(&bytes).unwrap().contains("<image"), missing);
             let mut reopened = Session::new();
             assert_eq!(
                 reopened
-                    .execute("document.open", &json!({"name": format!("plain.{format}"), "dataBase64": vectorcraft_format::base64_encode(&bytes)}))
+                    .execute("document.open", &json!({"name": format!("plain.{format}"), "dataBase64": add_vector_format::base64_encode(&bytes)}))
                     .unwrap()["restored"],
                 false
             );
@@ -1920,7 +1918,7 @@ fn svg_editing_keeps_placed_links_separate_from_drawn_previews() {
             restored
                 .execute(
                     "document.open",
-                    &json!({"name": format!("alias.{format}"), "dataBase64": vectorcraft_format::base64_encode(&enc.files[0].1)}),
+                    &json!({"name": format!("alias.{format}"), "dataBase64": add_vector_format::base64_encode(&enc.files[0].1)}),
                 )
                 .unwrap();
             assert_eq!(placed(&restored, id), original, "{alias}");

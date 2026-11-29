@@ -9,7 +9,7 @@ use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, 
 use serde_json::Value;
 
 use super::host::open_held;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::layers::{PanelOptions, RowSize};
 
 /// The command Layers Panel Options answers for; the key of its dialog.
@@ -35,7 +35,7 @@ fn rows() -> Vec<Param> {
 }
 
 /// `ui.layersPanelOptions`: open the dialog on the panel's options.
-pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let ctx = app.ui_ctx.clone().ok_or("no window")?;
     let o = &app.ui.layers_panel;
     let mut fields = DialogFields::new();
@@ -48,7 +48,7 @@ pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
     let dialog = HostedParamDialog::command(&ctx, CMD, fields, |fields| {
         ParamDialog::command(CMD, tl!("Layers Panel Options"), rows()).values(Bind::bound(fields))
     });
-    let ok = |app: &mut VectorcraftApp, result: &ParamResult| {
+    let ok = |app: &mut AddVectorApp, result: &ParamResult| {
         let f = &result.fields;
         let flag = |key: &str| f.bool(key).unwrap_or_default();
         app.ui.layers_panel = PanelOptions {
@@ -68,23 +68,23 @@ pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use add_vector_engine::Session;
     use serde_json::json;
-    use vectorcraft_engine::Session;
 
-    fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         app
     }
 
     /// The open dialog's id and fields.
-    fn open_dialog(app: &VectorcraftApp) -> (craft::ui::dialog::DialogId, Value) {
+    fn open_dialog(app: &AddVectorApp) -> (craft::ui::dialog::DialogId, Value) {
         let open = app.dialogs().unwrap().with(|host| host.open_dialogs().into_iter().find(|d| d.key.as_deref() == Some(CMD))).unwrap();
         (open.id, open.fields.unwrap())
     }
 
     /// Sets `edits` in the open dialog, presses OK and runs the host pump, which runs the held OK.
-    fn apply(app: &mut VectorcraftApp, edits: &[(&str, Value)]) {
+    fn apply(app: &mut AddVectorApp, edits: &[(&str, Value)]) {
         let ctx = app.ui_ctx.clone().unwrap();
         let (id, _) = open_dialog(app);
         let dialogs = app.dialogs().unwrap();

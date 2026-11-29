@@ -3,18 +3,18 @@
 //! open libraries, Save Symbols writes User Defined libraries that reopen, and Other Library… turns
 //! down files it can't read.
 
+use add_vector_engine::Session;
 use egui::{Event, Modifiers, Pos2, Rect, vec2};
 use serde_json::json;
-use vectorcraft_engine::Session;
 
 use super::library_panel::tests::{click, confirm_save, context, menu_library_ids};
 use super::library_panel::{self, LibraryKind, LibraryPanel, last_open};
 use super::symbols::SymbolLibraries;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::i18n::LangExt as _;
 
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app
 }
@@ -37,11 +37,11 @@ fn frame(ctx: &egui::Context, events: Vec<Event>, time: f64, mut draw: impl FnMu
     v
 }
 
-fn undo_len(app: &VectorcraftApp) -> usize {
+fn undo_len(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().history.undo.len()
 }
 
-fn symbols(app: &VectorcraftApp) -> Vec<String> {
+fn symbols(app: &AddVectorApp) -> Vec<String> {
     app.session.doc().unwrap().doc.symbols.iter().map(|s| s.name.clone()).collect()
 }
 
@@ -149,7 +149,7 @@ fn other_library_opens_a_documents_symbols_and_reports_unreadable_files() {
     app.run("symbol.new", json!({"name": "Tile"})).unwrap();
     let doc = dir.join("Floor.vectorcraft");
     let b64 = app.run("document.serialize", json!({})).unwrap()["dataBase64"].as_str().unwrap().to_string();
-    std::fs::write(&doc, vectorcraft_format::base64_decode(&b64).unwrap()).unwrap();
+    std::fs::write(&doc, add_vector_format::base64_decode(&b64).unwrap()).unwrap();
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let r = app.run("window.symbolLibrary.other", json!({"path": doc.to_string_lossy()})).unwrap();
     assert_eq!((r["name"].as_str(), r["count"].as_u64()), (Some("Floor"), Some(1)));

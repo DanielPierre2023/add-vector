@@ -8,7 +8,7 @@ use super::tests_appearance::{app_with_rect, run};
 use super::*;
 
 /// Click the editor's Dashed check box and return the stroke's dash afterwards.
-fn toggle_dashes(panel: &mut Panel) -> Option<vectorcraft_doc::Dash> {
+fn toggle_dashes(panel: &mut Panel) -> Option<add_vector_doc::Dash> {
     panel.click("Dashed line");
     current_stroke(&panel.app()).unwrap().dash
 }

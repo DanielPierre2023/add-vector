@@ -1,17 +1,17 @@
 use std::cell::{RefCell, RefMut};
 use std::rc::Rc;
 
+use add_vector_doc::NodeId;
+use add_vector_engine::Session;
 use craft::ui::testing::{Fixture, Target};
 use egui::{Key, Modifiers, Pos2, pos2, vec2};
-use vectorcraft_doc::NodeId;
-use vectorcraft_engine::Session;
 
 use super::*;
 use crate::tests::panel_harness::{Place, Shown, floated};
 
 #[test]
 fn add_to_swatches_requires_a_drawing_even_when_the_default_gradient_remains() {
-    let enabled = |app: &VectorcraftApp| {
+    let enabled = |app: &AddVectorApp| {
         let mut states = CommandStates::new();
         menu_states(app, &mut states);
         states.get(&CommandRef::new(MENU_ADD_TO_SWATCHES)).is_some_and(CommandState::is_enabled)
@@ -110,8 +110,8 @@ fn a_gradient_saved_as_a_swatch_keeps_its_stops_models_in_a_cmyk_document() {
 // ---------- framework fixture ----------
 
 /// A selected rectangle filled with `fill` (`paint.setFill` params).
-fn app(fill: Value) -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app(fill: Value) -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
     app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap();
     app.run("paint.setFill", fill).unwrap();
@@ -121,18 +121,18 @@ fn app(fill: Value) -> VectorcraftApp {
 /// The Gradient panel in a framework fixture over one app: the trials drive it through its
 /// controls' accessible names and read the app. Each `app()` borrow ends before the next drive.
 struct Rig {
-    app: Rc<RefCell<VectorcraftApp>>,
+    app: Rc<RefCell<AddVectorApp>>,
     fixture: Fixture,
 }
 
 impl Rig {
     /// The panel alone.
-    fn new(app: VectorcraftApp) -> Self {
+    fn new(app: AddVectorApp) -> Self {
         Self::with(app, show)
     }
 
     /// `draw` (the panel, or the panel with others) over `app`.
-    fn with(app: VectorcraftApp, draw: fn(&mut VectorcraftApp, &mut Ui)) -> Self {
+    fn with(app: AddVectorApp, draw: fn(&mut AddVectorApp, &mut Ui)) -> Self {
         let app = Rc::new(RefCell::new(app));
         let shown = Rc::clone(&app);
         let mut fixture = Fixture::new(move |ui| draw(&mut shown.borrow_mut(), ui));
@@ -140,7 +140,7 @@ impl Rig {
         Rig { app, fixture }
     }
 
-    fn app(&self) -> RefMut<'_, VectorcraftApp> {
+    fn app(&self) -> RefMut<'_, AddVectorApp> {
         self.app.borrow_mut()
     }
 
@@ -198,14 +198,14 @@ impl Rig {
     }
 }
 
-fn fill(app: &VectorcraftApp) -> GradientPaint {
+fn fill(app: &AddVectorApp) -> GradientPaint {
     match crate::panels::current_paints(app).0 {
         Paint::Gradient(g) => *g,
         p => panic!("expected a gradient fill, got {p:?}"),
     }
 }
 
-fn hexes(app: &VectorcraftApp) -> Vec<String> {
+fn hexes(app: &AddVectorApp) -> Vec<String> {
     fill(app).gradient.stops.iter().map(|s| s.color.to_hex()).collect()
 }
 
@@ -263,7 +263,7 @@ fn a_picked_diamond_stays_with_the_gradient_it_was_picked_on() {
 #[test]
 fn a_selected_stop_and_a_picked_diamond_stay_selected_when_the_document_tab_moves() {
     let stops = json!([{"offset": 0, "color": "#ffffff", "midpoint": 0.3}, {"offset": 1, "color": "#000000"}]);
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
     app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
     app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap();
@@ -316,7 +316,7 @@ fn the_aspect_field_is_dimmed_for_the_default_gradient() {
 fn cmd_click_on_the_gradient_fill_box_gives_an_unpainted_stroke_its_weight() {
     let mut app = app(json!({"color": "#336699"}));
     app.run("paint.setStroke", json!({"none": true})).unwrap();
-    let stroke = |app: &VectorcraftApp| {
+    let stroke = |app: &AddVectorApp| {
         let st = app.session.doc().unwrap();
         let n = st.doc.node(st.selection.objects[0]).unwrap();
         n.appearance.stroke().map(|s| (s.paint.clone(), s.width)).unwrap()
@@ -335,15 +335,15 @@ fn cmd_click_on_the_gradient_fill_box_gives_an_unpainted_stroke_its_weight() {
 /// only those characters the White, Black gradient, as one undo step.
 #[test]
 fn cmd_click_on_the_gradient_fill_box_resets_only_the_selected_characters() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
     app.session.select_tool("type", Default::default()).unwrap();
     let id = app.run("text.create", json!({"x": 20, "y": 50, "text": "Sample Text", "size": 24})).unwrap()["id"].clone();
     let id = NodeId(id.as_u64().unwrap());
-    app.session.apply_actions(vec![vectorcraft_tools::Action::Notify("text.editNew".into())]).unwrap();
+    app.session.apply_actions(vec![add_vector_tools::Action::Notify("text.editNew".into())]).unwrap();
     app.session.set_tool_option("select", &json!({"start": 0, "end": 6}));
-    let runs = |app: &VectorcraftApp| match app.session.doc().unwrap().doc.node(id).map(|n| &n.kind) {
-        Some(vectorcraft_doc::NodeKind::Text(t)) => t.runs.iter().map(|r| (r.text.clone(), r.style.fill.clone())).collect::<Vec<_>>(),
+    let runs = |app: &AddVectorApp| match app.session.doc().unwrap().doc.node(id).map(|n| &n.kind) {
+        Some(add_vector_doc::NodeKind::Text(t)) => t.runs.iter().map(|r| (r.text.clone(), r.style.fill.clone())).collect::<Vec<_>>(),
         k => panic!("expected type, got {k:?}"),
     };
     let before = runs(&app)[0].1.clone();
@@ -362,7 +362,7 @@ fn cmd_click_on_the_gradient_fill_box_resets_only_the_selected_characters() {
 
 // PLAN: assumed color-w10's Swatches panel: each swatch tile is named by its swatch's name and drags a `PanelDrag::Paint` with `params {swatch}` (wg.S7).
 /// The Swatches panel over the Gradient panel: a swatch tile dragged onto the slider is a real drop.
-fn with_swatches(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn with_swatches(app: &mut AddVectorApp, ui: &mut Ui) {
     Stack::new().show(ui, |ui, _| {
         super::super::swatches::show(app, ui);
         show(app, ui);
@@ -443,7 +443,7 @@ fn escape_ends_the_stop_eyedropper_and_returns_to_the_gradient_tool() {
 // ---------- the panel in the app window ----------
 
 /// A selected gradient stop: the panel shows its Color row.
-fn select_a_stop(app: &mut VectorcraftApp) {
+fn select_a_stop(app: &mut AddVectorApp) {
     app.run("paint.setFill", json!({"gradient": {}})).unwrap();
     app.run("gradient.selectStop", json!({"index": 1})).unwrap();
 }
@@ -451,7 +451,7 @@ fn select_a_stop(app: &mut VectorcraftApp) {
 /// The Gradient panel shown at `place` in the whole app window over a selected rectangle that `setup` paints, drawn
 /// in `lang`, with the catalog strings `names` as `lang` shows them. The Gradient Fill box is always asked for, so a
 /// docked panel is found by it.
-fn shown(lang: &str, place: Place, setup: fn(&mut VectorcraftApp), names: &[&str]) -> Shown {
+fn shown(lang: &str, place: Place, setup: fn(&mut AddVectorApp), names: &[&str]) -> Shown {
     let mut app = super::super::tests_appearance::app_with_rect();
     setup(&mut app);
     let asked: Vec<&str> = names.iter().copied().chain(["Gradient Fill"]).collect();
@@ -463,7 +463,7 @@ fn shown(lang: &str, place: Place, setup: fn(&mut VectorcraftApp), names: &[&str
 #[test]
 fn the_gradient_panel_stays_inside_its_dock_column() {
     for lang in ["en", "fr", "de"] {
-        for setup in [|_: &mut VectorcraftApp| {}, select_a_stop] {
+        for setup in [|_: &mut AddVectorApp| {}, select_a_stop] {
             let panel = shown(lang, Place::Docked, setup, &[]);
             let past = panel.past(panel.nodes.clone());
             assert!(past.is_empty(), "past the docked panel in {lang}: {past:?}");
@@ -520,21 +520,21 @@ fn the_gradient_rows_stay_on_one_line_in_a_wide_panel() {
 }
 
 /// The paints of the selected object's appearance rows, in stack order.
-fn row_paints(app: &VectorcraftApp) -> Vec<Paint> {
+fn row_paints(app: &AddVectorApp) -> Vec<Paint> {
     let st = app.session.active().unwrap();
     let node = st.doc.node(st.selection.subjects()[0]).unwrap();
     node.appearance.items.iter().map(|i| i.paint().clone()).collect()
 }
 
 /// The indices of the selected object's fill (`fill`) or stroke rows.
-fn rows_of_kind(app: &VectorcraftApp, fill: bool) -> Vec<usize> {
+fn rows_of_kind(app: &AddVectorApp, fill: bool) -> Vec<usize> {
     let st = app.session.active().unwrap();
     let node = st.doc.node(st.selection.subjects()[0]).unwrap();
     node.appearance.items.iter().enumerate().filter(|(_, i)| i.is_fill() == fill).map(|(n, _)| n).collect()
 }
 
 /// A selected rectangle with a gradient fill and a gradient stroke.
-fn gradient_fill_and_stroke() -> VectorcraftApp {
+fn gradient_fill_and_stroke() -> AddVectorApp {
     let mut app = app(json!({"gradient": {}}));
     app.run("paint.setStroke", json!({"gradient": {}, "focus": false})).unwrap();
     app
@@ -543,7 +543,7 @@ fn gradient_fill_and_stroke() -> VectorcraftApp {
 /// With appearance row `active` active and the Fill (`front_fill`) or Stroke proxy in front,
 /// chooses Soft Spectrum from the Presets picker and checks that row `target` takes the preset
 /// while every other row keeps its paint.
-fn assert_preset_goes_to(mut app: VectorcraftApp, active: usize, front_fill: bool, target: usize) {
+fn assert_preset_goes_to(mut app: AddVectorApp, active: usize, front_fill: bool, target: usize) {
     let soft = app.session.gradient_preset("Soft Spectrum").unwrap().gradient.stops;
     app.run("appearance.setActiveItem", json!({ "index": active })).unwrap();
     app.session.fill_active = front_fill;

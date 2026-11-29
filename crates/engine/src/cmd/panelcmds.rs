@@ -1,9 +1,9 @@
 //! Commands the panels need beyond the core set: artboard reorder, duplicate, copy and cut, and the advanced
 //! Character/Paragraph attributes.
 
+use add_vector_doc::{Composer, JustificationOptions, NodeKind, Scaling, SingleWordJustify, TextRun};
+use add_vector_geom::{Rect, Vec2};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Composer, JustificationOptions, NodeKind, Scaling, SingleWordJustify, TextRun};
-use vectorcraft_geom::{Rect, Vec2};
 
 use super::{Affine, CommandSpec, NodeId, Result, Session, bad, bool_or, check_switches, cmd, has_doc, index, ok, switch_or};
 use crate::{Clipboard, EngineError};
@@ -68,7 +68,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Character / Paragraph",
             [],
             None,
-            "{ids?|id?, kerning?: 1/1000 em|\"auto\"|\"optical\", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg counter-clockwise (0: upright), underline?, strikethrough?, allCaps?, smallCaps?: bool, position?: \"normal\"|\"superscript\"|\"subscript\" (sizes from Document Setup), antiAlias?: \"none\"|\"sharp\"|\"crisp\"|\"strong\" (Character panel › Anti-aliasing Method, how the type's edges are drawn as pixels; it sets each targeted type object, with or without a range; each frame of a thread keeps its own method; graph labels keep it for every label of their kind when the graph is drawn again; new type: \"sharp\"), leftIndent?, rightIndent?, firstLineIndent?, spaceBefore?, spaceAfter?: pt (±1296), list?: \"none\"|\"bullet\"|\"number\", bullet?: \"none\"|\"dot\"|\"dash\"|\"circle\"|\"square\", number?: \"none\"|\"arabic\"|\"upperLetters\"|\"lowerLetters\"|\"upperRoman\"|\"lowerRoman\"|\"twoDigits\"|\"threeDigits\", listAlign?: \"left\"|\"right\", listLevel?: 1..9 (Paragraph panel › Bullets and Numbered List: each paragraph of a list starts with its marker, drawn in the font, size and color of the paragraph's first character, and its text starts at the next tab stop after the marker, the left indent counting as a stop; a bulleted list's marker is its bullet, and a numbered list's is the paragraph's number and a period: 1, 2, 3; A to Z, then AA, BB; a to z, then aa, bb; I, II, III; i, ii, iii; 01 to 99, then 100; 001 to 999, then 1000; letters and roman numerals past 3999 in Arabic digits; the numbers count the story's numbered paragraphs, its threaded frames included, from 1 after a paragraph in no list, and an empty or bulleted paragraph is not counted; list \"bullet\" keeps a list's bullet, else a dot, and list \"number\" keeps a numbered list's style, else arabic; without list, a number style makes a numbered list and a bullet makes a bulleted one; \"none\" in any of the three turns the list off; a paragraph that joins a list with left and first-line indents of 0 gets 18 and -18 unless the call sets an indent; a horizontal right-to-left list paragraph has its indents mirrored, measured from the right; listAlign \"right\" (Bullets and Numbering…'s Alignment) puts the marker against the text, and \"left\" (the default) puts it at the first line's start, the text starting at the same place with either; it sets the paragraphs that are in a list or that the call puts in one, and a list keeps it when it changes between bullets and numbers; listLevel (Tab and Shift+Tab at the start of a list paragraph, Bullets and Numbering…'s Level) is a whole number from 1 to 9 that sets the paragraphs in a list or that the call puts in one, a list keeping it when it changes between bullets and numbers, and a list turned on without listLevel starting at level 1; each level past the first sets the paragraph 18 pt further in than its left indent, and each level counts its own numbers: a list paragraph with text sets the counts of the levels deeper than its own back to 0, so a deeper numbered paragraph after it counts from 1, and a paragraph back at a shallower level goes on with that level's count), startNumber?: 1..999999999, restartNumbering?: bool (Bullets and Numbering…'s Start At, VectorCraft's own: startNumber gives the first numbered paragraph the call touches, the first that holds text or else the first, taking the type objects in the order of `ids` and passing over a threaded frame's first paragraph when it continues from the frame before, that number, and the numbered paragraphs after it at its level count on from it, through the story's threaded frames; restartNumbering true gives it 1, and false takes the number away from every paragraph the call touches but such a continued first paragraph, which then count on from the paragraph before; giving both fails the call, and when the call touches no numbered paragraph nothing changes; a paragraph made with Return does not take the number, a paragraph made bulleted keeps none, and a paragraph style made from the paragraph does not keep it, nor does a graph label when the graph is drawn again), hyphenate?: bool, wordsLongerThan?: letters 1..25 (5), afterFirst?, beforeLast?: letters 1..15 (3), hyphenLimit?: lines 0..25 (0: no limit), hyphenationZone?: pt 0..1296 (0; Single-line Composer only), hyphenateCapitalized?: bool (true) (Paragraph panel menu › Hyphenation…: only words longer than wordsLongerThan break, keeping afterFirst letters before the hyphen and beforeLast after it; at most hyphenLimit lines in a row end with a hyphen; a line whose text already ends within hyphenationZone of its right edge breaks before the next word instead of hyphenating it; the counts are rounded, and every value is clamped to its range), wordSpacing?: % 0..1000 (80, 100, 133), letterSpacing?: % of a word space -100..500 (0, 0, 0), glyphScaling?: % 50..200 (100, 100, 100): each [min, desired, max] or {min?, desired?, max?} (Paragraph panel menu › Justification…: Desired applies to every line, Minimum and Maximum bound what justified lines may use; values are clamped to their range, and Minimum ≤ Desired ≤ Maximum must hold afterwards or nothing changes), autoLeading?: % of the size 0..500 (120; the leading of characters whose leading is Auto), singleWordJustification?: \"fullJustify\"|\"alignLeft\"|\"alignCenter\"|\"alignRight\" (a justified line holding one word), mojikumi?: \"none\"|\"yakumonoHankaku\"|\"gyomatsuYakumonoHankaku\"|\"gyomatsuYakumonoZenkaku\"|\"yakumonoZenkaku\"|\"lineEndHalf\" (Mojikumi Set: Japanese punctuation spacing), kinsoku?: \"none\"|\"hard\"|\"soft\"|name of a custom set (Kinsoku Set: Soft lets 々, ー and small kana start a line; a custom set of type.kinsokuSets.list, any case, keeps its own characters off a line's start and end, hangs its own hanging punctuation with burasagari and keeps its own inseparable sequences with bunriKinshi; a name the document has no set of fails the call), kinsokuType?: \"pushInFirst\"|\"pushOutFirst\"|\"pushOutOnly\" (Paragraph panel menu › Kinsoku Shori Type: how area type keeps those characters off a line's ends; pushInFirst sets them on the line when its gaps next to CJK characters can close up enough, by at most a tenth of an em each, pushOutFirst does so only when moving the character before them to the next line would leave the line more than an em short, and pushOutOnly, the default, moves it unless Burasagari hangs the Kinsoku Set's overflowing hanging punctuation; no effect with kinsoku \"none\"), bunriKinshi?: bool (Paragraph panel menu › Bunri-Kinshi: a line never breaks inside an inseparable pair, two em dashes, two horizontal ellipses, two two-dot leaders or the two halves of a vertical kana repeat mark, or with a custom set inside one of its inseparable sequences, and justification adds no space inside one; kept but without effect with kinsoku \"none\"; off by default), kurikaeshiMojiShori?: bool (Paragraph panel menu › Kurikaeshi Moji Shori: a repeat mark 々, ゝ, ゞ, ヽ or ヾ that starts a line is drawn as the character before it, the voiced marks ゞ and ヾ as its voiced form when it has one, and the text keeps the mark; off by default), direction?: \"auto\"|\"leftToRight\"|\"rightToLeft\" (paragraph direction; auto: from each paragraph's first strong character), leadingModel?: \"romanBaseline\"|\"emBoxTop\" (leading measured baseline to baseline, or em box top to top), charAlign?: \"romanBaseline\"|\"emBoxTop\"|\"emBoxCenter\"|\"emBoxBottom\"|\"icfTop\"|\"icfBottom\" (where characters smaller than the largest on their line line up with it), proportionalMetrics?: bool (full-width glyphs on the font's proportional widths: `palt` in horizontal type, `vpal` in vertical type), tateChuYoko?: bool (Character panel menu › Tate-chu-yoko, with Show East Asian Options: in vertical type those characters stand side by side across one em of the column; kept on the characters and ignored in horizontal type), tcyUpDown?, tcyLeftRight?: pt -1296..1296 (Character panel menu › Tate-chu-yoko Settings, as text.setRangeStyle: a tate-chu-yoko block moves up or down, right or left, and on a vertical path toward or away from the path's start, to its left or right), warichu?: bool, warichuLines?: 1..6, warichuGap?: pt 0..100, warichuScale?: % 10..100, warichuAlign?: \"auto\"|\"left\"|\"center\"|\"right\"|\"justifyLeft\"|\"justifyCenter\"|\"justifyRight\"|\"justifyAll\" (Character panel menu › Warichu and Warichu Settings, as text.setRangeStyle: the characters set smaller and stacked on lines inside their line), akiLeft?, akiRight?: 1/1000 em 0..1000 (Character panel › Insert Aki Left and Right, with Show East Asian Options, as text.setRangeStyle: space before and after each character in reading order), tsume?: % 0..100 (Character panel › Tsume, with Show East Asian Options, as text.setRangeStyle: the share of the blank space beside each character's ink taken away, down the column for an upright character in vertical type), diacriticHorizontal?, diacriticVertical?: 1/1000 em -1000..1000 (Character panel › Adjust Horizontal and Vertical Diacritic Position, with Show Indic Options, as text.setRangeStyle: the mark glyphs among the characters move right or up relative to their letters), standardVerticalRoman?: bool (Character panel menu › Standard Vertical Roman Alignment, as text.setRangeStyle), noBreak?: bool (Character panel menu › No Break: these characters stay on one line, including across a space inside the run), kashidas?: bool (Character panel menu › Kashidas: selected characters allow insertion only when both joined neighbors have it on; on by default), charDirection?: \"default\"|\"leftToRight\"|\"rightToLeft\" (Character panel menu › Character Direction: the characters are set left to right or right to left inside their paragraph, as a Unicode bidi embedding; default: as the bidi algorithm sets them), digits?: \"default\"|\"arabic\"|\"hindi\"|\"farsi\"|\"devanagari\"|\"bengali\"|\"gurmukhi\"|\"gujarati\"|\"odia\"|\"tamil\"|\"telugu\"|\"kannada\"|\"malayalam\" (Character panel menu › Digits: the numeral system every digit is drawn in, whatever was typed: Western, Arabic-Indic (hindi), Eastern Arabic-Indic (farsi) or an Indic script's own digits), glyphForm?: \"traditional\"|\"expert\"|\"jis04\"|\"jis90\"|\"jis78\"|\"jis83\"|\"fullWidth\"|\"halfWidth\"|\"thirdWidth\"|\"quarterWidth\"|\"default\" (Glyphs panel menu, with Show East Asian Options, as text.setRangeStyle: the characters drawn in one OpenType form of the font, or its default glyphs; a form other than \"default\" takes away their glyph choice), fontHeightReference?: \"emBox\"|\"capHeight\"|\"xHeight\"|\"icfBox\" (Character panel › Set Font Height Reference, as text.setRangeStyle: the height of the font that the size measures), language?: name|tag (Character panel › Language, as text.setRangeStyle), fontAxes?: {\"wght\": 650, …} (Character panel › Variable Font, as text.setRangeStyle: each axis named set in its units and clamped to its range, null back to the style's own setting), burasagari?: \"none\"|\"standard\"|\"forced\" (Paragraph panel menu › Burasagari None/Regular/Force: the Kinsoku Set's hanging punctuation ending an area type line hangs outside it: when it doesn't fit, or always; with None, Hard and Soft that is an East Asian comma or full stop, and a custom set hangs its own hanging characters; new type: \"standard\"), romanHangingPunctuation?: bool (Paragraph panel menu › Roman Hanging Punctuation: quotation marks, hyphens, full stops and commas starting or ending a line hang outside the margin, asterisks, tildes, ellipses, dashes, colons and semicolons by half; off by default), koreanLineBreakAnywhere?: bool (Paragraph panel menu › Korean Line Break Anywhere: a line may break between any two Hangul syllables; off, a word with Hangul in it breaks only at its spaces and punctuation, or where it is wider than the line; new type: false, paragraphs saved before the option: true), kashida?: \"none\"|\"short\"|\"medium\"|\"long\"|\"stylistic\" (Paragraph panel › Insert Kashidas: justified lines of horizontal area type lengthen each Arabic word with a kashida between its last pair of joined letters, at most a quarter, half or whole em long, or whole tatweels up to an em for stylistic, before they widen their word spaces; none by default), composer?: \"singleLine\"|\"everyLine\"|\"standardSingleLine\"|\"standardEveryLine\" (line breaking, Every-line by default; singleLine and everyLine are the Middle Eastern & South Asian composers, which shape Indic, Arabic and Hebrew type; the standard ones set it glyph by glyph as the font maps its characters, for legacy fonts that keep a script on Latin character codes), start?: byte, end?: byte} (baselineShift is in document points and hScale includes the object transform; groups include their text descendants; with a range: the character attributes style that range and the paragraph attributes apply to the paragraphs it touches; without: all the text, and graph labels keep the character and paragraph attributes for every label of their kind when the graph is drawn again, the graph still setting each label's alignment; a number or switch given as another type fails the call, and a null value leaves its attribute as it is, so a call with only null values fails with nothing to change; a call that gives the values the text already has records no undo step). Or {paragraphIndents: [{id, start: byte where the paragraph starts, leftIndent?, firstLineIndent?: pt -1296..1296}…]} alone (Tabs panel indent markers over paragraphs with indents of their own): each entry sets one paragraph of a type object, at least one indent each, at most 100000 entries; every entry is checked before anything changes, and an unknown key, a value out of range, an object that is not type, a byte where no paragraph starts or two entries for one paragraph with other values fail the call; all of it is one edit, a threaded story flowing again once, and when no paragraph's indents change nothing is recorded → {ids}",
+            "{ids?|id?, kerning?: 1/1000 em|\"auto\"|\"optical\", baselineShift?: pt, hScale?: %, vScale?: %, rotation?: deg counter-clockwise (0: upright), underline?, strikethrough?, allCaps?, smallCaps?: bool, position?: \"normal\"|\"superscript\"|\"subscript\" (sizes from Document Setup), antiAlias?: \"none\"|\"sharp\"|\"crisp\"|\"strong\" (Character panel › Anti-aliasing Method, how the type's edges are drawn as pixels; it sets each targeted type object, with or without a range; each frame of a thread keeps its own method; graph labels keep it for every label of their kind when the graph is drawn again; new type: \"sharp\"), leftIndent?, rightIndent?, firstLineIndent?, spaceBefore?, spaceAfter?: pt (±1296), list?: \"none\"|\"bullet\"|\"number\", bullet?: \"none\"|\"dot\"|\"dash\"|\"circle\"|\"square\", number?: \"none\"|\"arabic\"|\"upperLetters\"|\"lowerLetters\"|\"upperRoman\"|\"lowerRoman\"|\"twoDigits\"|\"threeDigits\", listAlign?: \"left\"|\"right\", listLevel?: 1..9 (Paragraph panel › Bullets and Numbered List: each paragraph of a list starts with its marker, drawn in the font, size and color of the paragraph's first character, and its text starts at the next tab stop after the marker, the left indent counting as a stop; a bulleted list's marker is its bullet, and a numbered list's is the paragraph's number and a period: 1, 2, 3; A to Z, then AA, BB; a to z, then aa, bb; I, II, III; i, ii, iii; 01 to 99, then 100; 001 to 999, then 1000; letters and roman numerals past 3999 in Arabic digits; the numbers count the story's numbered paragraphs, its threaded frames included, from 1 after a paragraph in no list, and an empty or bulleted paragraph is not counted; list \"bullet\" keeps a list's bullet, else a dot, and list \"number\" keeps a numbered list's style, else arabic; without list, a number style makes a numbered list and a bullet makes a bulleted one; \"none\" in any of the three turns the list off; a paragraph that joins a list with left and first-line indents of 0 gets 18 and -18 unless the call sets an indent; a horizontal right-to-left list paragraph has its indents mirrored, measured from the right; listAlign \"right\" (Bullets and Numbering…'s Alignment) puts the marker against the text, and \"left\" (the default) puts it at the first line's start, the text starting at the same place with either; it sets the paragraphs that are in a list or that the call puts in one, and a list keeps it when it changes between bullets and numbers; listLevel (Tab and Shift+Tab at the start of a list paragraph, Bullets and Numbering…'s Level) is a whole number from 1 to 9 that sets the paragraphs in a list or that the call puts in one, a list keeping it when it changes between bullets and numbers, and a list turned on without listLevel starting at level 1; each level past the first sets the paragraph 18 pt further in than its left indent, and each level counts its own numbers: a list paragraph with text sets the counts of the levels deeper than its own back to 0, so a deeper numbered paragraph after it counts from 1, and a paragraph back at a shallower level goes on with that level's count), startNumber?: 1..999999999, restartNumbering?: bool (Bullets and Numbering…'s Start At, ADD Vector's own: startNumber gives the first numbered paragraph the call touches, the first that holds text or else the first, taking the type objects in the order of `ids` and passing over a threaded frame's first paragraph when it continues from the frame before, that number, and the numbered paragraphs after it at its level count on from it, through the story's threaded frames; restartNumbering true gives it 1, and false takes the number away from every paragraph the call touches but such a continued first paragraph, which then count on from the paragraph before; giving both fails the call, and when the call touches no numbered paragraph nothing changes; a paragraph made with Return does not take the number, a paragraph made bulleted keeps none, and a paragraph style made from the paragraph does not keep it, nor does a graph label when the graph is drawn again), hyphenate?: bool, wordsLongerThan?: letters 1..25 (5), afterFirst?, beforeLast?: letters 1..15 (3), hyphenLimit?: lines 0..25 (0: no limit), hyphenationZone?: pt 0..1296 (0; Single-line Composer only), hyphenateCapitalized?: bool (true) (Paragraph panel menu › Hyphenation…: only words longer than wordsLongerThan break, keeping afterFirst letters before the hyphen and beforeLast after it; at most hyphenLimit lines in a row end with a hyphen; a line whose text already ends within hyphenationZone of its right edge breaks before the next word instead of hyphenating it; the counts are rounded, and every value is clamped to its range), wordSpacing?: % 0..1000 (80, 100, 133), letterSpacing?: % of a word space -100..500 (0, 0, 0), glyphScaling?: % 50..200 (100, 100, 100): each [min, desired, max] or {min?, desired?, max?} (Paragraph panel menu › Justification…: Desired applies to every line, Minimum and Maximum bound what justified lines may use; values are clamped to their range, and Minimum ≤ Desired ≤ Maximum must hold afterwards or nothing changes), autoLeading?: % of the size 0..500 (120; the leading of characters whose leading is Auto), singleWordJustification?: \"fullJustify\"|\"alignLeft\"|\"alignCenter\"|\"alignRight\" (a justified line holding one word), mojikumi?: \"none\"|\"yakumonoHankaku\"|\"gyomatsuYakumonoHankaku\"|\"gyomatsuYakumonoZenkaku\"|\"yakumonoZenkaku\"|\"lineEndHalf\" (Mojikumi Set: Japanese punctuation spacing), kinsoku?: \"none\"|\"hard\"|\"soft\"|name of a custom set (Kinsoku Set: Soft lets 々, ー and small kana start a line; a custom set of type.kinsokuSets.list, any case, keeps its own characters off a line's start and end, hangs its own hanging punctuation with burasagari and keeps its own inseparable sequences with bunriKinshi; a name the document has no set of fails the call), kinsokuType?: \"pushInFirst\"|\"pushOutFirst\"|\"pushOutOnly\" (Paragraph panel menu › Kinsoku Shori Type: how area type keeps those characters off a line's ends; pushInFirst sets them on the line when its gaps next to CJK characters can close up enough, by at most a tenth of an em each, pushOutFirst does so only when moving the character before them to the next line would leave the line more than an em short, and pushOutOnly, the default, moves it unless Burasagari hangs the Kinsoku Set's overflowing hanging punctuation; no effect with kinsoku \"none\"), bunriKinshi?: bool (Paragraph panel menu › Bunri-Kinshi: a line never breaks inside an inseparable pair, two em dashes, two horizontal ellipses, two two-dot leaders or the two halves of a vertical kana repeat mark, or with a custom set inside one of its inseparable sequences, and justification adds no space inside one; kept but without effect with kinsoku \"none\"; off by default), kurikaeshiMojiShori?: bool (Paragraph panel menu › Kurikaeshi Moji Shori: a repeat mark 々, ゝ, ゞ, ヽ or ヾ that starts a line is drawn as the character before it, the voiced marks ゞ and ヾ as its voiced form when it has one, and the text keeps the mark; off by default), direction?: \"auto\"|\"leftToRight\"|\"rightToLeft\" (paragraph direction; auto: from each paragraph's first strong character), leadingModel?: \"romanBaseline\"|\"emBoxTop\" (leading measured baseline to baseline, or em box top to top), charAlign?: \"romanBaseline\"|\"emBoxTop\"|\"emBoxCenter\"|\"emBoxBottom\"|\"icfTop\"|\"icfBottom\" (where characters smaller than the largest on their line line up with it), proportionalMetrics?: bool (full-width glyphs on the font's proportional widths: `palt` in horizontal type, `vpal` in vertical type), tateChuYoko?: bool (Character panel menu › Tate-chu-yoko, with Show East Asian Options: in vertical type those characters stand side by side across one em of the column; kept on the characters and ignored in horizontal type), tcyUpDown?, tcyLeftRight?: pt -1296..1296 (Character panel menu › Tate-chu-yoko Settings, as text.setRangeStyle: a tate-chu-yoko block moves up or down, right or left, and on a vertical path toward or away from the path's start, to its left or right), warichu?: bool, warichuLines?: 1..6, warichuGap?: pt 0..100, warichuScale?: % 10..100, warichuAlign?: \"auto\"|\"left\"|\"center\"|\"right\"|\"justifyLeft\"|\"justifyCenter\"|\"justifyRight\"|\"justifyAll\" (Character panel menu › Warichu and Warichu Settings, as text.setRangeStyle: the characters set smaller and stacked on lines inside their line), akiLeft?, akiRight?: 1/1000 em 0..1000 (Character panel › Insert Aki Left and Right, with Show East Asian Options, as text.setRangeStyle: space before and after each character in reading order), tsume?: % 0..100 (Character panel › Tsume, with Show East Asian Options, as text.setRangeStyle: the share of the blank space beside each character's ink taken away, down the column for an upright character in vertical type), diacriticHorizontal?, diacriticVertical?: 1/1000 em -1000..1000 (Character panel › Adjust Horizontal and Vertical Diacritic Position, with Show Indic Options, as text.setRangeStyle: the mark glyphs among the characters move right or up relative to their letters), standardVerticalRoman?: bool (Character panel menu › Standard Vertical Roman Alignment, as text.setRangeStyle), noBreak?: bool (Character panel menu › No Break: these characters stay on one line, including across a space inside the run), kashidas?: bool (Character panel menu › Kashidas: selected characters allow insertion only when both joined neighbors have it on; on by default), charDirection?: \"default\"|\"leftToRight\"|\"rightToLeft\" (Character panel menu › Character Direction: the characters are set left to right or right to left inside their paragraph, as a Unicode bidi embedding; default: as the bidi algorithm sets them), digits?: \"default\"|\"arabic\"|\"hindi\"|\"farsi\"|\"devanagari\"|\"bengali\"|\"gurmukhi\"|\"gujarati\"|\"odia\"|\"tamil\"|\"telugu\"|\"kannada\"|\"malayalam\" (Character panel menu › Digits: the numeral system every digit is drawn in, whatever was typed: Western, Arabic-Indic (hindi), Eastern Arabic-Indic (farsi) or an Indic script's own digits), glyphForm?: \"traditional\"|\"expert\"|\"jis04\"|\"jis90\"|\"jis78\"|\"jis83\"|\"fullWidth\"|\"halfWidth\"|\"thirdWidth\"|\"quarterWidth\"|\"default\" (Glyphs panel menu, with Show East Asian Options, as text.setRangeStyle: the characters drawn in one OpenType form of the font, or its default glyphs; a form other than \"default\" takes away their glyph choice), fontHeightReference?: \"emBox\"|\"capHeight\"|\"xHeight\"|\"icfBox\" (Character panel › Set Font Height Reference, as text.setRangeStyle: the height of the font that the size measures), language?: name|tag (Character panel › Language, as text.setRangeStyle), fontAxes?: {\"wght\": 650, …} (Character panel › Variable Font, as text.setRangeStyle: each axis named set in its units and clamped to its range, null back to the style's own setting), burasagari?: \"none\"|\"standard\"|\"forced\" (Paragraph panel menu › Burasagari None/Regular/Force: the Kinsoku Set's hanging punctuation ending an area type line hangs outside it: when it doesn't fit, or always; with None, Hard and Soft that is an East Asian comma or full stop, and a custom set hangs its own hanging characters; new type: \"standard\"), romanHangingPunctuation?: bool (Paragraph panel menu › Roman Hanging Punctuation: quotation marks, hyphens, full stops and commas starting or ending a line hang outside the margin, asterisks, tildes, ellipses, dashes, colons and semicolons by half; off by default), koreanLineBreakAnywhere?: bool (Paragraph panel menu › Korean Line Break Anywhere: a line may break between any two Hangul syllables; off, a word with Hangul in it breaks only at its spaces and punctuation, or where it is wider than the line; new type: false, paragraphs saved before the option: true), kashida?: \"none\"|\"short\"|\"medium\"|\"long\"|\"stylistic\" (Paragraph panel › Insert Kashidas: justified lines of horizontal area type lengthen each Arabic word with a kashida between its last pair of joined letters, at most a quarter, half or whole em long, or whole tatweels up to an em for stylistic, before they widen their word spaces; none by default), composer?: \"singleLine\"|\"everyLine\"|\"standardSingleLine\"|\"standardEveryLine\" (line breaking, Every-line by default; singleLine and everyLine are the Middle Eastern & South Asian composers, which shape Indic, Arabic and Hebrew type; the standard ones set it glyph by glyph as the font maps its characters, for legacy fonts that keep a script on Latin character codes), start?: byte, end?: byte} (baselineShift is in document points and hScale includes the object transform; groups include their text descendants; with a range: the character attributes style that range and the paragraph attributes apply to the paragraphs it touches; without: all the text, and graph labels keep the character and paragraph attributes for every label of their kind when the graph is drawn again, the graph still setting each label's alignment; a number or switch given as another type fails the call, and a null value leaves its attribute as it is, so a call with only null values fails with nothing to change; a call that gives the values the text already has records no undo step). Or {paragraphIndents: [{id, start: byte where the paragraph starts, leftIndent?, firstLineIndent?: pt -1296..1296}…]} alone (Tabs panel indent markers over paragraphs with indents of their own): each entry sets one paragraph of a type object, at least one indent each, at most 100000 entries; every entry is checked before anything changes, and an unknown key, a value out of range, an object that is not type, a byte where no paragraph starts or two entries for one paragraph with other values fail the call; all of it is one edit, a threaded story flowing again once, and when no paragraph's indents change nothing is recorded → {ids}",
             has_doc,
             set_format
         ),
@@ -222,19 +222,19 @@ fn artboard_switch_orientation(s: &mut Session, p: &Value) -> Result<Value> {
 /// The one artboard `cmd` acts on: `index`, an artboard of `d`. Left out or null, it is
 /// `missing index`; a value that is not a whole number is "`index` must be a whole number"; a
 /// whole number past the last artboard is `no such artboard`.
-pub(crate) fn artboard_index(d: &vectorcraft_doc::Document, p: &Value, cmd: &str) -> Result<usize> {
+pub(crate) fn artboard_index(d: &add_vector_doc::Document, p: &Value, cmd: &str) -> Result<usize> {
     artboard_at(d, p, "index", cmd)?.ok_or_else(|| bad(cmd, "missing index"))
 }
 
 /// The artboard of `d` that `key` of `p` names, or `None` when `p` leaves it out or gives null. A
 /// value that is not a whole number is "`{key}` must be a whole number", and a whole number past the
 /// last artboard is `no such artboard`.
-pub(crate) fn artboard_at(d: &vectorcraft_doc::Document, p: &Value, key: &str, cmd: &str) -> Result<Option<usize>> {
+pub(crate) fn artboard_at(d: &add_vector_doc::Document, p: &Value, key: &str, cmd: &str) -> Result<Option<usize>> {
     super::index_opt(p, key, cmd)?.map(|i| on_board(d, i)).transpose()
 }
 
 /// `i` when it is an artboard of `d`, else `no such artboard`.
-pub(crate) fn on_board(d: &vectorcraft_doc::Document, i: usize) -> Result<usize> {
+pub(crate) fn on_board(d: &add_vector_doc::Document, i: usize) -> Result<usize> {
     match i < d.artboards.len() {
         true => Ok(i),
         false => Err(EngineError::Other("no such artboard".into())),
@@ -244,7 +244,7 @@ pub(crate) fn on_board(d: &vectorcraft_doc::Document, i: usize) -> Result<usize>
 /// The artboards `cmd` acts on: `indices` (several), else `index` (one), each an artboard of `d`,
 /// in order and once each. `indices` is read as [`listed_artboards`] reads it, and `index` as
 /// [`artboard_index`] reads it.
-pub(crate) fn artboard_indices(d: &vectorcraft_doc::Document, p: &Value, cmd: &str) -> Result<Vec<usize>> {
+pub(crate) fn artboard_indices(d: &add_vector_doc::Document, p: &Value, cmd: &str) -> Result<Vec<usize>> {
     match p.get("indices") {
         Some(v) => listed_artboards(d, v, "indices", cmd),
         None => Ok(vec![artboard_index(d, p, cmd)?]),
@@ -256,7 +256,7 @@ pub(crate) fn artboard_indices(d: &vectorcraft_doc::Document, p: &Value, cmd: &s
 /// list of artboard indices", and a list with an entry that is not a whole number is "`{key}` must
 /// contain whole numbers"; a whole number past the last artboard is `no such artboard`. Every entry
 /// is checked for its form before any is checked against the artboards.
-pub(crate) fn listed_artboards(d: &vectorcraft_doc::Document, v: &Value, key: &str, cmd: &str) -> Result<Vec<usize>> {
+pub(crate) fn listed_artboards(d: &add_vector_doc::Document, v: &Value, key: &str, cmd: &str) -> Result<Vec<usize>> {
     let entries = v.as_array().ok_or_else(|| bad(cmd, format!("`{key}` must be a list of artboard indices")))?;
     if entries.is_empty() {
         return Err(bad(cmd, format!("`{key}` must be a non-empty list of artboard indices")));
@@ -271,7 +271,7 @@ pub(crate) fn listed_artboards(d: &vectorcraft_doc::Document, v: &Value, key: &s
 
 /// An error when one of artboards `indices` of `d` is locked: a locked artboard isn't moved,
 /// resized or deleted.
-pub(crate) fn refuse_locked(d: &vectorcraft_doc::Document, indices: &[usize]) -> Result<()> {
+pub(crate) fn refuse_locked(d: &add_vector_doc::Document, indices: &[usize]) -> Result<()> {
     match indices.iter().any(|i| d.artboards.get(*i).is_some_and(|a| a.locked)) {
         true => Err(EngineError::Other("the artboard is locked".into())),
         false => Ok(()),
@@ -293,7 +293,7 @@ pub(crate) fn locked_and_hidden(s: &mut Session, p: &Value, art: bool, cmd: &str
 /// inside, within its bleed or centered/overlapping on it, #4479); with `moving` (a move or a cut),
 /// the objects fully inside it (locked and hidden ones only when `all`), in paint order. With
 /// `moving`, the art also on another locked artboard stays unless `all`
-/// ([`vectorcraft_doc::Document::art_moving_with`]); a copy takes it.
+/// ([`add_vector_doc::Document::art_moving_with`]); a copy takes it.
 pub(crate) fn artboard_art(s: &Session, i: usize, art: bool, all: bool, moving: bool) -> Result<Vec<NodeId>> {
     let d = &s.doc()?.doc;
     if i >= d.artboards.len() {
@@ -319,7 +319,7 @@ pub(crate) fn artboards_art(s: &Session, indices: &[usize], art: bool, all: bool
 }
 
 /// How far a copy of `rect` moves to sit right of the last artboard (Duplicate Artboards, Paste).
-pub(crate) fn beside_artboards(d: &vectorcraft_doc::Document, rect: Rect) -> Vec2 {
+pub(crate) fn beside_artboards(d: &add_vector_doc::Document, rect: Rect) -> Vec2 {
     let right = d.artboards.iter().map(|a| a.rect.x1).fold(f64::MIN, f64::max);
     Vec2::new(right + 20.0 - rect.x0, 0.0)
 }
@@ -390,7 +390,7 @@ pub(crate) fn artboard_copy(s: &mut Session, p: &Value, cut: bool) -> Result<Val
 /// Add a copy of artboard `i` moved by `dv`, with copies of its guides and of its `art` (each just
 /// above its original) moved along → (the copy's index, the art's copies). When `sc.patterns`, the
 /// pattern tiles of the art's copies move with them. Duplicate Artboards and Alt-drag.
-pub(crate) fn copy_artboard(d: &mut vectorcraft_doc::Document, i: usize, dv: Vec2, art: &[NodeId], sc: Scaling) -> Result<(usize, Vec<NodeId>)> {
+pub(crate) fn copy_artboard(d: &mut add_vector_doc::Document, i: usize, dv: Vec2, art: &[NodeId], sc: Scaling) -> Result<(usize, Vec<NodeId>)> {
     let src = d.artboards.get(i).cloned().ok_or_else(|| EngineError::Other("no such artboard".into()))?;
     let index = push_artboard_copy(d, &src, src.rect + dv);
     // Its guides come along.
@@ -406,7 +406,7 @@ pub(crate) fn copy_artboard(d: &mut vectorcraft_doc::Document, i: usize, dv: Vec
 
 /// Add a copy of artboard `src` at `rect`, unlocked, with an id of its own and its name, or
 /// `<name> copy` (`<name> copy 2`…) when that is taken → its index.
-pub(crate) fn push_artboard_copy(d: &mut vectorcraft_doc::Document, src: &vectorcraft_doc::Artboard, rect: Rect) -> usize {
+pub(crate) fn push_artboard_copy(d: &mut add_vector_doc::Document, src: &add_vector_doc::Artboard, rect: Rect) -> usize {
     let mut a = src.clone();
     a.id = d.next_artboard_id();
     a.locked = false;
@@ -424,25 +424,25 @@ pub(crate) fn push_artboard_copy(d: &mut vectorcraft_doc::Document, src: &vector
 // ---------- text ----------
 
 /// Largest indent or paragraph spacing (points; Illustrator's limit).
-const MAX_PARA: f64 = vectorcraft_doc::text::MAX_PARA_DISTANCE;
+const MAX_PARA: f64 = add_vector_doc::text::MAX_PARA_DISTANCE;
 
 /// `text.setFormat`'s `bullet` values and the bullets they pick.
-const BULLETS: [(&str, vectorcraft_doc::text::Bullet); 4] = [
-    ("dot", vectorcraft_doc::text::Bullet::Dot),
-    ("dash", vectorcraft_doc::text::Bullet::Dash),
-    ("circle", vectorcraft_doc::text::Bullet::Circle),
-    ("square", vectorcraft_doc::text::Bullet::Square),
+const BULLETS: [(&str, add_vector_doc::text::Bullet); 4] = [
+    ("dot", add_vector_doc::text::Bullet::Dot),
+    ("dash", add_vector_doc::text::Bullet::Dash),
+    ("circle", add_vector_doc::text::Bullet::Circle),
+    ("square", add_vector_doc::text::Bullet::Square),
 ];
 
 /// `text.setFormat`'s `number` values and the number styles they pick.
-const NUMBERS: [(&str, vectorcraft_doc::text::NumberStyle); 7] = [
-    ("arabic", vectorcraft_doc::text::NumberStyle::Arabic),
-    ("upperLetters", vectorcraft_doc::text::NumberStyle::UpperLetters),
-    ("lowerLetters", vectorcraft_doc::text::NumberStyle::LowerLetters),
-    ("upperRoman", vectorcraft_doc::text::NumberStyle::UpperRoman),
-    ("lowerRoman", vectorcraft_doc::text::NumberStyle::LowerRoman),
-    ("twoDigits", vectorcraft_doc::text::NumberStyle::TwoDigits),
-    ("threeDigits", vectorcraft_doc::text::NumberStyle::ThreeDigits),
+const NUMBERS: [(&str, add_vector_doc::text::NumberStyle); 7] = [
+    ("arabic", add_vector_doc::text::NumberStyle::Arabic),
+    ("upperLetters", add_vector_doc::text::NumberStyle::UpperLetters),
+    ("lowerLetters", add_vector_doc::text::NumberStyle::LowerLetters),
+    ("upperRoman", add_vector_doc::text::NumberStyle::UpperRoman),
+    ("lowerRoman", add_vector_doc::text::NumberStyle::LowerRoman),
+    ("twoDigits", add_vector_doc::text::NumberStyle::TwoDigits),
+    ("threeDigits", add_vector_doc::text::NumberStyle::ThreeDigits),
 ];
 
 /// A justification spacing of `text.setFormat` (`wordSpacing`, `letterSpacing`, `glyphScaling`):
@@ -474,11 +474,11 @@ fn spacing_param(p: &Value, key: &str, c: &str) -> Result<Option<[Option<f64>; 3
 }
 
 /// The list level `listLevel` gives (None without one): a whole number from 1 to
-/// [`vectorcraft_doc::text::LIST_LEVELS`], written `2` or `2.0`.
+/// [`add_vector_doc::text::LIST_LEVELS`], written `2` or `2.0`.
 fn list_level_param(p: &Value, cmd: &str) -> Result<Option<u8>> {
     let key = "listLevel";
     let Some(v) = p.get(key).filter(|v| !v.is_null()) else { return Ok(None) };
-    let (min, max) = (1, vectorcraft_doc::text::LIST_LEVELS);
+    let (min, max) = (1, add_vector_doc::text::LIST_LEVELS);
     match v.as_f64() {
         Some(x) if x.fract() == 0.0 && (min as f64..=max as f64).contains(&x) => Ok(Some(x as u8)),
         Some(x) => Err(bad(cmd, format!("`{key}` must be a whole number between {min} and {max} (got {x})"))),
@@ -487,7 +487,7 @@ fn list_level_param(p: &Value, cmd: &str) -> Result<Option<u8>> {
 }
 
 /// The number a numbered paragraph is given, from `startNumber` (a whole number from 1 to
-/// [`vectorcraft_doc::text::MAX_LIST_START`]) or `restartNumbering` (true: 1): `Some(Some(n))`,
+/// [`add_vector_doc::text::MAX_LIST_START`]) or `restartNumbering` (true: 1): `Some(Some(n))`,
 /// or `Some(None)` for `restartNumbering` false, which numbers paragraphs on from the one before.
 /// None without either; giving both is an error.
 fn list_start_param(p: &Value, cmd: &str) -> Result<Option<Option<u32>>> {
@@ -498,7 +498,7 @@ fn list_start_param(p: &Value, cmd: &str) -> Result<Option<Option<u32>>> {
         return Err(bad(cmd, format!("give `{key}` or `{other}`, not both")));
     }
     if let Some(v) = start {
-        let (min, max) = (1, vectorcraft_doc::text::MAX_LIST_START);
+        let (min, max) = (1, add_vector_doc::text::MAX_LIST_START);
         return match v.as_f64() {
             Some(x) if x.fract() == 0.0 && (f64::from(min)..=f64::from(max)).contains(&x) => Ok(Some(Some(x as u32))),
             Some(x) => Err(bad(cmd, format!("`{key}` must be a whole number between {min} and {max} (got {x})"))),
@@ -514,8 +514,8 @@ fn list_start_param(p: &Value, cmd: &str) -> Result<Option<Option<u32>>> {
 /// continues from the frame before ([`TextObject::first_para_continues`]) keeps its number: its
 /// item begins in that frame.
 ///
-/// [`TextObject::first_para_continues`]: vectorcraft_doc::text::TextObject::first_para_continues
-fn clear_list_start(t: &mut vectorcraft_doc::text::TextObject, paras: Option<std::ops::Range<usize>>) {
+/// [`TextObject::first_para_continues`]: add_vector_doc::text::TextObject::first_para_continues
+fn clear_list_start(t: &mut add_vector_doc::text::TextObject, paras: Option<std::ops::Range<usize>>) {
     let mut paras = paras.unwrap_or(0..t.paragraph_count());
     if paras.start == 0 && t.first_para_continues {
         paras.start = 1;
@@ -535,8 +535,8 @@ fn clear_list_start(t: &mut vectorcraft_doc::text::TextObject, paras: Option<std
 /// A first paragraph that continues from the frame before ([`TextObject::first_para_continues`]) is
 /// skipped: its item begins in that frame.
 ///
-/// [`TextObject::first_para_continues`]: vectorcraft_doc::text::TextObject::first_para_continues
-fn list_start_candidates(t: &vectorcraft_doc::text::TextObject, paras: Option<std::ops::Range<usize>>) -> (Option<usize>, Option<usize>) {
+/// [`TextObject::first_para_continues`]: add_vector_doc::text::TextObject::first_para_continues
+fn list_start_candidates(t: &add_vector_doc::text::TextObject, paras: Option<std::ops::Range<usize>>) -> (Option<usize>, Option<usize>) {
     let paras = paras.unwrap_or(0..t.paragraph_count());
     let text = t.plain_text();
     let pieces: Vec<&str> = text.split('\n').collect();
@@ -549,12 +549,12 @@ fn list_start_candidates(t: &vectorcraft_doc::text::TextObject, paras: Option<st
 /// Set the Warichu and Warichu Settings of `st` that are given: Warichu on or off, Lines, Line Gap
 /// (in the type's own units), Scale and Alignment.
 fn set_warichu(
-    st: &mut vectorcraft_doc::CharStyle,
+    st: &mut add_vector_doc::CharStyle,
     on: Option<bool>,
     lines: Option<u8>,
     gap: Option<f64>,
     scale: Option<f64>,
-    align: Option<vectorcraft_doc::WarichuAlign>,
+    align: Option<add_vector_doc::WarichuAlign>,
 ) {
     st.warichu = on.unwrap_or(st.warichu);
     st.warichu_lines = lines.unwrap_or(st.warichu_lines);
@@ -707,7 +707,7 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => None,
         Some(v) => Some(
             v.as_str()
-                .and_then(vectorcraft_doc::text::TypeAntiAlias::from_id)
+                .and_then(add_vector_doc::text::TypeAntiAlias::from_id)
                 .ok_or_else(|| bad(C, "`antiAlias` must be \"none\", \"sharp\", \"crisp\" or \"strong\""))?,
         ),
     };
@@ -743,12 +743,12 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
     let mojikumi = match p.get("mojikumi") {
         None | Some(Value::Null) => None,
         Some(v) => Some(match v.as_str() {
-            Some("none") => vectorcraft_doc::Mojikumi::None,
-            Some("lineEndHalf") => vectorcraft_doc::Mojikumi::LineEndHalf,
-            Some("yakumonoHankaku") => vectorcraft_doc::Mojikumi::YakumonoHankaku,
-            Some("gyomatsuYakumonoHankaku") => vectorcraft_doc::Mojikumi::GyomatsuYakumonoHankaku,
-            Some("gyomatsuYakumonoZenkaku") => vectorcraft_doc::Mojikumi::GyomatsuYakumonoZenkaku,
-            Some("yakumonoZenkaku") => vectorcraft_doc::Mojikumi::YakumonoZenkaku,
+            Some("none") => add_vector_doc::Mojikumi::None,
+            Some("lineEndHalf") => add_vector_doc::Mojikumi::LineEndHalf,
+            Some("yakumonoHankaku") => add_vector_doc::Mojikumi::YakumonoHankaku,
+            Some("gyomatsuYakumonoHankaku") => add_vector_doc::Mojikumi::GyomatsuYakumonoHankaku,
+            Some("gyomatsuYakumonoZenkaku") => add_vector_doc::Mojikumi::GyomatsuYakumonoZenkaku,
+            Some("yakumonoZenkaku") => add_vector_doc::Mojikumi::YakumonoZenkaku,
             _ => {
                 return Err(bad(
                     C,
@@ -762,11 +762,11 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
         // A custom set (Type › Kinsoku Shori Settings…) by name: the paragraph holds a copy of it
         // and keeps Hard, which builds without custom sets read.
         Some(v) => Some(match v.as_str() {
-            Some("none") => (vectorcraft_doc::Kinsoku::None, None),
-            Some("hard") => (vectorcraft_doc::Kinsoku::Hard, None),
-            Some("soft") => (vectorcraft_doc::Kinsoku::Soft, None),
+            Some("none") => (add_vector_doc::Kinsoku::None, None),
+            Some("hard") => (add_vector_doc::Kinsoku::Hard, None),
+            Some("soft") => (add_vector_doc::Kinsoku::Soft, None),
             name => match name.map(|n| super::kinsokusets::chosen(s, n)).transpose()?.flatten() {
-                Some(set) => (vectorcraft_doc::Kinsoku::Hard, Some(set)),
+                Some(set) => (add_vector_doc::Kinsoku::Hard, Some(set)),
                 None => {
                     return Err(bad(
                         C,
@@ -779,9 +779,9 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
     let kinsoku_type = match p.get("kinsokuType") {
         None | Some(Value::Null) => None,
         Some(v) => Some(match v.as_str() {
-            Some("pushInFirst") => vectorcraft_doc::KinsokuShoriType::PushInFirst,
-            Some("pushOutFirst") => vectorcraft_doc::KinsokuShoriType::PushOutFirst,
-            Some("pushOutOnly") => vectorcraft_doc::KinsokuShoriType::PushOutOnly,
+            Some("pushInFirst") => add_vector_doc::KinsokuShoriType::PushInFirst,
+            Some("pushOutFirst") => add_vector_doc::KinsokuShoriType::PushOutFirst,
+            Some("pushOutOnly") => add_vector_doc::KinsokuShoriType::PushOutOnly,
             _ => return Err(bad(C, "`kinsokuType` must be \"pushInFirst\", \"pushOutFirst\" or \"pushOutOnly\"")),
         }),
     };
@@ -789,36 +789,36 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
         None | Some(Value::Null) => None,
         Some(v) => Some(match v.as_str() {
             Some("auto") => None,
-            Some("leftToRight") => Some(vectorcraft_doc::ParaDirection::LeftToRight),
-            Some("rightToLeft") => Some(vectorcraft_doc::ParaDirection::RightToLeft),
+            Some("leftToRight") => Some(add_vector_doc::ParaDirection::LeftToRight),
+            Some("rightToLeft") => Some(add_vector_doc::ParaDirection::RightToLeft),
             _ => return Err(bad(C, "`direction` must be \"auto\", \"leftToRight\" or \"rightToLeft\"")),
         }),
     };
     let leading_model = match p.get("leadingModel") {
         None | Some(Value::Null) => None,
         Some(v) => Some(match v.as_str() {
-            Some("romanBaseline") => vectorcraft_doc::LeadingModel::RomanBaseline,
-            Some("emBoxTop") => vectorcraft_doc::LeadingModel::EmBoxTop,
+            Some("romanBaseline") => add_vector_doc::LeadingModel::RomanBaseline,
+            Some("emBoxTop") => add_vector_doc::LeadingModel::EmBoxTop,
             _ => return Err(bad(C, "`leadingModel` must be \"romanBaseline\" or \"emBoxTop\"")),
         }),
     };
     let burasagari = match p.get("burasagari") {
         None | Some(Value::Null) => None,
         Some(v) => Some(match v.as_str() {
-            Some("none") => vectorcraft_doc::Burasagari::None,
-            Some("standard") => vectorcraft_doc::Burasagari::Standard,
-            Some("forced") => vectorcraft_doc::Burasagari::Forced,
+            Some("none") => add_vector_doc::Burasagari::None,
+            Some("standard") => add_vector_doc::Burasagari::Standard,
+            Some("forced") => add_vector_doc::Burasagari::Forced,
             _ => return Err(bad(C, "`burasagari` must be \"none\", \"standard\" or \"forced\"")),
         }),
     };
     let kashida = match p.get("kashida") {
         None | Some(Value::Null) => None,
         Some(v) => Some(match v.as_str() {
-            Some("none") => vectorcraft_doc::text::Kashida::None,
-            Some("short") => vectorcraft_doc::text::Kashida::Short,
-            Some("medium") => vectorcraft_doc::text::Kashida::Medium,
-            Some("long") => vectorcraft_doc::text::Kashida::Long,
-            Some("stylistic") => vectorcraft_doc::text::Kashida::Stylistic,
+            Some("none") => add_vector_doc::text::Kashida::None,
+            Some("short") => add_vector_doc::text::Kashida::Short,
+            Some("medium") => add_vector_doc::text::Kashida::Medium,
+            Some("long") => add_vector_doc::text::Kashida::Long,
+            Some("stylistic") => add_vector_doc::text::Kashida::Stylistic,
             _ => return Err(bad(C, "`kashida` must be \"none\", \"short\", \"medium\", \"long\" or \"stylistic\"")),
         }),
     };
@@ -836,7 +836,7 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
     .map(|n| NUMBERS.iter().find(|(k, _)| *k == n).map(|&(_, style)| style));
     // …and `listAlign` where the marker stands before the text, in every list paragraph.
     let list_align = super::object::choice(p, C, "listAlign", &["left", "right"])?
-        .map(|a| if a == "right" { vectorcraft_doc::text::ListAlign::Right } else { vectorcraft_doc::text::ListAlign::Left });
+        .map(|a| if a == "right" { add_vector_doc::text::ListAlign::Right } else { add_vector_doc::text::ListAlign::Left });
     // …and `listLevel` the level of every list paragraph, 1 to 9.
     let list_level = list_level_param(p, C)?;
     // …and `startNumber` or `restartNumbering` the number of the first numbered paragraph.
@@ -863,101 +863,98 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
     let range = super::typecmd::TextRange::parse(p, C)?;
     // The character attributes, given the baseline shift, horizontal scale, Tate-chu-yoko offsets
     // and warichu Line Gap in the type's own units.
-    let chars = |st: &mut vectorcraft_doc::CharStyle,
-                 baseline_shift: Option<f64>,
-                 h_scale: Option<f64>,
-                 tcy: (Option<f64>, Option<f64>),
-                 gap: Option<f64>| {
-        if let Some(k) = kerning {
-            st.kerning = k;
-        }
-        if let Some(v) = optical_kerning {
-            st.optical_kerning = v;
-        }
-        if let Some(v) = baseline_shift {
-            st.baseline_shift = v;
-        }
-        if let Some(v) = h_scale {
-            st.h_scale = v;
-        }
-        if let Some(v) = num("vScale") {
-            st.v_scale = v.clamp(1.0, 10000.0);
-        }
-        if let Some(v) = num("rotation") {
-            st.rotation = ((v + 180.0).rem_euclid(360.0)) - 180.0;
-        }
-        if let Some(v) = flag("underline") {
-            st.underline = v;
-        }
-        if let Some(v) = flag("strikethrough") {
-            st.strikethrough = v;
-        }
-        if let Some(v) = flag("allCaps") {
-            st.all_caps = v;
-        }
-        if let Some(v) = position {
-            st.position = v;
-        }
-        if let Some(v) = small_caps {
-            st.small_caps = v;
-        }
-        if let Some(v) = char_align {
-            st.char_align = v;
-        }
-        if let Some(v) = char_direction {
-            st.char_direction = v;
-        }
-        if let Some(v) = digits {
-            st.digits = v;
-        }
-        if let Some(v) = glyph_form {
-            st.set_glyph_form(v);
-        }
-        if let Some(v) = &language {
-            st.language.clone_from(v);
-        }
-        if let Some(v) = flag("proportionalMetrics") {
-            st.proportional_metrics = v;
-        }
-        if let Some(v) = flag("tateChuYoko") {
-            st.tate_chu_yoko = v;
-        }
-        if let Some(v) = tcy.0 {
-            st.tcy_up_down = v;
-        }
-        if let Some(v) = tcy.1 {
-            st.tcy_left_right = v;
-        }
-        set_warichu(st, flag("warichu"), warichu_lines, gap, warichu_scale, warichu_align);
-        if let Some(v) = aki_left {
-            st.aki_left = v;
-        }
-        if let Some(v) = aki_right {
-            st.aki_right = v;
-        }
-        if let Some(v) = tsume {
-            st.tsume = v;
-        }
-        st.diacritic_horizontal = diacritic_horizontal.unwrap_or(st.diacritic_horizontal);
-        st.diacritic_vertical = diacritic_vertical.unwrap_or(st.diacritic_vertical);
-        if let Some(v) = flag("standardVerticalRoman") {
-            st.standard_vertical_roman = v;
-        }
-        if let Some(v) = flag("noBreak") {
-            st.no_break = v;
-        }
-        if let Some(v) = flag("kashidas") {
-            st.kashidas = v;
-        }
-        if let Some(v) = &font_axes {
-            super::textedit::change_font_axes(st, v);
-        }
-        if let Some(v) = font_height_reference {
-            st.font_height_reference = v;
-        }
-    };
+    let chars =
+        |st: &mut add_vector_doc::CharStyle, baseline_shift: Option<f64>, h_scale: Option<f64>, tcy: (Option<f64>, Option<f64>), gap: Option<f64>| {
+            if let Some(k) = kerning {
+                st.kerning = k;
+            }
+            if let Some(v) = optical_kerning {
+                st.optical_kerning = v;
+            }
+            if let Some(v) = baseline_shift {
+                st.baseline_shift = v;
+            }
+            if let Some(v) = h_scale {
+                st.h_scale = v;
+            }
+            if let Some(v) = num("vScale") {
+                st.v_scale = v.clamp(1.0, 10000.0);
+            }
+            if let Some(v) = num("rotation") {
+                st.rotation = ((v + 180.0).rem_euclid(360.0)) - 180.0;
+            }
+            if let Some(v) = flag("underline") {
+                st.underline = v;
+            }
+            if let Some(v) = flag("strikethrough") {
+                st.strikethrough = v;
+            }
+            if let Some(v) = flag("allCaps") {
+                st.all_caps = v;
+            }
+            if let Some(v) = position {
+                st.position = v;
+            }
+            if let Some(v) = small_caps {
+                st.small_caps = v;
+            }
+            if let Some(v) = char_align {
+                st.char_align = v;
+            }
+            if let Some(v) = char_direction {
+                st.char_direction = v;
+            }
+            if let Some(v) = digits {
+                st.digits = v;
+            }
+            if let Some(v) = glyph_form {
+                st.set_glyph_form(v);
+            }
+            if let Some(v) = &language {
+                st.language.clone_from(v);
+            }
+            if let Some(v) = flag("proportionalMetrics") {
+                st.proportional_metrics = v;
+            }
+            if let Some(v) = flag("tateChuYoko") {
+                st.tate_chu_yoko = v;
+            }
+            if let Some(v) = tcy.0 {
+                st.tcy_up_down = v;
+            }
+            if let Some(v) = tcy.1 {
+                st.tcy_left_right = v;
+            }
+            set_warichu(st, flag("warichu"), warichu_lines, gap, warichu_scale, warichu_align);
+            if let Some(v) = aki_left {
+                st.aki_left = v;
+            }
+            if let Some(v) = aki_right {
+                st.aki_right = v;
+            }
+            if let Some(v) = tsume {
+                st.tsume = v;
+            }
+            st.diacritic_horizontal = diacritic_horizontal.unwrap_or(st.diacritic_horizontal);
+            st.diacritic_vertical = diacritic_vertical.unwrap_or(st.diacritic_vertical);
+            if let Some(v) = flag("standardVerticalRoman") {
+                st.standard_vertical_roman = v;
+            }
+            if let Some(v) = flag("noBreak") {
+                st.no_break = v;
+            }
+            if let Some(v) = flag("kashidas") {
+                st.kashidas = v;
+            }
+            if let Some(v) = &font_axes {
+                super::textedit::change_font_axes(st, v);
+            }
+            if let Some(v) = font_height_reference {
+                st.font_height_reference = v;
+            }
+        };
     // The list settings of one paragraph: `list`, `bullet`, `number`, `listAlign` and `listLevel`.
-    let lists = |para: &mut vectorcraft_doc::ParaStyle| {
+    let lists = |para: &mut add_vector_doc::ParaStyle| {
         if list.is_some() || bullet.is_some() || number.is_some() {
             let on = list != Some("none") && bullet != Some(None) && number != Some(None);
             let had = para.list;
@@ -965,7 +962,7 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
             let numbered = list == Some("number") || (list.is_none() && number.is_some());
             // The list's other settings (the marker's alignment) stay as they were.
             // A paragraph made bulleted keeps no number of its own.
-            para.list = on.then(|| vectorcraft_doc::text::ParaList {
+            para.list = on.then(|| add_vector_doc::text::ParaList {
                 bullet: bullet.flatten().or(had.map(|l| l.bullet)).unwrap_or_default(),
                 number: numbered.then(|| number.flatten().or(had.and_then(|l| l.number)).unwrap_or_default()),
                 start: had.and_then(|l| l.start).filter(|_| numbered),
@@ -974,8 +971,8 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
             // A paragraph that joins a list with no left or first-line indent gets a
             // hanging indent, unless the call sets an indent.
             if on && had.is_none() && !indents_given && para.left_indent == 0.0 && para.first_line_indent == 0.0 {
-                para.left_indent = vectorcraft_doc::text::LIST_HANGING_INDENT;
-                para.first_line_indent = -vectorcraft_doc::text::LIST_HANGING_INDENT;
+                para.left_indent = add_vector_doc::text::LIST_HANGING_INDENT;
+                para.first_line_indent = -add_vector_doc::text::LIST_HANGING_INDENT;
             }
         }
         if let Some(l) = para.list.as_mut() {
@@ -1005,10 +1002,10 @@ fn set_format(s: &mut Session, p: &Value) -> Result<Value> {
             let local = |v: Option<f64>| v.map(|v| super::typecmd::local_type_value(t, v, (-1296.0, 1296.0), false, C)).transpose();
             let tcy = (local(tcy_up_down)?, local(tcy_left_right)?);
             let gap =
-                warichu_gap.map(|v| super::typecmd::local_type_value(t, v, (0.0, vectorcraft_doc::text::MAX_WARICHU_GAP), false, C)).transpose()?;
+                warichu_gap.map(|v| super::typecmd::local_type_value(t, v, (0.0, add_vector_doc::text::MAX_WARICHU_GAP), false, C)).transpose()?;
             super::typecmd::style_chars(t, range, |st| chars(st, baseline_shift, h_scale, tcy, gap));
             let span = super::typecmd::para_span(range, t);
-            let paras = |para: &mut vectorcraft_doc::ParaStyle, out_of_order: &mut Option<&'static str>| {
+            let paras = |para: &mut add_vector_doc::ParaStyle, out_of_order: &mut Option<&'static str>| {
                 if let Some(v) = num("leftIndent") {
                     para.left_indent = v.clamp(-MAX_PARA, MAX_PARA);
                 }
@@ -1265,7 +1262,7 @@ fn set_paragraph_indents(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let ids = json!({ "ids": frames.iter().map(|f| f.id.0).collect::<Vec<_>>() });
     // Only the type objects with a paragraph whose indents change are edited.
-    let differs = |t: &vectorcraft_doc::TextObject, i: usize, c: &ParagraphIndent| {
+    let differs = |t: &add_vector_doc::TextObject, i: usize, c: &ParagraphIndent| {
         let para = t.para_at(i);
         c.left.is_some_and(|v| v != para.left_indent) || c.first_line.is_some_and(|v| v != para.first_line_indent)
     };
@@ -1301,9 +1298,9 @@ struct ParagraphPart {
     frame: usize,
     index: usize,
     bytes: std::ops::Range<usize>,
-    list: Option<vectorcraft_doc::text::ParaList>,
+    list: Option<add_vector_doc::text::ParaList>,
     marker: Option<String>,
-    count: vectorcraft_doc::text::ListCounts,
+    count: add_vector_doc::text::ListCounts,
 }
 
 /// A paragraph of a story: its parts in thread order (a later frame's first paragraph goes on
@@ -1316,7 +1313,7 @@ struct StoryParagraph {
 
 impl StoryParagraph {
     /// The part whose style a re-flowed thread gives the whole paragraph
-    /// (`vectorcraft_text::thread::story_paras`) and whose marker the layout draws: the first part
+    /// (`add_vector_text::thread::story_paras`) and whose marker the layout draws: the first part
     /// with text, else the last part.
     fn main_part(&self) -> Option<&ParagraphPart> {
         self.parts.iter().find(|p| !p.bytes.is_empty()).or(self.parts.last())
@@ -1325,7 +1322,7 @@ impl StoryParagraph {
 
 /// The style of the character at byte `b` of `t`, as the layout reads it: the run that holds `b`,
 /// else the one before it, else the first.
-fn char_style_at(t: &vectorcraft_doc::TextObject, b: usize) -> vectorcraft_doc::CharStyle {
+fn char_style_at(t: &add_vector_doc::TextObject, b: usize) -> add_vector_doc::CharStyle {
     let mut runs = vec![];
     let mut off = 0;
     for r in &t.runs {
@@ -1341,13 +1338,13 @@ fn char_style_at(t: &vectorcraft_doc::TextObject, b: usize) -> vectorcraft_doc::
 /// out (overset text) is laid out on its own, as a paragraph that starts there, numbered on from
 /// `count`.
 fn marker_extent(
-    t: &vectorcraft_doc::TextObject,
-    lay: &vectorcraft_text::TextLayout,
+    t: &add_vector_doc::TextObject,
+    lay: &add_vector_text::TextLayout,
     index: usize,
     bytes: std::ops::Range<usize>,
-    count: vectorcraft_doc::text::ListCounts,
+    count: add_vector_doc::text::ListCounts,
 ) -> (f64, f64) {
-    let width = |lay: &vectorcraft_text::TextLayout, start: usize| {
+    let width = |lay: &add_vector_text::TextLayout, start: usize| {
         lay.markers.iter().find(|m| lay.glyphs.get(m.glyphs.start).is_some_and(|g| g.byte == start)).map(|m| {
             let advance = |g: usize| lay.glyphs.get(g).map_or(0.0, |g| g.advance);
             (m.glyphs.clone().filter(|&g| g != m.tab).map(advance).sum::<f64>(), advance(m.tab))
@@ -1355,30 +1352,30 @@ fn marker_extent(
     };
     width(lay, bytes.start).unwrap_or_else(|| {
         let mut probe = t.clone();
-        probe.kind = vectorcraft_doc::TextKind::Point;
-        probe.runs = vectorcraft_text::edit::slice_runs(&t.runs, bytes.start, bytes.end);
+        probe.kind = add_vector_doc::TextKind::Point;
+        probe.runs = add_vector_text::edit::slice_runs(&t.runs, bytes.start, bytes.end);
         probe.ruby.clear();
         probe.set_all_paras(t.para_at(index).clone());
         probe.set_list_counts(count);
         probe.first_para_continues = false;
-        width(&vectorcraft_text::layout(vectorcraft_text::FontDb::global(), &probe), 0).unwrap_or((0.0, 0.0))
+        width(&add_vector_text::layout(add_vector_text::FontDb::global(), &probe), 0).unwrap_or((0.0, 0.0))
     })
 }
 
 /// Whether tab stop `tab` is at position `x`.
-fn stop_at(tab: &vectorcraft_doc::TabStop, x: f64) -> bool {
+fn stop_at(tab: &add_vector_doc::TabStop, x: f64) -> bool {
     (tab.position - x).abs() <= 1e-6
 }
 
 /// Whether `tabs` hold one stop at position `x`, left-aligned and without a leader.
-fn plain_stop_at(tabs: &[vectorcraft_doc::TabStop], x: f64) -> bool {
-    let there: Vec<&vectorcraft_doc::TabStop> = tabs.iter().filter(|tab| stop_at(tab, x)).collect();
-    matches!(there.as_slice(), [only] if only.align == vectorcraft_doc::TabAlign::Left && only.leader.is_empty())
+fn plain_stop_at(tabs: &[add_vector_doc::TabStop], x: f64) -> bool {
+    let there: Vec<&add_vector_doc::TabStop> = tabs.iter().filter(|tab| stop_at(tab, x)).collect();
+    matches!(there.as_slice(), [only] if only.align == add_vector_doc::TabAlign::Left && only.leader.is_empty())
 }
 
 /// Whether tab stop `tab` lies between positions `from` and `x` and is not left-aligned.
-fn aligned_between(tab: &vectorcraft_doc::TabStop, from: f64, x: f64) -> bool {
-    tab.align != vectorcraft_doc::TabAlign::Left && tab.position > from + 1e-6 && tab.position < x - 1e-6
+fn aligned_between(tab: &add_vector_doc::TabStop, from: f64, x: f64) -> bool {
+    tab.align != add_vector_doc::TabAlign::Left && tab.position > from + 1e-6 && tab.position < x - 1e-6
 }
 
 /// The frames of the story that type object `id` belongs to (its thread in thread order, else `id`
@@ -1466,7 +1463,7 @@ pub(crate) fn select_story_range(s: &mut Session, id: NodeId, anchor: usize, car
 /// characters inserted at or before them ([`move_editing_selection`]).
 fn convert_list_to_text(s: &mut Session, p: &Value) -> Result<Value> {
     const C: &str = "text.convertListToText";
-    use vectorcraft_doc::text::ParaList;
+    use add_vector_doc::text::ParaList;
     let range = super::typecmd::TextRange::parse(p, C)?;
     // After Select All in a frame of threaded text, a call that names no type and no range takes
     // every paragraph of every frame of the story, its locked and hidden frames included: the story
@@ -1501,12 +1498,12 @@ fn convert_list_to_text(s: &mut Session, p: &Value) -> Result<Value> {
     }
     // Per frame: the paragraphs whose list goes (with the style each gets) and the characters that
     // go in at a byte.
-    type Stops = Vec<(usize, vectorcraft_doc::ParaStyle)>;
+    type Stops = Vec<(usize, add_vector_doc::ParaStyle)>;
     type Inserts = Vec<(usize, TextRun)>;
     let mut edits: Vec<(NodeId, Stops, Inserts)> = vec![];
     let mut converted = 0;
     for story in &stories {
-        let frames: Vec<&vectorcraft_doc::TextObject> = story.iter().filter_map(|id| text(*id)).collect();
+        let frames: Vec<&add_vector_doc::TextObject> = story.iter().filter_map(|id| text(*id)).collect();
         let mut paras: Vec<StoryParagraph> = vec![];
         let mut named_parts = vec![];
         let plains: Vec<String> = frames.iter().map(|t| t.plain_text()).collect();
@@ -1546,14 +1543,14 @@ fn convert_list_to_text(s: &mut Session, p: &Value) -> Result<Value> {
                 p.main_part().map(|m| (m, tabs, p))
             })
             .collect();
-        let layouts: Vec<Option<vectorcraft_text::TextLayout>> = frames
+        let layouts: Vec<Option<add_vector_text::TextLayout>> = frames
             .iter()
             .enumerate()
             .map(|(f, t)| {
                 main_parts
                     .iter()
                     .any(|(p, _, _)| p.marker.is_some() && p.frame == f)
-                    .then(|| vectorcraft_text::layout(vectorcraft_text::FontDb::global(), t))
+                    .then(|| add_vector_text::layout(add_vector_text::FontDb::global(), t))
             })
             .collect();
         let mut frame_edits: Vec<(Stops, Inserts)> = vec![(vec![], vec![]); frames.len()];
@@ -1584,7 +1581,7 @@ fn convert_list_to_text(s: &mut Session, p: &Value) -> Result<Value> {
                     stop = Some((pen, indent)).filter(|&(_, x)| needed(x));
                 } else if (end < indent - 1e-6 || !own_tabs)
                     && style.tabs.iter().any(|tab| {
-                        let past = tab.position > end - 1e-6 && (!tab.leader.is_empty() || tab.align != vectorcraft_doc::TabAlign::Left);
+                        let past = tab.position > end - 1e-6 && (!tab.leader.is_empty() || tab.align != add_vector_doc::TabAlign::Left);
                         past || aligned_between(tab, pen, end)
                     })
                 {
@@ -1595,9 +1592,9 @@ fn convert_list_to_text(s: &mut Session, p: &Value) -> Result<Value> {
                 // before right-to-left text), the paragraph gets the direction it ran in.
                 if style.direction.is_none() {
                     let body = plains.get(para.frame).and_then(|s| s.get(para.bytes.clone())).unwrap_or_default();
-                    let was = vectorcraft_text::paragraph_is_rtl(body, None);
-                    if vectorcraft_text::paragraph_is_rtl(&format!("{marker}\t{body}"), None) != was {
-                        direction = Some(if was { vectorcraft_doc::ParaDirection::RightToLeft } else { vectorcraft_doc::ParaDirection::LeftToRight });
+                    let was = add_vector_text::paragraph_is_rtl(body, None);
+                    if add_vector_text::paragraph_is_rtl(&format!("{marker}\t{body}"), None) != was {
+                        direction = Some(if was { add_vector_doc::ParaDirection::RightToLeft } else { add_vector_doc::ParaDirection::LeftToRight });
                     }
                 }
                 let run = TextRun { text: format!("{marker}\t"), style: ParaList::marker_style(&char_style_at(t, para.bytes.start)), inline: None };
@@ -1619,7 +1616,7 @@ fn convert_list_to_text(s: &mut Session, p: &Value) -> Result<Value> {
             if let Some((from, x)) = stop {
                 style.tabs.retain(|tab| !stop_at(tab, x) && !aligned_between(tab, from, x));
                 let i = style.tabs.iter().position(|tab| tab.position > x).unwrap_or(style.tabs.len());
-                let tab = vectorcraft_doc::TabStop { position: x, align: vectorcraft_doc::TabAlign::Left, leader: String::new(), align_on: '.' };
+                let tab = add_vector_doc::TabStop { position: x, align: add_vector_doc::TabAlign::Left, leader: String::new(), align_on: '.' };
                 style.tabs.insert(i, tab);
             }
             for part in story_para.parts.iter().filter(|q| std::ptr::eq(*q, para) || q.bytes.is_empty()) {
@@ -1652,7 +1649,7 @@ fn convert_list_to_text(s: &mut Session, p: &Value) -> Result<Value> {
                 inserts.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
                 for (at, run) in inserts {
                     let len = run.text.len();
-                    vectorcraft_text::edit::replace_range_styled(&mut t.runs, at, at, &[run]);
+                    add_vector_text::edit::replace_range_styled(&mut t.runs, at, at, &[run]);
                     t.ruby_after_replace(at, at, len);
                 }
                 super::typecmd::refresh_bounds(t);

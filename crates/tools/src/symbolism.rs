@@ -7,8 +7,8 @@
 //! `path.freehand` previews into `brush.freehand` when a brush is current (tool option `brush`,
 //! else the document's current brush).
 
+use add_vector_geom::{Point, Shape};
 use serde_json::{Value, json};
-use vectorcraft_geom::{Point, Shape};
 
 use crate::draw2::{FEEDBACK, GestureTool, points_json};
 use crate::{Action, Cursor, MAX_STROKE_SAMPLES, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey, previews_at};
@@ -380,7 +380,7 @@ impl BrushPaintTool {
     /// The tool's brush, else the document's current brush, skipping a name the document's brush
     /// library no longer has (a deleted brush), so the stroke is drawn without it.
     fn brush_name(&self, cx: &ToolContext) -> Option<String> {
-        [self.brush.clone(), vectorcraft_brush::current(cx.doc)].into_iter().flatten().find(|n| vectorcraft_brush::find(cx.doc, n).is_some())
+        [self.brush.clone(), add_vector_brush::current(cx.doc)].into_iter().flatten().find(|n| add_vector_brush::find(cx.doc, n).is_some())
     }
     fn map(&self, cx: &ToolContext, acts: Vec<Action>) -> Vec<Action> {
         if !acts.iter().any(|a| matches!(a, Action::Preview(c, _) if c == "path.freehand")) {
@@ -442,9 +442,9 @@ impl Tool for BrushPaintTool {
     /// Wheel and a variation other than 0, a Scatter brush with a value on it whose two values
     /// differ, or an Art brush whose width is on it with two different widths.
     fn reads_wheel(&self, cx: &ToolContext) -> bool {
-        use vectorcraft_brush::{BrushKind, Variation};
+        use add_vector_brush::{BrushKind, Variation};
         let wheel = |mode: Variation| mode == Variation::StylusWheel;
-        let Some(brush) = self.brush_name(cx).and_then(|n| vectorcraft_brush::find(cx.doc, &n)) else { return false };
+        let Some(brush) = self.brush_name(cx).and_then(|n| add_vector_brush::find(cx.doc, &n)) else { return false };
         match brush.kind {
             BrushKind::Calligraphic(c) => c.modes().into_iter().zip(c.variation).any(|(m, v)| wheel(m) && v != 0.0),
             BrushKind::Scatter(s) => s.modes().into_iter().zip(s.values()).any(|(m, (a, b))| wheel(m) && a != b),
@@ -468,7 +468,7 @@ impl Tool for BrushPaintTool {
 mod tests {
     use super::*;
     use crate::testutil::*;
-    use vectorcraft_doc::Selection;
+    use add_vector_doc::Selection;
 
     #[test]
     fn sprayer_previews_all_points_and_commits() {
@@ -758,7 +758,7 @@ mod tests {
     fn paintbrush_skips_a_brush_the_document_does_not_have() {
         let (mut d, _) = doc_with_rect();
         let (s, p) = (Selection::default(), paint());
-        let drag = |d: &vectorcraft_doc::Document, t: &mut BrushPaintTool| {
+        let drag = |d: &add_vector_doc::Document, t: &mut BrushPaintTool| {
             let cx = cx(d, &s, &p);
             t.pointer(&cx, &PointerEvent::new(PointerKind::Down, 0.0, 0.0));
             t.pointer(&cx, &PointerEvent::new(PointerKind::Drag, 30.0, 0.0)).swap_remove(1)
@@ -775,7 +775,7 @@ mod tests {
 
     #[test]
     fn the_paintbrush_reads_the_wheel_only_with_a_stylus_wheel_brush() {
-        use vectorcraft_brush::{ArtBrush, Brush, BrushKind, Calligraphic, Scatter, Variation};
+        use add_vector_brush::{ArtBrush, Brush, BrushKind, Calligraphic, Scatter, Variation};
         let wheel = Variation::StylusWheel;
         let calligraphic =
             |modes, size| BrushKind::Calligraphic(Calligraphic { variation: [0.0, 0.0, size], modes: Some(modes), ..Calligraphic::default() });
@@ -794,9 +794,9 @@ mod tests {
             Brush { name: "Flat".into(), kind: art(None, 200.0) },
         ];
         let (mut d, _) = doc_with_rect();
-        d.unknown.insert(vectorcraft_brush::DOC_KEY.into(), serde_json::to_value(library).unwrap());
+        d.unknown.insert(add_vector_brush::DOC_KEY.into(), serde_json::to_value(library).unwrap());
         let (s, p) = (Selection::default(), paint());
-        let reads = |d: &vectorcraft_doc::Document, t: &BrushPaintTool| t.reads_wheel(&cx(d, &s, &p));
+        let reads = |d: &add_vector_doc::Document, t: &BrushPaintTool| t.reads_wheel(&cx(d, &s, &p));
         let mut t = BrushPaintTool::default();
         assert!(!reads(&d, &t), "no brush");
         let brushes = [
@@ -811,13 +811,13 @@ mod tests {
             ("Deleted", false),
         ];
         for (name, varies) in brushes {
-            d.unknown.insert(vectorcraft_brush::CURRENT_KEY.into(), json!(name));
+            d.unknown.insert(add_vector_brush::CURRENT_KEY.into(), json!(name));
             assert_eq!(reads(&d, &t), varies, "the current brush {name}");
         }
         t.set_option("brush", &json!("Plain"));
         assert!(!reads(&d, &t), "the tool's own brush comes first");
         t.set_option("brush", &json!("Nib"));
-        d.unknown.remove(vectorcraft_brush::CURRENT_KEY);
+        d.unknown.remove(add_vector_brush::CURRENT_KEY);
         assert!(reads(&d, &t), "and reads the wheel");
     }
 }

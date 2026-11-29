@@ -8,7 +8,7 @@ use craft::ui::contract::Bind;
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use serde_json::{Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// What differs between the four Save … Library dialogs.
 pub(super) struct Library {
@@ -28,14 +28,14 @@ pub(super) struct Library {
 
 /// The active document's name without its extension: the library name the save commands use when
 /// none is given.
-fn document_name(app: &VectorcraftApp) -> Option<String> {
+fn document_name(app: &AddVectorApp) -> Option<String> {
     let title = app.session.active()?.title();
     Some(title.rsplit_once('.').map_or(title.as_str(), |(s, _)| s).to_string())
 }
 
 /// Open the dialog for `library`: `extra` rows sit under the Name row. `names` are the items selected in the
 /// panel.
-pub(super) fn open(app: &mut VectorcraftApp, library: Library, names: Vec<String>, extra: Vec<Param>) -> Result<Value, String> {
+pub(super) fn open(app: &mut AddVectorApp, library: Library, names: Vec<String>, extra: Vec<Param>) -> Result<Value, String> {
     let state = app.session.active().ok_or("no document open")?;
     let document = (state.uid, state.reverts);
     let name = document_name(app).ok_or("no document open")?;
@@ -68,7 +68,7 @@ pub(super) fn open(app: &mut VectorcraftApp, library: Library, names: Vec<String
         HostedParamDialog::new(&ctx, key, fields, move |fields| ParamDialog::new(key, title.clone(), params.clone()).values(Bind::bound(fields)));
     let owner = egui::Id::unique((key, "opening-drawing"));
     ctx.data_mut(|data| data.insert_temp(owner, document));
-    let ok = move |app: &mut VectorcraftApp, result: &ParamResult| {
+    let ok = move |app: &mut AddVectorApp, result: &ParamResult| {
         let document = ctx.data(|data| data.get_temp::<(u64, u64)>(owner));
         let Some(state) = app.session.active().filter(|st| document.is_some_and(|(uid, _)| st.uid == uid)) else {
             return Err(tl!("Return to the original drawing to save its library").into());
@@ -100,7 +100,7 @@ fn params(result: &ParamResult) -> Value {
 /// Run save command `cmd` for the answer: into the user library folder, else to a file the user picks.
 /// The save panel suggests the file name that a save into the user library folder uses: the name (the
 /// document's when it is empty) with the extension `ext` gives. The web downloads the file under that name.
-fn save(app: &mut VectorcraftApp, cmd: &str, ext: fn(&DialogFields) -> String, result: &ParamResult) -> Result<(), String> {
+fn save(app: &mut AddVectorApp, cmd: &str, ext: fn(&DialogFields) -> String, result: &ParamResult) -> Result<(), String> {
     let p = params(result);
     let name = result.fields.text("name").unwrap_or_default().trim().to_string();
     if p["user"] == json!(true) {
@@ -109,7 +109,7 @@ fn save(app: &mut VectorcraftApp, cmd: &str, ext: fn(&DialogFields) -> String, r
         return Ok(());
     }
     let name = Some(name).filter(|n| !n.is_empty()).or_else(|| document_name(app)).unwrap_or_default();
-    let file = vectorcraft_engine::cmd::swatchlib::library_file_name(&name, &ext(&result.fields));
+    let file = add_vector_engine::cmd::swatchlib::library_file_name(&name, &ext(&result.fields));
     // PLAN: assumed `save_command_output_named(app, cmd, name, params, then)` (fl.A21)
     match crate::io::save_command_output_named(app, cmd, &file, p, |_, path| Ok(json!({ "path": path }))) {
         // A cancelled pick leaves nothing open.
@@ -177,7 +177,7 @@ mod tests {
         app.run("paint.setFill", json!({"color": "#ff0000"})).unwrap();
         app.run("graphicStyle.new", json!({"name": "Mark", "id": id.0})).unwrap();
         let saved_fill = app.session.active().unwrap().doc.graphic_style("Mark").unwrap().appearance.fill_paint();
-        let temp = vectorcraft_testkit::TempDir::new("save-library-revert");
+        let temp = add_vector_testkit::TempDir::new("save-library-revert");
         let file = temp.join("library-source.vectorcraft");
         app.run("file.saveAs", json!({"path": file})).unwrap();
         assert!(file.is_file());
@@ -210,7 +210,7 @@ mod tests {
         let output = written.borrow();
         assert_eq!(output.len(), 1);
         let text = std::str::from_utf8(&output[0].1).unwrap();
-        let library = vectorcraft_doc::style_libs::read(text, "Restored Marks").unwrap();
+        let library = add_vector_doc::style_libs::read(text, "Restored Marks").unwrap();
         assert_eq!(library.style("Mark").unwrap().appearance.fill_paint(), saved_fill, "fresh approval exports the restored definition");
     }
 }

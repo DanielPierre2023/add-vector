@@ -1,8 +1,8 @@
 //! Preferences ▸ Units: the General unit in the Transform panel, the Control bar, dialogs and the
 //! Preferences dialog; the Type unit in the Character panel; the change showing in the next frame.
 
+use add_vector_doc::Unit;
 use serde_json::{Value, json};
-use vectorcraft_doc::Unit;
 
 use super::tests_appearance::{app_with_rect, run};
 use super::*;
@@ -11,7 +11,7 @@ use craft::ui::dialog::StackDialog;
 use craft::ui::patterns::form_dialogs::HostedParamDialog;
 
 /// Runs menu command `id` as a click on its item does, in a window, so a dialog it opens has a host.
-pub(crate) fn run_menu(app: &mut VectorcraftApp, id: &str) {
+pub(crate) fn run_menu(app: &mut AddVectorApp, id: &str) {
     if app.ui_ctx.is_none() {
         app.adopt_context(&crate::testing::ui_context());
     }
@@ -19,28 +19,28 @@ pub(crate) fn run_menu(app: &mut VectorcraftApp, id: &str) {
 }
 
 /// `f` over the open hosted dialog, with the window's context; `None` when none is open.
-fn with_dialog<R>(app: &VectorcraftApp, f: impl FnOnce(&mut HostedParamDialog, &egui::Context) -> R) -> Option<R> {
+fn with_dialog<R>(app: &AddVectorApp, f: impl FnOnce(&mut HostedParamDialog, &egui::Context) -> R) -> Option<R> {
     let ctx = app.ui_ctx.clone()?;
     app.dialogs()?.with(|host| host.get_mut::<HostedParamDialog>().map(|d| f(d, &ctx)))
 }
 
 /// Sets the open hosted dialog's field `name`, as typing in it does.
-pub(crate) fn set_dialog_field(app: &mut VectorcraftApp, name: &str, value: Value) {
+pub(crate) fn set_dialog_field(app: &mut AddVectorApp, name: &str, value: Value) {
     let set = with_dialog(app, |d, ctx| d.set_json_field(ctx, name, value));
     assert_eq!(set, Some(Ok(())), "{name}");
 }
 
 /// OK in the open hosted dialog; the app's dialog pass runs what it answered.
-pub(crate) fn confirm_dialog(app: &mut VectorcraftApp) {
+pub(crate) fn confirm_dialog(app: &mut AddVectorApp) {
     close_dialog(app, true);
 }
 
 /// Cancel in the open hosted dialog.
-pub(crate) fn cancel_dialog(app: &mut VectorcraftApp) {
+pub(crate) fn cancel_dialog(app: &mut AddVectorApp) {
     close_dialog(app, false);
 }
 
-fn close_dialog(app: &mut VectorcraftApp, ok: bool) {
+fn close_dialog(app: &mut AddVectorApp, ok: bool) {
     let (Some(ctx), Some(dialogs)) = (app.ui_ctx.clone(), app.dialogs()) else { panic!("no window") };
     dialogs.with(|host| {
         let id = host.get::<HostedParamDialog>().map(StackDialog::id).expect("a hosted dialog is open");
@@ -49,7 +49,7 @@ fn close_dialog(app: &mut VectorcraftApp, ok: bool) {
     crate::dialogs::host::pump(app, &ctx);
 }
 
-fn bar(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn bar(app: &mut AddVectorApp, ui: &mut Ui) {
     transform::object_bar_fields(app, ui);
 }
 
@@ -63,7 +63,7 @@ pub(crate) fn reads(value: Option<String>, unit: Unit, pt: f64) -> bool {
     })
 }
 
-fn general_mm(app: &mut VectorcraftApp) {
+fn general_mm(app: &mut AddVectorApp) {
     app.run("prefs.set", json!({"key": "unitsGeneral", "value": "Millimeters"})).unwrap();
 }
 
@@ -121,7 +121,7 @@ fn dialog_lengths_show_in_the_general_unit() {
     run(&mut window.app(), "select.set", json!({"ids": [square]}));
     window.app().run("effect.dialog", json!({"effect": "stylize.dropShadow"})).unwrap();
     window.frame();
-    let x = vectorcraft_effects::default_params("stylize.dropShadow").unwrap()["x"].as_f64().unwrap();
+    let x = add_vector_effects::default_params("stylize.dropShadow").unwrap()["x"].as_f64().unwrap();
     assert!(shows_mm(&window, x), "Drop Shadow");
     cancel_dialog(&mut window.app());
 }

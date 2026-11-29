@@ -3,12 +3,12 @@ use super::labels::{display_label, dynamic_label, effect_item_label, item_shortc
 use super::slots::{recent_readable, recent_slot};
 use super::state::{shortcut_of, shown_state};
 use super::tree::{Listed, menu_tree_named};
-use super::{Node, Serialize, Value, VectorcraftApp, unbound};
+use super::{AddVectorApp, Node, Serialize, Value, unbound};
 
 /// The label of the menu item that runs `id` with `p` and reads `label` in English, as the menus
 /// draw it in the UI language: an effect's own name (Pathfinder › Add), an object's name, a
 /// spelling suggestion, or [`display_label`].
-pub fn shown_label(app: &VectorcraftApp, id: &str, p: &Value, label: &str) -> String {
+pub fn shown_label(app: &AddVectorApp, id: &str, p: &Value, label: &str) -> String {
     effect_item_label(id, p, crate::i18n::current())
         .or_else(|| unlock_item_label(app, id, p, crate::i18n::current()))
         .or_else(|| spelling_item_label(id, p))
@@ -30,7 +30,7 @@ pub struct MenuEntry {
 }
 
 /// Flattened menu for `ui.menu.list`.
-pub fn menu_entries(app: &VectorcraftApp) -> Vec<MenuEntry> {
+pub fn menu_entries(app: &AddVectorApp) -> Vec<MenuEntry> {
     let mut out = vec![];
     for (title, items) in menu_tree_named(app.session.prefs.font_names_in_english, &Listed::of(app)) {
         flatten(app, vec![title.to_string()], vec![crate::i18n::t(title).to_string()], &items, &mut out);
@@ -39,7 +39,7 @@ pub fn menu_entries(app: &VectorcraftApp) -> Vec<MenuEntry> {
 }
 
 /// Flattened canvas context menu for `ui.contextMenu.list` (paths are its submenus).
-pub fn context_entries(app: &VectorcraftApp) -> Vec<MenuEntry> {
+pub fn context_entries(app: &AddVectorApp) -> Vec<MenuEntry> {
     let mut out = vec![];
     flatten(app, vec![], vec![], &context_items(app), &mut out);
     out
@@ -60,7 +60,7 @@ pub struct InsertableItem {
 
 /// The menus whose items are not added to actions: the application menu, File (documents and
 /// files), Window (panels and workspaces) and Help.
-const NOT_INSERTED_MENUS: [&str; 4] = ["VectorCraft", "File", "Window", "Help"];
+const NOT_INSERTED_MENUS: [&str; 4] = ["ADD Vector", "File", "Window", "Help"];
 
 /// Commands whose menu items do more than run the command, which action playback does not do:
 /// Object › Image Trace › Make and Make and Expand trace off the UI thread with progress and Cancel
@@ -124,7 +124,7 @@ pub fn plays_in_app(id: &str) -> bool {
 /// ([`crate::panels::align::with_align_to`]).
 pub fn insertable(title: &str, label: &str, id: &str, p: &Value) -> bool {
     use super::slots::{RECENT_FONT_IDS, SAVED_SELECTION_IDS, SAVED_VIEW_IDS};
-    (vectorcraft_engine::find_command(id).is_some() || (title == "View" && plays_in_app(id)))
+    (add_vector_engine::find_command(id).is_some() || (title == "View" && plays_in_app(id)))
         && !label.ends_with('…')
         && !NOT_INSERTED_MENUS.contains(&title)
         && !matches!(id, "edit.undo" | "edit.redo" | "command.batch")
@@ -166,7 +166,7 @@ pub fn insertable_items(english_names: bool, listed: &Listed) -> Vec<InsertableI
     out
 }
 
-pub(super) fn flatten(app: &VectorcraftApp, path: Vec<String>, shown: Vec<String>, nodes: &[Node], out: &mut Vec<MenuEntry>) {
+pub(super) fn flatten(app: &AddVectorApp, path: Vec<String>, shown: Vec<String>, nodes: &[Node], out: &mut Vec<MenuEntry>) {
     for node in nodes {
         match node {
             Node::Item(it) if unbound(&it.command.id) => out.push(MenuEntry {

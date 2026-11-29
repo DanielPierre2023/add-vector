@@ -2,9 +2,9 @@
 //! neighbors: a partly transparent image keeps its own alpha where they do.
 
 use crate::*;
-use vectorcraft_doc::live::mesh_warp_image;
-use vectorcraft_doc::{ImageBlob, ImageObject, Node, NodeKind};
-use vectorcraft_geom::Point;
+use add_vector_doc::live::mesh_warp_image;
+use add_vector_doc::{ImageBlob, ImageObject, Node, NodeKind};
+use add_vector_geom::Point;
 
 /// A 4 × 4 px red PNG, every pixel `alpha` opaque.
 fn png(alpha: u8) -> Vec<u8> {
@@ -155,7 +155,7 @@ fn outline_mode_paints_a_distorted_images_pixels_once_where_its_pieces_overlap()
     };
     let mut n = Node::new(d.alloc_id(), NodeKind::Image(Box::new(im)));
     n.set_image_corners([(20.0, 10.0), (80.0, 10.0), (90.0, 90.0), (10.0, 90.0)].map(|(x, y)| Point::new(x, y))).unwrap();
-    let pieces = vectorcraft_doc::image_quad::distorted_pieces(&vectorcraft_doc::image_quad::distorted_art(&n).unwrap()).len();
+    let pieces = add_vector_doc::image_quad::distorted_pieces(&add_vector_doc::image_quad::distorted_art(&n).unwrap()).len();
     assert!(pieces > 2, "{pieces}");
     d.insert(Some(d.layers[0].id), 0, n).unwrap();
     let r = Renderer::new().render(&d, 400, 400, Affine::scale(4.0), &RenderOptions { outline: true, background: None, ..Default::default() });
@@ -180,12 +180,12 @@ fn outline_mode_paints_a_distorted_images_pixels_once_where_its_pieces_overlap()
 fn the_canvas_cuts_a_distorted_images_mesh_for_the_zoom() {
     let im =
         ImageObject { key: "pic".into(), width: 400, height: 400, xf: Affine::IDENTITY, link: None, placement: Default::default(), pixels: None };
-    let mut n = Node::new(vectorcraft_doc::NodeId(1), NodeKind::Image(Box::new(im)));
+    let mut n = Node::new(add_vector_doc::NodeId(1), NodeKind::Image(Box::new(im)));
     n.set_image_corners([(40.0, 0.0), (360.0, 0.0), (400.0, 400.0), (0.0, 400.0)].map(|(x, y)| Point::new(x, y))).unwrap();
-    let page = vectorcraft_doc::image_quad::distorted_pieces(&vectorcraft_doc::image_quad::distorted_art(&n).unwrap()).len();
+    let page = add_vector_doc::image_quad::distorted_pieces(&add_vector_doc::image_quad::distorted_art(&n).unwrap()).len();
     let n = std::sync::Arc::new(n);
     let mut r = Renderer::new();
-    let mut pieces = |scale: f64| vectorcraft_doc::image_quad::distorted_pieces(&r.distorted_art(&n, Affine::scale(scale), false).unwrap()).len();
+    let mut pieces = |scale: f64| add_vector_doc::image_quad::distorted_pieces(&r.distorted_art(&n, Affine::scale(scale), false).unwrap()).len();
     let (small, large) = (pieces(1.0 / 25.0), pieces(8.0));
     assert!(small < page && page < large, "{small} {page} {large}");
     // A view that stretches one way and squeezes the other as much keeps its area, and still
@@ -195,5 +195,5 @@ fn the_canvas_cuts_a_distorted_images_mesh_for_the_zoom() {
 }
 
 fn r_pieces(n: &std::sync::Arc<Node>, view: Affine) -> usize {
-    vectorcraft_doc::image_quad::distorted_pieces(&Renderer::new().distorted_art(n, view, false).unwrap()).len()
+    add_vector_doc::image_quad::distorted_pieces(&Renderer::new().distorted_art(n, view, false).unwrap()).len()
 }

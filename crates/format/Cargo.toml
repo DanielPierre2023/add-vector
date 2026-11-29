@@ -1,16 +1,16 @@
 [package]
-name = "vectorcraft-format"
+name = "add-vector-format"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft native .vectorcraft format (versioned JSON, embedded images)"
+description = "ADD Vector native .vectorcraft format (versioned JSON, embedded images)"
 
 [lints]
 workspace = true
 
 [dependencies]
-vectorcraft-doc = { workspace = true }
-vectorcraft-brush = { workspace = true }
+add-vector-doc = { workspace = true }
+add-vector-brush = { workspace = true }
 craft-vectorcraft-format = { workspace = true }
 craft-gzip = { workspace = true }
 serde ={ workspace = true }
@@ -25,6 +25,6 @@ flate2 = { workspace = true }
 rustix = { workspace = true, features = ["std", "fs"] }
 
 [dev-dependencies]
-vectorcraft-testkit = { workspace = true }
+add-vector-testkit = { workspace = true }
 proptest = { workspace = true }
-vectorcraft-geom = { workspace = true }
+add-vector-geom = { workspace = true }

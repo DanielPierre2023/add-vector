@@ -1,24 +1,24 @@
 [package]
-name = "vectorcraft-doc"
+name = "add-vector-doc"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft document model: artboards, layers, objects, appearance (pure data + serde)"
+description = "ADD Vector document model: artboards, layers, objects, appearance (pure data + serde)"
 
 [lints]
 workspace = true
 
 [features]
-# `vectorcraft_doc::blend::spines_built` for other crates' tests (dev-dependencies only).
+# `add_vector_doc::blend::spines_built` for other crates' tests (dev-dependencies only).
 spine-count = []
-# `vectorcraft_doc::symbols_read` for other crates' tests (dev-dependencies only).
+# `add_vector_doc::symbols_read` for other crates' tests (dev-dependencies only).
 symbol-read-count = []
-# `vectorcraft_doc::locked_artboard_measures` for other crates' tests (dev-dependencies only).
+# `add_vector_doc::locked_artboard_measures` for other crates' tests (dev-dependencies only).
 locked-artboard-count = []
 
 [dependencies]
-vectorcraft-geom = { workspace = true }
-vectorcraft-color = { workspace = true }
+add-vector-geom = { workspace = true }
+add-vector-color = { workspace = true }
 kurbo = { workspace = true }
 image = { workspace = true }
 # Image headers (PNG and JPEG sizes, `pixels::header_size`) and CMYK JPEG inks (`cmyk`).

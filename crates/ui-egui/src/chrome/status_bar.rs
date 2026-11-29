@@ -1,4 +1,4 @@
-use super::{ROTATE_VIEW_ANGLES, Ui, VectorcraftApp, json};
+use super::{AddVectorApp, ROTATE_VIEW_ANGLES, Ui, json};
 use craft::behavior::IconId;
 use craft::behavior::kurbo::Size;
 use craft::ui::bars::{Bar, BarKind, StatusMessage, StatusProgress};
@@ -15,7 +15,7 @@ use craft::ui::text::ZoomField;
 
 /// Shows the status bar: zoom, rotation, artboard navigator, the info field with its Show menu, the readouts, Stop,
 /// the background-work progress and last the message, so a narrow bar elides the message before anything else.
-pub fn status_bar(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn status_bar(app: &mut AddVectorApp, ui: &mut Ui) {
     let held = crate::canvas::held_mods(ui.ctx());
     let (info, next) = info_text(app, &held);
     if let Some(secs) = next {
@@ -88,7 +88,7 @@ pub fn status_bar(app: &mut VectorcraftApp, ui: &mut Ui) {
             });
         });
     };
-    // PLAN: assumed VectorcraftApp::canvas_view() -> Option<CanvasView> (cv.S4) and the label msgid "Status Bar".
+    // PLAN: assumed AddVectorApp::canvas_view() -> Option<CanvasView> (cv.S4) and the label msgid "Status Bar".
     Bar::new(tl!("Status Bar"), BarKind::Status).trailing(readouts).show(ui, |ui, _| {
         let zoom = Field::new(tl!("Zoom"))
             .side(SideLabel::new().kind(LabelKind::Hidden))
@@ -197,7 +197,7 @@ mod tests {
 
     #[test]
     fn canceling_artboard_choices_keeps_the_active_artboard_and_view() {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         app.run("artboard.new", json!({"x": 400, "y": 50, "width": 100, "height": 80, "name": "Back"})).unwrap();
         app.run("view.goToArtboard", json!({"index": 0})).unwrap();
@@ -230,7 +230,7 @@ mod tests {
 
     #[test]
     fn canceling_rotation_choices_keeps_an_unlisted_view_angle() {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         app.view_mut().unwrap().rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 400.0));
         app.run("view.rotate", json!({"angle": 17})).unwrap();
@@ -268,7 +268,7 @@ mod tests {
 
 /// What the bar shows as work in progress: the running script, then background jobs, opens and places. The first
 /// names the progress; the rest are counted.
-fn busy_labels(app: &VectorcraftApp) -> Vec<&str> {
+fn busy_labels(app: &AddVectorApp) -> Vec<&str> {
     app.session
         .script_running()
         .then_some("Running a script")
@@ -338,7 +338,7 @@ pub fn deserialize_status_bar_show<'de, D: serde::Deserializer<'de>>(d: D) -> Re
 }
 
 /// `view.statusBarShow {show}`: the info field shows that readout from now on → the choice.
-pub fn set_status_bar_show(app: &mut VectorcraftApp, p: &serde_json::Value) -> Result<serde_json::Value, String> {
+pub fn set_status_bar_show(app: &mut AddVectorApp, p: &serde_json::Value) -> Result<serde_json::Value, String> {
     let key = "show";
     let Some(show) = p.get(key).and_then(serde_json::Value::as_str).and_then(StatusBarShow::from_param) else {
         let all: Vec<&str> = StatusBarShow::ALL.iter().map(|s| s.param()).collect();
@@ -351,11 +351,11 @@ pub fn set_status_bar_show(app: &mut VectorcraftApp, p: &serde_json::Value) -> R
 /// The info field's text for the choice in the Show menu, and for Date and Time the seconds until
 /// the minute it shows ends (when the bar draws again). Current Tool names the selection tool Cmd
 /// lends while it is held (`held`).
-pub(super) fn info_text(app: &VectorcraftApp, held: &vectorcraft_tools::Mods) -> (String, Option<u64>) {
+pub(super) fn info_text(app: &AddVectorApp, held: &add_vector_tools::Mods) -> (String, Option<u64>) {
     let st = app.session.active();
     match app.ui.status_bar_show {
         StatusBarShow::CurrentTool => {
-            let tool = vectorcraft_tools::tool_info(app.session.shown_tool_id(held))
+            let tool = add_vector_tools::tool_info(app.session.shown_tool_id(held))
                 .map(|t| {
                     // The catalog keys carry the full label ("Selection Tool"); only English drops the suffix.
                     let shown = tl!(t.label);
@@ -385,17 +385,17 @@ pub(super) fn info_text(app: &VectorcraftApp, held: &vectorcraft_tools::Mods) ->
 }
 
 /// The profile `doc`'s colors use for its color mode, as the context it draws through has it
-/// ([`vectorcraft_engine::cmd::colormgmt::doc_cms`]): the one assigned (Edit › Assign Profile), else
+/// ([`add_vector_engine::cmd::colormgmt::doc_cms`]): the one assigned (Edit › Assign Profile), else
 /// the working space of that mode (Edit › Color Settings), also when the assigned one is not
 /// available.
-pub(super) fn color_profile_name(doc: &vectorcraft_doc::Document) -> String {
-    let cms = vectorcraft_engine::cmd::colormgmt::doc_cms(doc);
+pub(super) fn color_profile_name(doc: &add_vector_doc::Document) -> String {
+    let cms = add_vector_engine::cmd::colormgmt::doc_cms(doc);
     let settings = cms.settings();
     let name = match doc.color_mode {
-        vectorcraft_doc::ColorMode::Rgb => &settings.rgb,
-        vectorcraft_doc::ColorMode::Cmyk => &settings.cmyk,
+        add_vector_doc::ColorMode::Rgb => &settings.rgb,
+        add_vector_doc::ColorMode::Cmyk => &settings.cmyk,
     };
-    vectorcraft_color::cms::canonical_name(name).to_string()
+    add_vector_color::cms::canonical_name(name).to_string()
 }
 
 /// `[year, month, day, hour, minute, second]` as the info field shows it: `2026-11-15 14:03`.
@@ -423,7 +423,7 @@ fn date_time_now() -> (String, u64) {
 #[cfg(target_arch = "wasm32")]
 fn date_time_now() -> (String, u64) {
     let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    let parts = vectorcraft_doc::metadata::civil(i64::try_from(secs).unwrap_or(i64::MAX));
+    let parts = add_vector_doc::metadata::civil(i64::try_from(secs).unwrap_or(i64::MAX));
     (format!("{} UTC", date_time_label(parts)), 60 - u64::try_from(parts[5].clamp(0, 59)).unwrap_or(0))
 }
 
@@ -431,7 +431,7 @@ fn date_time_now() -> (String, u64) {
 /// and that error's message is text the script supplied, or a plug-in run's notice
 /// ([`crate::state::UiState::status_kept`]), that text is shown as it is and only the words around
 /// it are translated.
-pub(crate) fn status_message(app: &VectorcraftApp) -> String {
+pub(crate) fn status_message(app: &AddVectorApp) -> String {
     let status = app.ui.status.as_str();
     let is = |before: &str, kept: &str, after: &str| status.strip_prefix(before).and_then(|rest| rest.strip_suffix(after)) == Some(kept);
     if let Some((before, kept, after)) = app.session.script_authored_failure()

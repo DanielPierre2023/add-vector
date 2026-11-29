@@ -3,6 +3,7 @@
 //! modes other than Fixed take.
 
 // PLAN: `mod variation;` in `dialogs.rs` belongs to hub-w2 (not in this set's Files table).
+use add_vector_brush::Variation;
 use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
 use craft::ui::form::Field;
 use craft::ui::layout_components::{Row, Stack};
@@ -11,7 +12,6 @@ use craft::ui::pickers::Select;
 use craft::ui::runtime::env::UnitKind;
 use craft::ui::text::NumberField;
 use egui::{Response, Ui};
-use vectorcraft_brush::Variation;
 
 /// A `Number` row `key` with a mode menu before the field and a Variation field under it, greyed while the mode
 /// is Fixed. The mode is kept under `<key>Mode` (the mode's id) and the Variation under `<key>Variation`; both
@@ -87,13 +87,13 @@ fn variation_rows(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::VectorcraftApp;
+    use crate::AddVectorApp;
     use crate::tests::panel_harness::Panel;
+    use add_vector_engine::Session;
     use craft::ui::contract::Role;
     use craft::ui::patterns::form_dialogs::HostedParamDialog;
     use egui::{Key, Modifiers};
     use serde_json::{Value, json};
-    use vectorcraft_engine::Session;
 
     fn draft(panel: &Panel) -> DialogFields {
         panel.app().dialogs().unwrap().with(|host| host.get::<HostedParamDialog>().unwrap().fields().clone())
@@ -107,7 +107,7 @@ mod tests {
             [("eraser", "angle", 17.0, 9.0, "37", "15", "random"), ("blobBrush", "size", 10.5, 2.5, "20.5", "4.5", "fixed")]
         {
             for (commit, save) in [(false, true), (true, true), (true, false)] {
-                let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+                let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
                 app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
                 let mode_key = format!("{key}Mode");
                 let variation_key = format!("{key}Variation");

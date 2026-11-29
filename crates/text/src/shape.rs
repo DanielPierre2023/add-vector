@@ -8,13 +8,13 @@ use unicode_bidi::Level;
 use unicode_script::{Script, UnicodeScript};
 use unicode_segmentation::UnicodeSegmentation;
 
+use add_vector_doc::text::{INLINE_CHAR, MAX_AKI, MAX_TSUME};
+use add_vector_doc::{CharStyle, Digits, InlineArt};
 use harfrust::{Direction, Feature, Tag};
 use kurbo::Shape;
 use skrifa::MetadataProvider;
 use skrifa::charmap::Charmap;
 use skrifa::instance::Size;
-use vectorcraft_doc::text::{INLINE_CHAR, MAX_AKI, MAX_TSUME};
-use vectorcraft_doc::{CharStyle, Digits, InlineArt};
 
 use crate::features::{OtFeatures, ligatures_suppressed_by};
 use crate::fontdb::{FontDb, FontFace};
@@ -85,7 +85,7 @@ pub(crate) struct SGlyph {
     pub vpal: Option<VAdjust>,
     /// Resolved Unicode bidi embedding level (logical source order).
     pub level: Level,
-    /// An inline graphic ([`vectorcraft_doc::TextRun::inline`]) standing in for a glyph.
+    /// An inline graphic ([`add_vector_doc::TextRun::inline`]) standing in for a glyph.
     pub inline: Option<InlineBox>,
     /// A word of a script written without spaces (Thai, Lao, Khmer, Myanmar) ends after the
     /// glyph's cluster, so a line may break there ([`mark_word_ends`]).
@@ -446,16 +446,16 @@ thread_local! {
 }
 
 /// Bunri-Kinshi with a custom Kinsoku Shori set: as [`keep_inseparable_pairs`], for the set's
-/// inseparable `sequences` (each [`vectorcraft_doc::text::KINSOKU_SEQUENCE`] characters): a line
+/// inseparable `sequences` (each [`add_vector_doc::text::KINSOKU_SEQUENCE`] characters): a line
 /// never breaks between two characters of one occurrence of a sequence in the paragraph's text.
 /// Occurrences may overlap. The text is read once; at each place that starts a sequence, only the
-/// text of each sequence length (at most [`vectorcraft_doc::text::KINSOKU_SEQUENCE`]'s end) is
+/// text of each sequence length (at most [`add_vector_doc::text::KINSOKU_SEQUENCE`]'s end) is
 /// looked up, however many sequences share a first character: at most 15 lookups for each
 /// character of the paragraph. A sequence longer than a set can hold is never found.
 pub(crate) fn keep_inseparable_sequences(text: &str, sg: &mut [SGlyph], sequences: &[String]) {
     let (Some(first), Some(last)) = (sg.iter().map(|g| g.byte).min(), sg.iter().map(|g| g.byte + g.len).max()) else { return };
     let Some(longest) = sequences.iter().map(|s| s.chars().count()).max() else { return };
-    let longest = longest.min(*vectorcraft_doc::text::KINSOKU_SEQUENCE.end());
+    let longest = longest.min(*add_vector_doc::text::KINSOKU_SEQUENCE.end());
     let known: std::collections::HashSet<&str> = sequences.iter().map(String::as_str).collect();
     let starts: std::collections::HashSet<char> = sequences.iter().filter_map(|s| s.chars().next()).collect();
     let Some(para) = text.get(first..last) else { return };
@@ -497,9 +497,9 @@ pub(crate) fn keep_inseparable_sequences(text: &str, sg: &mut [SGlyph], sequence
 /// The characters, hanging punctuation and inseparable sequences of a built-in Kinsoku Set
 /// (`base`), as a custom set named `name` holds them: New Set's starting point. A set made from
 /// Hard or Soft breaks lines as that set does; one made from None is empty.
-pub fn kinsoku_set_from(base: vectorcraft_doc::Kinsoku, name: &str) -> vectorcraft_doc::KinsokuSet {
-    use vectorcraft_doc::Kinsoku;
-    let mut set = vectorcraft_doc::KinsokuSet { name: name.to_string(), ..Default::default() };
+pub fn kinsoku_set_from(base: add_vector_doc::Kinsoku, name: &str) -> add_vector_doc::KinsokuSet {
+    use add_vector_doc::Kinsoku;
+    let mut set = add_vector_doc::KinsokuSet { name: name.to_string(), ..Default::default() };
     if base == Kinsoku::None {
         return set;
     }
@@ -521,7 +521,7 @@ pub fn kinsoku_set_from(base: vectorcraft_doc::Kinsoku, name: &str) -> vectorcra
     set
 }
 
-/// Is `a` followed by `b` an inseparable pair that Bunri-Kinshi keeps on one line? VectorCraft's
+/// Is `a` followed by `b` an inseparable pair that Bunri-Kinshi keeps on one line? ADD Vector's
 /// set is the pairs W3C JLREQ lists for its class cl-08 (https://www.w3.org/TR/jlreq/#cl-08): two
 /// em dashes, two horizontal ellipses, two two-dot leaders, and the upper half of a vertical kana
 /// repeat mark (U+3033 or U+3034) followed by its lower half (U+3035). File writers call it to
@@ -558,7 +558,7 @@ pub(crate) fn repeat_scanned() -> usize {
 
 /// Kurikaeshi Moji Shori: the character the repeat mark `mark` stands for after the text `before`
 /// it, or None when `mark` is not a repeat mark or nothing before it fits. `lead` stands before
-/// `before` (the text of a threaded paragraph in the frames before). VectorCraft's rules: the
+/// `before` (the text of a threaded paragraph in the frames before). ADD Vector's rules: the
 /// repeated character is the last one before the mark that is neither a repeat mark, a soft return
 /// (U+2028) nor a combining voicing mark ([`repeat_base`]); 々 repeats a Han ideograph, ゝ and ゞ a
 /// hiragana and ヽ and ヾ a katakana. ゝ and ヽ give the kana without its voicing marks, and ゞ and
@@ -2090,7 +2090,7 @@ pub(crate) fn painted_box(db: &FontDb, g: &SGlyph) -> Option<kurbo::Rect> {
         return None;
     }
     let image_box = |image: &crate::GlyphImage| image.xf.transform_rect_bbox(image.rect());
-    let b = match db.glyph_colour(&g.face, g.gid, vectorcraft_doc::color::Color::BLACK, None) {
+    let b = match db.glyph_colour(&g.face, g.gid, add_vector_doc::color::Color::BLACK, None) {
         Some(crate::colr::ColourContent::Art(art)) => art.geometric_bounds(),
         Some(crate::colr::ColourContent::Image(image)) => Some(image_box(&image)),
         None => match db.glyph_image(&g.face, g.gid) {

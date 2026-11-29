@@ -1,32 +1,32 @@
 // PLAN: assumed `GlyphCell`, `CellInfo`, `AlternatePick`, the `GlyphSource` trait, `GlyphsPanelSettings`, `VcGlyphs`, `Fit`, `Pick`,
 // `activate`, `pick_alternate`, `marked_cell`, `menu_rows`, `menu_states` and `run` reach this module through `use super::*`
 // (type-w15 imports them in `glyphs.rs`).
+use add_vector_doc::{NodeId, NodeKind};
+use add_vector_text::FontDb;
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, NodeKind};
-use vectorcraft_text::FontDb;
 
 use super::*;
 
 /// The Type tool editing `text` in a new document.
-fn editing(text: &str) -> (VectorcraftApp, Value) {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+fn editing(text: &str) -> (AddVectorApp, Value) {
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 200})).unwrap();
     app.session.select_tool("type", Default::default()).unwrap();
     let id = app.run("text.create", json!({"x": 20, "y": 50, "text": text})).unwrap()["id"].clone();
-    app.session.apply_actions(vec![vectorcraft_tools::Action::Notify("text.editNew".into())]).unwrap();
+    app.session.apply_actions(vec![add_vector_tools::Action::Notify("text.editNew".into())]).unwrap();
     (app, id)
 }
 
-fn select(app: &mut VectorcraftApp, start: usize, end: usize) {
+fn select(app: &mut AddVectorApp, start: usize, end: usize) {
     app.session.set_tool_option("select", &json!({"start": start, "end": end}));
 }
 
-fn undo_len(app: &VectorcraftApp) -> usize {
+fn undo_len(app: &AddVectorApp) -> usize {
     app.session.active().unwrap().history.undo.len()
 }
 
 /// The plain text of the text object `id`.
-fn plain_of(app: &VectorcraftApp, id: u64) -> String {
+fn plain_of(app: &AddVectorApp, id: u64) -> String {
     match &app.session.active().unwrap().doc.node(NodeId(id)).unwrap().kind {
         NodeKind::Text(t) => t.plain_text(),
         _ => panic!("text"),
@@ -34,57 +34,57 @@ fn plain_of(app: &VectorcraftApp, id: u64) -> String {
 }
 
 /// The face the panel browses: the chosen font, else the selected text's.
-fn browsed(app: &VectorcraftApp) -> (String, String) {
+fn browsed(app: &AddVectorApp) -> (String, String) {
     app.ui
         .glyphs_font
         .clone()
         .or_else(|| crate::panels::character::text_style(app).map(|(s, _)| (s.font_family, s.font_style)))
-        .unwrap_or_else(|| (vectorcraft_text::FALLBACK_FAMILY.to_string(), "Regular".to_string()))
+        .unwrap_or_else(|| (add_vector_text::FALLBACK_FAMILY.to_string(), "Regular".to_string()))
 }
 
 /// The panel's cell source, as the panel builds it.
-fn source(app: &mut VectorcraftApp) -> VcGlyphs<'static> {
+fn source(app: &mut AddVectorApp) -> VcGlyphs<'static> {
     VcGlyphs::of(app)
 }
 
 /// The cells the panel lists for `category` of the browsed face.
-fn listed(app: &mut VectorcraftApp, category: &str) -> Vec<GlyphCell> {
+fn listed(app: &mut AddVectorApp, category: &str) -> Vec<GlyphCell> {
     let (family, style) = browsed(app);
     source(app).cells(&family, &style, category)
 }
 
 /// What the source says about `cell` of the browsed face.
-fn cell_info(app: &mut VectorcraftApp, cell: GlyphCell) -> CellInfo {
+fn cell_info(app: &mut AddVectorApp, cell: GlyphCell) -> CellInfo {
     let (family, style) = browsed(app);
     source(app).describe(&family, &style, cell)
 }
 
 /// The cells of the popup of `cell`, its own glyph first.
-fn popup_of(app: &mut VectorcraftApp, cell: GlyphCell) -> Vec<GlyphCell> {
+fn popup_of(app: &mut AddVectorApp, cell: GlyphCell) -> Vec<GlyphCell> {
     let (family, style) = browsed(app);
     source(app).alternates(&family, &style, cell)
 }
 
 /// Use the popup of `cell` to pick `glyph`.
-fn pick(app: &mut VectorcraftApp, cell: GlyphCell, glyph: GlyphCell) {
+fn pick(app: &mut AddVectorApp, cell: GlyphCell, glyph: GlyphCell) {
     pick_alternate(app, cell, glyph);
 }
 
-fn show_category(app: &mut VectorcraftApp, category: &str) {
+fn show_category(app: &mut AddVectorApp, category: &str) {
     app.ui.glyphs_panel.category = category.into();
 }
 
 /// The glyph ids of the text `id`, in the order of its characters.
-fn glyph_ids(app: &VectorcraftApp, id: &Value) -> Vec<u32> {
+fn glyph_ids(app: &AddVectorApp, id: &Value) -> Vec<u32> {
     let NodeKind::Text(text) = &app.session.active().unwrap().doc.node(NodeId(id.as_u64().unwrap())).unwrap().kind else { panic!("text") };
-    let mut glyphs = vectorcraft_text::layout(FontDb::global(), text).glyphs;
+    let mut glyphs = add_vector_text::layout(FontDb::global(), text).glyphs;
     glyphs.sort_by_key(|g| g.byte);
     glyphs.iter().map(|g| g.gid).collect()
 }
 
 /// The Type tool editing `text` set in the alternates test font.
-fn basic_latin_of_the_alternates_font(text: &str) -> (VectorcraftApp, Value) {
-    use vectorcraft_text::test_fonts::{alternates_family, alternates_font};
+fn basic_latin_of_the_alternates_font(text: &str) -> (AddVectorApp, Value) {
+    use add_vector_text::test_fonts::{alternates_family, alternates_font};
     FontDb::global().add_font(alternates_font(true).expect("the test font builds"));
     let (mut app, id) = editing(text);
     app.run("text.setRangeStyle", json!({"id": id, "font": alternates_family(true)})).unwrap();
@@ -92,10 +92,10 @@ fn basic_latin_of_the_alternates_font(text: &str) -> (VectorcraftApp, Value) {
 }
 
 /// A story of three threaded frames in the alternates test font, the Type tool editing the first with everything selected.
-fn threaded(text: &str, area: Value, frames: &[Value]) -> (VectorcraftApp, Vec<u64>) {
-    use vectorcraft_text::test_fonts::{alternates_family, alternates_font};
+fn threaded(text: &str, area: Value, frames: &[Value]) -> (AddVectorApp, Vec<u64>) {
+    use add_vector_text::test_fonts::{alternates_family, alternates_font};
     FontDb::global().add_font(alternates_font(true).expect("the test font builds"));
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 900, "height": 300})).unwrap();
     let first = app.run("text.create", json!({"x": 10, "y": 10, "text": text, "size": 12, "area": area})).unwrap()["id"].as_u64().unwrap();
     let mut ids = vec![first];
@@ -112,14 +112,14 @@ fn threaded(text: &str, area: Value, frames: &[Value]) -> (VectorcraftApp, Vec<u
 }
 
 /// What activating glyph `gid` of `face` would do to the selection ([`Fit::pick`], [`Fit::why`]).
-fn verdict(app: &mut VectorcraftApp, face: &vectorcraft_text::FontFace, gid: u32) -> Result<Pick, String> {
+fn verdict(app: &mut AddVectorApp, face: &add_vector_text::FontFace, gid: u32) -> Result<Pick, String> {
     let fit = Fit::of(app, face);
     fit.pick(face, gid).ok_or_else(|| fit.why(face, gid))
 }
 
 /// The Kufi Murabba PIIIX Heavy (`~/Library/Fonts`), in the app's font database; `None` when it is not installed. A file that is
 /// there but gives no face is a failure.
-fn kufi_heavy() -> Option<std::sync::Arc<vectorcraft_text::FontFace>> {
+fn kufi_heavy() -> Option<std::sync::Arc<add_vector_text::FontFace>> {
     let path = std::path::Path::new(&std::env::var_os("HOME")?).join("Library/Fonts/KufiMurabbaPIIIX-Heavy.ttf");
     if !path.exists() {
         eprintln!("skipped: {} is not installed", path.display());
@@ -132,12 +132,12 @@ fn kufi_heavy() -> Option<std::sync::Arc<vectorcraft_text::FontFace>> {
     Some(face)
 }
 
-fn gid_named(face: &vectorcraft_text::FontFace, name: &str) -> u32 {
+fn gid_named(face: &add_vector_text::FontFace, name: &str) -> u32 {
     (0..face.glyph_count()).find(|g| face.glyph_name(*g).as_deref() == Some(name)).unwrap_or_else(|| panic!("{name} missing"))
 }
 
 /// The word al-Khwarizmi ending in `letter`, in Kufi Murabba PIIIX Heavy.
-fn khwarizmi_in_heavy(letter: char) -> (VectorcraftApp, Value, usize) {
+fn khwarizmi_in_heavy(letter: char) -> (AddVectorApp, Value, usize) {
     let word = format!("\u{627}\u{644}\u{62E}\u{648}\u{627}\u{631}\u{632}\u{645}{letter}");
     let (mut app, id) = editing(&word);
     app.run("text.setRangeStyle", json!({"id": id, "font": "Kufi Murabba PIIIX", "style": "Heavy"})).unwrap();
@@ -145,12 +145,12 @@ fn khwarizmi_in_heavy(letter: char) -> (VectorcraftApp, Value, usize) {
 }
 
 /// The characters of `face` a grid lists: no control or white space characters.
-fn listed_chars(face: &vectorcraft_text::FontFace) -> Vec<(char, u32)> {
+fn listed_chars(face: &add_vector_text::FontFace) -> Vec<(char, u32)> {
     face.chars().into_iter().filter(|(c, _)| !c.is_control() && !c.is_whitespace()).collect()
 }
 
 /// The command rows of the panel menu.
-fn rows(app: &VectorcraftApp) -> Vec<CommandRef> {
+fn rows(app: &AddVectorApp) -> Vec<CommandRef> {
     menu_rows(app)
         .into_iter()
         .filter_map(|row| match row {
@@ -161,14 +161,14 @@ fn rows(app: &VectorcraftApp) -> Vec<CommandRef> {
 }
 
 /// Choose the panel menu row of `form`: what a click on it runs.
-fn choose(app: &mut VectorcraftApp, form: GlyphForm) {
+fn choose(app: &mut AddVectorApp, form: GlyphForm) {
     let row = form_ref(form);
     assert!(rows(app).contains(&row), "{form:?} missing from the menu");
     run(app, &row.id, &row.params).unwrap();
 }
 
 /// Whether the row of `form` is checked and enabled.
-fn row_state(app: &VectorcraftApp, form: GlyphForm) -> (bool, bool) {
+fn row_state(app: &AddVectorApp, form: GlyphForm) -> (bool, bool) {
     let mut states = CommandStates::new();
     menu_states(app, &mut states);
     let state = states.get(&form_ref(form)).unwrap_or_else(|| panic!("no state for {form:?}"));
@@ -217,7 +217,7 @@ fn east_asian_glyph_forms_in_the_panel_menu_set_the_selected_characters_form() {
         return;
     }
     app.run("text.setRangeStyle", json!({"id": id, "font": FAMILY})).unwrap();
-    let forms = |app: &VectorcraftApp| match &app.session.active().unwrap().doc.node(NodeId(id.as_u64().unwrap_or(0))).unwrap().kind {
+    let forms = |app: &AddVectorApp| match &app.session.active().unwrap().doc.node(NodeId(id.as_u64().unwrap_or(0))).unwrap().kind {
         NodeKind::Text(t) => t.runs.iter().map(|r| (r.text.clone(), r.style.glyph_form)).collect::<Vec<_>>(),
         _ => panic!("text"),
     };
@@ -226,7 +226,7 @@ fn east_asian_glyph_forms_in_the_panel_menu_set_the_selected_characters_form() {
     assert_eq!(forms(&app), [("亜".to_string(), GlyphForm::Default), ("唖".to_string(), GlyphForm::Jis78)]);
     assert_eq!(row_state(&app, GlyphForm::Jis78), (true, true), "checked");
     // A selection whose first font has no JIS 83 forms, and whose second one does, takes them.
-    let fallback = vectorcraft_text::FALLBACK_FAMILY;
+    let fallback = add_vector_text::FALLBACK_FAMILY;
     if FontDb::global().face(fallback, "Regular").is_some_and(|f| !f.has_substitution_feature(*b"jp83")) {
         app.run("text.setRangeStyle", json!({"id": id, "start": 0, "end": 3, "font": fallback})).unwrap();
         select(&mut app, 0, 6);
@@ -255,7 +255,7 @@ fn glyph_form_items_at_a_caret_follow_all_the_text() {
     let (mut app, id) = editing("亜唖");
     app.session.prefs.show_east_asian_options = true;
     let node = NodeId(id.as_u64().unwrap_or(0));
-    let forms = |app: &VectorcraftApp| match &app.session.active().unwrap().doc.node(node).unwrap().kind {
+    let forms = |app: &AddVectorApp| match &app.session.active().unwrap().doc.node(node).unwrap().kind {
         NodeKind::Text(t) => t.runs.iter().map(|r| r.style.glyph_form).collect::<Vec<_>>(),
         _ => panic!("text"),
     };
@@ -273,7 +273,7 @@ fn glyph_form_items_at_a_caret_follow_all_the_text() {
 /// other than the default takes it away, and Revert To Default Forms keeps it.
 #[test]
 fn a_glyph_choice_lets_the_current_form_be_chosen_again() {
-    use vectorcraft_text::test_fonts::{alternates_family, alternates_font, unencoded_glyphs};
+    use add_vector_text::test_fonts::{alternates_family, alternates_font, unencoded_glyphs};
     FontDb::global().add_font(alternates_font(false).expect("the test font builds"));
     let [u1, ..] = unencoded_glyphs().expect("unencoded glyphs");
     let (mut app, id) = editing("xay");
@@ -293,7 +293,7 @@ fn a_glyph_choice_lets_the_current_form_be_chosen_again() {
 /// browses; a pick draws the character with one. A character without alternates lists nothing, and Show stays on the alternates.
 #[test]
 fn alternates_for_current_selection_lists_and_replaces_the_selected_character() {
-    use vectorcraft_text::test_fonts::unencoded_glyphs;
+    use add_vector_text::test_fonts::unencoded_glyphs;
     let [u1, ..] = unencoded_glyphs().expect("unencoded glyphs");
     let (mut app, id) = basic_latin_of_the_alternates_font("xay");
     select(&mut app, 2, 2);
@@ -340,12 +340,12 @@ fn alternates_for_current_selection_lists_and_replaces_the_selected_character() 
 /// was found as it was, and the next revision finds them again.
 #[test]
 fn alternates_are_found_once_per_revision() {
-    use vectorcraft_text::test_fonts::{alternates_family, unencoded_glyphs};
+    use add_vector_text::test_fonts::{alternates_family, unencoded_glyphs};
     let [u1, ..] = unencoded_glyphs().expect("unencoded glyphs");
     let (mut app, id) = basic_latin_of_the_alternates_font("xay");
     select(&mut app, 2, 2);
     show_category(&mut app, "Alternates for Selection");
-    let key = |app: &mut VectorcraftApp| {
+    let key = |app: &mut AddVectorApp| {
         listed(app, "Alternates for Selection");
         // PLAN: assumed `FoundKey: Clone + PartialEq + Debug`.
         app.canvas.glyphs_found.as_ref().map(|(k, _)| *k).expect("the alternates were found")
@@ -356,7 +356,7 @@ fn alternates_are_found_once_per_revision() {
     let node = NodeId(id.as_u64().unwrap());
     let state = app.session.active_mut().unwrap();
     let Some(NodeKind::Text(text)) = std::sync::Arc::make_mut(&mut state.doc).node_mut(node).map(|n| &mut n.kind) else { panic!("text") };
-    vectorcraft_text::edit::style_range(&mut text.runs, 1, 2, |st| st.glyph_alternate = Some(face.choice('a', u1)));
+    add_vector_text::edit::style_range(&mut text.runs, 1, 2, |st| st.glyph_alternate = Some(face.choice('a', u1)));
     assert_eq!(key(&mut app), first, "the same revision keeps what was found");
     app.session.active_mut().unwrap().revision += 1;
     assert_ne!(key(&mut app), first, "the next revision finds the chosen glyph");
@@ -366,7 +366,7 @@ fn alternates_are_found_once_per_revision() {
 /// be put back.
 #[test]
 fn the_default_glyph_is_listed_when_the_font_leaves_it_out() {
-    use vectorcraft_text::test_fonts::{alternates_family, alternates_font, unencoded_glyphs};
+    use add_vector_text::test_fonts::{alternates_family, alternates_font, unencoded_glyphs};
     FontDb::global().add_font(alternates_font(false).expect("the test font builds"));
     let [u1, ..] = unencoded_glyphs().expect("unencoded glyphs");
     let (mut app, id) = editing("xay");
@@ -389,7 +389,7 @@ fn the_default_glyph_is_listed_when_the_font_leaves_it_out() {
 /// undo takes it back.
 #[test]
 fn a_double_click_applies_a_feature_value_to_one_letter_of_a_joined_word() {
-    use vectorcraft_text::test_fonts::{JOINING_ALTERNATES_FAMILY, joining_alternates_font, source_sans_gid};
+    use add_vector_text::test_fonts::{JOINING_ALTERNATES_FAMILY, joining_alternates_font, source_sans_gid};
     FontDb::global().add_font(joining_alternates_font().expect("the test font builds"));
     let g = |c| u32::from(source_sans_gid(c).expect("a glyph"));
     let (mut app, id) = editing("\u{628}\u{62A}\u{646}");
@@ -428,7 +428,7 @@ fn a_double_click_applies_a_feature_value_to_one_letter_of_a_joined_word() {
 /// A variant no feature draws is still enabled: it replaces the glyph (`text.setGlyphAlternate`).
 #[test]
 fn a_variant_no_feature_draws_replaces_the_glyph() {
-    use vectorcraft_text::test_fonts::alternates_family;
+    use add_vector_text::test_fonts::alternates_family;
     let (mut app, id) = basic_latin_of_the_alternates_font("xay");
     select(&mut app, 2, 2);
     show_category(&mut app, "Alternates for Selection");
@@ -451,7 +451,7 @@ fn a_variant_no_feature_draws_replaces_the_glyph() {
 /// isolated character has different alternates.
 #[test]
 fn a_positional_variant_no_feature_draws_replaces_the_glyph() {
-    use vectorcraft_text::test_fonts::{JOINING_ALTERNATES_FAMILY, joining_alternates_font, source_sans_gid};
+    use add_vector_text::test_fonts::{JOINING_ALTERNATES_FAMILY, joining_alternates_font, source_sans_gid};
     FontDb::global().add_font(joining_alternates_font().expect("the test font builds"));
     let face = FontDb::global().face(JOINING_ALTERNATES_FAMILY, "Regular").expect("the test face");
     let gid = u32::from(source_sans_gid('d').expect("a glyph"));
@@ -484,7 +484,7 @@ fn a_positional_variant_no_feature_draws_replaces_the_glyph() {
 /// inserts the character at the caret drawn with it, as one undo step.
 #[test]
 fn a_cells_corner_triangle_opens_its_alternates_and_a_pick_inserts_one() {
-    use vectorcraft_text::test_fonts::{alternates_family, unencoded_glyphs};
+    use add_vector_text::test_fonts::{alternates_family, unencoded_glyphs};
     let [u1, u2, ..] = unencoded_glyphs().expect("unencoded glyphs");
     let (mut app, id) = basic_latin_of_the_alternates_font("xy");
     let face = FontDb::global().face(alternates_family(true), "Regular").expect("the test face");
@@ -520,7 +520,7 @@ fn a_cells_corner_triangle_opens_its_alternates_and_a_pick_inserts_one() {
 /// why and nothing changes.
 #[test]
 fn a_pick_replaces_the_selected_character_and_says_why_when_it_cannot() {
-    use vectorcraft_text::test_fonts::{alternates_family, unencoded_glyphs};
+    use add_vector_text::test_fonts::{alternates_family, unencoded_glyphs};
     let [_, u2, ..] = unencoded_glyphs().expect("unencoded glyphs");
     let (mut app, id) = basic_latin_of_the_alternates_font("xay");
     let cell = GlyphCell::Char('a');
@@ -539,7 +539,7 @@ fn a_pick_replaces_the_selected_character_and_says_why_when_it_cannot() {
 
     // Text set in another font than the one the panel browses.
     app.ui.glyphs_font = Some((alternates_family(true).to_string(), "Regular".to_string()));
-    app.run("text.setRangeStyle", json!({"id": id, "font": vectorcraft_text::FALLBACK_FAMILY})).unwrap();
+    app.run("text.setRangeStyle", json!({"id": id, "font": add_vector_text::FALLBACK_FAMILY})).unwrap();
     select(&mut app, 3, 3);
     let undo = undo_len(&app);
     let before = glyph_ids(&app, &id);
@@ -563,7 +563,7 @@ fn a_pick_replaces_the_selected_character_and_says_why_when_it_cannot() {
 /// earlier edit and takes a pick that can be drawn in place of the selection.
 #[test]
 fn a_pick_that_cannot_be_drawn_leaves_the_text_as_it_was() {
-    let [_, u2, ..] = vectorcraft_text::test_fonts::unencoded_glyphs().expect("unencoded glyphs");
+    let [_, u2, ..] = add_vector_text::test_fonts::unencoded_glyphs().expect("unencoded glyphs");
     let (mut app, id) = basic_latin_of_the_alternates_font("xy");
     let n = id.as_u64().unwrap();
     let cell = GlyphCell::Char('a');
@@ -614,7 +614,7 @@ fn a_pick_that_cannot_be_drawn_leaves_the_text_as_it_was() {
 /// glyph stays, in one undo step.
 #[test]
 fn a_pick_replaces_a_threaded_story_that_select_all_selected() {
-    let [_, u2, ..] = vectorcraft_text::test_fonts::unencoded_glyphs().expect("unencoded glyphs");
+    let [_, u2, ..] = add_vector_text::test_fonts::unencoded_glyphs().expect("unencoded glyphs");
     let story = "a bad cab ".repeat(30);
     let (mut app, ids) = threaded(&story, json!({"width": 150, "height": 60}), &[json!([200, 10, 150, 60]), json!([400, 10, 150, 200])]);
     let a = ids[0];
@@ -636,7 +636,7 @@ fn a_pick_replaces_a_threaded_story_that_select_all_selected() {
 /// story's text: the other frames' text goes too.
 #[test]
 fn a_pick_replaces_a_threaded_story_whose_first_frame_holds_one_character() {
-    let [_, u2, ..] = vectorcraft_text::test_fonts::unencoded_glyphs().expect("unencoded glyphs");
+    let [_, u2, ..] = add_vector_text::test_fonts::unencoded_glyphs().expect("unencoded glyphs");
     // The first frame is wide enough for the "a" only; the ideographs flow on to the second.
     let (mut app, ids) = threaded("a中中中", json!({"width": 16, "height": 16}), &[json!([200, 10, 150, 60])]);
     let (a, b) = (ids[0], ids[1]);
@@ -659,7 +659,7 @@ fn a_pick_replaces_a_threaded_story_whose_first_frame_holds_one_character() {
 /// frame: it is drawn with the glyph there, and the Type tool edits that frame with the caret after it.
 #[test]
 fn a_pick_at_the_end_of_a_full_frame_follows_the_character_to_the_next_frame() {
-    use vectorcraft_text::test_fonts::{alternates_family, alternates_font, unencoded_glyphs};
+    use add_vector_text::test_fonts::{alternates_family, alternates_font, unencoded_glyphs};
     let [_, u2, ..] = unencoded_glyphs().expect("unencoded glyphs");
     FontDb::global().add_font(alternates_font(true).expect("the test font builds"));
     let face = FontDb::global().face(alternates_family(true), "Regular").expect("the test face");
@@ -687,7 +687,7 @@ fn a_pick_at_the_end_of_a_full_frame_follows_the_character_to_the_next_frame() {
 /// character on to the next frame: the Type tool edits that frame with the character still selected.
 #[test]
 fn a_wider_pick_on_the_selected_character_moves_the_selection_with_it() {
-    use vectorcraft_text::test_fonts::{alternates_family, alternates_font};
+    use add_vector_text::test_fonts::{alternates_family, alternates_font};
     FontDb::global().add_font(alternates_font(true).expect("the test font builds"));
     let face = FontDb::global().face(alternates_family(true), "Regular").expect("the test face");
     let gid = |c| face.chars().into_iter().find(|(x, _)| *x == c).map(|(_, g)| g).expect("a glyph");
@@ -723,7 +723,7 @@ fn a_wider_pick_on_the_selected_character_moves_the_selection_with_it() {
 /// glyphs, and a pick goes on the selected character as activating that glyph's cell would put it.
 #[test]
 fn an_unencoded_glyphs_corner_triangle_applies_its_alternates_to_the_selection() {
-    use vectorcraft_text::test_fonts::{JOINING_ALTERNATES_FAMILY, joining_alternates_font, source_sans_gid};
+    use add_vector_text::test_fonts::{JOINING_ALTERNATES_FAMILY, joining_alternates_font, source_sans_gid};
     FontDb::global().add_font(joining_alternates_font().expect("the test font builds"));
     let g = |c| u32::from(source_sans_gid(c).expect("a glyph"));
     let (mut app, id) = editing("\u{628}\u{62A}\u{646}");
@@ -746,7 +746,7 @@ fn an_unencoded_glyphs_corner_triangle_applies_its_alternates_to_the_selection()
 /// Show › Entire Font also lists the glyphs no character maps: the encoded characters first, then those.
 #[test]
 fn entire_font_lists_the_unencoded_glyphs() {
-    use vectorcraft_text::test_fonts::{JOINING_ALTERNATES_FAMILY, joining_alternates_font};
+    use add_vector_text::test_fonts::{JOINING_ALTERNATES_FAMILY, joining_alternates_font};
     FontDb::global().add_font(joining_alternates_font().expect("the test font builds"));
     let (mut app, id) = editing("\u{628}");
     app.run("text.setRangeStyle", json!({"id": id, "font": JOINING_ALTERNATES_FAMILY})).unwrap();
@@ -767,7 +767,7 @@ fn entire_font_lists_the_unencoded_glyphs() {
 /// name for it; showing one lists the glyphs its features give. A font without that category shows Entire Font.
 #[test]
 fn the_show_menu_lists_the_fonts_opentype_categories() {
-    use vectorcraft_text::test_fonts::{CATEGORIES_FAMILY, HALF_FORM_FAMILY, categories_font, half_form_font};
+    use add_vector_text::test_fonts::{CATEGORIES_FAMILY, HALF_FORM_FAMILY, categories_font, half_form_font};
     FontDb::global().add_font(categories_font().expect("the test font builds"));
     FontDb::global().add_font(half_form_font(false).expect("the test font builds"));
     let (mut app, _) = editing("a");
@@ -895,7 +895,7 @@ fn a_glyph_that_cannot_go_on_the_selection_is_dimmed_and_says_why() {
 /// does every glyph with no character selected.
 #[test]
 fn entire_font_applies_a_glyph_no_feature_reaches_to_its_letter() {
-    use vectorcraft_text::test_fonts::alternates_family;
+    use add_vector_text::test_fonts::alternates_family;
     let (mut app, id) = basic_latin_of_the_alternates_font("xay");
     let face = FontDb::global().face(alternates_family(true), "Regular").expect("the test face");
     let glyph = gid_named(&face, "a.a");
@@ -953,7 +953,7 @@ fn a_presentation_form_inserts_its_letter_so_the_word_joins() {
 
 #[test]
 fn an_unlisted_choice_without_gsub_can_be_reset_from_the_default_cell() {
-    use vectorcraft_text::test_fonts::{UNLISTED_VARIABLE_FAMILY, unlisted_variable_font};
+    use add_vector_text::test_fonts::{UNLISTED_VARIABLE_FAMILY, unlisted_variable_font};
     let db = FontDb::global();
     db.add_font(unlisted_variable_font().expect("the test font builds"));
     let face = db.face(UNLISTED_VARIABLE_FAMILY, "Regular").expect("the test face");
@@ -977,7 +977,7 @@ fn an_unlisted_choice_without_gsub_can_be_reset_from_the_default_cell() {
 
 #[test]
 fn entire_font_applies_an_unlisted_glyph_at_the_selections_variable_axes() {
-    use vectorcraft_text::test_fonts::{UNLISTED_VARIABLE_FAMILY, unlisted_variable_font};
+    use add_vector_text::test_fonts::{UNLISTED_VARIABLE_FAMILY, unlisted_variable_font};
     let db = FontDb::global();
     db.add_font(unlisted_variable_font().expect("the test font builds"));
     let base = db.face(UNLISTED_VARIABLE_FAMILY, "Regular").expect("the test face");
@@ -1000,7 +1000,7 @@ fn entire_font_applies_an_unlisted_glyph_at_the_selections_variable_axes() {
 
 #[test]
 fn encoded_characters_normalize_only_arabic_presentation_forms() {
-    use vectorcraft_text::test_fonts::{ALIASED_JOINING_FAMILY, aliased_joining_font};
+    use add_vector_text::test_fonts::{ALIASED_JOINING_FAMILY, aliased_joining_font};
     let db = FontDb::global();
     db.add_font(aliased_joining_font().expect("the test font builds"));
     let face = db.face(ALIASED_JOINING_FAMILY, "Regular").expect("the test face");
@@ -1023,9 +1023,9 @@ fn encoded_characters_normalize_only_arabic_presentation_forms() {
 
 #[test]
 fn a_normalized_glyph_without_a_text_target_preserves_the_insertion_error() {
-    use vectorcraft_text::test_fonts::{ALIASED_JOINING_FAMILY, aliased_joining_font};
+    use add_vector_text::test_fonts::{ALIASED_JOINING_FAMILY, aliased_joining_font};
     FontDb::global().add_font(aliased_joining_font().expect("the test font builds"));
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 200})).unwrap();
     let undo = undo_len(&app);
     app.ui.glyphs_font = Some((ALIASED_JOINING_FAMILY.to_string(), "Regular".to_string()));
@@ -1045,11 +1045,11 @@ fn a_normalized_glyph_without_a_text_target_preserves_the_insertion_error() {
 /// characters, then the glyphs no character maps. This holds across a change of face back and forth and for a font with no `cmap`.
 #[test]
 fn the_grid_lists_the_same_cells_from_the_character_list_read_once() {
-    use vectorcraft_text::test_fonts::{CATEGORIES_FAMILY, CMAPLESS_FAMILY, categories_font, cmapless_font};
+    use add_vector_text::test_fonts::{CATEGORIES_FAMILY, CMAPLESS_FAMILY, categories_font, cmapless_font};
 
     /// The cells a face's character list gives: for a category, its glyphs mapped by a character first, then the rest; for
     /// Entire Font, every character and the unencoded glyphs.
-    fn expected(face: &vectorcraft_text::FontFace, category: Option<usize>) -> Vec<GlyphCell> {
+    fn expected(face: &add_vector_text::FontFace, category: Option<usize>) -> Vec<GlyphCell> {
         match category.and_then(|i| face.glyph_categories().get(i)) {
             Some(c) => {
                 let wanted: std::collections::HashSet<u32> = c.glyphs.iter().copied().collect();
@@ -1075,10 +1075,10 @@ fn the_grid_lists_the_same_cells_from_the_character_list_read_once() {
     db.add_font(cmapless_font().expect("the cmapless test font builds"));
     let (mut app, _) = editing("a");
     let faces = [
-        (vectorcraft_text::FALLBACK_FAMILY, "Regular"),
+        (add_vector_text::FALLBACK_FAMILY, "Regular"),
         ("Inter", "Regular"),
         (CATEGORIES_FAMILY, "Regular"),
-        (vectorcraft_text::FALLBACK_FAMILY, "Regular"),
+        (add_vector_text::FALLBACK_FAMILY, "Regular"),
         (CMAPLESS_FAMILY, "Regular"),
         ("JetBrains Mono", "Regular"),
     ];

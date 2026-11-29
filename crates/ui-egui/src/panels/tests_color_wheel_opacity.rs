@@ -2,21 +2,21 @@
 //! `ui.colorWheel`, the slider on a fill, a gradient stop and a freeform point, the keys, screen
 //! readers, the percent field and the gray row.
 
+use add_vector_color::Paint;
+use add_vector_engine::Session;
 use craft::ui::runtime::access::Role;
 use craft::ui::testing::Target;
 use craft::ui::testing::focus::AccessActionKind;
 use egui::{Key, Modifiers};
 use serde_json::json;
-use vectorcraft_color::Paint;
-use vectorcraft_engine::Session;
 
 use super::color_wheel::Settings;
 use super::tests_color_wheel::Panel;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// An app with a selected red rectangle and Show Opacity checked.
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
     app.run("paint.setFill", json!({"color": "#ff0000"})).unwrap();
@@ -49,11 +49,11 @@ fn act(p: &mut Panel, kind: AccessActionKind) {
     p.fx.access(kind, &t).idle(2);
 }
 
-fn fill_opacity(app: &VectorcraftApp) -> f32 {
+fn fill_opacity(app: &AddVectorApp) -> f32 {
     app.session.proxy_opacity(false).expect("a fill item")
 }
 
-fn undo_labels(app: &VectorcraftApp) -> Vec<String> {
+fn undo_labels(app: &AddVectorApp) -> Vec<String> {
     app.session.doc().unwrap().history.undo.iter().map(|e| e.label.clone()).collect()
 }
 
@@ -66,7 +66,7 @@ fn along(t: &Target, f: f32) -> egui::Pos2 {
 /// value is an error and changes nothing.
 #[test]
 fn show_opacity_is_a_setting_of_the_panel() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     assert_eq!(app.run("ui.colorWheel", json!({})).unwrap()["opacity"], json!(false));
     assert_eq!(app.run("ui.colorWheel", json!({"opacity": true})).unwrap()["opacity"], json!(true));
     let e = app.run("ui.colorWheel", json!({"opacity": "no"})).unwrap_err();
@@ -360,8 +360,8 @@ fn the_row_is_gray_with_nothing_selected_and_on_type() {
 #[test]
 fn ui_color_wheel_answers_junk_params_without_a_panic() {
     let doc = crate::menus::UI_COMMANDS.iter().find(|c| c.0 == "ui.colorWheel").expect("registered").3;
-    for mut app in [app(), VectorcraftApp::new(Session::new(), Default::default())] {
-        for p in vectorcraft_testkit::strategies::junk_params(doc, "/nonexistent").into_iter().chain(vectorcraft_testkit::strategies::junk_values()) {
+    for mut app in [app(), AddVectorApp::new(Session::new(), Default::default())] {
+        for p in add_vector_testkit::strategies::junk_params(doc, "/nonexistent").into_iter().chain(add_vector_testkit::strategies::junk_values()) {
             let _ = app.run("ui.colorWheel", p);
         }
     }

@@ -12,6 +12,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::LazyLock;
 
+use add_vector_engine::cmd::fileio::{self, ScreenSize};
 use craft::behavior::{ColumnWidth, IconId};
 use craft::egui::{Response, Ui};
 use craft::host::PickRequest;
@@ -27,12 +28,11 @@ use craft::ui::pickers::{ComboBox, Select};
 use craft::ui::runtime::env::Label;
 use craft::ui::text::TextField;
 use serde_json::{Map, Value, json};
-use vectorcraft_engine::cmd::fileio::{self, ScreenSize};
 
 use super::export_for_screens::{drop_unread_screen_settings, editable_row, folders};
 use super::{form, png_options, svg_options};
 use crate::file_asks::{self, Owner};
-use crate::{VectorcraftApp, io};
+use crate::{AddVectorApp, io};
 
 /// The format choices of a row: (label, format, JPEG quality, with printer's marks).
 pub(crate) const FORMATS: [(&str, &str, Option<u8>, bool); 14] = [
@@ -49,11 +49,11 @@ pub(crate) const FORMATS: [(&str, &str, Option<u8>, bool); 14] = [
     ("PDF Print", "pdf", None, true),
     ("EPS", "eps", None, false),
     ("AI", "ai", None, false),
-    ("VectorCraft", "vectorcraft", None, false),
+    ("ADD Vector", "vectorcraft", None, false),
 ];
 /// The labels of [`FORMATS`], in order.
 pub(crate) const FORMAT_LABELS: [&str; 14] =
-    ["PNG", "PNG 8", "JPG 100", "JPG 80", "JPG 50", "WebP", "GIF", "TIFF", "SVG", "PDF", "PDF Print", "EPS", "AI", "VectorCraft"];
+    ["PNG", "PNG 8", "JPG 100", "JPG 80", "JPG 50", "WebP", "GIF", "TIFF", "SVG", "PDF", "PDF Print", "EPS", "AI", "ADD Vector"];
 
 /// The printer's marks a PDF Print row writes: trim marks, registration targets, colour bars and
 /// page information.
@@ -99,7 +99,7 @@ fn put(row: &mut Value, key: &str, value: Value) {
 /// names. The name is matched exactly, so `default` and `Default` are not the built-in.
 fn is_builtin_preset(name: &str) -> bool {
     static NAMES: LazyLock<Vec<String>> =
-        LazyLock::new(|| vectorcraft_pdf::builtin_presets(vectorcraft_pdf::APP).into_iter().map(|p| p.name).collect());
+        LazyLock::new(|| add_vector_pdf::builtin_presets(add_vector_pdf::APP).into_iter().map(|p| p.name).collect());
     NAMES.iter().any(|n| n == name)
 }
 
@@ -177,7 +177,7 @@ pub(crate) fn save_preset_row(ui: &mut Ui, fields: &mut Map<String, Value>) -> O
 
 /// Import Preset…: the presets of a picked file are added to the saved ones; `then` gets the names
 /// added, or the error (`cancelled` when no file was picked). Browser picks use the file's contents.
-pub(crate) fn import_presets(app: &mut VectorcraftApp, then: impl FnOnce(&mut VectorcraftApp, Result<Vec<String>, String>) + 'static) {
+pub(crate) fn import_presets(app: &mut AddVectorApp, then: impl FnOnce(&mut AddVectorApp, Result<Vec<String>, String>) + 'static) {
     let request = PickRequest::open("export-presets").filter("Export presets", fileio::SCREEN_EXPORT_PRESET_EXTS);
     // `then` reports its own result, so the continuation never fails (a failure would reach the status line twice).
     let _ = file_asks::ask(app, request, Owner::Free, move |app, picked| {
@@ -194,7 +194,7 @@ pub(crate) fn import_presets(app: &mut VectorcraftApp, then: impl FnOnce(&mut Ve
 /// Export Preset…: preset `name` written to a file named after it (the web downloads it); `then`
 /// gets where it went. The file question is asked by `io::save_command_output_named` through the
 /// files service, since it takes no path.
-pub(crate) fn export_preset(app: &mut VectorcraftApp, name: &str, then: impl FnOnce(&mut VectorcraftApp, Result<String, String>) + 'static) {
+pub(crate) fn export_preset(app: &mut AddVectorApp, name: &str, then: impl FnOnce(&mut AddVectorApp, Result<String, String>) + 'static) {
     // `then` runs once: with the path once the file is written, or with the error that stopped it first.
     let then = Rc::new(Cell::new(Some(then)));
     let written = Rc::clone(&then);
@@ -216,7 +216,7 @@ pub(crate) fn export_preset(app: &mut VectorcraftApp, name: &str, then: impl FnO
 /// Export Library… makes a library's (`library::file_stem_for`), with the `.vcexportpresets`
 /// extension.
 pub(crate) fn preset_file_name(name: &str) -> String {
-    format!("{}.{}", vectorcraft_engine::cmd::library::file_stem_for(name), fileio::SCREEN_EXPORT_PRESET_FORMAT)
+    format!("{}.{}", add_vector_engine::cmd::library::file_stem_for(name), fileio::SCREEN_EXPORT_PRESET_FORMAT)
 }
 
 /// `list` (the rows of `document.exportPresets.list`) made the rows for the saved presets `saved`:
@@ -256,7 +256,7 @@ pub(crate) fn preset_set(presets: &[Value], fields: &mut Map<String, Value>) -> 
 
 /// Act on what the format presets menu of the dialog with `fields` asked for. Save keeps the applied
 /// preset's keys that the dialog does not show (a file name pattern, Full Document, a folder).
-pub(crate) fn preset_pick(app: &mut VectorcraftApp, fields: &mut Map<String, Value>, pick: PresetPick) {
+pub(crate) fn preset_pick(app: &mut AddVectorApp, fields: &mut Map<String, Value>, pick: PresetPick) {
     let done = match pick {
         PresetPick::Apply(preset) => {
             apply_preset(fields, &preset);
@@ -559,7 +559,7 @@ mod tests {
     use egui::{Key, Modifiers};
 
     fn export_panel() -> Panel {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), Default::default()));
         app.services.download = Some(Box::new(|_, _| Ok(())));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         let mut panel = Panel::new(app, crate::tests::picks::dialogs);
@@ -706,7 +706,7 @@ mod tests {
 
     #[test]
     fn the_browser_preset_picker_routes_by_content_without_opening_drawings() {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         app.services.download = Some(Box::new(|_, _| Ok(())));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.run("document.exportPresets.save", json!({"name": "Fleet", "settings": {"formats": [{"format": "png"}]}})).unwrap();
@@ -716,7 +716,7 @@ mod tests {
         let document = app.session.active().unwrap().uid;
         let picker = crate::tests::picks::scripted(&mut app);
         let ctx = app.ui_ctx.clone().unwrap();
-        let picked = |app: &mut VectorcraftApp, name: &str, bytes: &[u8]| {
+        let picked = |app: &mut AddVectorApp, name: &str, bytes: &[u8]| {
             let answer = Rc::new(Cell::new(None));
             let report = Rc::clone(&answer);
             import_presets(app, move |_, result| report.set(Some(result)));

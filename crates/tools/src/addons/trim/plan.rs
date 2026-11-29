@@ -5,10 +5,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use vectorcraft_doc::{Document, NodeId, NodeKind};
-use vectorcraft_geom::kurbo::{Line, PathSeg};
-use vectorcraft_geom::{PathData, Point, Rect, SubPath, hit};
-use vectorcraft_pathops::addons::pathtools as pt;
+use add_vector_doc::{Document, NodeId, NodeKind};
+use add_vector_geom::kurbo::{Line, PathSeg};
+use add_vector_geom::{PathData, Point, Rect, SubPath, hit};
+use add_vector_pathops::addons::pathtools as pt;
 
 /// What picks the stretches to remove.
 #[derive(Clone, Debug, PartialEq)]
@@ -313,7 +313,7 @@ pub fn plan(d: &Document, isolation: Option<NodeId>, pick: &Pick, limits: Limits
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vectorcraft_doc::{Appearance, Node};
+    use add_vector_doc::{Appearance, Node};
 
     fn row(y: f64, segments: usize) -> PathData {
         PathData::single(SubPath::polyline(&(0..=segments).map(|i| Point::new(i as f64 * 0.01, y)).collect::<Vec<_>>(), false))

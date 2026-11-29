@@ -16,10 +16,10 @@
 //! step. Escape, a press dropped part way, and an edit, Undo or Redo made outside the tool drop
 //! the ends; a second click on the first end (a double-click) places nothing.
 
+use add_vector_doc::MAX_COORD;
+use add_vector_geom::shapes::CircularArc;
+use add_vector_geom::{PathData, Point, Vec2};
 use serde_json::{Value, json};
-use vectorcraft_doc::MAX_COORD;
-use vectorcraft_geom::shapes::CircularArc;
-use vectorcraft_geom::{PathData, Point, Vec2};
 
 use crate::guides::{DrawSnap, Leave};
 use crate::{Action, Cursor, Mods, Overlay, PointerEvent, PointerKind, Tool, ToolContext, ToolKey};

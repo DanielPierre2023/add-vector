@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::clipnest::MAX_NEST;
+use add_vector_doc::{LayerColor, LineCap, Node, NodeKind};
+use add_vector_geom::Rect;
 use kurbo::Point;
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::clipnest::MAX_NEST;
-use vectorcraft_doc::{LayerColor, LineCap, Node, NodeKind};
-use vectorcraft_geom::Rect;
 
 use crate::import::{import, import_ai};
 
@@ -239,7 +239,7 @@ fn text_with_hyphenation_and_tab_attributes_opens_instead_of_failing() {
     assert!(!p.hyphenate);
     assert_eq!((p.hyphenation.after_first, p.hyphenation.before_last, p.hyphenation.hyphen_limit), (2, 2, 25));
     let tabs: Vec<_> = p.tabs.iter().map(|t| (t.position, t.align)).collect();
-    assert_eq!(tabs, [(72.0, vectorcraft_doc::TabAlign::Right)]);
+    assert_eq!(tabs, [(72.0, add_vector_doc::TabAlign::Right)]);
 }
 
 /// An Illustrator 3 file of paths alone, as image editors export their paths (storytold/photocraft#6036):
@@ -274,7 +274,7 @@ fn an_illustrator_3_file_without_layers_opens_its_paths_on_one_layer() {
 /// smooth (lower case) or a corner (upper case).
 #[test]
 fn an_illustrator_3_files_anchors_are_smooth_or_corners_by_their_operators_case() {
-    use vectorcraft_geom::AnchorKind::{Corner, Smooth};
+    use add_vector_geom::AnchorKind::{Corner, Smooth};
     let src = PATHS_ONLY.replace("10 10 m\n100 10 L\n50 80 60 90 10 10 C\nn\n", "0 0 m\n10 10 20 0 30 0 c\n40 10 50 0 60 0 C\nh\nS\n");
     let r = import(src.as_bytes()).unwrap();
     assert!(r.warnings.is_empty() && !r.preview, "{:?}", r.warnings);
@@ -365,7 +365,7 @@ fn a_legacy_ai_keeps_its_artboard_and_the_art_outside_it() {
 }
 
 /// A version 3 `.ai` doesn't give its artboard's size (`%AI5_ArtSize` came with version 5): its
-/// artboard is VectorCraft's own default, a US Letter page, around the template box's center, the
+/// artboard is ADD Vector's own default, a US Letter page, around the template box's center, the
 /// artboard's center (version 7 specification §2.2). Without a template box it is the art's box,
 /// and so is the page of the same file opened as an EPS.
 #[test]

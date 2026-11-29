@@ -22,7 +22,7 @@ use craft::ui::runtime::env::Label;
 use craft::ui::style::SurfaceKind;
 use serde_json::{Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 // PLAN: ui-egui's Cargo.toml has no `craft` dependency (it names `craft-ui` and other crates); the `craft::` paths need it (owner: hub-w1/hub-w2, whoever edits the manifest).
 
@@ -326,7 +326,7 @@ impl StackDialog for SavedNamesDialog {
 }
 
 /// Opens the dialog of `names` on `list`, the saved names in their order (the first `names.max` of them).
-pub(crate) fn open(app: &mut VectorcraftApp, names: SavedNames, mut list: Vec<String>) -> Result<(), String> {
+pub(crate) fn open(app: &mut AddVectorApp, names: SavedNames, mut list: Vec<String>) -> Result<(), String> {
     list.truncate(names.max);
     let active = app.session.active().ok_or("no document open")?;
     let (document, reverts) = (active.uid, active.reverts);
@@ -337,7 +337,7 @@ pub(crate) fn open(app: &mut VectorcraftApp, names: SavedNames, mut list: Vec<St
 
 /// Runs the edits the open saved-names dialogs filed, and answers each dialog with the command's outcome: it
 /// closes when the command took the edits, and stays open with the reason when it refused them.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(dialogs) = app.dialogs() else { return };
     let filed: Vec<_> = dialogs.with(|host| {
         host.open_dialogs()
@@ -395,11 +395,11 @@ mod tests {
             write: Some(Box::new(|path: &str, bytes: &[u8]| std::fs::write(path, bytes).map_err(|e| e.to_string()))),
             ..Default::default()
         };
-        let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), services));
-        let add_shape = |app: &mut VectorcraftApp, x| {
+        let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), services));
+        let add_shape = |app: &mut AddVectorApp, x| {
             app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 20, "height": 20})).unwrap();
         };
-        let names = |app: &mut VectorcraftApp| {
+        let names = |app: &mut AddVectorApp| {
             if is_view {
                 let views = &app.session.active().unwrap().doc.views;
                 json!(views.iter().map(|view| &view.name).collect::<Vec<_>>())
@@ -407,7 +407,7 @@ mod tests {
                 app.run("select.savedList", json!({})).unwrap()
             }
         };
-        let open = |app: &mut VectorcraftApp| {
+        let open = |app: &mut AddVectorApp| {
             if is_view {
                 crate::dialogs::edit_views::open(app).unwrap();
                 crate::dialogs::edit_views::KIND
@@ -462,7 +462,7 @@ mod tests {
     #[test]
     fn saved_names_edits_stay_with_their_document() {
         for is_view in [false, true] {
-            let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+            let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), Default::default()));
             for size in [100, 200] {
                 app.run("file.new", json!({"width": size, "height": size})).unwrap();
                 app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
@@ -470,7 +470,7 @@ mod tests {
                     app.run(if is_view { "view.saved.new" } else { "select.save" }, json!({"name": name})).unwrap();
                 }
             }
-            let names = |app: &mut VectorcraftApp| {
+            let names = |app: &mut AddVectorApp| {
                 if is_view {
                     let views = &app.session.active().unwrap().doc.views;
                     json!(views.iter().map(|view| &view.name).collect::<Vec<_>>())
@@ -478,7 +478,7 @@ mod tests {
                     app.run("select.savedList", json!({})).unwrap()
                 }
             };
-            let activate = |app: &mut VectorcraftApp, index| app.run("document.activate", json!({"index": index})).unwrap();
+            let activate = |app: &mut AddVectorApp, index| app.run("document.activate", json!({"index": index})).unwrap();
             activate(&mut app, 0);
             let kind = if is_view {
                 crate::dialogs::edit_views::open(&mut app).unwrap();

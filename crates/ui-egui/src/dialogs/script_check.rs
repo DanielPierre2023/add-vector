@@ -11,18 +11,18 @@ use craft::ui::patterns::form_dialogs::{HostedReport, ReportGroup, ReportNote};
 use serde_json::{Value, json};
 
 // PLAN: assumed `craft::host::PickRequest` and `crate::file_asks::{ask, open_params, Owner}` (fl.A3, fl.A23)
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::file_asks::{self, Owner};
 use craft::host::PickRequest;
 
 /// `ui.checkScript`: check the script at `path` (and the files it includes) or given as `data` or
 /// `dataBase64`, and show the report; without any of them, ask for a `.jsx`, `.jsxinc` or `.jsxbin`
 /// file and show the report when it is picked.
-pub(crate) fn command(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub(crate) fn command(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     if ["path", "data", "dataBase64"].iter().any(|k| p.get(k).is_some()) {
         return check(app, p);
     }
-    let request = PickRequest::open("script").filter("Scripts", vectorcraft_engine::cmd::scripts::EXTS);
+    let request = PickRequest::open("script").filter("Scripts", add_vector_engine::cmd::scripts::EXTS);
     Ok(file_asks::ask(app, request, Owner::Free, |app, picked| match file_asks::open_params(&picked) {
         Some(params) => check(app, &Value::Object(params)),
         // A cancelled pick runs nothing.
@@ -31,7 +31,7 @@ pub(crate) fn command(app: &mut VectorcraftApp, p: &Value) -> Result<Value, Stri
 }
 
 /// Runs `script.check` on `p` (a path also checks its includes) and opens its report.
-fn check(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn check(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let mut params = p.clone();
     if params.get("path").is_some()
         && let Some(o) = params.as_object_mut()
@@ -48,7 +48,7 @@ fn check(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 }
 
 /// Puts the text Copy copied on the clipboard.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(dialogs) = app.dialogs() else { return };
     if let Some(text) = dialogs.with(|host| host.get_mut::<HostedReport>().and_then(HostedReport::take_copied)) {
         app.clipboard_out = Some(text);
@@ -242,7 +242,7 @@ fn groups(r: &Value) -> Vec<ReportGroup> {
 /// The hosted report of `r`, `script.check`'s result: the verdict sentence and the groups.
 fn build(r: &Value) -> HostedReport {
     let summary = match r["kind"].as_str() {
-        Some("script") => tl!("VectorCraft read this script without running it."),
+        Some("script") => tl!("ADD Vector read this script without running it."),
         Some("compiled") => tl!("Compiled script: ask its author for the .jsx file"),
         Some("tooLarge") => tl!("Too large to check"),
         _ => tl!("Not a script for the reference app"),

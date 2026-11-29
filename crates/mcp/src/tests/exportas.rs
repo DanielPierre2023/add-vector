@@ -99,7 +99,7 @@ fn raster_export_uses_document_resolution_unless_overridden() {
         let mut params = args.clone();
         params["format"] = json!("png");
         let r = text(&call_tool(&mut h, "export", &params));
-        let bytes = vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
+        let bytes = add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
         assert_eq!(craft_image_codecs::decode(&bytes).unwrap().dimensions(), size, "{args}");
     }
 }

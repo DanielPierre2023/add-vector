@@ -23,7 +23,7 @@ mod entity;
 mod reader;
 mod text;
 
-use vectorcraft_doc::{Document, Unit};
+use add_vector_doc::{Document, Unit};
 
 pub use reader::BINARY_SENTINEL;
 

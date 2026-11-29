@@ -5,8 +5,8 @@
 
 use std::collections::HashMap;
 
+use add_vector_color::cms::{self, lab};
 use jpeg_encoder::{ColorType, Density, Encoder};
-use vectorcraft_color::cms::{self, lab};
 
 use crate::Rendered;
 

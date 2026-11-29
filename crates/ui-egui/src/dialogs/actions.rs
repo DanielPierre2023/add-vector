@@ -29,7 +29,7 @@ use super::action_new::NewActionDialog;
 use super::action_select_object::SelectObjectDialog;
 use super::action_set_options::SetOptionsDialog;
 use super::action_stop::{RecordStopDialog, StopMessage};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 // PLAN: `edits` and `playback` are private modules of `panels::actions` (menus-w13); the sheet calls `edits::take_answers`, `new_set` and `rename_set`, and menus-w15's `playback::included_commands`, from here, so both need `pub(crate) mod`.
 use crate::panels::actions::{CONTINUE_PLAYBACK, FUNCTION_KEYS, FunctionKey, edits, key_error};
 
@@ -281,14 +281,14 @@ pub(crate) fn key_and_color_params(options: &ActionOptions) -> Value {
 }
 
 /// Opens `dialog` on the window's dialog host; `Err` when the app has no window to show it in.
-pub(crate) fn open<D: StackDialog>(app: &VectorcraftApp, dialog: D) -> Result<(), String> {
+pub(crate) fn open<D: StackDialog>(app: &AddVectorApp, dialog: D) -> Result<(), String> {
     let dialogs = app.dialogs().ok_or("no window")?;
     dialogs.with(|host| host.open(dialog));
     Ok(())
 }
 
 /// [`open`] for the openers that return nothing: a missing window is said in the status line.
-pub(crate) fn open_or_say<D: StackDialog>(app: &mut VectorcraftApp, dialog: D) {
+pub(crate) fn open_or_say<D: StackDialog>(app: &mut AddVectorApp, dialog: D) {
     if let Err(message) = open(app, dialog) {
         app.status(message);
     }
@@ -306,12 +306,12 @@ pub(crate) trait ActionDialog: StackDialog + Sized {
     fn answer_ok(&mut self, answer: Result<(), Label>);
 
     /// Runs the command the answer stands for.
-    fn run(app: &mut VectorcraftApp, answer: Self::Answer) -> Result<(), String>;
+    fn run(app: &mut AddVectorApp, answer: Self::Answer) -> Result<(), String>;
 }
 
 /// Answers the filed OK of the open `D`, if there is one; whether it answered one. A finished
 /// dialog's result carries nothing the app needs, so it is taken to keep the host tidy.
-fn settle<D: ActionDialog>(app: &mut VectorcraftApp) -> bool {
+fn settle<D: ActionDialog>(app: &mut AddVectorApp) -> bool {
     let Some(dialogs) = app.dialogs() else { return false };
     let filed = dialogs.with(|host| {
         let _ = host.take::<D>();
@@ -330,7 +330,7 @@ fn settle<D: ActionDialog>(app: &mut VectorcraftApp) -> bool {
 
 /// Gives the open dialogs the app data they show: the set names, the Batch warning, the Insert Menu
 /// Item rows.
-fn push_app_data(app: &VectorcraftApp) {
+fn push_app_data(app: &AddVectorApp) {
     let Some(dialogs) = app.dialogs() else { return };
     let sets: Vec<String> = app.ui.actions.sets().into_iter().map(str::to_owned).collect();
     let batch = dialogs.with(|host| {
@@ -360,7 +360,7 @@ fn push_app_data(app: &VectorcraftApp) {
 }
 
 /// Files the folder picks the Batch dialog asked for with the identity of that opening.
-fn ask_batch_folders(app: &mut VectorcraftApp) {
+fn ask_batch_folders(app: &mut AddVectorApp) {
     let Some(dialogs) = app.dialogs() else { return };
     let asked = dialogs.with(|host| host.get_mut::<BatchDialog>().map(BatchDialog::take_asked));
     let Some((owner, folders)) = asked else { return };
@@ -372,7 +372,7 @@ fn ask_batch_folders(app: &mut VectorcraftApp) {
 /// Runs once a frame after the shell pass: gives the open dialogs the app data they show, answers
 /// every OK the dialogs of the Actions panel filed, and takes the answer of a stop's message box.
 /// A pass answers only the OK filed in its own pass, so a second pass of the frame finds none.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &Context) {
     push_app_data(app);
     ask_batch_folders(app);
     let mut answered = settle::<NewActionDialog>(app);

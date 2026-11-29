@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, RwLock, Weak};
 
-use vectorcraft_geom::{Affine, Rect};
+use add_vector_geom::{Affine, Rect};
 
 use crate::symbols::SymbolNames;
 use crate::{Document, Node, NodeId, NodeKind, Symbol, SymbolBoxes, TextObject};
@@ -675,8 +675,8 @@ mod tests {
     /// and only the groups on the way to it are copied.
     #[test]
     fn resolving_deeply_nested_type_visits_each_node_once() {
+        use add_vector_geom::Point;
         use std::cell::Cell;
-        use vectorcraft_geom::Point;
 
         let mut t = TextObject::point(Point::ZERO, "Type", crate::CharStyle::default());
         t.runs.push(crate::TextRun::new("", crate::CharStyle::default()));
@@ -733,9 +733,9 @@ mod tests {
 
     /// A rectangle `r` filled black, with a 2 pt black stroke.
     fn stroked(d: &mut Document, r: Rect) -> Arc<Node> {
-        use vectorcraft_color::{Color, Paint};
+        use add_vector_color::{Color, Paint};
         let look = crate::Appearance::basic(Paint::solid(Color::BLACK), Paint::solid(Color::BLACK), 2.0);
-        Arc::new(Node::path(d.alloc_id(), vectorcraft_geom::shapes::rectangle(r), look))
+        Arc::new(Node::path(d.alloc_id(), add_vector_geom::shapes::rectangle(r), look))
     }
 
     fn instance(d: &mut Document, symbol: &str, xf: Affine) -> Arc<Node> {
@@ -807,7 +807,7 @@ mod tests {
     /// Type showing the symbol named `symbol` inline.
     fn showing(d: &mut Document, symbol: &str) -> Arc<Node> {
         let style = crate::CharStyle::default();
-        let mut t = TextObject::point(vectorcraft_geom::Point::ZERO, "Type", style.clone());
+        let mut t = TextObject::point(add_vector_geom::Point::ZERO, "Type", style.clone());
         t.runs.push(crate::TextRun::new("", style));
         t.runs[1].inline = Some(crate::InlineArt { symbol: symbol.into(), scale: 1.0, baseline_shift: 0.0, bounds: None });
         Arc::new(Node::new(d.alloc_id(), NodeKind::Text(Box::new(t))))

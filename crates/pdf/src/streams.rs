@@ -894,7 +894,7 @@ mod tests {
     }
 
     /// The only image of `doc`, as stored: its width, height and channel layout.
-    fn stored_image(doc: &vectorcraft_doc::Document) -> (u32, u32, image::ExtendedColorType) {
+    fn stored_image(doc: &add_vector_doc::Document) -> (u32, u32, image::ExtendedColorType) {
         use image::ImageDecoder as _;
         let blobs: Vec<_> = doc.images.values().collect();
         let [blob] = blobs[..] else { panic!("one image expected, found {}", blobs.len()) };

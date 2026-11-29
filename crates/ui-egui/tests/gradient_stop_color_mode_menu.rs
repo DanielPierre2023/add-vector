@@ -4,6 +4,9 @@
 
 use std::sync::{Mutex, MutexGuard};
 
+use add_vector_color::{GradientPaint, Paint, cms};
+use add_vector_engine::Session;
+use add_vector_ui_egui::{AddVectorApp, i18n};
 use craft::behavior::OwnerClass;
 use craft::color_ui::ui::ColorPanelMode as Mode;
 use craft::ui::dialog::dialog_id;
@@ -14,9 +17,6 @@ use craft::ui::shell::{WindowDialogs, embed};
 use egui::accesskit::{Node, Role, Toggled};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2, vec2};
 use serde_json::{Value, json};
-use vectorcraft_color::{GradientPaint, Paint, cms};
-use vectorcraft_engine::Session;
-use vectorcraft_ui_egui::{VectorcraftApp, i18n};
 
 static UI_STATE: Mutex<()> = Mutex::new(());
 const MODES: [&str; 5] = ["Grayscale Slider", "RGB Sliders", "HSB Sliders", "CMYK Sliders", "Web Color Sliders"];
@@ -50,7 +50,7 @@ fn key(key: Key, pressed: bool) -> Event {
 }
 
 struct Scene {
-    app: VectorcraftApp,
+    app: AddVectorApp,
     ctx: egui::Context,
     size: egui::Vec2,
     time: f64,
@@ -61,7 +61,7 @@ struct Scene {
 impl Scene {
     /// The app has the native runtime and fonts before its first frame.
     fn new(size: egui::Vec2, freeform: bool) -> Self {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("app.language", json!({"lang": "en"})).unwrap();
         app.run("file.new", json!({"width": 600, "height": 400})).unwrap();
         app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 120, "height": 100})).unwrap();
@@ -84,7 +84,7 @@ impl Scene {
         }
         app.run("window.panel", json!({"panel": "gradient"})).unwrap();
         let ctx = egui::Context::default();
-        embed::install(&ctx, craft::ui::testing::install_spec(), &vectorcraft_ui_egui::ui_fonts()).unwrap();
+        embed::install(&ctx, craft::ui::testing::install_spec(), &add_vector_ui_egui::ui_fonts()).unwrap();
         app.adopt_context(&ctx);
         ctx.enable_accesskit();
         Self { app, ctx, size, time: 0.0, freeform, nodes: vec![] }

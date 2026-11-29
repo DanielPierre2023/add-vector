@@ -1,5 +1,5 @@
+use add_vector_geom::{Anchor, PathData, SubPath};
 use kurbo::{ParamCurve, Point};
-use vectorcraft_geom::{Anchor, PathData, SubPath};
 
 use super::*;
 

@@ -4,16 +4,16 @@ use craft::ui::dialog::StandardPrompt;
 use serde_json::json;
 
 use crate::tests::panel_harness::Panel;
-use crate::{VectorcraftApp, canvas};
+use crate::{AddVectorApp, canvas};
 
-fn app_with_doc() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+fn app_with_doc() -> AddVectorApp {
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     app
 }
 
 /// Draw one canvas frame; whether it drew the document (else the Home screen).
-fn shows_document(app: &mut VectorcraftApp) -> bool {
+fn shows_document(app: &mut AddVectorApp) -> bool {
     // Only a view this frame lays out counts.
     if let Some(view) = app.view_mut() {
         view.rect = egui::Rect::NOTHING;
@@ -26,7 +26,7 @@ fn shows_document(app: &mut VectorcraftApp) -> bool {
 }
 
 /// Gives the app a context and its window's dialog host, as its first frame does; whether a dialog is open on it.
-fn dialogs_open(app: &mut VectorcraftApp, ctx: &egui::Context) -> bool {
+fn dialogs_open(app: &mut AddVectorApp, ctx: &egui::Context) -> bool {
     app.ui_ctx = Some(ctx.clone());
     app.dialogs().is_some_and(|host| host.with(|h| !h.open_dialogs().is_empty()))
 }
@@ -54,7 +54,7 @@ fn home_shows_over_open_documents_until_a_document_is_chosen() {
 /// shows an empty window instead of the Home screen, and the Home button still opens it.
 #[test]
 fn home_screen_without_documents_follows_its_preference() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     assert!(app.session.active().is_none());
     assert!(crate::menus::home_showing(&app), "Home with no document open (the default)");
     assert!(!shows_document(&mut app));
@@ -78,10 +78,10 @@ fn home_screen_without_documents_follows_its_preference() {
 /// Recent entry), named as the dialog names it, and does not open the dialog.
 #[test]
 fn cmd_alt_n_makes_a_document_without_the_new_document_dialog() {
-    use vectorcraft_doc::ColorMode;
-    use vectorcraft_engine::cmd::newdoc;
+    use add_vector_doc::ColorMode;
+    use add_vector_engine::cmd::newdoc;
     let ctx = crate::testing::ui_context();
-    let press = |app: &mut VectorcraftApp| {
+    let press = |app: &mut AddVectorApp| {
         // The first frame of a context builds the keymap the key stage reads.
         crate::tests_synthetic::key_frame(app, &ctx, vec![]);
         let modifiers = egui::Modifiers::COMMAND | egui::Modifiers::ALT;
@@ -89,12 +89,12 @@ fn cmd_alt_n_makes_a_document_without_the_new_document_dialog() {
         // A keyboard's tap: a second press with no release between is a repeat.
         crate::tests_synthetic::key_frame(app, &ctx, vec![ev(true), ev(false)]);
     };
-    let made = |app: &VectorcraftApp| {
+    let made = |app: &AddVectorApp| {
         let d = &app.session.active().expect("a document").doc;
         let r = d.artboards[0].rect;
         (d.title.clone(), r.width(), r.height(), d.color_mode, d.raster_effects_ppi)
     };
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     assert!(app.session.active().is_none());
     let first = newdoc::category(&app.session, "Print").and_then(|presets| presets.into_iter().next()).expect("a Print preset");
     let name = app.session.peek_untitled();
@@ -118,7 +118,7 @@ fn cmd_alt_n_makes_a_document_without_the_new_document_dialog() {
 }
 
 /// The Home screen of `app` in a window tall enough for its Learn section.
-fn home_screen(app: VectorcraftApp) -> Panel {
+fn home_screen(app: AddVectorApp) -> Panel {
     let mut home = Panel::new(app, canvas::show);
     home.room(egui::vec2(1000.0, 2400.0));
     home.frame();
@@ -128,8 +128,8 @@ fn home_screen(app: VectorcraftApp) -> Panel {
 /// The Home screen lists the first recent files (#663); opening one that can't be opened says so.
 #[test]
 fn home_lists_recent_files_and_a_click_opens_one() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
-    let dir = std::env::temp_dir().join("vectorcraft-home-recent");
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
+    let dir = std::env::temp_dir().join("add-vector-home-recent");
     let missing = dir.join("Gone.svg").to_string_lossy().into_owned();
     app.ui.recent_files = (0..9).map(|i| dir.join(format!("Drawing {i}.svg")).to_string_lossy().into_owned()).collect();
     app.ui.recent_files.insert(0, missing);
@@ -150,7 +150,7 @@ fn home_lists_recent_files_and_a_click_opens_one() {
 #[test]
 fn home_has_a_learn_section_that_opens_the_learn_panel() {
     use crate::panels::learn::{self, Tab, View, catalog};
-    let mut home = home_screen(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
+    let mut home = home_screen(AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default()));
     assert!(home.shows("Learn"));
     for skill in catalog::SKILLS {
         assert!(home.shows(skill.title), "{} is shown", skill.title);
@@ -198,7 +198,7 @@ fn reopening_an_open_file_focuses_its_tab() {
         write: Some(Box::new(|p: &str, b: &[u8]| std::fs::write(p, b).map_err(|e| e.to_string()))),
         ..Default::default()
     };
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), services);
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), services);
     let d = std::env::temp_dir().join(format!("vc-home-reopen-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
@@ -208,11 +208,11 @@ fn reopening_an_open_file_focuses_its_tab() {
     app.run("file.saveAs", json!({"path": path})).unwrap();
     // An edit not saved yet.
     app.run("shape.rectangle", json!({"x": 20, "y": 2, "width": 10, "height": 10})).unwrap();
-    let back = |app: &mut VectorcraftApp| {
+    let back = |app: &mut AddVectorApp| {
         app.run("file.new", json!({})).unwrap();
         assert_eq!(app.session.documents().len(), 2);
     };
-    let focused = |app: &VectorcraftApp, how: &str| {
+    let focused = |app: &AddVectorApp, how: &str| {
         assert_eq!(app.session.documents().len(), 2, "{how}: no second copy");
         assert_eq!(app.session.active_index(), Some(0), "{how}");
         assert_eq!(app.session.doc().unwrap().doc.layers[0].children().unwrap().len(), 2, "{how}: the unsaved edit is kept");
@@ -241,13 +241,13 @@ fn reopening_an_open_file_focuses_its_tab() {
 
 /// An app with `doc.vectorcraft` saved in a fresh folder `name`, open in the first tab, and an
 /// untitled document active in the second → (app, folder, document path).
-fn saved_and_another(name: &str) -> (VectorcraftApp, std::path::PathBuf, String) {
+fn saved_and_another(name: &str) -> (AddVectorApp, std::path::PathBuf, String) {
     let services = crate::Services {
         read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))),
         write: Some(Box::new(|p: &str, b: &[u8]| std::fs::write(p, b).map_err(|e| e.to_string()))),
         ..Default::default()
     };
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), services);
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), services);
     let d = std::env::temp_dir().join(format!("vc-reopen-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
@@ -274,7 +274,7 @@ fn reopening_the_active_document_closes_home() {
 /// Automation confined to a folder can't reach an open document saved outside it (#5369).
 #[test]
 fn a_confined_open_does_not_reach_an_open_document_outside_its_roots() {
-    use vectorcraft_engine::file_access;
+    use add_vector_engine::file_access;
     let (mut app, d, path) = saved_and_another("roots");
     let inside = d.join("inside");
     std::fs::create_dir_all(&inside).unwrap();
@@ -285,7 +285,7 @@ fn a_confined_open_does_not_reach_an_open_document_outside_its_roots() {
 }
 
 /// Opens a prompt on the app's window host in a frame, standing in for a dialog that acts on the active document.
-fn open_prompt(app: &mut VectorcraftApp, ctx: &egui::Context) {
+fn open_prompt(app: &mut AddVectorApp, ctx: &egui::Context) {
     app.ui_ctx = Some(ctx.clone());
     let host = app.dialogs().expect("the window's dialog host");
     host.with(|h| h.open(StandardPrompt::custom("A dialog")));
@@ -294,7 +294,7 @@ fn open_prompt(app: &mut VectorcraftApp, ctx: &egui::Context) {
 }
 
 /// Closes the prompt [`open_prompt`] opened, as Cancel would.
-fn close_prompt(app: &mut VectorcraftApp, ctx: &egui::Context) {
+fn close_prompt(app: &mut AddVectorApp, ctx: &egui::Context) {
     let host = app.dialogs().expect("the window's dialog host");
     host.with(|h| h.cancel::<StandardPrompt>(ctx));
     let mut out = ctx.run_ui(egui::RawInput::default(), |ui| host.with(|h| h.run(ui)));
@@ -323,7 +323,7 @@ fn reopening_while_a_dialog_is_open_waits_for_it_to_close() {
 #[cfg(unix)]
 #[test]
 fn a_queued_reopen_keeps_the_roots_it_was_asked_in() {
-    use vectorcraft_engine::file_access;
+    use add_vector_engine::file_access;
     let (mut app, d, _) = saved_and_another("queued-roots");
     let (inside, outside) = (d.join("inside"), d.join("outside"));
     std::fs::create_dir_all(&inside).unwrap();

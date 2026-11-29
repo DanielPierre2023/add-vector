@@ -1,4 +1,4 @@
-use super::{Document, Paint, PanelDrag, REGISTRATION, Value, VectorcraftApp, json, name_of, swatch_params};
+use super::{AddVectorApp, Document, Paint, PanelDrag, REGISTRATION, Value, json, name_of, swatch_params};
 use crate::panel_drag::SwatchRows;
 use craft::color_ui::ui::SwatchKey;
 use craft::keymap::Mods;
@@ -85,7 +85,7 @@ fn place(shown: &[SwatchKey], at: &DropAt<SwatchKey>) -> (Option<String>, bool) 
 
 /// `drag` dropped onto a swatch or between rows of the `shown` list (ap.AP2 `Dropped`); a gap with no
 /// row under the pointer is the end of the list.
-pub(super) fn on_dropped(app: &mut VectorcraftApp, shown: &[SwatchKey], at: &DropAt<SwatchKey>, drag: &PanelDrag, mods: Mods) {
+pub(super) fn on_dropped(app: &mut AddVectorApp, shown: &[SwatchKey], at: &DropAt<SwatchKey>, drag: &PanelDrag, mods: Mods) {
     if !app.session.active().is_some_and(|st| accepts(drag, st.uid, st.reverts)) {
         return;
     }
@@ -97,7 +97,7 @@ pub(super) fn on_dropped(app: &mut VectorcraftApp, shown: &[SwatchKey], at: &Dro
 
 /// A reorder of the browser: one `swatch.move`, one undo step. `to` counts the `shown` rows left
 /// once the moved ones are taken out, so it names the row the move lands before (or the end).
-pub(super) fn on_reorder(app: &mut VectorcraftApp, shown: &[SwatchKey], mv: &ReorderMove<SwatchKey>) {
+pub(super) fn on_reorder(app: &mut AddVectorApp, shown: &[SwatchKey], mv: &ReorderMove<SwatchKey>) {
     let Some(d) = app.session.active().map(|st| &st.doc) else { return };
     let names: Vec<String> = mv.keys.iter().map(|k| name_of(k).to_string()).collect();
     let rest: Vec<&SwatchKey> = shown.iter().filter(|s| !mv.keys.iter().any(|k| name_of(k) == name_of(s))).collect();
@@ -124,7 +124,7 @@ pub(super) enum FooterTarget {
 /// Swatches or groups dragged from the list and released on a footer button (ap.AP8 `FooterDrop`):
 /// New Swatch duplicates the swatches among them, Delete Swatch asks to delete them as a click on
 /// the button does. Other drags are left to their own targets.
-pub(super) fn on_footer_drop(app: &mut VectorcraftApp, target: FooterTarget, drag: &PanelDrag) {
+pub(super) fn on_footer_drop(app: &mut AddVectorApp, target: FooterTarget, drag: &PanelDrag) {
     let PanelDrag::Paint { rows: Some(r), .. } = drag else { return };
     if !app.session.active().is_some_and(|state| state.uid == r.document) {
         return;
@@ -151,7 +151,7 @@ pub(super) fn on_footer_drop(app: &mut VectorcraftApp, target: FooterTarget, dra
 /// carries every selected row of its kind (swatches or color groups), also those that the find
 /// field or the kind filter hides, in panel order, as a click on the button takes the whole
 /// selection. Any other grabbed row carries the rows `r` holds.
-fn footer_rows(app: &VectorcraftApp, r: &SwatchRows) -> Vec<String> {
+fn footer_rows(app: &AddVectorApp, r: &SwatchRows) -> Vec<String> {
     let sel = super::selected(app);
     if !sel.contains(&r.grabbed) {
         return r.names.clone();
@@ -241,7 +241,7 @@ fn shown_color_params(paint: &Paint) -> Value {
 /// the drag shows, tints included), or make a pattern swatch of art (Alt-dropped on a pattern
 /// swatch: the art becomes that pattern's tile art). With Alt also held, a color dropped on a swatch
 /// it can replace replaces that swatch's color with the color the drag shows and makes no spot color.
-pub(super) fn apply_drop(app: &mut VectorcraftApp, drop: Drop) {
+pub(super) fn apply_drop(app: &mut AddVectorApp, drop: Drop) {
     let Some(d) = app.session.active().map(|st| &st.doc) else { return };
     let (cmd, params) = match drop {
         // Alt: the swatch grabbed replaces the color, gradient or pattern of the swatch of its kind

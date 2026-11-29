@@ -6,8 +6,8 @@ use super::{
     HashMap, HashSet, Instance, Knockout, LayerColor, LineCap, LineJoin, Node, NodeId, NodeKind, Paint, Reader, Rect, ShownNames, StrokeLayer, V,
     obj, paint,
 };
-use vectorcraft_doc::{ArrowAlign, Arrowhead};
-use vectorcraft_geom::PathData;
+use add_vector_doc::{ArrowAlign, Arrowhead};
+use add_vector_geom::PathData;
 
 impl<'a> Reader<'a> {
     // ---- operators -------------------------------------------------------------------------
@@ -485,7 +485,7 @@ impl<'a> Reader<'a> {
         let index = n.get(at).copied().unwrap_or(0.0);
         let rgb = |i: usize| n.get(at + i).map_or(0, |v| v.clamp(0.0, 255.0) as u8);
         // The file numbers some presets differently from `LAYER_COLORS` (#6502).
-        a.color = Some(if (0.0..vectorcraft_doc::LAYER_COLORS.len() as f64).contains(&index) && index.fract() == 0.0 {
+        a.color = Some(if (0.0..add_vector_doc::LAYER_COLORS.len() as f64).contains(&index) && index.fract() == 0.0 {
             LayerColor::Preset(crate::ai_ops::preset_of_ai_layer_index(index as u8))
         } else {
             LayerColor::Custom([rgb(1), rgb(2), rgb(3)])
@@ -549,8 +549,8 @@ impl<'a> Reader<'a> {
         // Registration (`Xs`, `Xz`) says nothing of the document's colour model.
         let registration = matches!(w, "Xs" | "XS" | "Xz" | "XZ") || p.is_registration();
         match p.color().filter(|_| !registration) {
-            Some(vectorcraft_color::Color::Rgb { .. }) => self.rgb_colors += 1,
-            Some(vectorcraft_color::Color::Cmyk { .. }) => self.cmyk_colors += 1,
+            Some(add_vector_color::Color::Rgb { .. }) => self.rgb_colors += 1,
+            Some(add_vector_color::Color::Cmyk { .. }) => self.cmyk_colors += 1,
             _ => {}
         }
         if let Some(n) = named {
@@ -854,14 +854,14 @@ impl<'a> Reader<'a> {
                 let k = space.determinant().abs().sqrt();
                 if k.is_finite() && k > 0.0 && (k - 1.0).abs() > 1e-9 {
                     appearance.scale_strokes(k);
-                    appearance.scale_effects(k, vectorcraft_effects::scale_effect);
+                    appearance.scale_effects(k, add_vector_effects::scale_effect);
                 }
                 appearance
             })
         });
         // An image with a Warp is the object only where its live warp draws as its drawn look, and
         // while the import has a check left for it; otherwise its drawn look stays. So is a stroke
-        // with dashes aligned to corners and path ends, whose fitting is VectorCraft's own, within
+        // with dashes aligned to corners and path ends, whose fitting is ADD Vector's own, within
         // checks of its own ([`crate::import::ai::MAX_DASH_CHECKS`]) and without weighing the page:
         // the envelopes' checks and share of the page check stay theirs alone. Type with such
         // dashes keeps its drawn look, as before.
@@ -1206,12 +1206,12 @@ fn guides_reach_past(n: &Node) -> bool {
         depth <= MAX_DEPTH
             && n.children().into_iter().flatten().all(|c| match c.children() {
                 _ if c.is_guide() => {
-                    *guides = vectorcraft_geom::union_opt(*guides, c.geometric_bounds());
+                    *guides = add_vector_geom::union_opt(*guides, c.geometric_bounds());
                     true
                 }
                 Some(_) => split(c, depth + 1, guides, art),
                 None => {
-                    *art = vectorcraft_geom::union_opt(*art, c.geometric_bounds());
+                    *art = add_vector_geom::union_opt(*art, c.geometric_bounds());
                     true
                 }
             })
@@ -1240,12 +1240,12 @@ fn free_distort_measures(p: &serde_json::Value) -> bool {
 }
 
 /// The largest Twist angle, in degrees either way, read as a live effect on an object that isn't a
-/// path or compound path with straight segments: VectorCraft's own limit. An object with a larger
+/// path or compound path with straight segments: ADD Vector's own limit. An object with a larger
 /// Twist keeps the file's drawn look.
 const MAX_TWIST: f64 = 90.0;
 
 /// The largest Twist angle, in degrees either way, read as a live effect on a path or compound path
-/// with straight segments: VectorCraft's own limit. One with a larger Twist keeps the file's drawn
+/// with straight segments: ADD Vector's own limit. One with a larger Twist keeps the file's drawn
 /// look.
 const MAX_STRAIGHT_TWIST: f64 = 180.0;
 
@@ -1413,7 +1413,7 @@ fn styled(object: &Node, look: &Node, st: &crate::import::ai::style::ArtStyle, p
                     (None, 1, Some(own)) => own.paint.clone(),
                     _ => {
                         let gradient = name.as_ref().and_then(|n| paints.gradients.get(n))?;
-                        let mut g = vectorcraft_color::gradient::GradientPaint::new(gradient.clone());
+                        let mut g = add_vector_color::gradient::GradientPaint::new(gradient.clone());
                         // Fitted to the object's bounds at its angle (art space turns counter-clockwise, as the document's angles do).
                         g.angle = *angle;
                         Paint::Gradient(Box::new(g))
@@ -1466,7 +1466,7 @@ fn styled(object: &Node, look: &Node, st: &crate::import::ai::style::ArtStyle, p
         object.appearance.contents_index
     };
     let appearance = Appearance { items, effects: st.effects.clone(), contents_index };
-    // Zig Zag's ridges are placed by VectorCraft's own rule: on objects other than type it is kept
+    // Zig Zag's ridges are placed by ADD Vector's own rule: on objects other than type it is kept
     // only where they draw the outline the drawn look has.
     if !slot && st.effects.iter().any(|e| e.id == "distort.zigZag") && !draws_look_outline(object, &appearance, look) {
         return None;
@@ -1489,10 +1489,10 @@ fn painted_bounds(object: &Node, appearance: &Appearance) -> Option<Rect> {
     for item in &appearance.items {
         let painted = match item {
             AppearanceItem::Fill(f) if f.visible && !f.paint.is_none() => path.drawn_bounds(false),
-            AppearanceItem::Stroke(s) if s.visible && !s.paint.is_none() => vectorcraft_effects::stroke::outline_region(&path, rule, s).bounds(),
+            AppearanceItem::Stroke(s) if s.visible && !s.paint.is_none() => add_vector_effects::stroke::outline_region(&path, rule, s).bounds(),
             _ => None,
         };
-        out = vectorcraft_geom::union_opt(out, painted);
+        out = add_vector_geom::union_opt(out, painted);
     }
     out
 }
@@ -1578,14 +1578,14 @@ const MAX_OUTLINE_PAIRS: usize = 4_000_000;
 /// `look`, as `look` draws its own (each within [`OUTLINE_TOLERANCE`] of the other)? `false` for
 /// anything else: a look holding other than paths, outlines too detailed to compare.
 fn draws_look_outline(object: &Node, appearance: &Appearance, look: &Node) -> bool {
-    fn leaves(n: &Node, out: &mut Vec<vectorcraft_geom::PathData>, depth: usize) -> bool {
+    fn leaves(n: &Node, out: &mut Vec<add_vector_geom::PathData>, depth: usize) -> bool {
         match &n.kind {
             NodeKind::Path { path, .. } => {
                 out.push(path.clone());
                 true
             }
             NodeKind::Compound { children, .. } => {
-                out.push(vectorcraft_geom::PathData::new(
+                out.push(add_vector_geom::PathData::new(
                     children.iter().filter_map(|c| c.path_data()).flat_map(|p| p.subpaths.iter().cloned()).collect(),
                 ));
                 true
@@ -1595,12 +1595,12 @@ fn draws_look_outline(object: &Node, appearance: &Appearance, look: &Node) -> bo
         }
     }
     /// The segments of `paths` flattened, at most `max` of them.
-    fn segments(paths: &[vectorcraft_geom::PathData], max: usize) -> Option<Vec<kurbo::Line>> {
+    fn segments(paths: &[add_vector_geom::PathData], max: usize) -> Option<Vec<kurbo::Line>> {
         let mut out = vec![];
         let (mut start, mut last) = (None, None);
         let mut over = false;
         for p in paths {
-            vectorcraft_geom::flatten(p.to_bezpath(), OUTLINE_FLATNESS, |el| {
+            add_vector_geom::flatten(p.to_bezpath(), OUTLINE_FLATNESS, |el| {
                 let mut add = |a: kurbo::Point, b: kurbo::Point| {
                     if out.len() < max {
                         out.push(kurbo::Line::new(a, b));
@@ -1659,7 +1659,7 @@ fn draws_look_outline(object: &Node, appearance: &Appearance, look: &Node) -> bo
     // The object's outline reshaped as it is drawn: its effects from its own bounds.
     for path in &mut ours {
         let bounds = path.bounds().unwrap_or_default();
-        *path = vectorcraft_effects::apply_geometry(&appearance.effects, path, bounds);
+        *path = add_vector_effects::apply_geometry(&appearance.effects, path, bounds);
     }
     let max = MAX_OUTLINE_PAIRS.isqrt();
     let Some(ours) = segments(&ours, max) else { return false };
@@ -1680,7 +1680,7 @@ fn draws_look_outline(object: &Node, appearance: &Appearance, look: &Node) -> bo
 /// A graphic style's appearance from art style `st`, on no object: `None` when the style isn't one
 /// this reads, paints with a pattern, or paints with a gradient that names no swatch of `gradients`.
 /// A style that is one paint is its fill and stroke ([`crate::import::ai::style::ArtStyle::one_paint`]).
-/// A style keeps only its gradients' names and angles, so each one's gradient, by VectorCraft's own
+/// A style keeps only its gradients' names and angles, so each one's gradient, by ADD Vector's own
 /// rule, is fitted to the bounds of whatever object the style is applied to, at its angle.
 pub(super) fn appearance_from_art_style(
     st: &crate::import::ai::style::ArtStyle,
@@ -1722,7 +1722,7 @@ pub(super) fn appearance_from_art_style(
 /// The gradient of `gradients` named `name` at `angle` degrees, fitted to the bounds of the object it
 /// paints (`None` when there is no such gradient).
 fn named_gradient(name: &str, angle: f64, gradients: &HashMap<String, Gradient>) -> Option<Paint> {
-    let mut g = vectorcraft_color::gradient::GradientPaint::new(gradients.get(name)?.clone());
+    let mut g = add_vector_color::gradient::GradientPaint::new(gradients.get(name)?.clone());
     g.angle = angle;
     Some(Paint::Gradient(Box::new(g)))
 }
@@ -1985,8 +1985,8 @@ impl<'s> Dictionaries<'s> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vectorcraft_doc::ImageObject;
-    use vectorcraft_geom::shapes;
+    use add_vector_doc::ImageObject;
+    use add_vector_geom::shapes;
 
     fn square(id: u64, fill: Paint) -> Arc<Node> {
         Arc::new(Node::path(NodeId(id), shapes::rectangle(Rect::new(0.0, 0.0, 10.0, 10.0)), Appearance::basic(fill, Paint::None, 0.0)))
@@ -1997,21 +1997,21 @@ mod tests {
     /// well outside it still fits a look of the line and its head alone.
     #[test]
     fn a_lone_anchor_does_not_move_the_painted_box_heads_are_placed_by() {
-        use vectorcraft_doc::{ArrowAlign, Arrowhead, CustomArrowhead, FillLayer, StrokeLayer};
-        use vectorcraft_geom::{Point, SubPath};
+        use add_vector_doc::{ArrowAlign, Arrowhead, CustomArrowhead, FillLayer, StrokeLayer};
+        use add_vector_geom::{Point, SubPath};
         let wedge = PathData::single(SubPath::polyline(&[Point::new(0.0, 0.0), Point::new(3.0, 2.0), Point::new(3.0, -1.0)], true));
-        let mut stroke = StrokeLayer::new(Paint::solid(vectorcraft_doc::color::Color::BLACK), 2.0);
+        let mut stroke = StrokeLayer::new(Paint::solid(add_vector_doc::color::Color::BLACK), 2.0);
         stroke.end_arrow = Some(Arrowhead::Custom(Arc::new(CustomArrowhead::new("Wedge".into(), wedge))));
         stroke.arrow_align = ArrowAlign::Tip;
         let mut appearance = Appearance::default();
-        appearance.items.push(AppearanceItem::Fill(FillLayer::new(Paint::solid(vectorcraft_doc::color::Color::BLACK))));
+        appearance.items.push(AppearanceItem::Fill(FillLayer::new(Paint::solid(add_vector_doc::color::Color::BLACK))));
         appearance.items.push(AppearanceItem::Stroke(stroke));
         let line = SubPath::polyline(&[Point::new(0.0, 50.0), Point::new(100.0, 50.0)], false);
         let plain = Node::path(NodeId(1), PathData::single(line.clone()), appearance.clone());
         let want = painted_bounds(&plain, &appearance).unwrap();
         let look =
-            Node::path(NodeId(2), shapes::rectangle(want), Appearance::basic(Paint::solid(vectorcraft_doc::color::Color::BLACK), Paint::None, 0.0));
-        let stray = SubPath::new(vec![vectorcraft_geom::Anchor::corner(Point::new(50.0, 200.0))], false);
+            Node::path(NodeId(2), shapes::rectangle(want), Appearance::basic(Paint::solid(add_vector_doc::color::Color::BLACK), Paint::None, 0.0));
+        let stray = SubPath::new(vec![add_vector_geom::Anchor::corner(Point::new(50.0, 200.0))], false);
         let object = Node::path(NodeId(3), PathData::new(vec![line, stray]), appearance.clone());
         let placed = heads_placed(&object, &look, appearance, Affine::IDENTITY).expect("the heads fit the look");
         assert!(placed.items.iter().any(|i| matches!(i, AppearanceItem::Stroke(s) if s.arrow_align == ArrowAlign::Tip)));
@@ -2022,7 +2022,7 @@ mod tests {
     /// look instead of comparing every copy.
     #[test]
     fn the_outline_check_has_one_budget_for_the_object() {
-        let zig = vectorcraft_doc::Effect {
+        let zig = add_vector_doc::Effect {
             id: "distort.zigZag".into(),
             params: serde_json::json!({"size": 3.0, "relative": false, "ridges": 4, "points": "corner"}),
             visible: true,
@@ -2030,7 +2030,7 @@ mod tests {
         let path = shapes::rectangle(Rect::new(0.0, 0.0, 100.0, 60.0));
         let appearance = Appearance { effects: vec![zig.clone()], ..Appearance::basic(Paint::None, Paint::None, 0.0) };
         let object = Node::path(NodeId(1), path.clone(), appearance.clone());
-        let outline = vectorcraft_effects::apply_geometry(std::slice::from_ref(&zig), &path, Rect::new(0.0, 0.0, 100.0, 60.0));
+        let outline = add_vector_effects::apply_geometry(std::slice::from_ref(&zig), &path, Rect::new(0.0, 0.0, 100.0, 60.0));
         let look = |copies: u64| {
             let drawn = (0..copies).map(|i| Arc::new(Node::path(NodeId(10 + i), outline.clone(), Appearance::default()))).collect();
             Node::group(NodeId(2), drawn)
@@ -2047,9 +2047,9 @@ mod tests {
     /// about its own center.
     #[test]
     fn the_outline_check_reshapes_from_bounds_with_lone_anchors() {
-        use vectorcraft_geom::{Point, SubPath};
+        use add_vector_geom::{Point, SubPath};
         let scale =
-            vectorcraft_doc::Effect { id: "distort.transform".into(), params: serde_json::json!({"scaleH": 200, "scaleV": 200}), visible: true };
+            add_vector_doc::Effect { id: "distort.transform".into(), params: serde_json::json!({"scaleH": 200, "scaleV": 200}), visible: true };
         let path = PathData::new(vec![
             SubPath::polyline(&[Point::new(0.0, 0.0), Point::new(10.0, 0.0)], false),
             SubPath::polyline(&[Point::new(100.0, 50.0)], false),
@@ -2070,8 +2070,8 @@ mod tests {
     /// away matches.
     #[test]
     fn the_outline_check_holds_between_the_points_it_checks() {
+        use add_vector_geom::{PathData, SubPath};
         use kurbo::Point;
-        use vectorcraft_geom::{PathData, SubPath};
         let appearance = Appearance::basic(Paint::None, Paint::None, 0.0);
         let line = PathData::new(vec![SubPath::polyline(&[Point::new(0.0, 0.0), Point::new(0.25, 0.0)], false)]);
         let object = Node::path(NodeId(1), line, appearance.clone());
@@ -2115,7 +2115,7 @@ mod tests {
             arrowheads: &HashMap::new(),
             space: Affine::IDENTITY,
         };
-        let look = Node::group(NodeId(1), vec![square(2, Paint::solid(vectorcraft_color::Color::rgb(1.0, 0.0, 0.0)))]);
+        let look = Node::group(NodeId(1), vec![square(2, Paint::solid(add_vector_color::Color::rgb(1.0, 0.0, 0.0)))]);
         assert!(styled(&square(3, Paint::None), &look, st, &paints).is_some(), "a path takes the style");
         let image =
             ImageObject { key: "a".into(), width: 1, height: 1, xf: Affine::IDENTITY, link: None, placement: Default::default(), pixels: None };
@@ -2162,7 +2162,7 @@ mod tests {
             arrowheads: &HashMap::new(),
             space: Affine::IDENTITY,
         };
-        let look = Node::group(NodeId(1), vec![square(2, Paint::solid(vectorcraft_color::Color::rgb(1.0, 0.0, 0.0)))]);
+        let look = Node::group(NodeId(1), vec![square(2, Paint::solid(add_vector_color::Color::rgb(1.0, 0.0, 0.0)))]);
         let image =
             ImageObject { key: "a".into(), width: 1, height: 1, xf: Affine::IDENTITY, link: None, placement: Default::default(), pixels: None };
         let image = Node::new(NodeId(4), NodeKind::Image(Box::new(image)));
@@ -2175,7 +2175,7 @@ mod tests {
         // Not on a path, nor on an image with an opacity mask.
         assert!(styled(&square(3, Paint::None), &look, &st, &paints).is_none());
         let mut masked = image.clone();
-        masked.extras_mut().mask = Some(Box::new(vectorcraft_doc::OpacityMask::new(Node::group(NodeId(7), vec![]), true)));
+        masked.extras_mut().mask = Some(Box::new(add_vector_doc::OpacityMask::new(Node::group(NodeId(7), vec![]), true)));
         assert!(styled(&masked, &look, &st, &paints).is_none());
         // A Warp over a fill that paints, a Warp with another effect, and the other geometry effects.
         let still = ("Adobe Punk and Bloat", "0 /Real (d_factor) ,\n");
@@ -2213,9 +2213,9 @@ mod tests {
     #[test]
     fn only_outlines_without_gradients_move_alike() {
         // GUARDS: an image's pixels and a placed gradient stay behind when an effect moves the outline.
-        let solid = || square(2, Paint::solid(vectorcraft_color::Color::rgb(0.0, 0.0, 1.0)));
+        let solid = || square(2, Paint::solid(add_vector_color::Color::rgb(0.0, 0.0, 1.0)));
         assert!(moves_alike(&Node::group(NodeId(1), vec![solid(), solid()]), 1));
-        let gradient = square(3, Paint::Gradient(Box::new(vectorcraft_color::gradient::GradientPaint::new(Gradient::default()))));
+        let gradient = square(3, Paint::Gradient(Box::new(add_vector_color::gradient::GradientPaint::new(Gradient::default()))));
         assert!(!moves_alike(&Node::group(NodeId(1), vec![solid(), gradient]), 1));
         let image =
             ImageObject { key: "a".into(), width: 1, height: 1, xf: Affine::IDENTITY, link: None, placement: Default::default(), pixels: None };
@@ -2227,11 +2227,11 @@ mod tests {
         slot.name = Some(format!("{}0", super::super::document::TEXT_SLOT));
         assert!(!moves_alike(&Node::group(NodeId(1), vec![solid(), Arc::new(slot)]), 1));
         let mut masked = Node::clone(&solid());
-        masked.extras_mut().mask = Some(Box::new(vectorcraft_doc::OpacityMask::new(Node::group(NodeId(7), vec![]), true)));
+        masked.extras_mut().mask = Some(Box::new(add_vector_doc::OpacityMask::new(Node::group(NodeId(7), vec![]), true)));
         assert!(!moves_alike(&Node::group(NodeId(1), vec![solid(), Arc::new(masked)]), 1));
         // A member with an effect of its own.
         let mut turned = Node::clone(&solid());
-        turned.appearance.effects.push(vectorcraft_doc::Effect {
+        turned.appearance.effects.push(add_vector_doc::Effect {
             id: "distort.twist".into(),
             params: serde_json::json!({"angle": 30.0}),
             visible: true,
@@ -2251,13 +2251,13 @@ mod tests {
     fn an_outline_moves_with_its_effect_only_on_outlines() {
         // GUARDS: a top-level image or masked path took an effect that moves the outline.
         use crate::import::ai::style::ArtStyle;
-        let effect = |id: &str, params| vectorcraft_doc::Effect { id: id.into(), params, visible: true };
+        let effect = |id: &str, params| add_vector_doc::Effect { id: id.into(), params, visible: true };
         let style = |e| ArtStyle { effects: vec![e], ..ArtStyle::default() };
         let twist = style(effect("distort.twist", serde_json::json!({"angle": 30.0})));
-        let path = square(2, Paint::solid(vectorcraft_color::Color::rgb(0.0, 0.0, 1.0)));
+        let path = square(2, Paint::solid(add_vector_color::Color::rgb(0.0, 0.0, 1.0)));
         assert!(moves_with(&path, &twist));
         let mut masked = Node::clone(&path);
-        masked.extras_mut().mask = Some(Box::new(vectorcraft_doc::OpacityMask::new(Node::group(NodeId(7), vec![]), true)));
+        masked.extras_mut().mask = Some(Box::new(add_vector_doc::OpacityMask::new(Node::group(NodeId(7), vec![]), true)));
         assert!(!moves_with(&masked, &twist));
         let image =
             ImageObject { key: "a".into(), width: 1, height: 1, xf: Affine::IDENTITY, link: None, placement: Default::default(), pixels: None };

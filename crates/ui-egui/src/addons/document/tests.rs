@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 
+use add_vector_engine::Session;
 use serde_json::json;
-use vectorcraft_engine::Session;
 
 use super::{BATCH_TRACE, EXPORT_ALL, SAVE_COPY};
 use crate::tests::picks::{poll, scripted};
-use crate::{VectorcraftApp, menus};
+use crate::{AddVectorApp, menus};
 use craft::host::PickKind;
 
 /// Whether the newest pick asked for is a folder.
@@ -21,14 +21,14 @@ fn folder(name: &str) -> PathBuf {
     dir
 }
 
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app
 }
 
 /// Click the Document Tools item `label`.
-fn click(app: &mut VectorcraftApp, label: &str) {
+fn click(app: &mut AddVectorApp, label: &str) {
     let entries = menus::menu_entries(app);
     let item = entries.iter().find(|e| e.path == ["Object", "Plug-ins", "Document Tools"] && e.label == label).expect(label);
     let (id, p) = menus::click_target(&item.label, item.command.as_deref().unwrap(), &item.params);
@@ -56,11 +56,11 @@ fn save_a_timestamped_copy_writes_beside_the_document() {
 /// active artboard as their active one.
 #[test]
 fn ai_copies_name_the_views_active_artboard() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 60, "height": 40, "artboards": 3})).unwrap();
     app.sync_views();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
-    let opts = vectorcraft_engine::cmd::fileio::LoadOptions { native: false, ..Default::default() };
+    let opts = add_vector_engine::cmd::fileio::LoadOptions { native: false, ..Default::default() };
     for (i, (cmd, artboard)) in [(SAVE_COPY, 2), (EXPORT_ALL, 1)].into_iter().enumerate() {
         let dir = folder(&format!("active-artboard-{i}"));
         if let Some(v) = app.view_mut() {
@@ -70,7 +70,7 @@ fn ai_copies_name_the_views_active_artboard() {
         let names = files(&dir);
         assert_eq!(names.len(), 1, "{cmd}: {names:?}");
         let bytes = std::fs::read(dir.join(&names[0])).unwrap();
-        let l = vectorcraft_engine::cmd::fileio::load_with("a.ai", &bytes, &opts).unwrap();
+        let l = add_vector_engine::cmd::fileio::load_with("a.ai", &bytes, &opts).unwrap();
         assert!(l.editing_data && !l.restored, "{cmd}: {:?}", l.warnings);
         assert_eq!(l.doc.opened_artboard.and_then(|id| l.doc.artboards.iter().position(|a| a.id == id)), Some(artboard), "{cmd}");
         let _ = std::fs::remove_dir_all(&dir);
@@ -81,7 +81,7 @@ fn ai_copies_name_the_views_active_artboard() {
 /// document whose artboard changed in its view after the last command and that is not active.
 #[test]
 fn export_all_names_each_documents_active_artboard() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     for name in ["first", "second"] {
         app.run("file.new", json!({"width": 60, "height": 40, "artboards": 3, "name": name})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
@@ -98,12 +98,12 @@ fn export_all_names_each_documents_active_artboard() {
     }
     let dir = folder("export-all-active-artboards");
     let r = app.run(EXPORT_ALL, json!({"folder": dir, "format": "ai"})).unwrap();
-    let opts = vectorcraft_engine::cmd::fileio::LoadOptions { native: false, ..Default::default() };
+    let opts = add_vector_engine::cmd::fileio::LoadOptions { native: false, ..Default::default() };
     let written = r["files"].as_array().unwrap();
     assert_eq!(written.len(), 2, "{r}");
     for (f, artboard) in written.iter().zip([2, 1]) {
         let bytes = std::fs::read(f["path"].as_str().unwrap()).unwrap();
-        let l = vectorcraft_engine::cmd::fileio::load_with("a.ai", &bytes, &opts).unwrap();
+        let l = add_vector_engine::cmd::fileio::load_with("a.ai", &bytes, &opts).unwrap();
         assert!(l.editing_data && !l.restored, "{:?}", l.warnings);
         assert_eq!(l.doc.opened_artboard.and_then(|id| l.doc.artboards.iter().position(|a| a.id == id)), Some(artboard), "{}", f["title"]);
     }
@@ -139,7 +139,7 @@ fn new_symbols_from_layers_and_convert_layers_to_symbols() {
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 30})).unwrap();
     app.run("layer.new", json!({"name": "Badges"})).unwrap();
     app.run("shape.ellipse", json!({"x": 100, "y": 10, "width": 40, "height": 40})).unwrap();
-    let symbols = |app: &VectorcraftApp| app.session.doc().unwrap().doc.symbols.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
+    let symbols = |app: &AddVectorApp| app.session.doc().unwrap().doc.symbols.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
     let before = symbols(&app).len();
     click(&mut app, "New Symbols from Layers");
     assert_eq!(symbols(&app).len(), before + 2);
@@ -150,7 +150,7 @@ fn new_symbols_from_layers_and_convert_layers_to_symbols() {
     assert!(
         doc.layers
             .iter()
-            .all(|l| matches!(l.children().unwrap()[..], [ref one] if matches!(one.kind, vectorcraft_doc::NodeKind::SymbolInstance { .. })))
+            .all(|l| matches!(l.children().unwrap()[..], [ref one] if matches!(one.kind, add_vector_doc::NodeKind::SymbolInstance { .. })))
     );
 }
 
@@ -212,7 +212,7 @@ fn batch_trace_folder_asks_for_both_folders() {
     std::fs::create_dir_all(&src).unwrap();
     image::RgbaImage::from_pixel(16, 16, image::Rgba([0, 0, 0, 255])).save(src.join("a.png")).unwrap();
     std::fs::write(src.join("b.png"), b"not a png").unwrap();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     let picker = scripted(&mut app);
     let ctx = crate::testing::ui_context();
     click(&mut app, "Batch Trace Folder");

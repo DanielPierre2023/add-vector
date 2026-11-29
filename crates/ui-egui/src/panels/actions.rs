@@ -13,7 +13,7 @@ use craft::keymap::CommandRef;
 use craft::ui::contract::SweepStep;
 use serde_json::{Value, json};
 
-use crate::{UiState, VectorcraftApp};
+use crate::{AddVectorApp, UiState};
 
 pub(crate) mod edits;
 pub(crate) mod files;
@@ -76,7 +76,7 @@ struct ActionHost {
 }
 
 impl ActionHost {
-    fn of(app: &VectorcraftApp) -> Self {
+    fn of(app: &AddVectorApp) -> Self {
         let recording = app.ui.recording_into.as_deref().and_then(|name| app.ui.actions.actions().iter().position(|a| a.name == name));
         let pending = recording
             .and_then(|_| recording::recording_start(app))
@@ -93,7 +93,7 @@ impl ActionsHost for ActionHost {
             STOP_STEP => crate::i18n::fmt(tl!("Stop: {message}"), &[("message", first_line("message"))]),
             SELECT_PATH_STEP => tl!("Select Path").to_string(),
             SELECT_OBJECT_STEP => crate::i18n::fmt(tl!("Select Object: {note}"), &[("note", first_line("note"))]),
-            id => vectorcraft_engine::find_command(id).map_or_else(|| id.to_string(), |c| crate::i18n::t_id(id, c.label).to_string()),
+            id => add_vector_engine::find_command(id).map_or_else(|| id.to_string(), |c| crate::i18n::t_id(id, c.label).to_string()),
         }
     }
 
@@ -115,7 +115,7 @@ impl ActionsHost for ActionHost {
 }
 
 /// Draws the panel and runs what the user did in it.
-pub fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut egui::Ui) {
     let host = ActionHost::of(app);
     let enabled = !app.file_dialog_open();
     let UiState { actions_panel, actions, .. } = &mut app.ui;
@@ -136,7 +136,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
 }
 
 /// Runs one event of the panel; a refusal shows on the status line.
-fn apply(app: &mut VectorcraftApp, event: ActionsEvent) {
+fn apply(app: &mut AddVectorApp, event: ActionsEvent) {
     let result = match event {
         ActionsEvent::Play { action, .. } => play_selected(app, action),
         ActionsEvent::BeginRecording { into, .. } => begin_recording(app, into),
@@ -179,7 +179,7 @@ fn apply(app: &mut VectorcraftApp, event: ActionsEvent) {
         ActionsEvent::Duplicate(selection) => duplicate_row(app, selection),
         ActionsEvent::Reorder(mv) => reorder(app, mv),
         ActionsEvent::Toggle(step) => toggle(app, step),
-        // Record Again and Allow Tool Recording are not offered by VectorCraft: the panel emits them
+        // Record Again and Allow Tool Recording are not offered by ADD Vector: the panel emits them
         // only from rows its menu leaves out.
         _ => Ok(()),
     };
@@ -190,12 +190,12 @@ fn apply(app: &mut VectorcraftApp, event: ActionsEvent) {
     }
 }
 
-fn run(app: &mut VectorcraftApp, id: &str, params: Value) -> Result<(), String> {
+fn run(app: &mut AddVectorApp, id: &str, params: Value) -> Result<(), String> {
     app.run(id, params).map(drop)
 }
 
 /// A panel-menu command, which acts on the panel's selection; the menu shows its own refusals.
-fn command(app: &mut VectorcraftApp, command: ActionsPanelCommands) -> Result<(), String> {
+fn command(app: &mut AddVectorApp, command: ActionsPanelCommands) -> Result<(), String> {
     menu::run(app, &CommandRef::from(command).id, &Value::Null).unwrap_or(Ok(Value::Null)).map(drop)
 }
 
@@ -205,7 +205,7 @@ fn located(list: &craft::automation::actions::ActionList, action: usize) -> Resu
 }
 
 /// Runs `id` for the action at list index `action` with `fields` added to its params.
-fn action_command(app: &mut VectorcraftApp, id: &str, action: usize, fields: Value) -> Result<(), String> {
+fn action_command(app: &mut AddVectorApp, id: &str, action: usize, fields: Value) -> Result<(), String> {
     let (set, at) = located(&app.ui.actions, action)?;
     let mut params = json!({ "set": set, "action": at });
     if let (Some(params), Value::Object(fields)) = (params.as_object_mut(), fields) {
@@ -215,7 +215,7 @@ fn action_command(app: &mut VectorcraftApp, id: &str, action: usize, fields: Val
 }
 
 /// Play on from a stop the playback waits at, else play the action.
-fn play_selected(app: &mut VectorcraftApp, action: usize) -> Result<(), String> {
+fn play_selected(app: &mut AddVectorApp, action: usize) -> Result<(), String> {
     if waiting_at_stop(app) {
         return run(app, CONTINUE_PLAYBACK, json!({}));
     }
@@ -225,7 +225,7 @@ fn play_selected(app: &mut VectorcraftApp, action: usize) -> Result<(), String> 
 
 /// Begin Recording records into the selected action, after its selected step; with no action it
 /// records a new one.
-fn begin_recording(app: &mut VectorcraftApp, into: Option<usize>) -> Result<(), String> {
+fn begin_recording(app: &mut AddVectorApp, into: Option<usize>) -> Result<(), String> {
     let Some(action) = into else { return run(app, START_RECORDING, json!({})) };
     let (set, at) = located(&app.ui.actions, action)?;
     let mut params = json!({ "set": set, "action": at });
@@ -237,7 +237,7 @@ fn begin_recording(app: &mut VectorcraftApp, into: Option<usize>) -> Result<(), 
     run(app, START_RECORDING, params)
 }
 
-fn delete(app: &mut VectorcraftApp, selection: ActionSelection) -> Result<(), String> {
+fn delete(app: &mut AddVectorApp, selection: ActionSelection) -> Result<(), String> {
     match selection {
         ActionSelection::Set(name) => {
             edits::ask_delete(app, vec![name]);
@@ -258,7 +258,7 @@ fn delete(app: &mut VectorcraftApp, selection: ActionSelection) -> Result<(), St
 
 /// Delete Selection, from the panel menu: the selected row, else the selected sets, else the
 /// current set.
-pub(crate) fn delete_selection(app: &mut VectorcraftApp) {
+pub(crate) fn delete_selection(app: &mut AddVectorApp) {
     let panel = &app.ui.actions_panel;
     let event = match (&panel.selected, panel.selected_sets.as_slice(), &app.ui.action_set) {
         (Some(selection), ..) => ActionsEvent::Delete(selection.clone()),
@@ -270,7 +270,7 @@ pub(crate) fn delete_selection(app: &mut VectorcraftApp) {
 }
 
 /// Duplicate, from the panel menu: the selected row, else the current set.
-pub(crate) fn duplicate_selection(app: &mut VectorcraftApp) {
+pub(crate) fn duplicate_selection(app: &mut AddVectorApp) {
     let selection = app.ui.actions_panel.selected.clone().or_else(|| app.ui.action_set.clone().map(ActionSelection::Set));
     if let Some(selection) = selection {
         apply(app, ActionsEvent::Duplicate(selection));
@@ -278,7 +278,7 @@ pub(crate) fn duplicate_selection(app: &mut VectorcraftApp) {
 }
 
 /// Copies the row and selects the copy.
-fn duplicate_row(app: &mut VectorcraftApp, selection: ActionSelection) -> Result<(), String> {
+fn duplicate_row(app: &mut AddVectorApp, selection: ActionSelection) -> Result<(), String> {
     let params = match selection {
         ActionSelection::Action(action) => {
             let (set, at) = located(&app.ui.actions, action)?;
@@ -305,7 +305,7 @@ fn duplicate_row(app: &mut VectorcraftApp, selection: ActionSelection) -> Result
 }
 
 /// Applies a drag or a key move of a row.
-fn reorder(app: &mut VectorcraftApp, mv: ActionMove) -> Result<(), String> {
+fn reorder(app: &mut AddVectorApp, mv: ActionMove) -> Result<(), String> {
     match (mv.row, mv.place) {
         (ActionSelection::Action(from), ActionPlace::Action { index, set: Some(set), .. }) => {
             let moved = app.ui.actions.action(from).cloned().ok_or("no such action")?;
@@ -325,13 +325,13 @@ fn reorder(app: &mut VectorcraftApp, mv: ActionMove) -> Result<(), String> {
             let before = if action == into && index > step { index + 1 } else { index };
             run(app, MOVE_STEP, json!({ "set": set, "action": at, "step": step, "toSet": to_set, "toAction": to_action, "before": before }))
         }
-        // Every VectorCraft action lives in a set (the saved shape has no loose actions).
+        // Every ADD Vector action lives in a set (the saved shape has no loose actions).
         _ => Ok(()),
     }
 }
 
 /// Applies one step of an include-cell press or sweep.
-fn toggle(app: &mut VectorcraftApp, step: SweepStep<ActionSelection>) -> Result<(), String> {
+fn toggle(app: &mut AddVectorApp, step: SweepStep<ActionSelection>) -> Result<(), String> {
     // PLAN: an `UndoShowOnly` of a canceled Alt sweep cannot restore the other cells exactly: the
     // list keeps no snapshot of them, so it reapplies the cell's value to them.
     let (edit, others) = match step {
@@ -360,15 +360,15 @@ fn toggle(app: &mut VectorcraftApp, step: SweepStep<ActionSelection>) -> Result<
 
 #[cfg(test)]
 mod tests {
+    use add_vector_engine::Session;
     use serde_json::json;
-    use vectorcraft_engine::Session;
 
     use super::{BUTTON_MODE, START_RECORDING, STOP_RECORDING};
-    use crate::{UiState, VectorcraftApp};
+    use crate::{AddVectorApp, UiState};
 
     #[test]
     fn button_mode_switches_the_view_and_is_kept_with_the_preferences() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         assert!(!app.ui.actions_panel.settings.button_mode);
         assert_eq!(app.run(BUTTON_MODE, json!({})).unwrap(), json!({"enabled": true}));
         assert!(app.ui.actions_panel.settings.button_mode);

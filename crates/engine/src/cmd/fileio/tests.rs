@@ -1,7 +1,7 @@
 use std::io::Cursor;
 
+use add_vector_doc::NodeKind;
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeKind;
 
 use super::*;
 use crate::cmd::parse_range;
@@ -19,11 +19,11 @@ fn tmp_dir(tag: &str) -> std::path::PathBuf {
 }
 
 fn b64(v: &Value) -> Vec<u8> {
-    vectorcraft_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
+    add_vector_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
 }
 
 fn open(s: &mut Session, name: &str, bytes: &[u8]) -> Value {
-    s.execute("document.open", &json!({"name": name, "dataBase64": vectorcraft_format::base64_encode(bytes)}))
+    s.execute("document.open", &json!({"name": name, "dataBase64": add_vector_format::base64_encode(bytes)}))
         .unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
@@ -40,7 +40,7 @@ fn image_bytes(w: u32, h: u32, format: image::ImageFormat) -> Vec<u8> {
     out
 }
 
-fn image_of(s: &Session) -> vectorcraft_doc::ImageObject {
+fn image_of(s: &Session) -> add_vector_doc::ImageObject {
     let doc = &s.doc().unwrap().doc;
     match &doc.layers[0].children().unwrap()[0].kind {
         NodeKind::Image(im) => (**im).clone(),
@@ -68,7 +68,7 @@ fn opens_every_readable_format() {
     let native = b64(&s.execute("document.serialize", &json!({})).unwrap());
     let svg = s.execute("document.serialize", &json!({"format": "svg"})).unwrap()["text"].as_str().unwrap().to_string();
     let pdf = b64(&s.execute("document.serialize", &json!({"format": "pdf"})).unwrap());
-    let svgz = vectorcraft_svg::compress(&svg);
+    let svgz = add_vector_svg::compress(&svg);
 
     for (name, bytes, format) in [
         ("a.vectorcraft", native.clone(), "vectorcraft"),
@@ -118,8 +118,8 @@ fn webp_opens_at_its_pixel_size() {
 
 #[test]
 fn cmyk_tiffs_keep_their_inks_and_other_tiffs_become_png() {
-    let inks = vectorcraft_doc::cmyk::Inks::new(2, 1, vec![0, 102, 255, 0, 10, 20, 30, 40]).unwrap();
-    let tiff = vectorcraft_doc::ImageBlob::cmyk_tiff(&inks).unwrap();
+    let inks = add_vector_doc::cmyk::Inks::new(2, 1, vec![0, 102, 255, 0, 10, 20, 30, 40]).unwrap();
+    let tiff = add_vector_doc::ImageBlob::cmyk_tiff(&inks).unwrap();
     let r = raster_image(&tiff.bytes).unwrap();
     assert_eq!((r.width, r.height, r.blob.mime.as_str()), (2, 1, "image/tiff"));
     assert_eq!(r.blob.cmyk(), Some(inks));
@@ -130,8 +130,8 @@ fn cmyk_tiffs_keep_their_inks_and_other_tiffs_become_png() {
 /// A 3 × 2 TIFF at 150 ppi of `channels` (`extra`: their ExtraSamples values), 8 or 16 `bits` a
 /// sample, chunky or `planar`.
 fn hand_tiff(photometric: u16, bits: u16, extra: &[u16], planar: bool, channels: &[Vec<u16>]) -> Vec<u8> {
-    let t = vectorcraft_testkit::tiff::Tiff { width: 3, height: 2, photometric, bits, extra, planar, ppi: Some(150), channels };
-    vectorcraft_testkit::tiff::tiff(&t)
+    let t = add_vector_testkit::tiff::Tiff { width: 3, height: 2, photometric, bits, extra, planar, ppi: Some(150), channels };
+    add_vector_testkit::tiff::tiff(&t)
 }
 
 /// What Place keeps of TIFF `bytes`: the ink amounts, when it keeps them, and the pixels any image
@@ -247,7 +247,7 @@ fn a_tiff_with_alpha_after_another_extra_sample_places_with_its_alpha() {
                 let alphas: Vec<u8> = rgba.iter().skip(3).step_by(4).copied().collect();
                 assert_eq!(alphas, [255, 128, 0, 255, 64, 1], "{what}: the alpha is the second extra sample");
                 let mut s = session(100.0, 100.0, 1);
-                s.execute("file.place", &json!({"name": "a.tif", "dataBase64": vectorcraft_format::base64_encode(&file)})).unwrap();
+                s.execute("file.place", &json!({"name": "a.tif", "dataBase64": add_vector_format::base64_encode(&file)})).unwrap();
                 let blob = &s.doc().unwrap().doc.images[&image_of(&s).key];
                 let placed = image::load_from_memory(&blob.bytes).unwrap().to_rgba8().into_raw();
                 assert_eq!(placed, rgba, "{what}: Place reads it as Open does");
@@ -269,7 +269,7 @@ fn planar_tiffs_with_more_strips_than_can_be_counted_are_too_large() {
     let e = raster_image(&file).err().expect("refused");
     assert!(e.to_string().contains("an image of 3 × 2147483649 pixels is too large to draw"), "{e}");
     assert!(load::too_large_note(&file).is_some());
-    assert_eq!(vectorcraft_doc::cmyk::oversized_tiff(&file), Some((3, 1 << 31 | 1)));
+    assert_eq!(add_vector_doc::cmyk::oversized_tiff(&file), Some((3, 1 << 31 | 1)));
 }
 
 /// A 16-bit RGB TIFF whose samples need more than the allowance (6 bytes a pixel), though its RGBA
@@ -301,7 +301,7 @@ fn planar_cmyk_tiffs_open_and_place_with_their_inks() {
     let blob = &s.doc().unwrap().doc.images[&image_of(&s).key];
     assert_eq!(blob.cmyk().map(|i| i.data), Some(want.clone()), "Open keeps the inks");
     let mut s = session(100.0, 100.0, 1);
-    s.execute("file.place", &json!({"name": "planar.tif", "dataBase64": vectorcraft_format::base64_encode(&file)})).unwrap();
+    s.execute("file.place", &json!({"name": "planar.tif", "dataBase64": add_vector_format::base64_encode(&file)})).unwrap();
     let blob = &s.doc().unwrap().doc.images[&image_of(&s).key];
     assert_eq!(blob.cmyk().map(|i| i.data), Some(want), "Place keeps the inks");
     assert!(image::load_from_memory(&blob.bytes).is_ok(), "the image decoder reads the stored image");
@@ -318,8 +318,8 @@ fn fax_picture() -> Vec<Vec<bool>> {
 fn group3_tiff(compression: u16, t4_options: u32, rows: usize) -> Vec<u8> {
     let rows = &fax_picture()[..rows];
     let g =
-        vectorcraft_testkit::tiff::Group3 { rows, compression, t4_options, photometric: 0, fill_order: 1, rows_per_strip: 7, tile: None, rtc: false };
-    vectorcraft_testkit::tiff::group3(&g)
+        add_vector_testkit::tiff::Group3 { rows, compression, t4_options, photometric: 0, fill_order: 1, rows_per_strip: 7, tile: None, rtc: false };
+    add_vector_testkit::tiff::group3(&g)
 }
 
 /// 1-bit TIFFs compressed with CCITT Group 3 open and place with their pixels (#1466): Compression
@@ -338,17 +338,9 @@ fn ccitt_group3_tiffs_open_and_place_with_their_pixels() {
                     let what = format!(
                         "Compression {compression}, T4Options {t4_options}, {rows_per_strip} rows a strip, tiles {tile:?}, FillOrder {fill_order}, photometric {photometric}"
                     );
-                    let g = vectorcraft_testkit::tiff::Group3 {
-                        rows: &rows,
-                        compression,
-                        t4_options,
-                        photometric,
-                        fill_order,
-                        rows_per_strip,
-                        tile,
-                        rtc,
-                    };
-                    let file = vectorcraft_testkit::tiff::group3(&g);
+                    let g =
+                        add_vector_testkit::tiff::Group3 { rows: &rows, compression, t4_options, photometric, fill_order, rows_per_strip, tile, rtc };
+                    let file = add_vector_testkit::tiff::group3(&g);
                     assert!(image::load_from_memory(&file).is_err(), "{what}: the image decoder reads Group 3 now");
                     // A black run's pixels are 1 bits, which show as black when white is zero.
                     let want: Vec<u8> = rows.concat().iter().map(|&black| if black == (photometric == 0) { 0 } else { 255 }).collect();
@@ -359,7 +351,7 @@ fn ccitt_group3_tiffs_open_and_place_with_their_pixels() {
                     open(&mut s, "fax.tif", &file);
                     assert_eq!(pixels(&s), want, "{what}: Open");
                     let mut placed = session(100.0, 100.0, 1);
-                    placed.execute("file.place", &json!({"name": "fax.tif", "dataBase64": vectorcraft_format::base64_encode(&file)})).unwrap();
+                    placed.execute("file.place", &json!({"name": "fax.tif", "dataBase64": add_vector_format::base64_encode(&file)})).unwrap();
                     assert_eq!(pixels(&placed), want, "{what}: Place");
                 }
             }
@@ -397,7 +389,7 @@ fn ccitt_group3_tiffs_too_large_or_cut_short_are_refused() {
     assert!(e.to_string().contains("could not decode image: unexpected end of input"), "{e}");
     // A tile wider than the allowance: TileWidth (the eighth entry, its value at offset 102).
     let rows = fax_picture();
-    let g = vectorcraft_testkit::tiff::Group3 {
+    let g = add_vector_testkit::tiff::Group3 {
         rows: &rows,
         compression: 3,
         t4_options: 1,
@@ -407,7 +399,7 @@ fn ccitt_group3_tiffs_too_large_or_cut_short_are_refused() {
         tile: Some((80, 16)),
         rtc: false,
     };
-    let mut wide = vectorcraft_testkit::tiff::group3(&g);
+    let mut wide = add_vector_testkit::tiff::group3(&g);
     assert_eq!(wide[102..106], 80u32.to_le_bytes(), "TileWidth");
     wide[102..106].copy_from_slice(&u32::MAX.to_le_bytes());
     let e = raster_image(&wide).err().expect("refused");
@@ -465,13 +457,13 @@ fn open_exts_cover_every_readable_format() {
          fonts, shortcut sets, scripts, plug-ins"
     );
     let at = |label: &str| filters.iter().position(|f| f.0 == label).unwrap_or_else(|| panic!("File › Open has no {label} filter"));
-    let styles: &[&str] = &[vectorcraft_doc::style_libs::STYLES_EXT];
+    let styles: &[&str] = &[add_vector_doc::style_libs::STYLES_EXT];
     assert_eq!(filters[at("Graphic Style Libraries")].1, styles, "File › Open opens graphic style libraries");
     assert_eq!(at("Graphic Style Libraries"), at("Swatch libraries") + 1, "next to the swatch libraries");
     assert_eq!(filters[at("Perspective grid presets")].1, crate::cmd::perspgrid::PRESET_EXTS, "File › Open imports perspective grid presets");
     assert_eq!(at("Perspective grid presets"), at("Print presets") + 1, "among the presets");
     assert_eq!(at("Export presets"), at("Perspective grid presets") + 1, "among the presets");
-    for e in [vectorcraft_doc::style_libs::STYLES_EXT].iter().chain(crate::cmd::perspgrid::PRESET_EXTS) {
+    for e in [add_vector_doc::style_libs::STYLES_EXT].iter().chain(crate::cmd::perspgrid::PRESET_EXTS) {
         assert!(!filters[0].1.contains(e), "All readable files lists documents only, not .{e}");
     }
     assert!(filters.contains(&("Export presets", SCREEN_EXPORT_PRESET_EXTS)), "File › Open imports export presets");
@@ -485,7 +477,7 @@ fn library_open_filters_list_library_formats_first() {
     assert_eq!(filters[0], ("Swatch libraries", crate::cmd::swatchlib::LIBRARY_EXTS));
     assert!(filters[0].1.contains(&"ase"));
     assert_eq!(filters[1], ("All readable files", OPEN_EXTS));
-    let styles: &'static [&'static str] = std::slice::from_ref(&vectorcraft_doc::style_libs::STYLES_EXT);
+    let styles: &'static [&'static str] = std::slice::from_ref(&add_vector_doc::style_libs::STYLES_EXT);
     for (label, exts) in [("Swatch libraries", crate::cmd::swatchlib::LIBRARY_EXTS), ("Graphic Style Libraries", styles)] {
         let filters: Vec<_> = library_open_filters(label, exts).collect();
         assert_eq!(filters.iter().filter(|f| f.0 == label).count(), 1, "{label} is listed once");
@@ -622,7 +614,7 @@ fn ranges_parse_one_based() {
 
 /// Pages in a PDF, counted by importing it (one artboard per page).
 fn pdf_pages(bytes: &[u8]) -> usize {
-    vectorcraft_pdf::import(bytes).unwrap().artboards.len()
+    add_vector_pdf::import(bytes).unwrap().artboards.len()
 }
 
 #[test]
@@ -652,7 +644,7 @@ fn export_without_path_returns_bytes_and_never_retargets() {
     let copy = dir.join("copy.vectorcraft").to_string_lossy().to_string();
     let r = s.execute("document.export", &json!({"path": copy})).unwrap();
     assert_eq!(r["format"], "vectorcraft");
-    assert!(vectorcraft_format::sniff(&std::fs::read(&copy).unwrap()));
+    assert!(add_vector_format::sniff(&std::fs::read(&copy).unwrap()));
     assert_eq!(s.doc().unwrap().path.as_deref(), Some(doc_path.as_str()), "exporting the native format keeps the document's path");
     let r = s.execute("document.export", &json!({"format": "jpg"})).unwrap();
     assert_eq!(&b64(&r)[..2], [0xFF, 0xD8]);
@@ -661,7 +653,7 @@ fn export_without_path_returns_bytes_and_never_retargets() {
     // A never-saved document hands its native bytes back.
     let mut s = session(10.0, 10.0, 1);
     let r = s.execute("document.save", &json!({})).unwrap();
-    assert!(vectorcraft_format::sniff(&b64(&r)));
+    assert!(add_vector_format::sniff(&b64(&r)));
     assert_eq!(s.doc().unwrap().path, None);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -734,7 +726,7 @@ fn template_sublayers_are_left_out_too() {
     s.execute("layer.setCurrent", &json!({"id": sub})).unwrap();
     s.execute("paint.setFill", &json!({"color": "#ff0000"})).unwrap();
     let red = s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 50, "height": 100})).unwrap()["id"].as_u64().unwrap();
-    assert_eq!(s.doc().unwrap().doc.ancestry(vectorcraft_doc::NodeId(red)).unwrap().len(), 3, "the square is on a sublayer");
+    assert_eq!(s.doc().unwrap().doc.ancestry(add_vector_doc::NodeId(red)).unwrap().len(), 3, "the square is on a sublayer");
     assert!(has_red(&b64(&s.execute("document.export", &json!({"format": "png"})).unwrap())));
     s.execute("layer.setProps", &json!({"id": sub, "template": true})).unwrap();
     assert!(!has_red(&b64(&s.execute("document.export", &json!({"format": "png"})).unwrap())), "a template sublayer is left out");
@@ -806,7 +798,7 @@ fn a_native_save_streams_the_bytes_the_encoder_makes() {
         let job = save_job(&mut s, plan).unwrap();
         assert!(job.streams());
         assert_eq!(written, job.encode().unwrap().files[0].1, "{name}");
-        assert_eq!(vectorcraft_format::load(&written).unwrap().template, name.ends_with("vctemplate"));
+        assert_eq!(add_vector_format::load(&written).unwrap().template, name.ends_with("vctemplate"));
     }
     // A save with the default options streams a file that carries its PDF.
     let path = d.join("d.vectorcraft").to_string_lossy().to_string();
@@ -814,11 +806,11 @@ fn a_native_save_streams_the_bytes_the_encoder_makes() {
     let r = s.execute("file.saveCopy", &p).unwrap();
     let written = std::fs::read(&path).unwrap();
     assert_eq!(r["bytes"], written.len(), "{r}");
-    assert!(vectorcraft_format::pdf_content(&written).is_some());
+    assert!(add_vector_format::pdf_content(&written).is_some());
     let plan = save_plan(&s, SaveMode::Copy, &p).unwrap();
     let job = save_job(&mut s, plan).unwrap();
     assert!(job.streams());
-    assert!(vectorcraft_format::pdf_content(&job.encode().unwrap().files[0].1).is_some());
+    assert!(add_vector_format::pdf_content(&job.encode().unwrap().files[0].1).is_some());
     // A writer that fails: the save fails with its error.
     let plan = save_plan(&s, SaveMode::Copy, &json!({"path": "/x/y.vectorcraft"})).unwrap();
     let job = save_job(&mut s, plan).unwrap();
@@ -1217,7 +1209,7 @@ fn tiffs_read_without_the_image_decoder_follow_their_orientation() {
     // 3 × 2 at 150 × 300 ppi, the first pixel black and the rest white, opaque.
     let gray = hand_tiff(1, 8, &[2], false, &[vec![0, 255, 255, 255, 255, 255], vec![255; 6]]);
     let rows: Vec<Vec<bool>> = (0..2).map(|y| (0..3).map(|x| x == 0 && y == 0).collect()).collect();
-    let g = vectorcraft_testkit::tiff::Group3 {
+    let g = add_vector_testkit::tiff::Group3 {
         rows: &rows,
         compression: 2,
         t4_options: 0,
@@ -1227,7 +1219,7 @@ fn tiffs_read_without_the_image_decoder_follow_their_orientation() {
         tile: None,
         rtc: false,
     };
-    let fax = vectorcraft_testkit::tiff::group3(&g);
+    let fax = add_vector_testkit::tiff::group3(&g);
     // The Group 3 file declares no resolution.
     for (kind, file, y_ppi) in [("Group 3", fax, None), ("gray with alpha", gray, Some(300))] {
         assert!(image::load_from_memory(&file).is_err(), "{kind}: the image decoder reads it now");
@@ -1287,7 +1279,7 @@ fn cmyk_tiffs_turned_by_their_orientation_keep_their_inks() {
 /// the stored image, read again, is not turned a second time.
 #[test]
 fn cmyk_jpegs_turned_by_their_orientation_keep_their_inks() {
-    use vectorcraft_render::encode::jpeg::{self, ColorModel, JpegOptions};
+    use add_vector_render::encode::jpeg::{self, ColorModel, JpegOptions};
     // 48 × 32: the top-left 16 × 16 (one whole JPEG MCU) full cyan, the rest 30% black.
     let inks: Vec<u8> =
         (0..32u32).flat_map(|y| (0..48u32).flat_map(move |x| if x < 16 && y < 16 { [255, 0, 0, 0] } else { [0, 0, 0, 77] })).collect();
@@ -1542,7 +1534,7 @@ fn cmyk_tiffs_written_again_keep_their_icc_profile_and_depth() {
 /// put together from the two APP2 segments a profile larger than one segment is split into.
 #[test]
 fn a_turned_cmyk_jpeg_keeps_its_icc_profile_from_every_segment() {
-    use vectorcraft_render::encode::jpeg::{self, ColorModel, JpegOptions};
+    use add_vector_render::encode::jpeg::{self, ColorModel, JpegOptions};
     let icc = icc_profile(b"CMYK", 70_000);
     let inks: Vec<u8> = (0..16u32 * 8).flat_map(|i| [u8::try_from(i).unwrap(), 0, 0, 40]).collect();
     let o = JpegOptions { color_model: ColorModel::Cmyk, embed_icc: false, ..Default::default() };
@@ -1573,7 +1565,7 @@ fn a_turned_cmyk_jpeg_keeps_its_icc_profile_from_every_segment() {
 /// error, whatever its content.
 #[test]
 fn read_path_for_a_named_importer_stops_at_the_limit() {
-    let limit = vectorcraft_plugins::import::MAX_INPUT_BYTES as u64;
+    let limit = add_vector_plugins::import::MAX_INPUT_BYTES as u64;
     let dir = tmp_dir("read-path-limit");
     let path = dir.join("drawing.tuv");
     let name = path.to_string_lossy().into_owned();

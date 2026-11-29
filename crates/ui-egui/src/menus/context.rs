@@ -1,17 +1,17 @@
 use super::state::enabled;
 use super::tree::{arrange_items, transform_items};
-use super::{Sep, Value, VectorcraftApp, c, cp, heading, json, sub};
+use super::{AddVectorApp, Sep, Value, c, cp, heading, json, sub};
 use craft::menu::{Node, tidy};
 
 /// The canvas context menu (right-click): what applies to the selection, or to the view when
 /// nothing is selected. Commands that can't run now are left out rather than greyed out.
-pub fn context_items(app: &VectorcraftApp) -> Vec<Node> {
-    use vectorcraft_doc::NodeKind;
+pub fn context_items(app: &AddVectorApp) -> Vec<Node> {
+    use add_vector_doc::NodeKind;
     let Some(st) = app.session.active() else { return vec![] };
     if app.session.tool_id() == "artboard" {
         return prune(app, artboard_items(app));
     }
-    let roots: Vec<&vectorcraft_doc::Node> = st.selection.objects.iter().filter_map(|id| st.doc.node(*id)).collect();
+    let roots: Vec<&add_vector_doc::Node> = st.selection.objects.iter().filter_map(|id| st.doc.node(*id)).collect();
     let any = |f: fn(&NodeKind) -> bool| roots.iter().any(|n| f(&n.kind));
     let several = roots.len() >= 2;
     // The spelling rows stay out of `prune`: tidy drops a heading with no item after it, and No Suggestions is alone.
@@ -60,7 +60,7 @@ pub fn context_items(app: &VectorcraftApp) -> Vec<Node> {
         // (`edit.clear`), as the public
         // [Draw with the Quick Pen tool](https://helpx.adobe.com/illustrator/web/add-and-edit-artwork/draw-and-edit-paths/draw-with-quick-pen-tool.html)
         // page describes for removing a path.
-        if app.session.tool_id() == vectorcraft_tools::quickpen::ID {
+        if app.session.tool_id() == add_vector_tools::quickpen::ID {
             v.push(c("Delete", "edit.clear"));
         }
         v.push(Sep);
@@ -89,7 +89,7 @@ pub fn context_items(app: &VectorcraftApp) -> Vec<Node> {
             v.extend([c("Join", "path.join"), c("Average…", "path.average")]);
         }
         // Outline Stroke turns strokes into filled art: offered when the command has a stroke to outline in its roots.
-        if vectorcraft_engine::can_outline_stroke(st) {
+        if add_vector_engine::can_outline_stroke(st) {
             v.push(c("Outline Stroke", "object.path.outlineStroke"));
         }
         if !st.selection.anchors.is_empty() {
@@ -150,11 +150,11 @@ pub fn context_items(app: &VectorcraftApp) -> Vec<Node> {
 /// (`text.spelling.ignoreAll`) and Add to Dictionary (`text.spelling.addWord`), as the public
 /// [Check and correct spelling](https://helpx.adobe.com/illustrator/desktop/design-with-text/edit-format-text/check-and-correct-spelling.html)
 /// page lists them. Nothing for another right-click, or after the document or the word changed.
-fn spelling_items(app: &VectorcraftApp) -> Vec<Node> {
+fn spelling_items(app: &AddVectorApp) -> Vec<Node> {
     let Some(st) = app.session.active() else { return vec![] };
     let Some(w) = app.ui.context_spelling.as_ref().filter(|w| w.uid == st.uid) else { return vec![] };
     let still = match st.doc.node(w.id).map(|n| &n.kind) {
-        Some(vectorcraft_doc::NodeKind::Text(t)) => t.plain_text().get(w.start..w.end) == Some(w.word.as_str()),
+        Some(add_vector_doc::NodeKind::Text(t)) => t.plain_text().get(w.start..w.end) == Some(w.word.as_str()),
         _ => false,
     };
     if !still {
@@ -179,7 +179,7 @@ fn spelling_items(app: &VectorcraftApp) -> Vec<Node> {
 
 /// The locked objects under the pointer at the right-click, each unlocked as the Layers panel's
 /// lock column does. `unlock_item_label` shows each object's name.
-fn unlock_items(app: &VectorcraftApp) -> Vec<Node> {
+fn unlock_items(app: &AddVectorApp) -> Vec<Node> {
     let Some(st) = app.session.active() else { return vec![] };
     app.ui
         .context_locked
@@ -196,7 +196,7 @@ fn unlock_items(app: &VectorcraftApp) -> Vec<Node> {
 /// page, with the page's Lock Artboards submenu as two, Lock Artboards and Unlock Artboards. `docs/mcp.md`
 /// names the entries that act on the artboards the tool has selected. Exit Isolation Mode and the
 /// Unlock submenu for locked objects under the pointer follow them.
-fn artboard_items(app: &VectorcraftApp) -> Vec<Node> {
+fn artboard_items(app: &AddVectorApp) -> Vec<Node> {
     use crate::panels::artboards as boards;
     let Some(st) = app.session.active() else { return vec![] };
     let all = &st.doc.artboards;
@@ -278,7 +278,7 @@ fn artboard_items(app: &VectorcraftApp) -> Vec<Node> {
 /// artboard, it is not a guide path while Lock Guides is on, and while a symbol is edited it is on
 /// the symbol's editing layer. A selection set by a command can still hold an object that fails
 /// this.
-fn isolatable(app: &VectorcraftApp, doc: &vectorcraft_doc::Document, n: &vectorcraft_doc::Node) -> bool {
+fn isolatable(app: &AddVectorApp, doc: &add_vector_doc::Document, n: &add_vector_doc::Node) -> bool {
     let target = if n.extras().shaper.is_some() { n.children().and_then(|c| c.first()).map_or(n.id, |c| c.id) } else { n.id };
     doc.is_editable(target)
         && !(app.session.guides_locked() && doc.node(target).is_some_and(|t| t.is_guide()))
@@ -288,14 +288,14 @@ fn isolatable(app: &VectorcraftApp, doc: &vectorcraft_doc::Document, n: &vectorc
 /// `items` without the commands that can't run now (Undo and Redo stay, greyed out, and so do Show
 /// Grid and Hide Guides while Trim View holds them off: #8363), submenus left empty, and separators
 /// that no longer separate anything.
-fn prune(app: &VectorcraftApp, mut items: Vec<Node>) -> Vec<Node> {
+fn prune(app: &AddVectorApp, mut items: Vec<Node>) -> Vec<Node> {
     retain_runnable(app, &mut items);
     tidy(&mut items);
     items
 }
 
 /// Drops the items of `items` (and of its submenus, at every depth) whose command can't run now.
-fn retain_runnable(app: &VectorcraftApp, items: &mut Vec<Node>) {
+fn retain_runnable(app: &AddVectorApp, items: &mut Vec<Node>) {
     items.retain_mut(|n| match n {
         Node::Item(i) => matches!(&*i.command.id, "edit.undo" | "edit.redo" | "view.guides" | "view.grid") || enabled(app, &i.command.id),
         Node::Submenu { children, .. } => {

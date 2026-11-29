@@ -1,10 +1,10 @@
 //! Colour bitmap glyphs (`sbix`, `CBDT`): laid out as images in place of outlines, in the box
 //! their strike gives, moving with the type.
 
+use add_vector_doc::CharStyle;
 use kurbo::{Point, Rect};
 use skrifa::MetadataProvider;
 use skrifa::instance::{LocationRef, Size};
-use vectorcraft_doc::CharStyle;
 
 use crate::test_fonts::{COLOUR_CBDT_BEARINGS, COLOUR_CHAR, COLOUR_PPEM, colour_bitmap_family, colour_bitmap_font};
 use crate::*;

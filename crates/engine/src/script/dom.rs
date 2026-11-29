@@ -5,7 +5,7 @@
 //! <https://ai-scripting.docsforadobe.dev/jsobjref/PageItems/> and
 //! <https://ai-scripting.docsforadobe.dev/jsobjref/PageItem/> describe them.
 //!
-//! The objects are host classes ([`vectorcraft_js::HostClass`]): each holds the run's number, the
+//! The objects are host classes ([`add_vector_js::HostClass`]): each holds the run's number, the
 //! document's [`crate::DocState::uid`] and, for art and layers, the object's id and the document's
 //! [`crate::DocState::reverts`], and every read looks the document and the
 //! object up again. An object that was deleted, a document that was closed, an object from before
@@ -22,10 +22,10 @@
 //! that holds for `activeDocument`, `documents` and `selection`. `documents[0]` is the active
 //! document, as the same page says.
 //!
-//! VectorCraft's own rules:
+//! ADD Vector's own rules:
 //! - A document's selection lists the selected objects topmost first, as `pageItems` does, whatever
 //!   order they were selected or made in. The objectReferences page above says instead that the
-//!   first object is the one last added to the page; VectorCraft does not follow that sentence.
+//!   first object is the one last added to the page; ADD Vector does not follow that sentence.
 //! - A collection read with a name that nothing has throws `Not found`, and `"name" in pageItems` is
 //!   false then. Assigning to such a name throws the same error.
 //! - Assigning `activeDocument` or `selection` without `app.` assigns `app.activeDocument` or the
@@ -69,11 +69,9 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
+use add_vector_geom::{Point, Rect};
+use add_vector_js::{ArgInfo, Data, HostClass, HostError, HostFunction, HostItem, HostMember, MemberInfo, Realm, RunError, host_ref, host_ref_parts};
 use serde_json::{Value, json};
-use vectorcraft_geom::{Point, Rect};
-use vectorcraft_js::{
-    ArgInfo, Data, HostClass, HostError, HostFunction, HostItem, HostMember, MemberInfo, Realm, RunError, host_ref, host_ref_parts,
-};
 
 use super::{HISTORY_LOST, Host, Link, Savepoint, command, command_value, current, data_size};
 use crate::{DocState, Document, NodeId, NodeKind, Session};
@@ -876,7 +874,7 @@ const MENU_COMMANDS: &[(&str, &str)] = &[
 /// <https://www.indesignjs.de/indesignapi/illustrator/illustrator.d.ts> describes the method. A
 /// name it does not list throws an error that names it. A menu item that is not available, with
 /// no document open or nothing selected that it acts on, does nothing, as a dimmed menu item does
-/// (VectorCraft's own rule). A menu item the menus show as available runs its command, and an error
+/// (ADD Vector's own rule). A menu item the menus show as available runs its command, and an error
 /// that command returns throws. `Fit Artboard to artwork bounds` fits the active artboard, and does
 /// nothing when that artboard is locked or has no art, as the canvas's right-click menu dims
 /// the item then ([`DocState::any_art_to_fit`]).
@@ -1614,7 +1612,7 @@ fn items_parent(h: &Host, a: &[Data]) -> Answer {
     Ok(doc_ref(h, doc.uid))
 }
 
-/// Whether an indexer was called for `name in collection` ([`vectorcraft_js::HostClass::index`]),
+/// Whether an indexer was called for `name in collection` ([`add_vector_js::HostClass::index`]),
 /// where a name nothing has gives `undefined` instead of the `Not found` error a read throws.
 fn probing(a: &[Data]) -> bool {
     matches!(arg(a, 2), Data::Bool(true))
@@ -1730,7 +1728,7 @@ fn set_props(h: &Host, a: &[Data], unchanged: impl FnOnce(&crate::doc::Node) -> 
 fn text_arg(v: &Data, what: &str) -> std::result::Result<String, HostError> {
     match v {
         Data::String(s) => Ok(s.clone()),
-        Data::Number(n) => Ok(vectorcraft_js::number_to_string(*n)),
+        Data::Number(n) => Ok(add_vector_js::number_to_string(*n)),
         Data::Bool(b) => Ok(b.to_string()),
         _ => Err(HostError::Type(format!("{what} must be a string"))),
     }
@@ -1891,7 +1889,7 @@ fn item_control(h: &Host, a: &[Data]) -> Answer {
         let mut r = r;
         if let Some(n) = st.doc.node(item.id) {
             n.walk(&mut |c| {
-                if let Some(handles) = c.path_data().and_then(vectorcraft_geom::PathData::control_bounds) {
+                if let Some(handles) = c.path_data().and_then(add_vector_geom::PathData::control_bounds) {
                     r = r.union(handles);
                 }
             });

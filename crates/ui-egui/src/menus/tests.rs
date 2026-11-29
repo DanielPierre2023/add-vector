@@ -38,7 +38,7 @@ fn separators(nodes: &[Node]) -> Vec<usize> {
 }
 
 /// The label the built bar shows for `id`, with the step-naming wording (Undo Move) applied.
-fn shown_label(app: &mut VectorcraftApp, id: &str) -> Option<String> {
+fn shown_label(app: &mut AddVectorApp, id: &str) -> Option<String> {
     let ctx = crate::testing::ui_context();
     crate::menus::model::refresh(app, &ctx);
     // The bar keeps an item's own label; the row shows its state's title, which the model makes so.
@@ -47,14 +47,14 @@ fn shown_label(app: &mut VectorcraftApp, id: &str) -> Option<String> {
 }
 
 /// One frame of the whole app on `ctx`, with `events` as the host's input.
-fn app_frame(app: &mut VectorcraftApp, ctx: &egui::Context, events: Vec<egui::Event>) {
+fn app_frame(app: &mut AddVectorApp, ctx: &egui::Context, events: Vec<egui::Event>) {
     let raw =
         egui::RawInput { events, screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 850.0))), ..Default::default() };
     crate::testing::app_frame(app, ctx, raw);
 }
 
 /// The first open dialog and its fields.
-fn open_dialog(app: &VectorcraftApp) -> (craft::ui::dialog::OpenDialog, serde_json::Map<String, Value>) {
+fn open_dialog(app: &AddVectorApp) -> (craft::ui::dialog::OpenDialog, serde_json::Map<String, Value>) {
     let dialog = crate::tests::picks::open_dialogs(app).into_iter().next().expect("a dialog is open");
     let fields = match &dialog.fields {
         Some(Value::Object(fields)) => fields.clone(),
@@ -69,7 +69,7 @@ fn text_of(fields: &serde_json::Map<String, Value>, key: &str) -> String {
 }
 
 /// Sets `fields` on the open dialog, then confirms it (`ok`) or cancels it.
-fn answer_open(app: &mut VectorcraftApp, fields: Value, ok: bool) {
+fn answer_open(app: &mut AddVectorApp, fields: Value, ok: bool) {
     let (dialog, _) = open_dialog(app);
     let fields: Vec<(&str, Value)> = fields.as_object().into_iter().flatten().map(|(k, v)| (k.as_str(), v.clone())).collect();
     crate::tests::picks::answer_dialog(app, dialog.id, &fields, ok);
@@ -77,7 +77,7 @@ fn answer_open(app: &mut VectorcraftApp, fields: Value, ok: bool) {
 
 #[test]
 fn view_snapping_submenu_keeps_top_level_commands_and_shortcuts() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default()));
     let ctx = app.ui_ctx.clone().unwrap();
     crate::tests_synthetic::key_frame(&mut app, &ctx, vec![]);
     let view = menu_nodes("View");
@@ -119,19 +119,19 @@ fn snapping_menu_clicks_toggle_view_state_and_painted_checkmarks() {
 
     // Draw the model's real Snapping children in a small menu bar, without the top-level
     // duplicate rows, so each pointer target and its checkmark have an unambiguous name.
-    fn draw(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+    fn draw(app: &mut AddVectorApp, ui: &mut egui::Ui) {
         model::refresh(app, ui.ctx());
         let view = app.menus.bar.menus.iter().find(|m| m.title == "View").unwrap();
         let items = submenu_nodes(&view.children, "Snapping").unwrap().to_vec();
         let bar = craft::tracked::Tracked::new(craft::menu::MenuBar::new(vec![craft::menu::Menu::new("Snapping", items)]));
         craft::menu::MenuBarUi::new(&bar).show(ui);
     }
-    let states = |app: &VectorcraftApp| {
+    let states = |app: &AddVectorApp| {
         let v = &app.ui.view;
         [v.smart_guides, v.snap_to_point, v.snap_to_grid, v.snap_to_pixel, v.snap_to_glyph]
     };
     crate::i18n::set_current(crate::i18n::Lang::EN);
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let mut menu = Panel::new(app, draw);
     menu.click("Snapping");
@@ -166,9 +166,9 @@ fn snapping_menu_clicks_toggle_view_state_and_painted_checkmarks() {
 
 #[test]
 fn help_f1_opens_discover_without_a_document() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     let help = menu_nodes("Help");
-    assert!(command_rows(&help).iter().any(|(label, id, _)| (*label, *id) == ("VectorCraft Help…", "help.discover")));
+    assert!(command_rows(&help).iter().any(|(label, id, _)| (*label, *id) == ("ADD Vector Help…", "help.discover")));
     assert!(enabled(&app, "help.discover"));
     let ctx = crate::testing::ui_context();
     for _ in 0..3 {
@@ -224,11 +224,11 @@ fn help_f1_opens_discover_without_a_document() {
 
     app.run("file.new", json!({})).unwrap();
     app.run("help.discover", json!({})).unwrap();
-    app.select_tool(vectorcraft_tools::addons::polygonal_lasso::ID);
+    app.select_tool(add_vector_tools::addons::polygonal_lasso::ID);
     let view = app.view_info();
     for (x, y) in [(40.0, 40.0), (80.0, 40.0)] {
-        let down = vectorcraft_tools::PointerEvent::new(vectorcraft_tools::PointerKind::Down, x, y);
-        let up = vectorcraft_tools::PointerEvent::new(vectorcraft_tools::PointerKind::Up, x, y);
+        let down = add_vector_tools::PointerEvent::new(add_vector_tools::PointerKind::Down, x, y);
+        let up = add_vector_tools::PointerEvent::new(add_vector_tools::PointerKind::Up, x, y);
         app.session.pointer(&down, view).unwrap();
         app.session.pointer(&up, view).unwrap();
     }
@@ -243,12 +243,12 @@ fn help_f1_opens_discover_without_a_document() {
 /// shows, marks nothing and the status bar says why.
 #[test]
 fn discover_says_why_a_tool_cannot_be_marked() {
-    fn pass(ctx: &egui::Context, app: &mut VectorcraftApp, events: Vec<egui::Event>) -> egui::FullOutput {
+    fn pass(ctx: &egui::Context, app: &mut AddVectorApp, events: Vec<egui::Event>) -> egui::FullOutput {
         let mut out = ctx.run_ui(egui::RawInput { events, ..Default::default() }, |ui| crate::panels::discover::show(app, ui));
         out.textures_delta.clear();
         out
     }
-    fn texts(ctx: &egui::Context, app: &mut VectorcraftApp, events: Vec<egui::Event>) -> Vec<(String, egui::Rect)> {
+    fn texts(ctx: &egui::Context, app: &mut AddVectorApp, events: Vec<egui::Event>) -> Vec<(String, egui::Rect)> {
         let out = pass(ctx, app, events);
         fn collect(s: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
             match s {
@@ -263,20 +263,20 @@ fn discover_says_why_a_tool_cannot_be_marked() {
         }
         texts
     }
-    fn click(ctx: &egui::Context, app: &mut VectorcraftApp, label: &str) {
+    fn click(ctx: &egui::Context, app: &mut AddVectorApp, label: &str) {
         texts(ctx, app, vec![]);
         let drawn = texts(ctx, app, vec![]);
         let pos = drawn.iter().find(|(t, _)| t == label).unwrap_or_else(|| panic!("`{label}` not drawn: {drawn:?}")).1.center();
         press_at(ctx, app, pos);
     }
-    fn press_at(ctx: &egui::Context, app: &mut VectorcraftApp, pos: egui::Pos2) {
+    fn press_at(ctx: &egui::Context, app: &mut AddVectorApp, pos: egui::Pos2) {
         let button = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
         for e in [egui::Event::PointerMoved(pos), button(true), button(false)] {
             pass(ctx, app, vec![e]);
         }
     }
     // A step's tool name is a link inside its sentence: the Link node named by its words.
-    fn click_link(ctx: &egui::Context, app: &mut VectorcraftApp, name: &str) {
+    fn click_link(ctx: &egui::Context, app: &mut AddVectorApp, name: &str) {
         ctx.enable_accesskit();
         pass(ctx, app, vec![]);
         let nodes = pass(ctx, app, vec![]).platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
@@ -285,7 +285,7 @@ fn discover_says_why_a_tool_cannot_be_marked() {
         press_at(ctx, app, egui::pos2(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32));
     }
     crate::i18n::set_current(crate::i18n::Lang::EN);
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     let ctx = crate::testing::ui_context();
     app.ui_ctx = Some(ctx.clone());
     // Tab hides the toolbars in the shell's next pass.
@@ -318,7 +318,7 @@ fn discover_says_why_a_tool_cannot_be_marked() {
 
 #[test]
 fn discover_rejects_invalid_search_and_selection_parameters() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("help.discover.search", json!({"query": "rectangle"})).unwrap();
     let before = app.ui.discover.query.clone();
     for params in
@@ -346,7 +346,7 @@ fn discover_rejects_invalid_search_and_selection_parameters() {
 fn discover_command_results_follow_their_menu_label() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
     // Help searches in the window's interface language.
-    let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default()));
     app.run("file.new", json!({})).unwrap();
     let found = app.run("help.discover.search", json!({"query": "view.grid"})).unwrap();
     let index = found["results"].as_array().unwrap().iter().position(|hit| hit["id"] == "view.grid" && hit["path"][0] == "View").unwrap();
@@ -362,7 +362,7 @@ fn discover_command_results_follow_their_menu_label() {
 /// the menus draw it; Help shows that path.
 #[test]
 fn menu_entry_shown_paths_keep_script_folder_names() {
-    let app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     let de = crate::i18n::Lang::from_code("de").unwrap();
     assert_ne!(crate::i18n::tr(de, "File"), "File");
     let script = json!({"path": "File/a.jsx"});
@@ -378,17 +378,17 @@ fn menu_entry_shown_paths_keep_script_folder_names() {
     assert_eq!(script.shown_path, [crate::i18n::tr(de, "File"), crate::i18n::tr(de, "Scripts"), "File"]);
 }
 
-/// Outside macOS the window's menu bar has no VectorCraft menu, so Help lists no command under it.
+/// Outside macOS the window's menu bar has no ADD Vector menu, so Help lists no command under it.
 #[test]
 fn discover_leaves_out_menus_the_window_does_not_show() {
     crate::i18n::set_current(crate::i18n::Lang::EN);
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     let app_menu: Vec<String> =
-        menu_entries(&app).into_iter().filter(|e| e.path.first().is_some_and(|t| t == "VectorCraft")).filter_map(|e| e.command).collect();
+        menu_entries(&app).into_iter().filter(|e| e.path.first().is_some_and(|t| t == "ADD Vector")).filter_map(|e| e.command).collect();
     assert!(!app_menu.is_empty());
     for id in app_menu {
         let found = app.run("help.discover.search", json!({"query": id})).unwrap();
-        let listed = found["results"].as_array().unwrap().iter().any(|hit| hit["path"][0] == "VectorCraft");
+        let listed = found["results"].as_array().unwrap().iter().any(|hit| hit["path"][0] == "ADD Vector");
         assert_eq!(listed, cfg!(target_os = "macos"), "{id}: {found}");
     }
 }
@@ -398,7 +398,7 @@ fn discover_leaves_out_menus_the_window_does_not_show() {
 #[test]
 fn discover_finds_commands_by_their_shown_menu_label() {
     // Help searches in the window's interface language.
-    let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default()));
     let fr = crate::i18n::Lang::from_code("fr").unwrap();
     let shown = crate::i18n::tr_id(fr, "pathfinder.add", "Add");
     assert_ne!(shown, crate::i18n::tr(fr, "Add"));
@@ -420,7 +420,7 @@ fn discover_finds_commands_by_their_shown_menu_label() {
 #[test]
 fn discover_results_show_the_current_shortcut_and_language_after_a_change() {
     // Help searches in the window's interface language.
-    let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default()));
     // The keymap is the window's: its frame builds it, and builds it again with the shortcuts as they changed.
     let ctx = app.ui_ctx.clone().unwrap();
     app_frame(&mut app, &ctx, vec![]);
@@ -460,7 +460,7 @@ fn discover_results_show_the_current_shortcut_and_language_after_a_change() {
 
 #[test]
 fn help_bar_toggle_is_independent_and_saved_in_workspaces() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     assert!(app.ui.help_bar);
     assert_eq!(checked(&app, "window.helpBar", &Value::Null), Some(true));
     assert_eq!(run_ui_command(&mut app, "window.helpBar", &Value::Null).unwrap().unwrap(), json!(false));
@@ -490,7 +490,7 @@ fn help_bar_toggle_is_independent_and_saved_in_workspaces() {
 /// then a separator; the menus list it once.
 #[test]
 fn help_starts_with_search_commands() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     let tree = menu_tree();
     let help = &tree.iter().find(|(title, _)| *title == "Help").expect("Help menu").1;
     assert!(
@@ -518,7 +518,7 @@ fn help_starts_with_search_commands() {
 /// No application menu in the window (as in Illustrator): the bar starts at File.
 #[test]
 fn the_bar_starts_at_file() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     let ctx = crate::testing::ui_context();
     crate::menus::model::refresh(&mut app, &ctx);
     // PLAN: assumed `app.menus.laid` is the `craft::menu::MenuBar` laid out for the window
@@ -546,7 +546,7 @@ fn names_in_menus_are_not_interface_labels() {
 
 #[test]
 fn last_effect_dialog_and_view_toggles() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default()));
     app.run("file.new", json!({})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
     assert!(!enabled(&app, "effect.last"));
@@ -580,7 +580,7 @@ fn undo_and_redo_name_the_step_as_the_history_panel_does() {
     let mut app = app_with_a_rectangle();
     app.run("effect.apply", json!({"effect": "stylize.feather"})).unwrap();
     assert_eq!(app.session.active().unwrap().history.undo.last().map(|h| h.label.as_str()), Some("Feather"));
-    let shown = |app: &mut VectorcraftApp, id: &'static str| shown_label(app, id).unwrap_or_else(|| panic!("{id} is not a menu item"));
+    let shown = |app: &mut AddVectorApp, id: &'static str| shown_label(app, id).unwrap_or_else(|| panic!("{id} is not a menu item"));
     let step = |lang, template: &str, name: &str| crate::i18n::fmt(crate::i18n::tr(lang, template), &[("name", name)]);
     let feather = crate::i18n::effect_name(fr, "stylize.feather").expect("the Effect menu names Feather");
     assert_eq!(shown(&mut app, "edit.undo"), step(fr, "Undo {name}", &feather));
@@ -600,7 +600,7 @@ fn undo_and_redo_name_the_step_as_the_history_panel_does() {
 /// type inside a selected group too.
 #[test]
 fn optical_margin_alignment_is_a_checked_type_menu_item() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let ids = ids_labelled(&menu_nodes("Type"), "Optical Margin Alignment");
     assert_eq!(ids, ["type.opticalMarginAlignment"]);
@@ -628,7 +628,7 @@ fn optical_margin_alignment_is_a_checked_type_menu_item() {
 /// and area type that are in no thread, and is checked while the selected type has it on.
 #[test]
 fn dynamic_text_is_a_checked_type_menu_item() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let ids = ids_labelled(&menu_nodes("Type"), "Dynamic Text");
     assert_eq!(ids, ["type.dynamicText"]);
@@ -672,7 +672,7 @@ fn dynamic_text_is_a_checked_type_menu_item() {
 /// closed path only.
 #[test]
 fn center_on_top_and_bottom_are_type_on_a_path_items() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let type_menu = menu_nodes("Type");
     let items: Vec<(&str, &str)> = command_rows(submenu_nodes(&type_menu, "Type on a Path").unwrap_or_default())
@@ -702,9 +702,9 @@ fn center_on_top_and_bottom_are_type_on_a_path_items() {
     let fired = Fired::new(craft::menu::CommandRef::new(ids[0]), FireSource::Palette, FirePhase::Press, 0.0);
     crate::shortcuts::run_fired(&mut app, &crate::testing::ui_context(), &fired);
     let doc = &app.session.active().unwrap().doc;
-    let start = match &doc.node(vectorcraft_doc::NodeId(closed.as_u64().unwrap())).unwrap().kind {
-        vectorcraft_doc::NodeKind::Text(t) => match t.kind {
-            vectorcraft_doc::TextKind::OnPath { start, .. } => start,
+    let start = match &doc.node(add_vector_doc::NodeId(closed.as_u64().unwrap())).unwrap().kind {
+        add_vector_doc::NodeKind::Text(t) => match t.kind {
+            add_vector_doc::TextKind::OnPath { start, .. } => start,
             ref k => panic!("{k:?}"),
         },
         k => panic!("{k:?}"),
@@ -717,7 +717,7 @@ fn center_on_top_and_bottom_are_type_on_a_path_items() {
 /// without selected type, enabled with it, and never checked.
 #[test]
 fn type_size_ends_with_other() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     let id = "type.highlightFontSize";
     assert!(!enabled(&app, id), "no document");
     app.run("file.new", json!({})).unwrap();
@@ -745,7 +745,7 @@ fn type_size_ends_with_other() {
 /// preset, enabled for point type and type on a path but not for area type alone.
 #[test]
 fn dynamic_text_presets_are_a_type_submenu() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let type_menu = menu_nodes("Type");
     let items: Vec<(&str, &str, Value)> = command_rows(submenu_nodes(&type_menu, "Dynamic Text Presets").unwrap_or_default())
@@ -770,7 +770,7 @@ fn dynamic_text_presets_are_a_type_submenu() {
 /// Type › Optical Margin Alignment menu check uses `shared_text_flag`; mixed values stay unchecked.
 #[test]
 fn optical_margin_alignment_menu_unchecked_when_shared_flag_none() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let off = app.run("text.create", json!({"x": 10, "y": 40, "text": "Off"})).unwrap()["id"].clone();
     let on = app.run("text.create", json!({"x": 10, "y": 80, "text": "On"})).unwrap()["id"].clone();
@@ -786,7 +786,7 @@ fn optical_margin_alignment_menu_unchecked_when_shared_flag_none() {
 /// Type › Orientation menu checks use `shared_text_flag`; mixed values leave both unchecked.
 #[test]
 fn type_orientation_menu_unchecked_when_shared_vertical_none() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let h = app.run("text.create", json!({"x": 10, "y": 40, "text": "H"})).unwrap()["id"].clone();
     let v = app.run("text.create", json!({"x": 10, "y": 80, "text": "V", "vertical": true})).unwrap()["id"].clone();
@@ -801,7 +801,7 @@ fn type_orientation_menu_unchecked_when_shared_vertical_none() {
 
 #[test]
 fn type_orientation_menu_unchecked_for_three_object_mixed_selections() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let v0 = app.run("text.create", json!({"x": 10, "y": 40, "text": "v0", "vertical": true})).unwrap()["id"].clone();
     let h1 = app.run("text.create", json!({"x": 10, "y": 80, "text": "h1"})).unwrap()["id"].clone();
@@ -832,7 +832,7 @@ fn panel_ids_are_case_insensitive_and_labels_work() {
     assert_eq!(normalize_panel("  Stroke  "), Some("stroke"));
     assert_eq!(normalize_panel("nope"), None);
 
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     app.run("window.panel", json!({"panel": "Layers"})).unwrap();
     assert!(crate::panel_docking::showing(&app.ui, "layers"));
@@ -851,9 +851,9 @@ fn panel_ids_are_case_insensitive_and_labels_work() {
 /// isn't in an icon column, and leave it showing when it already does.
 #[test]
 fn color_settings_and_assign_profile_show_the_separations_panel() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
-    let shown = |app: &VectorcraftApp| checked(app, "window.panel", &json!({"panel": "separations"})).unwrap();
+    let shown = |app: &AddVectorApp| checked(app, "window.panel", &json!({"panel": "separations"})).unwrap();
     assert!(!shown(&app));
     for id in ["edit.colorSettings", "edit.colorSettings", "edit.assignProfile"] {
         app.run(id, json!({})).unwrap();
@@ -865,7 +865,7 @@ fn color_settings_and_assign_profile_show_the_separations_panel() {
 /// the display's profile; it is off and refused with the preference off or nothing to read it.
 #[test]
 fn refresh_monitor_profile_asks_for_a_reading_of_the_display_profile() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     let entries = menu_entries(&app);
     let at = |label: &str| entries.iter().position(|e| e.label == label && e.path == ["Edit"]);
     assert_eq!(at("Refresh Monitor Profile"), at("Assign Profile…").map(|i| i + 1));
@@ -887,12 +887,12 @@ fn refresh_monitor_profile_asks_for_a_reading_of_the_display_profile() {
 
 #[test]
 fn saved_views_store_and_restore_the_view() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     {
         let v = app.view_mut().unwrap();
         v.zoom = 3.0;
-        v.center = vectorcraft_geom::Point::new(120.0, 80.0);
+        v.center = add_vector_geom::Point::new(120.0, 80.0);
     }
     app.run("view.saved.new", json!({"name": "Detail"})).unwrap();
     assert!(enabled(&app, "view.goto1") && !enabled(&app, "view.goto2"));
@@ -909,7 +909,7 @@ fn saved_views_store_and_restore_the_view() {
 /// after Materials…, and nowhere else.
 #[test]
 fn classic_extrude_bevel_is_in_the_3d_classic_submenu() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let entries = menu_entries(&app);
     let classic: Vec<_> = entries.iter().filter(|e| e.params.get("effect").and_then(Value::as_str) == Some("threeD.classicExtrude")).collect();
@@ -925,7 +925,7 @@ fn classic_extrude_bevel_is_in_the_3d_classic_submenu() {
 /// Extrude & Bevel (Classic)…, and nowhere else.
 #[test]
 fn classic_revolve_is_in_the_3d_classic_submenu() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let entries = menu_entries(&app);
     let classic: Vec<_> = entries.iter().filter(|e| e.params.get("effect").and_then(Value::as_str) == Some("threeD.classicRevolve")).collect();
@@ -941,7 +941,7 @@ fn classic_revolve_is_in_the_3d_classic_submenu() {
 /// Revolve (Classic)…, and nowhere else.
 #[test]
 fn classic_rotate_is_in_the_3d_classic_submenu() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let entries = menu_entries(&app);
     let classic: Vec<_> = entries.iter().filter(|e| e.params.get("effect").and_then(Value::as_str) == Some("threeD.classicRotate")).collect();
@@ -957,12 +957,12 @@ fn classic_rotate_is_in_the_3d_classic_submenu() {
 /// one brings back its zoom, centre and rotation after the view changed.
 #[test]
 fn every_saved_view_is_listed_at_the_bottom_of_the_view_menu() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default()));
     app.run("file.new", json!({})).unwrap();
     for i in 1..=25 {
         {
             let v = app.view_mut().unwrap();
-            (v.zoom, v.center, v.rotation) = (i as f64 / 4.0, vectorcraft_geom::Point::new(10.0 * i as f64, -5.0 * i as f64), i as f64);
+            (v.zoom, v.center, v.rotation) = (i as f64 / 4.0, add_vector_geom::Point::new(10.0 * i as f64, -5.0 * i as f64), i as f64);
         }
         invoke(&mut app, "view.saved.new", json!({}));
         answer_open(&mut app, json!({}), true);
@@ -981,7 +981,7 @@ fn every_saved_view_is_listed_at_the_bottom_of_the_view_menu() {
     answer_open(&mut app, json!({}), false);
     {
         let v = app.view_mut().unwrap();
-        (v.zoom, v.center, v.rotation) = (1.0, vectorcraft_geom::Point::new(0.0, 0.0), 0.0);
+        (v.zoom, v.center, v.rotation) = (1.0, add_vector_geom::Point::new(0.0, 0.0), 0.0);
     }
     assert_eq!(app.run("view.goto25", json!({})).unwrap()["name"], "View 25");
     let v = app.view().unwrap();
@@ -992,7 +992,7 @@ fn every_saved_view_is_listed_at_the_bottom_of_the_view_menu() {
 /// way Edit Selection… does.
 #[test]
 fn edit_views_opens_its_dialog_on_the_saved_views() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default()));
     app.run("file.new", json!({})).unwrap();
     assert!(!enabled(&app, "view.saved.edit"));
     invoke(&mut app, "view.saved.edit", json!({}));
@@ -1010,8 +1010,8 @@ fn edit_views_opens_its_dialog_on_the_saved_views() {
     assert!(shown_state(&app, "view.goto2", &Value::Null).is_none());
 }
 
-fn app_with_a_rectangle() -> VectorcraftApp {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default()));
+fn app_with_a_rectangle() -> AddVectorApp {
+    let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default()));
     app.run("file.new", json!({})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
     app
@@ -1108,7 +1108,7 @@ fn select_same_link_block_series_selects_a_thread_from_the_menu() {
     assert_eq!((entry.path, entry.label.as_str()), (vec!["Select".to_string(), "Same".to_string()], "Link Block Series"));
     // A rectangle selected: no type, so the item is off.
     assert!(!enabled(&app, "select.same.linkBlockSeries"));
-    let frame = |app: &mut VectorcraftApp, x: i32| {
+    let frame = |app: &mut AddVectorApp, x: i32| {
         app.run("text.create", json!({"x": x, "y": 40, "text": "words ".repeat(40), "area": {"width": 60, "height": 30}})).unwrap()["id"].clone()
     };
     let (a, b) = (frame(&mut app, 0), frame(&mut app, 100));
@@ -1129,7 +1129,7 @@ fn select_same_text_fill_and_stroke_color_follows_text_stroke_color_in_the_menu(
     let entry = at("select.same.textFillAndStrokeColor").map(|i| &entries[i]).expect("menu entry");
     assert_eq!((entry.path.clone(), entry.label.as_str()), (vec!["Select".to_string(), "Same".to_string()], "Text Fill & Stroke Color"));
     assert_eq!(at("select.same.textStrokeColor").map(|i| i + 1), at("select.same.textFillAndStrokeColor"));
-    let text = |app: &mut VectorcraftApp, y: i32, fill: &str, stroke: &str| {
+    let text = |app: &mut AddVectorApp, y: i32, fill: &str, stroke: &str| {
         let id = app.run("text.create", json!({"x": 0, "y": y, "text": "type"})).unwrap()["id"].clone();
         app.run("text.setRangeStyle", json!({"id": id.clone(), "start": 0, "end": 4, "fill": fill, "stroke": stroke})).unwrap();
         id
@@ -1161,9 +1161,9 @@ fn edit_selection_opens_its_dialog_on_the_saved_selections() {
 
 #[test]
 fn recent_fonts_and_corner_widget_toggle() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
-    let fams = vectorcraft_text::FontDb::global().families();
+    let fams = add_vector_text::FontDb::global().families();
     let (a, b) = (fams[0].clone(), fams[fams.len() - 1].clone());
     app.run("text.create", json!({"x": 10, "y": 10, "text": "Hi"})).unwrap();
     app.run("text.setStyle", json!({"font": a})).unwrap();
@@ -1183,7 +1183,7 @@ fn recent_fonts_and_corner_widget_toggle() {
 /// with the interface state, and state saved before the setting existed loads with the widgets on.
 #[test]
 fn shape_widgets_command_toggles_and_takes_on() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     assert!(app.ui.view.shape_widgets, "on by default");
     assert_eq!(dynamic_label(&app, "view.shapeWidgets", ""), "Hide Shape Widgets");
     assert_eq!(app.run("view.shapeWidgets", json!({})).unwrap(), json!(false));
@@ -1208,7 +1208,7 @@ fn shape_widgets_command_toggles_and_takes_on() {
 /// writes General › Use Precise Cursors, the value the dialog and the saved preferences read.
 #[test]
 fn precise_cursors_command_toggles_the_preference() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     assert!(!app.session.prefs.use_precise_cursors);
     assert_eq!(app.run("view.preciseCursors", json!({})).unwrap(), json!(true));
     assert!(app.session.prefs.use_precise_cursors);
@@ -1227,10 +1227,10 @@ fn precise_cursors_command_is_listed_and_assignable_in_the_shortcut_editor() {
     let e = ed::entry(ID).expect("listed in the editor");
     assert_eq!((e.label.as_str(), e.group.as_str(), e.is_tool), ("Use Precise Cursors", "View", false));
     assert_eq!(ed::default_of(ID), None, "no default key");
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     // The `shortcuts.*` commands read the window's keymap, which its first frame builds.
     crate::tests::synthetic::key_frame(&mut app, &crate::testing::ui_context(), vec![]);
-    let shortcut = |app: &mut VectorcraftApp| {
+    let shortcut = |app: &mut AddVectorApp| {
         let rows = app.run("shortcuts.list", json!({ "query": ID })).unwrap();
         rows.as_array().and_then(|rows| rows.iter().find(|r| r["id"] == ID)).expect("listed")["shortcut"].clone()
     };
@@ -1248,9 +1248,9 @@ fn precise_cursors_command_is_listed_and_assignable_in_the_shortcut_editor() {
 /// The command is a preference, not an edit: no undo step, no unsaved changes, with a document open.
 #[test]
 fn precise_cursors_command_is_not_an_edit() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
-    let steps = |app: &VectorcraftApp| {
+    let steps = |app: &AddVectorApp| {
         let st = app.session.active().unwrap();
         (st.history.undo.len(), st.history.redo.len(), st.is_dirty())
     };
@@ -1265,26 +1265,26 @@ fn precise_cursors_command_is_not_an_edit() {
 /// selection to the middle; off, they keep the view's centre.
 #[test]
 fn zoom_to_selection_centres_the_selection() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 20, "width": 40, "height": 20})).unwrap();
-    let center = |app: &VectorcraftApp| app.view().unwrap().center;
+    let center = |app: &AddVectorApp| app.view().unwrap().center;
     let start = center(&app);
     app.run("prefs.set", json!({"key": "zoomToSelection", "value": false})).unwrap();
     app.run("view.zoomIn", json!({})).unwrap();
     assert_eq!(center(&app), start, "off: the view's centre stays");
     app.run("prefs.set", json!({"key": "zoomToSelection", "value": true})).unwrap();
     app.run("view.zoomOut", json!({})).unwrap();
-    assert_eq!(center(&app), vectorcraft_geom::Point::new(30.0, 30.0), "on: the selection's centre");
+    assert_eq!(center(&app), add_vector_geom::Point::new(30.0, 30.0), "on: the selection's centre");
 }
 
 /// Preferences › Type › Number of Recent Fonts (#394): Type › Recent Fonts lists that many.
 #[test]
 fn number_of_recent_fonts_sets_how_many_are_listed() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     app.ui.recent_fonts = (1..=15).map(|i| format!("Font {i}")).collect();
-    let listed = |app: &VectorcraftApp| RECENT_FONT_IDS.iter().filter(|id| enabled(app, id)).count();
+    let listed = |app: &AddVectorApp| RECENT_FONT_IDS.iter().filter(|id| enabled(app, id)).count();
     assert_eq!(listed(&app), 10, "10 by default");
     for n in [15, 2] {
         app.run("prefs.set", json!({"key": "recentFontsCount", "value": n})).unwrap();
@@ -1298,8 +1298,8 @@ fn number_of_recent_fonts_sets_how_many_are_listed() {
 fn recent_files_track_opens_and_saves() {
     let dir = std::env::temp_dir().join(format!("dc-recent-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let mut app = VectorcraftApp::new(
-        vectorcraft_engine::Session::new(),
+    let mut app = AddVectorApp::new(
+        add_vector_engine::Session::new(),
         crate::Services {
             read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))),
             write: Some(Box::new(|p: &str, b: &[u8]| std::fs::write(p, b).map_err(|e| e.to_string()))),
@@ -1331,7 +1331,7 @@ fn every_bound_menu_command_exists() {
                     let id = it.command.id.as_str();
                     // A Coming Soon row (`TODO`) or a placeholder is bound to no command.
                     if !unbound(id)
-                        && vectorcraft_engine::find_command(id).is_none()
+                        && add_vector_engine::find_command(id).is_none()
                         && !UI_COMMANDS.iter().any(|c| c.0 == id)
                         && !id.starts_with("object.path.")
                     {
@@ -1371,7 +1371,7 @@ fn plugin_lists_show_a_disabled_row_when_nothing_is_installed() {
             _ => false,
         })
     }
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     let ctx = crate::testing::ui_context();
     crate::menus::model::refresh(&mut app, &ctx);
     let menu = |english: &str| {
@@ -1404,7 +1404,7 @@ fn plugin_lists_show_a_disabled_row_when_nothing_is_installed() {
 /// with no form asking for a preset's name.
 #[test]
 fn image_trace_make_traces_with_the_default_preset() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     for cmd in ["imageTrace.make", "imageTrace.makeAndExpand"] {
         let e = menu_entries(&app).into_iter().find(|e| e.command.as_deref() == Some(cmd)).unwrap();
@@ -1415,7 +1415,7 @@ fn image_trace_make_traces_with_the_default_preset() {
 
 #[test]
 fn expand_appearance_is_an_object_menu_item_only() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let paths: Vec<Vec<String>> =
         menu_entries(&app).into_iter().filter(|e| e.command.as_deref() == Some("effect.expandAppearance")).map(|e| e.path).collect();
@@ -1431,9 +1431,9 @@ fn object_distribute_runs_the_distribute_buttons() {
     let subs: Vec<&str> = object.iter().filter_map(|n| if let Node::Submenu { label, .. } = n { Some(label.as_str()) } else { None }).collect();
     let align = subs.iter().position(|l| *l == "Align").unwrap_or_else(|| panic!("Object › Align: {subs:?}"));
     assert_eq!(subs.get(align + 1), Some(&"Distribute"), "{subs:?}");
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
-    let items = |app: &VectorcraftApp| -> Vec<MenuEntry> { menu_entries(app).into_iter().filter(|e| e.path == ["Object", "Distribute"]).collect() };
+    let items = |app: &AddVectorApp| -> Vec<MenuEntry> { menu_entries(app).into_iter().filter(|e| e.path == ["Object", "Distribute"]).collect() };
     let listed: Vec<(String, Option<String>)> = items(&app).into_iter().map(|e| (e.label, e.command)).collect();
     let expected: Vec<(String, Option<String>)> = [
         ("Horizontal Distribute Left", "align.distributeHorizontalLeft"),
@@ -1455,11 +1455,11 @@ fn object_distribute_runs_the_distribute_buttons() {
         .map(|x| app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 10, "height": 10})).unwrap()["id"].clone())
         .collect();
     app.run("select.set", json!({"ids": ids})).unwrap();
-    let lefts = |app: &VectorcraftApp| -> Vec<f64> {
+    let lefts = |app: &AddVectorApp| -> Vec<f64> {
         let doc = &app.session.active().unwrap().doc;
-        ids.iter().map(|id| doc.node(vectorcraft_doc::NodeId(id.as_u64().unwrap())).unwrap().geometric_bounds().unwrap().x0).collect()
+        ids.iter().map(|id| doc.node(add_vector_doc::NodeId(id.as_u64().unwrap())).unwrap().geometric_bounds().unwrap().x0).collect()
     };
-    let click = |app: &mut VectorcraftApp, label: &str| {
+    let click = |app: &mut AddVectorApp, label: &str| {
         let e = items(app).into_iter().find(|e| e.label == label).unwrap_or_else(|| panic!("{label}"));
         assert!(e.enabled, "{label}");
         let (id, p) = click_target(&e.label, e.command.as_deref().unwrap_or_default(), &e.params);
@@ -1476,12 +1476,12 @@ fn object_distribute_runs_the_distribute_buttons() {
 /// Isolation keeps the Lock and Hide actions available for selected members.
 #[test]
 fn lock_and_hide_menus_are_enabled_in_isolation_mode() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     let a = app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap()["id"].clone();
     let b = app.run("shape.rectangle", json!({"x": 80, "y": 10, "width": 50, "height": 50})).unwrap()["id"].clone();
     app.run("select.none", json!({})).unwrap();
-    let lock_unselected = |app: &VectorcraftApp| crate::menus::enabled(app, "object.lock.unselected");
+    let lock_unselected = |app: &AddVectorApp| crate::menus::enabled(app, "object.lock.unselected");
     assert!(!lock_unselected(&app), "nothing selected");
     app.run("select.set", json!({"ids": [a, b.clone()]})).unwrap();
     assert!(lock_unselected(&app), "selection present");
@@ -1508,7 +1508,7 @@ fn lock_and_hide_menus_are_enabled_in_isolation_mode() {
             "object.showAll"
         ]
     );
-    let shown = |app: &VectorcraftApp| -> Vec<bool> {
+    let shown = |app: &AddVectorApp| -> Vec<bool> {
         let entries = menu_entries(app);
         lock_and_hide
             .iter()
@@ -1557,7 +1557,7 @@ fn unlock_all_and_show_all_clicked_with_shift_alt_act_within_the_group() {
 /// no document open it is greyed out.
 #[test]
 fn new_window_opens_a_view_of_the_current_document() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     assert!(!enabled(&app, "window.newWindow"), "no document to open a window on");
     assert_eq!(app.run("window.newWindow", json!({})).unwrap_err(), "no document open");
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
@@ -1648,16 +1648,16 @@ fn selection_tools_toggle_propagates_a_failed_valid_choice() {
     let failure = "selection tool choice failed";
     let mut failures = Vec::new();
     for (from, to) in [("selection", "directSelection"), ("directSelection", "selection")] {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
         app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
-        assert!(vectorcraft_tools::tool_info(from).is_some() && vectorcraft_tools::tool_info(to).is_some());
+        assert!(add_vector_tools::tool_info(from).is_some() && add_vector_tools::tool_info(to).is_some());
         app.run("tool.select", json!({"tool": from})).unwrap();
         // The real successful command chooses the other valid selection tool.
         assert_eq!(app.run("tool.switchSelectionTools", json!({})).unwrap(), json!({"tool": to}));
         app.run("tool.select", json!({"tool": from})).unwrap();
         app.ui.touch_drawing_tool = Some("paintbrush".into());
-        let snapshot = |app: &VectorcraftApp| {
+        let snapshot = |app: &AddVectorApp| {
             let st = app.session.active().unwrap();
             (serde_json::to_value(st.doc.as_ref()).unwrap(), st.selection.clone(), st.history.undo.len(), st.history.redo.len())
         };
@@ -1685,10 +1685,10 @@ fn selection_tools_toggle_propagates_a_failed_valid_choice() {
 /// listed), refuse to run and leave the choices they keep alone; turning it off brings them back.
 #[test]
 fn trim_view_greys_out_show_guides_and_show_grid() {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.ui.view.grid = true;
-    let listed = |app: &VectorcraftApp, id: &str| {
+    let listed = |app: &AddVectorApp, id: &str| {
         fn find(nodes: &[Node], id: &str) -> bool {
             nodes.iter().any(|n| match n {
                 Node::Item(it) => it.command.id == id,

@@ -82,10 +82,10 @@ fn offered_codes(web: bool, gujarati_font: bool) -> Vec<&'static str> {
 fn shared_cell() -> &'static Arc<I18n> {
     static SHARED: OnceLock<Arc<I18n>> = OnceLock::new();
     SHARED.get_or_init(|| {
-        let offered = offered_codes(cfg!(target_arch = "wasm32"), vectorcraft_text::CRAFT_FONTS.iter().any(|f| f.has_script("Gujr")));
+        let offered = offered_codes(cfg!(target_arch = "wasm32"), add_vector_text::CRAFT_FONTS.iter().any(|f| f.has_script("Gujr")));
         let (i18n, problems) = I18n::new(EMBEDDED, &offered);
         for problem in problems {
-            log::warn!("vectorcraft: interface language catalog: {problem}");
+            log::warn!("add-vector: interface language catalog: {problem}");
         }
         Arc::new(i18n)
     })
@@ -194,8 +194,8 @@ pub fn system_lang() -> Lang {
         return Lang::EN;
     }
     *SYSTEM.get_or_init(|| {
-        // `VECTORCRAFT_LOCALE` (a `:` list) overrides everything, also handy for screenshots.
-        let forced = std::env::var("VECTORCRAFT_LOCALE")
+        // `ADD_VECTOR_LOCALE` (a `:` list) overrides everything, also handy for screenshots.
+        let forced = std::env::var("ADD_VECTOR_LOCALE")
             .ok()
             .and_then(|list| list.split(':').filter(|tag| !is_c_locale(tag)).find_map(|tag| i18n().match_tag(tag)));
         forced.unwrap_or_else(|| i18n().system_lang())
@@ -308,7 +308,7 @@ pub fn t_id<'a>(id: &str, label: &'a str) -> &'a str {
 pub fn effect_menu_label(lang: Lang, id: &str) -> Option<String> {
     match built_in_effect_label(id) {
         Some(label) => Some(tr_id(lang, id, label).to_string()),
-        None => vectorcraft_plugins::effect::plugin_id(id).and_then(|_| vectorcraft_effects::effect_info(id)).map(|info| info.label.to_string()),
+        None => add_vector_plugins::effect::plugin_id(id).and_then(|_| add_vector_effects::effect_info(id)).map(|info| info.label.to_string()),
     }
 }
 
@@ -325,7 +325,7 @@ pub fn has_effect_name(lang: Lang, id: &str) -> bool {
 
 /// The English Effect menu label of built-in effect `id`.
 fn built_in_effect_label(id: &str) -> Option<&'static str> {
-    vectorcraft_effects::built_in_effect(id).map(|(_, label)| label)
+    add_vector_effects::built_in_effect(id).map(|(_, label)| label)
 }
 
 /// Fill `{name}` placeholders in one pass: a value that holds `{name}` text stays as it is.

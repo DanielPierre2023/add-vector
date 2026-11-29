@@ -6,9 +6,9 @@
 
 use std::sync::Arc;
 
-use vectorcraft_doc::color::{Color, Paint};
-use vectorcraft_doc::{Appearance, CharStyle, Node, NodeId, NodeKind, TextObject};
-use vectorcraft_geom::{Affine, BezPath, PathData, Point, Rect};
+use add_vector_doc::color::{Color, Paint};
+use add_vector_doc::{Appearance, CharStyle, Node, NodeId, NodeKind, TextObject};
+use add_vector_geom::{Affine, BezPath, PathData, Point, Rect};
 
 /// Most rows a pasted table takes; more pastes as plain text.
 pub(crate) const MAX_ROWS: usize = 1000;

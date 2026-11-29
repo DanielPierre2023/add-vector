@@ -1,5 +1,5 @@
-use vectorcraft_doc::AnchorRef;
-use vectorcraft_geom::PathData;
+use add_vector_doc::AnchorRef;
+use add_vector_geom::PathData;
 
 use super::spans::Span;
 use super::{

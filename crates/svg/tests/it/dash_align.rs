@@ -1,12 +1,12 @@
 //! Dashes fitted to corners export as the canvas's filled outlines (a dash array can't fit them);
 //! exact dashes stay a `stroke-dasharray`. Checked by rendering the exported SVG with resvg.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, AppearanceItem, Dash, Document, Node, StrokeLayer};
+use add_vector_geom::{Rect, shapes};
+use add_vector_svg::{ExportOptions, export};
+use add_vector_testkit::raster::{Image, assert_similar, render_artboard};
 use craft_svg::tree::draw::resvg;
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, AppearanceItem, Dash, Document, Node, StrokeLayer};
-use vectorcraft_geom::{Rect, shapes};
-use vectorcraft_svg::{ExportOptions, export};
-use vectorcraft_testkit::raster::{Image, assert_similar, render_artboard};
 
 fn rect_doc(align_corners: bool) -> Document {
     let mut d = Document::new(140.0, 90.0);

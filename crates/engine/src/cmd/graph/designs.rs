@@ -89,7 +89,7 @@ pub(super) fn bring_in_for(d: &mut Document, lib: &Document, name: &str, id: sup
 /// bars.
 fn draws_with(g: &GraphSpec, name: &str) -> bool {
     let scatter = g.kind == GraphKind::Scatter;
-    let nser = g.rows.iter().map(Vec::len).max().unwrap_or(0).clamp(1, vectorcraft_doc::MAX_GRAPH_SERIES);
+    let nser = g.rows.iter().map(Vec::len).max().unwrap_or(0).clamp(1, add_vector_doc::MAX_GRAPH_SERIES);
     // The legend draws entry `s` with marker design `s`, and leaves out an entry whose label is blank
     // (a scatter graph's entries are its pairs of series, labeled by the first of each pair).
     let in_legend = |s: usize| {
@@ -209,7 +209,7 @@ pub(crate) fn redraw_symbols_with_designs(
 /// with one of the designs `names`.
 fn holds(n: &Node, names: &std::collections::BTreeSet<String>) -> bool {
     let mut found = false;
-    vectorcraft_doc::swatches::walk_with_masks(n, &mut |m| {
+    add_vector_doc::swatches::walk_with_masks(n, &mut |m| {
         found |= m.extras().graph.as_deref().is_some_and(|g| names.iter().any(|name| draws_with(g, name)));
     });
     found
@@ -246,7 +246,7 @@ fn unused_designs(d: &Document) -> Vec<String> {
         }
     };
     for art in d.layers.iter().chain(d.symbols.iter().map(|s| &s.art)) {
-        vectorcraft_doc::swatches::walk_with_masks(art, &mut note);
+        add_vector_doc::swatches::walk_with_masks(art, &mut note);
     }
     d.graph_designs.iter().map(|x| x.name.clone()).filter(|n| !used.contains(n)).collect()
 }
@@ -255,7 +255,7 @@ fn unused_designs(d: &Document) -> Vec<String> {
 /// `name` for a series ([`names_design`]).
 fn names_in(n: &Node, name: &str) -> bool {
     let mut found = false;
-    vectorcraft_doc::swatches::walk_with_masks(n, &mut |m| {
+    add_vector_doc::swatches::walk_with_masks(n, &mut |m| {
         found |= m.extras().graph.as_deref().is_some_and(|g| names_design(g, name));
     });
     found

@@ -1,5 +1,5 @@
+use add_vector_geom::Point;
 use craft::behavior::CanvasView;
-use vectorcraft_geom::Point;
 
 use crate::CacheKey;
 

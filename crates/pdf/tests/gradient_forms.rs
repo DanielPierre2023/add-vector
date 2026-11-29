@@ -6,11 +6,11 @@
 
 use std::sync::Arc;
 
-use vectorcraft_color::{BlendMode, Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
-use vectorcraft_doc::{Appearance, ColorMode, Document, Knockout, Node, OpacityMask};
-use vectorcraft_geom::{Affine, Point, Rect, shapes};
-use vectorcraft_pdf::{PdfOptions, export, import};
-use vectorcraft_testkit::raster::{assert_similar, render_artboard};
+use add_vector_color::{BlendMode, Color, Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop, Paint};
+use add_vector_doc::{Appearance, ColorMode, Document, Knockout, Node, OpacityMask};
+use add_vector_geom::{Affine, Point, Rect, shapes};
+use add_vector_pdf::{PdfOptions, export, import};
+use add_vector_testkit::raster::{assert_similar, render_artboard};
 
 #[derive(Clone, Copy, Debug)]
 enum Form {
@@ -132,9 +132,9 @@ fn translated_layer_forms_cover_the_paper_in_their_new_space() {
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 mod quartz {
+    use add_vector_testkit::raster::Image;
     use objc2_core_foundation::CFData;
     use objc2_core_graphics::{CGBitmapContextCreate, CGColorSpace, CGContext, CGDataProvider, CGImageAlphaInfo, CGPDFDocument};
-    use vectorcraft_testkit::raster::Image;
 
     use super::*;
 

@@ -3,6 +3,8 @@
 //! Tile with Art, Overlap, Copies, Dim Copies, Show Tile Edge, Show Swatch Bounds; Save a Copy / Done / Cancel. Outside editing
 //! mode it lists the document's patterns with an Edit button.
 
+use add_vector_doc::pattern::{PatternDef, RepeatKind, TileType};
+use add_vector_doc::{NodeId, NodeKind};
 use craft::behavior::IconId;
 use craft::keymap::CommandRef;
 use craft::theme::variant::Tone;
@@ -21,11 +23,9 @@ use craft::ui::runtime::focus::{self, FocusTarget};
 use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_doc::pattern::{PatternDef, RepeatKind, TileType};
-use vectorcraft_doc::{NodeId, NodeKind};
 
 use super::attributes::side_name;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::canvas::rulers::general_lengths;
 
 const TILE_LABELS: [&str; 5] = ["Grid", "Brick by Row", "Brick by Column", "Hex by Column", "Hex by Row"];
@@ -41,13 +41,13 @@ pub(crate) struct PatternOptionsPanel {
     pub(crate) chosen: String,
 }
 
-fn editing(app: &VectorcraftApp) -> Option<(PatternDef, (u64, NodeId))> {
+fn editing(app: &AddVectorApp) -> Option<(PatternDef, (u64, NodeId))> {
     let st = app.session.active()?;
     let pe = st.doc.pattern_edit.as_ref()?;
     Some((st.doc.pattern(&pe.pattern)?.clone(), (st.uid, pe.layer)))
 }
 
-fn set(app: &mut VectorcraftApp, name: &str, mut p: Value) {
+fn set(app: &mut AddVectorApp, name: &str, mut p: Value) {
     p["name"] = json!(name);
     if let Err(e) = app.run("pattern.options", p) {
         app.status(e);
@@ -55,7 +55,7 @@ fn set(app: &mut VectorcraftApp, name: &str, mut p: Value) {
 }
 
 /// Runs an engine command of the panel; its error shows in the status bar.
-fn command(app: &mut VectorcraftApp, id: &str, params: Value) {
+fn command(app: &mut AddVectorApp, id: &str, params: Value) {
     if let Err(e) = app.run(id, params) {
         app.status(e);
     }
@@ -86,7 +86,7 @@ fn check(ui: &mut Ui, label: &'static str, on: bool) -> Option<bool> {
     Checkbox::new(Bind::given(on)).label(label).show(ui).events.committed().copied()
 }
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     if app.session.active().is_none() {
         Notice::new(Tone::Neutral, tl!("Open a document to edit its patterns."))
             .layout(NoticeLayout::Centred)
@@ -189,7 +189,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// Not editing: the document's patterns, one to pick and edit.
-fn idle(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn idle(app: &mut AddVectorApp, ui: &mut Ui) {
     let names: Vec<String> = app.session.active().map(|st| st.doc.patterns.iter().map(|p| p.name.clone()).collect()).unwrap_or_default();
     Text::new(tl!("Pattern options are available in pattern editing mode.")).shade(Shade::Muted).show(ui);
     if names.is_empty() {
@@ -215,12 +215,12 @@ fn idle(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// The panel menu's rows: Save a Copy, Done and Cancel.
-pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_app: &AddVectorApp) -> Vec<PanelRow> {
     COMMANDS.into_iter().map(|id| PanelRow::Command(CommandRef::new(id))).collect()
 }
 
 /// The rows of [`menu_rows`] work only while a pattern is being edited.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let editing = editing(app).is_some();
     for id in COMMANDS {
         states.set(CommandRef::new(id), CommandState::new().enabled(editing));
@@ -228,12 +228,12 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// The panel has no UI commands of its own: its menu rows are engine commands.
-pub(crate) fn run(_app: &mut VectorcraftApp, _id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(_app: &mut AddVectorApp, _id: &str, _params: &Value) -> Option<Result<Value, String>> {
     None
 }
 
 /// Current values of the selected repeat as Repeat Options dialog fields.
-pub fn repeat_fields(app: &VectorcraftApp) -> Option<Value> {
+pub fn repeat_fields(app: &AddVectorApp) -> Option<Value> {
     let st = app.session.active()?;
     let spec = st.selection.objects.iter().find_map(|id| {
         st.doc.ancestry(*id)?.into_iter().rev().find_map(|a| match &st.doc.node(a)?.kind {
@@ -256,11 +256,11 @@ pub fn repeat_fields(app: &VectorcraftApp) -> Option<Value> {
 mod tests {
     use super::*;
     use crate::tests::panel_harness::Panel;
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
     /// A panel over a document with one pattern, "Dots", in editing mode.
     fn editing_panel() -> Panel {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
         app.run("object.pattern.make", json!({"name": "Dots"})).unwrap();

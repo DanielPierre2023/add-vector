@@ -1,9 +1,9 @@
 //! Effect › Warp on placed images: the pixels bend with the frame, in the canvas and in exports.
 
+use add_vector_doc::live::{WarpNet, WarpStyle, uses_net, warp_version};
+use add_vector_doc::{Node, NodeKind};
+use add_vector_geom::{Affine, Point, Rect};
 use serde_json::{Value, json};
-use vectorcraft_doc::live::{WarpNet, WarpStyle, uses_net, warp_version};
-use vectorcraft_doc::{Node, NodeKind};
-use vectorcraft_geom::{Affine, Point, Rect};
 
 use crate::*;
 
@@ -70,10 +70,10 @@ fn quarters(s: &mut Session) -> NodeId {
     }
     .unwrap();
     s.edit("Place", |d, sel| {
-        d.images.insert("quarters".into(), vectorcraft_doc::ImageBlob::png(png));
+        d.images.insert("quarters".into(), add_vector_doc::ImageBlob::png(png));
         let id = d.alloc_id();
         let xf = Affine::translate((FRAME.x0, FRAME.y0)) * Affine::scale(2.0);
-        let im = vectorcraft_doc::ImageObject {
+        let im = add_vector_doc::ImageObject {
             key: "quarters".into(),
             width: 40,
             height: 40,
@@ -101,12 +101,12 @@ const SAMPLES: [(f64, f64); 10] =
     [(0.2, 0.2), (0.8, 0.2), (0.2, 0.8), (0.8, 0.8), (0.4, 0.4), (0.6, 0.4), (0.4, 0.6), (0.6, 0.6), (0.3, 0.62), (0.7, 0.62)];
 
 /// The document drawn over (0, 0)–(400, 400) at one pixel a point, on white.
-fn drawn(s: &Session) -> vectorcraft_render::Rendered {
-    vectorcraft_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 400.0, 400.0), 1.0, true)
+fn drawn(s: &Session) -> add_vector_render::Rendered {
+    add_vector_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 400.0, 400.0), 1.0, true)
 }
 
 /// The sample points whose color in `img` at `at(u, v)` is not the image's color at (u, v).
-fn wrong(img: &vectorcraft_render::Rendered, at: &dyn Fn(f64, f64) -> Point) -> Vec<(f64, f64, [u8; 4])> {
+fn wrong(img: &add_vector_render::Rendered, at: &dyn Fn(f64, f64) -> Point) -> Vec<(f64, f64, [u8; 4])> {
     SAMPLES
         .iter()
         .filter_map(|&(u, v)| {
@@ -131,7 +131,7 @@ fn arc_image(s: &mut Session) -> NodeId {
 }
 
 fn decoded(v: &Value) -> Vec<u8> {
-    vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap()
+    add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap()
 }
 
 #[test]
@@ -144,7 +144,7 @@ fn an_images_pixels_bend_with_effect_warp() {
     assert_eq!(wrong(&bent, &|u, v| arced(50.0, u, v)), vec![], "each pixel is drawn where the warp takes it");
     // Drawn as pieces of the one image, each placed by the warp.
     let d = &s.doc().unwrap().doc;
-    let art = vectorcraft_render::effects::reshape(Some(d), d.node(id).unwrap(), None).unwrap();
+    let art = add_vector_render::effects::reshape(Some(d), d.node(id).unwrap(), None).unwrap();
     let mut pieces = 0;
     art.walk(&mut |c| pieces += matches!(c.kind, NodeKind::Image(_)) as usize);
     assert!(pieces >= 100, "{pieces} pieces");
@@ -241,7 +241,7 @@ fn svg_writes_an_image_clipped_twice_in_a_users_group_twice() {
         let mut clipped = vec![];
         for x in [FRAME.x0, FRAME.x0 + 40.0] {
             let mut clip =
-                Node::path(d.alloc_id(), vectorcraft_geom::shapes::rectangle(Rect::new(x, FRAME.y0, x + 30.0, FRAME.y0 + 30.0)), Default::default());
+                Node::path(d.alloc_id(), add_vector_geom::shapes::rectangle(Rect::new(x, FRAME.y0, x + 30.0, FRAME.y0 + 30.0)), Default::default());
             if let NodeKind::Path { clipping, .. } = &mut clip.kind {
                 *clipping = true;
             }
@@ -329,10 +329,10 @@ fn red_on_clear(s: &mut Session) -> NodeId {
     .unwrap();
     let id = s
         .edit("Place", |d, sel| {
-            d.images.insert("gray".into(), vectorcraft_doc::ImageBlob::png(png));
+            d.images.insert("gray".into(), add_vector_doc::ImageBlob::png(png));
             let id = d.alloc_id();
             let xf = Affine::translate((FRAME.x0, FRAME.y0)) * Affine::scale(2.0);
-            let im = vectorcraft_doc::ImageObject {
+            let im = add_vector_doc::ImageObject {
                 key: "gray".into(),
                 width: 40,
                 height: 40,
@@ -423,11 +423,11 @@ fn clear_arc(s: &mut Session, alpha: impl Fn(u32) -> u8) {
     }
     .unwrap();
     s.edit("Place", |d, sel| {
-        d.images.insert("half".into(), vectorcraft_doc::ImageBlob::png(png));
+        d.images.insert("half".into(), add_vector_doc::ImageBlob::png(png));
         let id = d.alloc_id();
         let xf = Affine::translate((FRAME.x0, FRAME.y0)) * Affine::scale(2.0);
         let im =
-            vectorcraft_doc::ImageObject { key: "half".into(), width: 40, height: 40, xf, link: None, placement: Default::default(), pixels: None };
+            add_vector_doc::ImageObject { key: "half".into(), width: 40, height: 40, xf, link: None, placement: Default::default(), pixels: None };
         d.insert(d.default_layer(), 0, Node::new(id, NodeKind::Image(Box::new(im))))?;
         sel.set([id]);
         Ok(id)
@@ -440,7 +440,7 @@ fn clear_arc(s: &mut Session, alpha: impl Fn(u32) -> u8) {
 /// edges, where the document drawn on white at 8 px a point is not half red (its green is not in
 /// `green`; half red over white is (255, 128, 128)): the first few.
 fn not_half_red(s: &Session, green: std::ops::RangeInclusive<u8>) -> Vec<(f64, f64, [u8; 4])> {
-    let img = vectorcraft_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 300.0, 300.0), 8.0, true);
+    let img = add_vector_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 300.0, 300.0), 8.0, true);
     let mut out = vec![];
     for i in 0..50 {
         for j in 0..50 {
@@ -481,7 +481,7 @@ fn opaque_pixels_of_a_partly_transparent_warped_image_have_no_lighter_seams() {
     // The points of a fine grid over the left 30 % of the bent image, away from its outer edges,
     // where the document drawn on white at 8 px a point is not red: the first few.
     let not_red = |s: &Session| {
-        let img = vectorcraft_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 300.0, 300.0), 8.0, true);
+        let img = add_vector_render::Renderer::new().render_region(&s.doc().unwrap().doc, Rect::new(0.0, 0.0, 300.0, 300.0), 8.0, true);
         let mut out = vec![];
         for i in 0..300 {
             for j in 0..800 {

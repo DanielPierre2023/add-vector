@@ -144,7 +144,7 @@ fn draw_behind_and_inside() {
 /// bounds, grown by the selection tolerance, and with other tools, Draw Inside stays on.
 #[test]
 fn double_clicking_outside_the_draw_inside_object_returns_to_draw_normal() {
-    use vectorcraft_tools::{PointerEvent, PointerKind};
+    use add_vector_tools::{PointerEvent, PointerKind};
     let mut s = session();
     let a = s.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
     let inside = |s: &mut Session| {
@@ -264,7 +264,7 @@ fn pasting_in_draw_inside_puts_the_copies_inside_the_object() {
     s.execute("select.set", &json!({"ids": [b]})).unwrap();
     s.execute("view.drawMode", &json!({"mode": "inside"})).unwrap();
     s.select_tool("selection", ViewInfo::default()).unwrap();
-    s.pointer(&vectorcraft_tools::PointerEvent::new(vectorcraft_tools::PointerKind::DoubleClick, 150.0, 150.0), ViewInfo::default()).unwrap();
+    s.pointer(&add_vector_tools::PointerEvent::new(add_vector_tools::PointerKind::DoubleClick, 150.0, 150.0), ViewInfo::default()).unwrap();
     assert_eq!(s.doc().unwrap().isolation, Some(NodeId(b)));
     let ids = pasted(s.execute("edit.paste", &json!({})).unwrap());
     let g = parent(&s, b).unwrap();
@@ -279,9 +279,9 @@ fn pasting_in_draw_inside_puts_the_copies_inside_the_object() {
 /// group is gone.
 #[test]
 fn drawing_inside_an_isolated_object_keeps_the_new_art_in_isolation_mode() {
-    use vectorcraft_geom::Affine;
-    use vectorcraft_render::{RenderOptions, Renderer};
-    use vectorcraft_tools::{PointerEvent, PointerKind};
+    use add_vector_geom::Affine;
+    use add_vector_render::{RenderOptions, Renderer};
+    use add_vector_tools::{PointerEvent, PointerKind};
     let mut s = session();
     let a = s.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
     let red = s.execute("shape.ellipse", &json!({"x": 20, "y": 20, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap();
@@ -418,7 +418,7 @@ fn recolor_maps_fills_strokes_gradients() {
     s.execute("recolor.apply", &json!({"map": {"#FF0000": "#00ff00"}})).unwrap();
     let n = s.doc().unwrap().doc.node(NodeId(a)).unwrap().clone();
     match n.appearance.fill_paint() {
-        vectorcraft_color::Paint::Gradient(g) => assert_eq!(g.gradient.stops[0].color.to_hex(), "#00ff00"),
+        add_vector_color::Paint::Gradient(g) => assert_eq!(g.gradient.stops[0].color.to_hex(), "#00ff00"),
         other => panic!("{other:?}"),
     }
 }
@@ -433,12 +433,12 @@ fn export_selection_crops_to_the_selection() {
     // Only the selected (last) rectangle, with its stroke.
     let w = b[2].as_f64().unwrap();
     assert!((81.0..90.0).contains(&w) && b[0].as_f64().unwrap() > 190.0, "{v}");
-    let png = vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap();
+    let png = add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap();
     assert_eq!(&png[..4], b"\x89PNG");
     assert_eq!(u32::from_be_bytes([png[16], png[17], png[18], png[19]]), (w * 2.0).round() as u32);
     let svg = s.execute("document.exportSelection", &json!({"format": "svg"})).unwrap();
-    let text = String::from_utf8(vectorcraft_format::base64_decode(svg["dataBase64"].as_str().unwrap()).unwrap()).unwrap();
-    assert_eq!(vectorcraft_testkit::svg_shapes(&text), 1, "{text}");
+    let text = String::from_utf8(add_vector_format::base64_decode(svg["dataBase64"].as_str().unwrap()).unwrap()).unwrap();
+    assert_eq!(add_vector_testkit::svg_shapes(&text), 1, "{text}");
 }
 
 /// The crop of a selection export takes in the object's effects: a drop shadow, an outer glow and
@@ -459,7 +459,7 @@ fn export_selection_keeps_the_effects_in_the_crop() {
         assert_eq!(plain["bounds"], json!([99.5, 99.5, 21.0, 21.0]), "a plain path keeps its crop: {plain}");
         s.execute("effect.apply", &json!({"effect": effect, "params": params})).unwrap();
         let png = |v: &serde_json::Value| {
-            craft_image_codecs::decode(&vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap())
+            craft_image_codecs::decode(&add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap())
                 .map(|__cimg| {
                     let (__w, __h) = __cimg.dimensions();
                     match (__cimg.layout(), __cimg.sample_type()) {
@@ -502,7 +502,7 @@ fn a_screen_outer_glow_is_in_raster_exports() {
     s.execute("effect.apply", &json!({"effect": "stylize.outerGlow"})).unwrap();
     let mut pixel = |p: serde_json::Value| {
         let v = s.execute("document.export", &p).unwrap();
-        let img = craft_image_codecs::decode(&vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap())
+        let img = craft_image_codecs::decode(&add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap())
             .map(|__cimg| {
                 let (__w, __h) = __cimg.dimensions();
                 match (__cimg.layout(), __cimg.sample_type()) {
@@ -546,7 +546,7 @@ fn export_selection_keeps_a_groups_shadow_in_the_crop() {
     let b: Vec<f64> = v["bounds"].as_array().unwrap().iter().map(|n| n.as_f64().unwrap()).collect();
     // The shadow of the right square reaches x = 158.5.
     assert!(b[0] < 99.5 && b[0] + b[2] >= 158.5, "{v}");
-    let img = craft_image_codecs::decode(&vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap())
+    let img = craft_image_codecs::decode(&add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap())
         .map(|__cimg| {
             let (__w, __h) = __cimg.dimensions();
             match (__cimg.layout(), __cimg.sample_type()) {
@@ -585,7 +585,7 @@ fn the_arts_bounds_take_in_the_shadow_of_a_group_and_of_type() {
         s.execute("effect.apply", &json!({"effect": "stylize.dropShadow", "ids": [id], "params": {"x": 8, "y": 0, "blur": 0}})).unwrap();
         s.execute("select.set", &json!({"ids": [id]})).unwrap();
         let png = |v: &serde_json::Value| {
-            craft_image_codecs::decode(&vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap())
+            craft_image_codecs::decode(&add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap())
                 .map(|__cimg| {
                     let (__w, __h) = __cimg.dimensions();
                     match (__cimg.layout(), __cimg.sample_type()) {
@@ -712,7 +712,7 @@ fn japanese_file_names_save_open_and_export() {
     let d = s.doc().unwrap();
     assert_eq!(d.path.as_deref(), Some(path.to_string_lossy().as_ref()));
     let mut found = false;
-    d.doc.walk(|n| found |= matches!(&n.kind, vectorcraft_doc::NodeKind::Text(t) if t.plain_text() == "日本語のテキスト"));
+    d.doc.walk(|n| found |= matches!(&n.kind, add_vector_doc::NodeKind::Text(t) if t.plain_text() == "日本語のテキスト"));
     assert!(found, "the Japanese text comes back");
     for (format, name) in [("svg", "書き出し.svg"), ("png", "書き出し.png"), ("pdf", "書き出し.pdf")] {
         let out = dir.join(name);

@@ -1,38 +1,38 @@
 {
-  "id": "vectorcraft",
-  "name": "VectorCraft",
-  "upgradeCode": "601C6437-08AE-4645-ADCC-27F036C2EA2F",
+  "id": "add-vector",
+  "name": "ADD Vector",
+  "upgradeCode": "A5DBFAAD-AB46-41B9-8929-7F7274857609",
   "sources": [
-    "vectorcraft.wxs"
+    "add-vector.wxs"
   ],
-  "icon": "assets/app-icon/vectorcraft.ico",
+  "icon": "assets/app-icon/add-vector.ico",
   "localization": [
-    "vectorcraft.en-us.wxl"
+    "add-vector.en-us.wxl"
   ],
   "extensions": [
     "UI",
     "Util"
   ],
   "payloads": [
-    "vectorcraft-cli.exe",
-    "vectorcraft.exe"
+    "add-vector-cli.exe",
+    "add-vector.exe"
   ],
   "registry": [
     [
       "-1",
-      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\vectorcraft.exe",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\add-vector.exe",
       "",
-      "[#VectorcraftExe]"
+      "[#AddVectorExe]"
     ],
     [
       "-1",
-      "Software\\VectorCraft",
+      "Software\\ADD Vector",
       "InstallDir",
       "[INSTALLFOLDER]"
     ],
     [
       "-1",
-      "Software\\VectorCraft",
+      "Software\\ADD Vector",
       "DesktopShortcut",
       "#1"
     ]

@@ -1,11 +1,11 @@
 //! Scissors receives the view's Smart Guides setting and keeps the split endpoint selected.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use add_vector_doc::NodeId;
+use add_vector_engine::{Session, ViewInfo};
+use add_vector_geom::{Affine, PathData, Point};
+use add_vector_tools::{Overlay, PointerEvent, PointerKind};
 use serde_json::json;
-use vectorcraft_doc::NodeId;
-use vectorcraft_engine::{Session, ViewInfo};
-use vectorcraft_geom::{Affine, PathData, Point};
-use vectorcraft_tools::{Overlay, PointerEvent, PointerKind};
 
 fn path(session: &Session, id: NodeId) -> PathData {
     session.doc().unwrap().doc.node(id).unwrap().path_data().unwrap().clone()
@@ -179,7 +179,7 @@ fn review_8655_scissors_session_feedback_is_the_committed_cut_endpoint() {
         let markers: Vec<_> = overlays
             .iter()
             .filter_map(|o| match o {
-                Overlay::Anchor { p, color, filled: false, size } if *color == vectorcraft_tools::draw2::FEEDBACK && *size == 7.0 => Some(*p),
+                Overlay::Anchor { p, color, filled: false, size } if *color == add_vector_tools::draw2::FEEDBACK && *size == 7.0 => Some(*p),
                 _ => None,
             })
             .collect();
@@ -205,7 +205,7 @@ fn review_8655_scissors_session_feedback_is_the_committed_cut_endpoint() {
         assert_eq!(session.doc().unwrap().history.undo.len(), undo_before + 1);
         assert!(
             session.overlays(view).iter().all(|o| !matches!(o, Overlay::Anchor { color, filled:false, size, .. }
-            if *color == vectorcraft_tools::draw2::FEEDBACK && *size == 7.0)),
+            if *color == add_vector_tools::draw2::FEEDBACK && *size == 7.0)),
             "CONTROL: Up clears cut feedback"
         );
         session.execute("edit.undo", &json!({})).unwrap();
@@ -235,7 +235,7 @@ fn review_8655_session_markers(overlays: &[Overlay]) -> Vec<Point> {
     overlays
         .iter()
         .filter_map(|o| match o {
-            Overlay::Anchor { p, color, filled: false, size } if *color == vectorcraft_tools::draw2::FEEDBACK && *size == 7.0 => Some(*p),
+            Overlay::Anchor { p, color, filled: false, size } if *color == add_vector_tools::draw2::FEEDBACK && *size == 7.0 => Some(*p),
             _ => None,
         })
         .collect()

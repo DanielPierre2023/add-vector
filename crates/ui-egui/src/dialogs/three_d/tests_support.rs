@@ -12,18 +12,18 @@ use egui::vec2;
 use serde_json::Value;
 
 use super::super::three_d;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// An app whose 3D dialog a test drives by the controls' names, as a user would.
 pub(crate) struct ThreeD {
     /// The frame driver: clicks, drags and keys go through it.
     pub(crate) fixture: Fixture,
-    app: Rc<RefCell<VectorcraftApp>>,
+    app: Rc<RefCell<AddVectorApp>>,
 }
 
 impl ThreeD {
     /// Shows `app`'s whole frame in a 1440 × 900 room.
-    pub(crate) fn new(app: VectorcraftApp) -> Self {
+    pub(crate) fn new(app: AddVectorApp) -> Self {
         let app = Rc::new(RefCell::new(app));
         let shown = app.clone();
         // The window's frame: the background work, then the whole layout, as the host runs them.
@@ -54,7 +54,7 @@ impl ThreeD {
     }
 
     /// The app, for commands and reads between frames.
-    pub(crate) fn app(&self) -> RefMut<'_, VectorcraftApp> {
+    pub(crate) fn app(&self) -> RefMut<'_, AddVectorApp> {
         self.app.borrow_mut()
     }
 
@@ -124,7 +124,7 @@ impl ThreeD {
     }
 
     /// The surfaces Map Art lists, while its page shows.
-    pub(crate) fn surfaces(&self) -> Option<std::sync::Arc<Vec<vectorcraft_effects::MapSurface>>> {
+    pub(crate) fn surfaces(&self) -> Option<std::sync::Arc<Vec<add_vector_effects::MapSurface>>> {
         three_d::read(&self.app().three_d_dialog.as_ref()?.data).surfaces.clone()
     }
 }

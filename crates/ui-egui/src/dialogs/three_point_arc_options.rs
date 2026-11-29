@@ -4,24 +4,24 @@
 //! sets it with `tool.setOption {tool: "threePointArc", values: {direction}}`; it lasts across
 //! tool switches and is saved with the preferences. `]` also switches it while an arc is drawn.
 
+use add_vector_tools::three_point_arc::ID as TOOL;
 use craft::ui::contract::Bind;
 use craft::ui::patterns::form_dialogs::{HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use serde_json::{Value, json};
-use vectorcraft_tools::three_point_arc::ID as TOOL;
 
 use super::{form, host, tool_options};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kind of Three-Point Arc Tool Options.
 pub const KIND: &str = "threePointArcOptions";
 
 /// Open the tool's options with their current values.
-pub fn open(app: &mut VectorcraftApp) -> Value {
+pub fn open(app: &mut AddVectorApp) -> Value {
     let params = vec![Param::new("direction", tl!("Third Point Sets Direction"), ParamKind::bool(false))];
     let options = app.session.tool_options_of(TOOL);
     let fields = options.as_object().map(|m| form::fields_of(&params, m)).unwrap_or_default();
     let (title, shown) = (tool_options::title(TOOL), params.clone());
-    let ok = move |app: &mut VectorcraftApp, result: &ParamResult| tool_options::set_options(app, TOOL, form::json_of(&params, &result.fields));
+    let ok = move |app: &mut AddVectorApp, result: &ParamResult| tool_options::set_options(app, TOOL, form::json_of(&params, &result.fields));
     let opened = app.ui_ctx.clone().and_then(|ctx| {
         let dialog = HostedParamDialog::new(&ctx, KIND, fields, move |f| ParamDialog::new(KIND, title.clone(), shown.clone()).values(Bind::bound(f)));
         host::open_held(app, dialog, ok)

@@ -8,9 +8,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use vectorcraft_brush::{Brush, BrushKind};
-use vectorcraft_color::Paint;
-use vectorcraft_doc::{AppearanceItem, Document, Node, NodeKind, PatternDef, Symbol};
+use add_vector_brush::{Brush, BrushKind};
+use add_vector_color::Paint;
+use add_vector_doc::{AppearanceItem, Document, Node, NodeKind, PatternDef, Symbol};
 
 use super::unique_name;
 
@@ -150,7 +150,7 @@ fn canon(dst: &Document, n: &Node) -> Node {
     let mut own = Document::new(0.0, 0.0);
     // Pixels the art carries take a key `dst` doesn't use for other pixels, as they do in `dst`.
     let mut keys = vec![];
-    vectorcraft_doc::swatches::walk_with_masks(n, &mut |c| {
+    add_vector_doc::swatches::walk_with_masks(n, &mut |c| {
         if let NodeKind::Image(im) = &c.kind
             && im.pixels.is_some()
         {
@@ -227,7 +227,7 @@ pub(crate) fn adopt(dst: &mut Document, src: &Document, nodes: &mut [Node]) {
     for n in nodes.iter_mut() {
         refs(n, &mut |r| used.note(r));
     }
-    let src_brushes = vectorcraft_brush::library(src);
+    let src_brushes = add_vector_brush::library(src);
     // Symbol, pattern and brush art and tint swatches can use more resources (the lists grow while
     // they are walked).
     let (mut si, mut pi, mut wi, mut bi) = (0, 0, 0, 0);
@@ -301,7 +301,7 @@ pub(crate) fn adopt(dst: &mut Document, src: &Document, nodes: &mut [Node]) {
         }
         any
     };
-    let mut dst_brushes = vectorcraft_brush::library(dst);
+    let mut dst_brushes = add_vector_brush::library(dst);
     let mut brushes = names(
         &used.brushes,
         |n| src_brushes.iter().find(|b| b.name == n).map(|b| (b, moves_art(b))),
@@ -361,7 +361,7 @@ pub(crate) fn adopt(dst: &mut Document, src: &Document, nodes: &mut [Node]) {
         if *copy {
             continue;
         }
-        let Some(blob) = src.images.get(old).filter(|b| b.mime == vectorcraft_doc::FILE_FONT_MIME) else { continue };
+        let Some(blob) = src.images.get(old).filter(|b| b.mime == add_vector_doc::FILE_FONT_MIME) else { continue };
         let Some(target) = new.as_ref().and_then(|key| dst.images.get_mut(key)) else { continue };
         let owner = blob.file_font.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(face) = owner.as_ref().filter(|face| std::ptr::eq(face.bytes(), blob.bytes.as_slice()) || face.bytes() == blob.bytes.as_slice()) {
@@ -398,7 +398,7 @@ pub(crate) fn adopt(dst: &mut Document, src: &Document, nodes: &mut [Node]) {
                 dst_brushes.push(def);
             }
         }
-        vectorcraft_brush::store(dst, &dst_brushes);
+        add_vector_brush::store(dst, &dst_brushes);
     }
     for (old, _) in copies(&swatches) {
         if let Some(mut w) = src.swatch(old).cloned() {

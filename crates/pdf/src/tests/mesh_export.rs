@@ -2,11 +2,11 @@
 //! viewer blends each patch's corner colours smoothly, instead of the mesh being cut into small
 //! flat-coloured paths that band, show seams and make the file large.
 
-use vectorcraft_color::Color;
-use vectorcraft_doc::live::{GradientMesh, MeshAppearance};
-use vectorcraft_doc::{ColorMode, Document, Node, NodeKind};
-use vectorcraft_geom::{Rect, shapes};
-use vectorcraft_testkit::raster::{assert_similar, render_artboard};
+use add_vector_color::Color;
+use add_vector_doc::live::{GradientMesh, MeshAppearance};
+use add_vector_doc::{ColorMode, Document, Node, NodeKind};
+use add_vector_geom::{Rect, shapes};
+use add_vector_testkit::raster::{assert_similar, render_artboard};
 
 use crate::*;
 

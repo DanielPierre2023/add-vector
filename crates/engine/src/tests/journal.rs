@@ -141,7 +141,7 @@ fn a_batch_keeps_the_artboards_a_paste_step_names() {
     let step = |command: &str, params: Value| json!({"command": command, "params": params});
     for id in ["edit.pasteInPlace", "edit.pasteInFront", "edit.pasteInBack"] {
         let origins = |r: &Value, s: &Session| {
-            let ids = r["results"][0]["ids"].as_array().unwrap().iter().map(|i| vectorcraft_doc::NodeId(i.as_u64().unwrap())).collect::<Vec<_>>();
+            let ids = r["results"][0]["ids"].as_array().unwrap().iter().map(|i| add_vector_doc::NodeId(i.as_u64().unwrap())).collect::<Vec<_>>();
             ids.iter().map(|i| s.doc().unwrap().doc.bounds_of(&[*i], false).unwrap().origin().x).collect::<Vec<_>>()
         };
         let r = s.execute("command.batch", &json!({"artboard": 1, "commands": [step(id, json!({"artboards": [0, 2]}))]})).unwrap();
@@ -153,7 +153,7 @@ fn a_batch_keeps_the_artboards_a_paste_step_names() {
     s.set_tool_option("selected", &json!([2, 0]));
     for id in ["edit.pasteInPlace", "edit.pasteInFront", "edit.pasteInBack"] {
         let r = s.execute("command.batch", &json!({"artboard": 1, "commands": [step(id, json!({}))]})).unwrap();
-        let ids = r["results"][0]["ids"].as_array().unwrap().iter().map(|i| vectorcraft_doc::NodeId(i.as_u64().unwrap())).collect::<Vec<_>>();
+        let ids = r["results"][0]["ids"].as_array().unwrap().iter().map(|i| add_vector_doc::NodeId(i.as_u64().unwrap())).collect::<Vec<_>>();
         let xs: Vec<f64> = ids.iter().map(|i| s.doc().unwrap().doc.bounds_of(&[*i], false).unwrap().origin().x).collect();
         assert_eq!(xs, [boards[0].x0 + 10.0, boards[2].x0 + 10.0], "{id}: the Artboard tool's selection");
         let r = s.execute("command.batch", &json!({"artboard": 1, "commands": [step(id, json!({"artboard": 1}))]})).unwrap();
@@ -173,7 +173,7 @@ fn fit_steps_take_the_batchs_artboard_and_actions_leave_out_their_index() {
     s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 610, "height": 30})).unwrap();
     s.execute("paint.setStroke", &json!({"none": true})).unwrap();
     let boards = |s: &Session| s.doc().unwrap().doc.artboards.iter().map(|a| a.rect).collect::<Vec<_>>();
-    let (was, art) = (boards(&s), vectorcraft_geom::Rect::new(10.0, 10.0, 620.0, 40.0));
+    let (was, art) = (boards(&s), add_vector_geom::Rect::new(10.0, 10.0, 620.0, 40.0));
     let step = |command: &str, params: Value| json!({"command": command, "params": params});
     s.execute("command.batch", &json!({"artboard": 9, "commands": [step("artboard.fitToArt", json!({}))]})).unwrap();
     assert_eq!(boards(&s), [was[0], was[1], art], "artboard 3, the last one, for a batch's artboard past it");
@@ -193,7 +193,7 @@ fn fit_steps_take_the_batchs_artboard_and_actions_leave_out_their_index() {
 }
 
 /// A document of three artboards with art of its own on each → its artboards before any fit.
-fn three_artboards_with_art(s: &mut Session) -> Vec<vectorcraft_geom::Rect> {
+fn three_artboards_with_art(s: &mut Session) -> Vec<add_vector_geom::Rect> {
     s.execute("file.new", &json!({"width": 100, "height": 100, "artboards": 3, "created": null})).unwrap();
     for (x, h) in [(10, 30), (130, 20), (250, 40)] {
         s.execute("shape.rectangle", &json!({"x": x, "y": 10, "width": 20, "height": h})).unwrap();
@@ -205,8 +205,8 @@ fn three_artboards_with_art(s: &mut Session) -> Vec<vectorcraft_geom::Rect> {
 }
 
 /// The artboards of [`three_artboards_with_art`], each fitted to its art.
-fn three_fitted_artboards() -> [vectorcraft_geom::Rect; 3] {
-    let rect = vectorcraft_geom::Rect::new;
+fn three_fitted_artboards() -> [add_vector_geom::Rect; 3] {
+    let rect = add_vector_geom::Rect::new;
     [rect(10.0, 10.0, 30.0, 40.0), rect(130.0, 10.0, 150.0, 30.0), rect(250.0, 10.0, 270.0, 50.0)]
 }
 
@@ -327,7 +327,7 @@ fn a_batch_fit_step_with_null_params_gets_the_artboards() {
 
 #[test]
 fn a_save_records_its_date_and_replays_it() {
-    let dir = vectorcraft_testkit::TempDir::new("journal-save");
+    let dir = add_vector_testkit::TempDir::new("journal-save");
     let path = dir.join("a.vectorcraft").to_string_lossy().into_owned();
     let mut s = Session::new();
     s.execute("file.new", &json!({"created": null})).unwrap();
@@ -368,7 +368,7 @@ fn replayed(s: &Session) -> Session {
 
 #[test]
 fn a_save_in_a_batch_records_its_date_and_replays_it() {
-    let dir = vectorcraft_testkit::TempDir::new("journal-batch");
+    let dir = add_vector_testkit::TempDir::new("journal-batch");
     let path = dir.join("a.vectorcraft").to_string_lossy().into_owned();
     let mut s = Session::new();
     s.execute("file.new", &json!({"created": 1_000_000_000})).unwrap();
@@ -754,7 +754,7 @@ fn a_failed_batch_closes_the_documents_it_opened_and_restores_the_ones_it_closed
 
 #[test]
 fn a_failed_batch_brings_back_a_document_it_reverted() {
-    let dir = vectorcraft_testkit::TempDir::new("journal-batch");
+    let dir = add_vector_testkit::TempDir::new("journal-batch");
     let path = dir.join("revert.vectorcraft").to_string_lossy().into_owned();
     let mut s = Session::new();
     s.execute("file.new", &json!({"created": null})).unwrap();
@@ -1296,7 +1296,7 @@ fn a_failed_preview_is_not_journaled_at_commit() {
 /// opens the tool's dialog), other commands and saved steps that play.
 #[test]
 fn take_shape_drawn_follows_the_shapes_that_were_drawn() {
-    use vectorcraft_tools::{Action, PointerEvent, PointerKind};
+    use add_vector_tools::{Action, PointerEvent, PointerKind};
     let mut s = Session::new();
     s.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     assert!(!s.take_shape_drawn(), "a new document draws no shape");
@@ -1378,7 +1378,7 @@ fn take_shape_drawn_follows_the_shapes_that_were_drawn() {
 /// for one naming a shape outside [`crate::DRAWS_SHAPE`].
 #[test]
 fn take_shape_drawn_counts_shapes_drawn_in_perspective() {
-    use vectorcraft_tools::{PointerEvent, PointerKind};
+    use add_vector_tools::{PointerEvent, PointerKind};
     let (mut s, _) = super::persp_select::persp_session();
     s.execute("perspective.grid.show", &json!({"visible": true})).unwrap();
     s.execute("perspective.plane.set", &json!({"plane": "left"})).unwrap();

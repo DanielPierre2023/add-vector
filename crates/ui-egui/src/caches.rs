@@ -2,24 +2,24 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::SystemTime;
 
+use add_vector_doc::NodeId;
+use add_vector_geom::{Point, Vec2};
 use serde_json::Value;
-use vectorcraft_doc::NodeId;
-use vectorcraft_geom::{Point, Vec2};
 
 use super::{canvas, render_worker};
 
 /// Cached canvas raster.
 pub struct CanvasCache {
-    pub renderer: vectorcraft_render::Renderer,
+    pub renderer: add_vector_render::Renderer,
     pub texture: Option<egui::TextureHandle>,
     pub key: Option<CacheKey>,
     /// The document the frame shown was rendered from, and the options it was rendered with, with
     /// [`Self::key`]: when only the document changes, the canvas renders again only where it
-    /// changed, measured by [`Self::renderer`], which drew it ([`vectorcraft_render::Renderer::changed`]).
-    pub shown: Option<(std::sync::Arc<vectorcraft_doc::Document>, vectorcraft_render::RenderOptions)>,
+    /// changed, measured by [`Self::renderer`], which drew it ([`add_vector_render::Renderer::changed`]).
+    pub shown: Option<(std::sync::Arc<add_vector_doc::Document>, add_vector_render::RenderOptions)>,
     pub last_ms: f64,
     /// The frame shown drew raster effects from rasters made before their objects moved, or at a
-    /// drag's lower resolution ([`vectorcraft_render::FrameStats::moved`]): the next frame outside
+    /// drag's lower resolution ([`add_vector_render::FrameStats::moved`]): the next frame outside
     /// an interaction runs them again, on the worker when there is one.
     pub moved: bool,
     /// The frame shown was rendered on the worker: an interaction's frames stay there
@@ -31,10 +31,10 @@ pub struct CanvasCache {
     pub whole_frames: bool,
     /// The shown web frame can still be patched outside this enclosure in its own raster pixels.
     /// Present only when all frame-size-dependent output has a known bound.
-    pub view_sized_bounds: Option<vectorcraft_geom::Rect>,
+    pub view_sized_bounds: Option<add_vector_geom::Rect>,
     /// Draws for a patch against a web frame with bounded view-sensitive art.
     /// The renderer of the whole frame keeps its raster and derived-art caches across these patches.
-    pub web_patch_renderer: Option<Box<vectorcraft_render::Renderer>>,
+    pub web_patch_renderer: Option<Box<add_vector_render::Renderer>>,
     /// The frame shown holds pixels the worker copied from its last frame, and when it was shown
     /// (seconds, egui's input time): it renders whole once it has been shown for
     /// [`canvas::STILL_SECS`] with the view unmoved.
@@ -77,13 +77,13 @@ pub struct CanvasCache {
     /// The Hand, Zoom and Rotate View tools the Space key and its chords lend the canvas, between
     /// passes; the tool adapter takes it out for its call and puts it back.
     pub momentary: Option<craft::ui::canvas::Momentary>,
-    /// [`VectorcraftApp::selection_box`] for (document uid, revision, Use Preview Bounds and
+    /// [`AddVectorApp::selection_box`] for (document uid, revision, Use Preview Bounds and
     /// Measure Type by Glyph Bounds).
-    pub selection_box: Option<((u64, u64, vectorcraft_effects::preview::Measure), Option<vectorcraft_doc::OrientedBox>)>,
-    /// [`VectorcraftApp::selection_bounds`] for (document uid, revision).
-    pub selection_bounds: Option<((u64, u64), Option<vectorcraft_geom::Rect>)>,
-    /// [`VectorcraftApp::content_bounds`] for (document uid, revision).
-    pub content_bounds: Option<((u64, u64), Option<vectorcraft_geom::Rect>)>,
+    pub selection_box: Option<((u64, u64, add_vector_effects::preview::Measure), Option<add_vector_doc::OrientedBox>)>,
+    /// [`AddVectorApp::selection_bounds`] for (document uid, revision).
+    pub selection_bounds: Option<((u64, u64), Option<add_vector_geom::Rect>)>,
+    /// [`AddVectorApp::content_bounds`] for (document uid, revision).
+    pub content_bounds: Option<((u64, u64), Option<add_vector_geom::Rect>)>,
     /// Whether the 3D and Materials panel's Export 3D Object button is available (a selected
     /// object has a 3D effect that `assets.add3D` exports) for (document uid, revision).
     pub three_d_exportable: Option<((u64, u64), bool)>,
@@ -94,7 +94,7 @@ pub struct CanvasCache {
     /// Properties and Symbols panels read them every frame.
     pub symbol_instances: Option<((u64, u64), SymbolInstances)>,
     /// [`CacheKey::plugins`] by document uid, with the plug-in revision
-    /// ([`vectorcraft_render::effects::plugin_revision`]) it was last checked at.
+    /// ([`add_vector_render::effects::plugin_revision`]) it was last checked at.
     pub plugin_keys: std::collections::HashMap<u64, (u64, u64)>,
     /// [`CacheKey::placed`] by document uid ([`canvas::raster::placed_key`]).
     pub placed_keys: std::collections::HashMap<u64, PlacedKey>,
@@ -104,7 +104,7 @@ pub struct CanvasCache {
     /// The object the Eyedropper's click at the pointer would act on, which Object Highlighting
     /// outlines, with what it was found for: finding it again, which can sample a color, waits
     /// until one of those changes.
-    pub hover_object: Option<(canvas::HoverObjectKey, Option<vectorcraft_doc::NodeId>)>,
+    pub hover_object: Option<(canvas::HoverObjectKey, Option<add_vector_doc::NodeId>)>,
     /// Where the press of the gesture running on the canvas landed, in document points: a move carried out of the
     /// canvas drops its art there relative to the pointer (`canvas::drops`).
     pub grab: Option<Point>,
@@ -113,11 +113,11 @@ pub struct CanvasCache {
     pub carry_target: Option<u64>,
     /// The last drag the tool was sent and the screen point it was at: when the view scrolls under the held
     /// pointer, the drag goes on at that point in the scrolled view.
-    pub last_drag: Option<(egui::Pos2, vectorcraft_tools::PointerEvent)>,
+    pub last_drag: Option<(egui::Pos2, add_vector_tools::PointerEvent)>,
     /// Escape cancelled the tool's press while the button is still down: its release still sends the tool its Up,
     /// which gives back a selection tool Cmd lent.
     pub escaped_press: bool,
-    /// The host's Caps Lock state at the last canvas pass, which `VectorcraftApp::follow_caps_lock` compares with the
+    /// The host's Caps Lock state at the last canvas pass, which `AddVectorApp::follow_caps_lock` compares with the
     /// next reading; `None` before the first pass.
     pub host_caps_lock: Option<bool>,
     /// A press on the canvas committed a panel field's running preview before the tool took the press, as the field's
@@ -144,7 +144,7 @@ pub struct CanvasCache {
     /// What the Image Trace panel traces, for (document uid, revision).
     pub(crate) trace_target: Option<((u64, u64), Arc<crate::panels::image_trace::Target>)>,
     /// The Attributes panel's values and whether they apply, for the panel's key.
-    pub(crate) attributes_info: Option<(crate::panels::attributes::AttrKey, (vectorcraft_engine::cmd::AttributesInfo, bool))>,
+    pub(crate) attributes_info: Option<(crate::panels::attributes::AttrKey, (add_vector_engine::cmd::AttributesInfo, bool))>,
     /// The SVG Interactivity panel's values, for the panel's key.
     pub(crate) svg_info: Option<(crate::panels::svg_interactivity::SelKey, crate::panels::svg_interactivity::Info)>,
     /// The CSS Properties panel's code, for the panel's key.
@@ -176,9 +176,9 @@ pub struct CanvasCache {
     pub(crate) appearance_summary: Option<Arc<crate::panels::appearance::Summary>>,
     /// The Transparency panel's values of the selection and its first object, for the panel's key.
     pub(crate) transparency_state:
-        Option<(crate::panels::transparency::StateKey, vectorcraft_engine::cmd::TransparencyInfo, Option<Arc<vectorcraft_doc::Node>>)>,
+        Option<(crate::panels::transparency::StateKey, add_vector_engine::cmd::TransparencyInfo, Option<Arc<add_vector_doc::Node>>)>,
     /// The Navigator's view region, for (document uid, revision, View Artboard Contents Only).
-    pub nav_region: Option<((u64, u64, bool), vectorcraft_geom::Rect)>,
+    pub nav_region: Option<((u64, u64, bool), add_vector_geom::Rect)>,
     /// The Document Info panel's values, for (document uid, revision, selection only, options).
     pub doc_info: Option<DocInfoCache>,
     /// The Variables panel's rows, for the panel's key.
@@ -195,7 +195,7 @@ pub struct CanvasCache {
 pub type DocInfoCache = ((u64, u64, bool, bool, Value), Arc<Value>);
 
 /// [`CanvasCache::map_surfaces`]: the surfaces and what they were computed for.
-pub type MapSurfacesCache = (MapSurfacesKey, Arc<Vec<vectorcraft_effects::MapSurface>>);
+pub type MapSurfacesCache = (MapSurfacesKey, Arc<Vec<add_vector_effects::MapSurface>>);
 
 /// What the Map Art surfaces depend on: the document's version, the 3D object and the appearance
 /// item, the effect and its parameters. Compared with `==`, never hashed.
@@ -218,7 +218,7 @@ pub struct MapSurfacesKey {
 }
 
 /// [`CanvasCache::placed_keys`]: a document's [`CacheKey::placed`] and the placed-document bitmap
-/// generations ([`vectorcraft_render::placed_document::generation`]) it was checked at.
+/// generations ([`add_vector_render::placed_document::generation`]) it was checked at.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PlacedKey {
     /// The last generation the document was checked at.
@@ -232,14 +232,14 @@ pub struct PlacedKey {
 }
 
 /// [`CanvasCache::slices`]: the layout of the slices of (document uid, revision).
-pub type SliceCache = ((u64, u64), std::sync::Arc<Vec<vectorcraft_doc::SliceArea>>);
+pub type SliceCache = ((u64, u64), std::sync::Arc<Vec<add_vector_doc::SliceArea>>);
 
 /// [`CanvasCache::live_paint_gaps`]: the gap lines of the selected Live Paint groups of (document
 /// uid, revision).
-pub type LivePaintGapsCache = ((u64, u64), std::sync::Arc<Vec<vectorcraft_tools::Overlay>>);
+pub type LivePaintGapsCache = ((u64, u64), std::sync::Arc<Vec<add_vector_tools::Overlay>>);
 
 /// [`CanvasCache::find_font`]: the document's fonts as `text.fonts` lists them, and whether
-/// [`vectorcraft_engine::cmd::fontfiles::missing_fonts`] finds any (`None` until it is asked).
+/// [`add_vector_engine::cmd::fontfiles::missing_fonts`] finds any (`None` until it is asked).
 #[derive(Clone, Debug)]
 pub struct FindFontCache {
     /// The document and the content and fonts the answers were worked out from.
@@ -249,12 +249,12 @@ pub struct FindFontCache {
 }
 
 /// A document's uid, a version of its content (compared by identity) and the font database's
-/// generation ([`vectorcraft_text::FontDb::generation`]). The weak reference keeps the version's
+/// generation ([`add_vector_text::FontDb::generation`]). The weak reference keeps the version's
 /// allocation, so a later version is never placed at the same address while the key is kept.
 #[derive(Clone, Debug)]
 pub struct FontsKey {
     pub uid: u64,
-    pub doc: std::sync::Weak<vectorcraft_doc::Document>,
+    pub doc: std::sync::Weak<add_vector_doc::Document>,
     pub generation: u64,
 }
 
@@ -272,7 +272,7 @@ pub type PixelAligned = (Option<bool>, bool);
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SymbolInstances {
     /// Each instance's id, in the order the selection's subtrees list them.
-    pub ids: Vec<vectorcraft_doc::NodeId>,
+    pub ids: Vec<add_vector_doc::NodeId>,
     /// One of them has appearance changes of its own (`symbol_overrides`).
     pub changed: bool,
     /// One of them has a scale, rotation or shear that Reset Transformation would change; measured
@@ -281,11 +281,11 @@ pub struct SymbolInstances {
 }
 
 /// [`CanvasCache::print_tiling`]: the print tiling of (document uid, revision).
-pub type PrintTilingCache = ((u64, u64), std::sync::Arc<Vec<vectorcraft_pdf::TilingPage>>);
+pub type PrintTilingCache = ((u64, u64), std::sync::Arc<Vec<add_vector_pdf::TilingPage>>);
 
 /// [`CanvasCache::shape_angle`]: the selected live shape's angle, for (document uid, revision, kind
 /// of shape).
-pub type ShapeAngleCache = ((u64, u64, std::mem::Discriminant<vectorcraft_doc::LiveShape>), Option<f64>);
+pub type ShapeAngleCache = ((u64, u64, std::mem::Discriminant<add_vector_doc::LiveShape>), Option<f64>);
 
 /// [`CanvasCache::artboard_thumbs`]: the artboard thumbnails of (document uid, revision).
 pub type ArtboardThumbsCache = ((u64, u64), Vec<Option<egui::TextureHandle>>);
@@ -310,9 +310,9 @@ pub type TabsGuideAxisCache = ((u64, NodeId, usize, u64), Option<(Point, Point, 
 pub struct CacheKey {
     pub doc: usize,
     pub revision: u64,
-    /// An interaction is in progress ([`vectorcraft_render::RenderOptions::interacting`]).
+    /// An interaction is in progress ([`add_vector_render::RenderOptions::interacting`]).
     pub interacting: bool,
-    /// A tool's drag on the canvas is in progress ([`vectorcraft_render::RenderOptions::dragging`]).
+    /// A tool's drag on the canvas is in progress ([`add_vector_render::RenderOptions::dragging`]).
     pub dragging: bool,
     pub zoom: f64,
     pub cx: f64,
@@ -321,7 +321,7 @@ pub struct CacheKey {
     pub h: u32,
     pub outline: bool,
     pub trim: bool,
-    /// View › Hide Template: template layers left out ([`vectorcraft_render::RenderOptions::hide_templates`]).
+    /// View › Hide Template: template layers left out ([`add_vector_render::RenderOptions::hide_templates`]).
     pub templates: bool,
     /// View › Show/Hide Guides: whether guide paths are visible in the artwork raster.
     pub guides: bool,
@@ -334,45 +334,45 @@ pub struct CacheKey {
     pub highlight_alternate_glyphs: bool,
     /// Type › Highlight Substituted Fonts.
     pub highlight_substituted_fonts: bool,
-    /// A [`vectorcraft_render::placed_document::generation`] that changes when the frame may show a
+    /// A [`add_vector_render::placed_document::generation`] that changes when the frame may show a
     /// newly made bitmap of a placed document ([`canvas::raster::placed_key`]). Bitmaps of files that only
     /// other documents hold leave it as it is, unless more bitmaps were made since the last check
     /// than are recorded and the document shows a placed document.
     pub placed: u64,
-    /// The plug-in revision ([`vectorcraft_render::effects::plugin_revision`]) of the last plug-in
+    /// The plug-in revision ([`add_vector_render::effects::plugin_revision`]) of the last plug-in
     /// install or removal, or of the last time deferred plug-in effect stages gave results, after
-    /// which the document drew a plug-in effect ([`vectorcraft_render::draws_plugin_effects`]): a
+    /// which the document drew a plug-in effect ([`add_vector_render::draws_plugin_effects`]): a
     /// frame drawn before it draws those effects as the plug-ins installed then did. 0 until then.
     pub plugins: u64,
     /// View › Pixel Preview: the document pixels rendered (x0, y0, x1, y1), one per point, shown
     /// with hard edges. None: the art is rendered for the screen.
     pub pixel: Option<[i64; 4]>,
-    /// Images sampled smoothly ([`vectorcraft_render::RenderOptions::smooth_images`]).
+    /// Images sampled smoothly ([`add_vector_render::RenderOptions::smooth_images`]).
     pub smooth_images: bool,
-    /// Isolation mode's group or layer ([`vectorcraft_render::RenderOptions::isolated`]).
+    /// Isolation mode's group or layer ([`add_vector_render::RenderOptions::isolated`]).
     pub isolated: Option<u64>,
     /// Appearance of Black › On Screen › Display All Blacks as Rich Black
-    /// ([`vectorcraft_render::RenderOptions::rich_black`]).
+    /// ([`add_vector_render::RenderOptions::rich_black`]).
     pub rich_black: bool,
-    /// Colour and style of guide paths ([`vectorcraft_render::RenderOptions::guide`]).
+    /// Colour and style of guide paths ([`add_vector_render::RenderOptions::guide`]).
     pub guide: ([u8; 3], bool),
     /// The Image Trace objects drawn with their source image
-    /// ([`vectorcraft_render::RenderOptions::trace_source`]).
-    pub trace_source: Option<std::sync::Arc<Vec<vectorcraft_doc::NodeId>>>,
+    /// ([`add_vector_render::RenderOptions::trace_source`]).
+    pub trace_source: Option<std::sync::Arc<Vec<add_vector_doc::NodeId>>>,
     /// The display profile the frame is converted into ([`crate::display_profile::DisplayProfile::key`]),
     /// 0 for none.
     pub display: u64,
     /// The paper under the art that translucent art is blended with before the conversion
     /// ([`crate::display_profile::convert_over`]). None without a display profile, and in Outline.
     pub backdrop: Option<std::sync::Arc<crate::display_profile::Backdrop>>,
-    /// The active color settings ([`vectorcraft_color::cms::active_settings`]), the working color
-    /// settings ([`vectorcraft_color::cms::working_settings`]) and the loaded profiles' generation
-    /// ([`vectorcraft_color::cms::profiles_generation`]) the frame's colors were converted with:
+    /// The active color settings ([`add_vector_color::cms::active_settings`]), the working color
+    /// settings ([`add_vector_color::cms::working_settings`]) and the loaded profiles' generation
+    /// ([`add_vector_color::cms::profiles_generation`]) the frame's colors were converted with:
     /// Edit › Color Settings, a profile loaded again under its name or removed, and the front
     /// document's assigned profiles change them without changing the document. A proof of the
     /// working CMYK space converts through the working settings, which can change while the active
     /// settings stay the same.
-    pub color: (vectorcraft_color::cms::ColorSettings, vectorcraft_color::cms::ColorSettings, u64),
+    pub color: (add_vector_color::cms::ColorSettings, add_vector_color::cms::ColorSettings, u64),
 }
 
 impl CacheKey {

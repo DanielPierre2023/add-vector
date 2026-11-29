@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use super::edits::{self, BUTTON_MODE, INSERT_SELECT_PATH};
 use super::files::{LOAD_SET, REPLACE_SET, SAVE_SET, can_load};
 use super::playback;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The command that opens Set Selection on the selected step or action.
 const SELECT_OBJECT: &str = "ui.action.selectObjectDialog";
@@ -62,7 +62,7 @@ const GROUPS: [&[Row]; 3] = {
 };
 
 /// The rows of the panel menu.
-pub(crate) fn menu_rows(_: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_: &AddVectorApp) -> Vec<PanelRow> {
     let mut rows = Vec::new();
     for (i, group) in GROUPS.iter().enumerate() {
         if i > 0 {
@@ -91,7 +91,7 @@ struct Facts {
 }
 
 impl Facts {
-    fn of(app: &VectorcraftApp) -> Self {
+    fn of(app: &AddVectorApp) -> Self {
         let panel = &app.ui.actions_panel;
         let buttons = panel.settings.button_mode;
         let list = &app.ui.actions;
@@ -119,7 +119,7 @@ impl Facts {
             step: step.filter(|_| place.is_some()),
             sets,
             selected_sets: !panel.selected_sets.is_empty(),
-            path: app.session.active().is_some_and(|st| vectorcraft_engine::storable_selection(st).is_ok()),
+            path: app.session.active().is_some_and(|st| add_vector_engine::storable_selection(st).is_ok()),
         }
     }
 
@@ -129,7 +129,7 @@ impl Facts {
 }
 
 /// The menu's states: production's rules, set into the frame's one `CommandStates`.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     use ActionsPanelCommands as C;
     let f = Facts::of(app);
     let (has, recording) = (f.has(), f.recording);
@@ -166,18 +166,18 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// A hash of what [`menu_states`] reads, for the state key that decides when the menu's states are read again.
-pub(crate) fn key(app: &VectorcraftApp) -> u64 {
+pub(crate) fn key(app: &AddVectorApp) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     let panel = &app.ui.actions_panel;
     app.ui.actions.revision().hash(&mut h);
     (&panel.selected, &panel.selected_sets, panel.expanded.len(), panel.settings.button_mode).hash(&mut h);
     (app.ui.recording.is_some(), app.ui.action_playing.is_some(), playback::waiting_at_stop(app), &app.ui.action_set).hash(&mut h);
-    app.session.active().is_some_and(|st| vectorcraft_engine::storable_selection(st).is_ok()).hash(&mut h);
+    app.session.active().is_some_and(|st| add_vector_engine::storable_selection(st).is_ok()).hash(&mut h);
     h.finish()
 }
 
 /// Runs the panel-menu command `id`; `None` for an id that is not this panel's.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     use ActionsPanelCommands as C;
     let row = GROUPS.iter().flat_map(|g| g.iter()).copied().find(|row| row.command().id == id)?;
     let f = Facts::of(app);

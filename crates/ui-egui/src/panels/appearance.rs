@@ -20,6 +20,8 @@ use std::collections::HashSet;
 use std::hash::Hash;
 use std::sync::{Arc, OnceLock};
 
+use add_vector_color::{BlendMode, Paint};
+use add_vector_doc::{Appearance, AppearanceItem, Document, Effect, Node, NodeId};
 use craft::behavior::overlay::{Align, Side};
 use craft::behavior::{ColumnKey, ColumnWidth, CopyKeys, DisplayOrder, EditEvent, IconId, ItemSource, Selection};
 use craft::theme::Srgba;
@@ -47,15 +49,13 @@ use craft::ui::sections::{FooterAction, FooterBar};
 use craft::ui::text::NumberOutput;
 use egui::{Rect, Ui, vec2};
 use serde_json::{Value, json};
-use vectorcraft_color::{BlendMode, Paint};
-use vectorcraft_doc::{Appearance, AppearanceItem, Document, Effect, Node, NodeId};
 
 use super::stroke::{self, WeightTarget};
 // PLAN: hub-w2 declares `mod effect_params` private to `dialogs`; Appearance's inline editor (ef.C3: "built one way for the dialog, the gallery catalog and Appearance A3") needs `pub(crate) mod effect_params`.
 use crate::dialogs::effect_params::{EffectCx, effect_params, stored_params};
 use crate::dialogs::form::{fields_of, json_of};
 use crate::panel_drag::PanelDrag;
-use crate::{VectorcraftApp, paint_preview};
+use crate::{AddVectorApp, paint_preview};
 
 /// What is selected in the stack (for Duplicate / Delete). A fill/stroke row (also the owner of a
 /// selected item effect) is the engine's active appearance item (`appearance.setActiveItem`), so
@@ -202,7 +202,7 @@ pub(crate) struct AppearancePanel {
 
 /// The selected row of `node` (the first selected object): a selected effect row while that
 /// effect still exists and agrees with the engine's active item, else the active item's row.
-fn current_sel(app: &VectorcraftApp, node: Option<&Node>) -> Sel {
+fn current_sel(app: &AddVectorApp, node: Option<&Node>) -> Sel {
     let Some(n) = node else { return Sel::None };
     let panel = &app.ui.appearance_panel;
     let sel = panel.selection.lead.filter(|_| panel.owner == Some(n.id)).map_or(Sel::None, RowKey::sel);
@@ -258,13 +258,13 @@ impl Sel {
 }
 
 /// The object whose rows the panel lists, which the panel's selection belongs to.
-fn subject(app: &VectorcraftApp) -> Option<NodeId> {
+fn subject(app: &AddVectorApp) -> Option<NodeId> {
     app.session.active().and_then(|d| d.selection.subjects().first().copied())
 }
 
 /// Make `sel` the active row; its fill/stroke becomes the active item that paint and effect edits
 /// target. The picked rows stay as they are.
-fn set_active(app: &mut VectorcraftApp, sel: Sel) {
+fn set_active(app: &mut AddVectorApp, sel: Sel) {
     if app.session.appearance_item() != sel.item() {
         app.run("appearance.setActiveItem", json!({ "index": sel.item() })).ok();
     }
@@ -273,7 +273,7 @@ fn set_active(app: &mut VectorcraftApp, sel: Sel) {
 
 /// Select a row; its fill/stroke becomes the active item that paint and effect edits target.
 /// It is the only picked row and the anchor.
-pub(crate) fn select_row(app: &mut VectorcraftApp, sel: Sel) {
+pub(crate) fn select_row(app: &mut AddVectorApp, sel: Sel) {
     set_active(app, sel);
     app.ui.appearance_panel.selection = RowKey::of(sel).map_or_else(Selection::default, Selection::single);
 }
@@ -282,7 +282,7 @@ pub(crate) fn select_row(app: &mut VectorcraftApp, sel: Sel) {
 /// the active row and its rows are of that row's list (rows that no longer exist dropped), else
 /// the active row alone. When the active row has changed outside the panel since (Add New Fill
 /// makes the new fill active), also the active row alone.
-fn list_selection(app: &VectorcraftApp, n: &Node, sel: Sel) -> Selection<RowKey> {
+fn list_selection(app: &AddVectorApp, n: &Node, sel: Sel) -> Selection<RowKey> {
     let Some(active) = RowKey::of(sel) else { return Selection::default() };
     let panel = &app.ui.appearance_panel;
     let held = &panel.selection;
@@ -314,7 +314,7 @@ fn one_list(mut selection: Selection<RowKey>) -> Selection<RowKey> {
 
 /// The picked fill/stroke rows of `n` (paint order, ascending): the active row plus those picked
 /// with it.
-fn selected_items(app: &VectorcraftApp, n: &Node, sel: Sel) -> Vec<usize> {
+fn selected_items(app: &AddVectorApp, n: &Node, sel: Sel) -> Vec<usize> {
     if !matches!(sel, Sel::Item(_)) {
         return vec![];
     }
@@ -324,7 +324,7 @@ fn selected_items(app: &VectorcraftApp, n: &Node, sel: Sel) -> Vec<usize> {
 }
 
 /// The picked effect rows of `n`: their list (`None`: the object's) and positions, ascending.
-fn selected_effects(app: &VectorcraftApp, n: &Node, sel: Sel) -> Option<(Option<usize>, Vec<usize>)> {
+fn selected_effects(app: &AddVectorApp, n: &Node, sel: Sel) -> Option<(Option<usize>, Vec<usize>)> {
     let (Rows::Effects(list), _) = sel.rows()? else { return None };
     let mut set: Vec<usize> = list_selection(app, n, sel).items.iter().filter_map(|key| key.effect().map(|(_, k)| k)).collect();
     set.sort_unstable();
@@ -332,13 +332,13 @@ fn selected_effects(app: &VectorcraftApp, n: &Node, sel: Sel) -> Option<(Option<
 }
 
 /// An effect as the fx menu lists it: (id, label without the ellipsis, Effect-menu path).
-fn catalog_entry(e: vectorcraft_effects::EffectInfo) -> (String, String, Vec<String>) {
+fn catalog_entry(e: add_vector_effects::EffectInfo) -> (String, String, Vec<String>) {
     (e.id.to_string(), e.label.trim_end_matches('…').to_string(), e.menu.iter().map(|s| s.to_string()).collect())
 }
 
 fn catalog() -> &'static [(String, String, Vec<String>)] {
     static C: OnceLock<Vec<(String, String, Vec<String>)>> = OnceLock::new();
-    C.get_or_init(|| vectorcraft_effects::effect_catalog().into_iter().map(catalog_entry).collect())
+    C.get_or_init(|| add_vector_effects::effect_catalog().into_iter().map(catalog_entry).collect())
 }
 
 /// Display label of an effect id ("stylize.dropShadow" → "Drop Shadow"; plug-in effects by their
@@ -348,7 +348,7 @@ pub fn effect_label(id: &str) -> String {
         .iter()
         .find(|c| c.0 == id)
         .map(|c| c.1.clone())
-        .or_else(|| vectorcraft_effects::effect_info(id).map(|e| e.label.trim_end_matches('…').to_string()))
+        .or_else(|| add_vector_effects::effect_info(id).map(|e| e.label.trim_end_matches('…').to_string()))
         .unwrap_or_else(|| id.rsplit('.').next().unwrap_or(id).to_string())
 }
 
@@ -371,15 +371,15 @@ pub(crate) fn shown_effect_label(id: &str) -> String {
 /// Safe Mode skips (the object keeps it and draws without it).
 pub fn effect_row_label(id: &str) -> String {
     let label = shown_effect_label(id);
-    if vectorcraft_plugins::effect::skipped(id) { format!("{label} ({})", tl!("Safe Mode")) } else { label }
+    if add_vector_plugins::effect::skipped(id) { format!("{label} ({})", tl!("Safe Mode")) } else { label }
 }
 
 /// The tooltip of an effect row Safe Mode skips: why it draws nothing, and its plug-in's id;
 /// `None` for an effect that draws.
 pub fn skipped_effect_tip(id: &str) -> Option<String> {
-    let plugin = vectorcraft_plugins::effect::plugin_id(id).filter(|_| vectorcraft_plugins::effect::skipped(id))?;
-    let why = crate::i18n::msg(&vectorcraft_plugins::Error::SafeMode.to_string());
-    Some(format!("{why}\n{}", vectorcraft_plugins::safe_mode::display_name(plugin)))
+    let plugin = add_vector_plugins::effect::plugin_id(id).filter(|_| add_vector_plugins::effect::skipped(id))?;
+    let why = crate::i18n::msg(&add_vector_plugins::Error::SafeMode.to_string());
+    Some(format!("{why}\n{}", add_vector_plugins::safe_mode::display_name(plugin)))
 }
 
 /// "Opacity: Default" or "Opacity: 50% Multiply".
@@ -425,7 +425,7 @@ const THUMBNAIL: &str = "ui.appearance.thumbnail";
 
 /// The Appearance panel: the object row, the stack of the selected object (or of new art with
 /// nothing selected) and the footer; Delete in the list removes the picked rows.
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let node = first_subject(app);
     let summary = summary(app);
     let mix = summary.as_ref().and_then(|s| s.mixed(app));
@@ -447,7 +447,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
     let copy = craft::ui::runtime::pointer::frame(ui.ctx()).mods.alt;
     let pass = RefCell::new(Pass::default());
     let footer = RefCell::new(None);
-    let shared: &VectorcraftApp = app;
+    let shared: &AddVectorApp = app;
     let cx = RowCx {
         app: shared,
         node: node.as_deref(),
@@ -512,7 +512,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
 /// The object row's name: the selection's kind ("Path", "Layer"…), or "No Selection"; a linked
 /// object names its graphic style ("Rectangle: Sunshine"), and so does new art with nothing
 /// selected.
-fn object_row_label(app: &VectorcraftApp, summary: Option<&Summary>, mixed: bool, has_node: bool) -> String {
+fn object_row_label(app: &AddVectorApp, summary: Option<&Summary>, mixed: bool, has_node: bool) -> String {
     let label = tl!(summary.map_or("No Selection", |s| s.label));
     let style = match app.session.selection_graphic_style() {
         Some((g, true)) if !mixed => Some(g.name.as_str()),
@@ -558,7 +558,7 @@ fn show_list(
 /// Applies what the list reported: the picks (the one-list rule, then the active row), opened
 /// rows, eyes, activations, Delete and a reorder.
 fn apply_list(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     node: Option<&Node>,
     order: &[RowKey],
     selection: Selection<RowKey>,
@@ -622,7 +622,7 @@ enum RowAct {
 /// Clear Appearance and Reduce to Basic Appearance on the object row; Duplicate, Delete and Hide or Show on a
 /// fill/stroke row, and Edit Effect…, Duplicate, Delete and Hide or Show on an effect row, Duplicate and Delete for
 /// every picked row of its kind. The other rows have none.
-fn row_menu(app: &mut VectorcraftApp, ui: &mut Ui, opener: &egui::Response, n: &Node, key: RowKey) {
+fn row_menu(app: &mut AddVectorApp, ui: &mut Ui, opener: &egui::Response, n: &Node, key: RowKey) {
     let sel = current_sel(app, Some(n));
     let rows: Vec<(RowAct, &str, bool)> = match key {
         RowKey::Object => vec![
@@ -690,16 +690,16 @@ fn row_menu(app: &mut VectorcraftApp, ui: &mut Ui, opener: &egui::Response, n: &
 }
 
 /// Whether a selected object, or the compound path holding it, has more than a basic appearance to reduce.
-fn any_subject_needs_reduction(app: &VectorcraftApp) -> bool {
+fn any_subject_needs_reduction(app: &AddVectorApp) -> bool {
     let Some(st) = app.session.active() else { return false };
     st.selection.subjects().iter().any(|id| {
-        let compound = st.doc.parent_of(*id).and_then(|p| st.doc.node(p)).filter(|p| matches!(p.kind, vectorcraft_doc::NodeKind::Compound { .. }));
+        let compound = st.doc.parent_of(*id).and_then(|p| st.doc.node(p)).filter(|p| matches!(p.kind, add_vector_doc::NodeKind::Compound { .. }));
         compound.or_else(|| st.doc.node(*id)).is_some_and(|n| !n.appearance.is_basic())
     })
 }
 
 /// Applies what the rows' parts did: links, swatches, weights and inline editor edits.
-fn apply_parts(app: &mut VectorcraftApp, node: Option<&Node>, acts: Vec<Act>) {
+fn apply_parts(app: &mut AddVectorApp, node: Option<&Node>, acts: Vec<Act>) {
     for act in acts {
         match act {
             Act::Link(key) => follow_link(app, node, key),
@@ -741,7 +741,7 @@ struct Pass {
 
 /// What a row reads to build itself.
 struct RowCx<'a> {
-    app: &'a VectorcraftApp,
+    app: &'a AddVectorApp,
     node: Option<&'a Node>,
     new_art: &'a Appearance,
     mix: Option<&'a Mixed>,
@@ -866,7 +866,7 @@ fn paint_swatch(fill: bool, paint: &Paint) -> Swatch {
 }
 
 /// A stroke row's notes after the weight: its brush and "Dashed".
-fn stroke_notes(st: &vectorcraft_doc::StrokeLayer) -> Option<String> {
+fn stroke_notes(st: &add_vector_doc::StrokeLayer) -> Option<String> {
     let dashed = st.dash.as_ref().is_some_and(|d| d.is_dashed()).then_some(tl!("Dashed"));
     let notes: Vec<&str> = st.brush.as_deref().into_iter().chain(dashed).collect();
     (!notes.is_empty()).then(|| notes.join(", "))
@@ -897,7 +897,7 @@ fn contents_row<'r>(cx: &'r RowCx<'_>) -> ListRow<'r> {
     let Some((n, label)) = cx.node.and_then(|n| n.contents_label().map(|label| (n, tl!(label).to_string()))) else {
         return ListRow::new(Label::Empty);
     };
-    let characters = matches!(n.kind, vectorcraft_doc::NodeKind::Text(_));
+    let characters = matches!(n.kind, add_vector_doc::NodeKind::Text(_));
     let mut row = ListRow::new(label.clone()).toggle(ToggleCell::eye(EYE, true));
     if characters {
         row = row.cell_field(NAME, crate::panels::option_link(label).tooltip(tl!("Click to edit")), link_output(cx.pass, RowKey::Contents));
@@ -910,7 +910,7 @@ fn contents_row<'r>(cx: &'r RowCx<'_>) -> ListRow<'r> {
     }
     match n.kind {
         // An image's row has no members to target.
-        vectorcraft_doc::NodeKind::Image(_) => row,
+        add_vector_doc::NodeKind::Image(_) => row,
         _ if characters => row.tooltip(tl!("Double-click to edit the characters' paint")),
         _ => row.tooltip(tl!("Double-click to target the contents")),
     }
@@ -939,7 +939,7 @@ fn effect_row<'r>(cx: &'r RowCx<'_>, key: RowKey, item: &mut ItemCx<'_, 'r, RowK
 /// current values ([`editor_params`]), or "No options". Each edit sends the parameters it changed
 /// through `effect.setParams`; Free Distort's Edit… opens its dialog, where its corners are
 /// dragged.
-fn effect_editor<'r>(app: &VectorcraftApp, pass: &'r RefCell<Pass>, item: Option<usize>, k: usize, e: &Effect) -> impl FnOnce(&mut Ui) + 'r {
+fn effect_editor<'r>(app: &AddVectorApp, pass: &'r RefCell<Pass>, item: Option<usize>, k: usize, e: &Effect) -> impl FnOnce(&mut Ui) + 'r {
     let values = editor_params(e);
     let free_distort = e.id == crate::dialogs::free_distort::FREE_DISTORT;
     let params: Vec<Param> = if free_distort || values.is_empty() {
@@ -1105,7 +1105,7 @@ impl ItemSource<RowKey> for StackRows {
 
 /// The object the panel lists: the targeted layer, group or object (`layer.target`), else the
 /// first selected one, as the `Arc` the document holds.
-fn first_subject(app: &VectorcraftApp) -> Option<std::sync::Arc<Node>> {
+fn first_subject(app: &AddVectorApp) -> Option<std::sync::Arc<Node>> {
     let st = app.session.active()?;
     st.selection.subjects().first().and_then(|id| super::layers::node_arc(&st.doc, *id))
 }
@@ -1113,7 +1113,7 @@ fn first_subject(app: &VectorcraftApp) -> Option<std::sync::Arc<Node>> {
 /// The selection as the Control bar and the object row name it: "No Selection", the kind ("Path",
 /// "Type", "Layer"…) of the object, or targeted layer, the panel lists, or of every selected
 /// object when they are all of one kind, else "Mixed Objects".
-pub(crate) fn object_label(app: &VectorcraftApp) -> &'static str {
+pub(crate) fn object_label(app: &AddVectorApp) -> &'static str {
     let Some(st) = app.session.active() else { return "No Selection" };
     let mut kinds = st.selection.subjects().iter().map(|id| st.doc.node(*id).map_or("No Selection", Node::kind_label));
     let Some(first) = kinds.next() else { return "No Selection" };
@@ -1123,7 +1123,7 @@ pub(crate) fn object_label(app: &VectorcraftApp) -> &'static str {
 /// The selected objects the panel lists (several, at least one differing from the first in
 /// appearance, opacity or blend mode): what their stacks share, and whether their opacity and blend
 /// mode differ. `None` for one object, or several alike.
-fn mixed(app: &VectorcraftApp) -> Option<Mixed> {
+fn mixed(app: &AddVectorApp) -> Option<Mixed> {
     let st = app.session.active()?;
     let nodes: Vec<&Node> = st.selection.subjects().iter().filter_map(|id| st.doc.node(*id)).collect();
     let (first, rest) = nodes.split_first()?;
@@ -1131,15 +1131,15 @@ fn mixed(app: &VectorcraftApp) -> Option<Mixed> {
     if rest.is_empty() || (!transparency && rest.iter().all(|n| n.appearance == first.appearance)) {
         return None;
     }
-    let aps: Vec<&vectorcraft_doc::Appearance> = nodes.iter().map(|n| &*n.appearance).collect();
+    let aps: Vec<&add_vector_doc::Appearance> = nodes.iter().map(|n| &*n.appearance).collect();
     let fills_differ = rest.iter().any(|n| n.appearance.fill_paint() != first.appearance.fill_paint());
-    Some(Mixed { shared: vectorcraft_doc::appearance::SharedStack::of(&aps), transparency, fills_differ })
+    Some(Mixed { shared: add_vector_doc::appearance::SharedStack::of(&aps), transparency, fills_differ })
 }
 
 /// A mixed selection as the panel lists it ([`mixed`]).
 struct Mixed {
     /// The fills, strokes and effects the objects share: the rows listed.
-    shared: vectorcraft_doc::appearance::SharedStack,
+    shared: add_vector_doc::appearance::SharedStack,
     /// The objects' opacity or blend mode differ: the Opacity row reads "Mixed".
     transparency: bool,
     /// Their topmost fills differ: the object row shows no fill chip.
@@ -1147,7 +1147,7 @@ struct Mixed {
 }
 
 /// The selection's [`object_label`] and [`mixed`] summary for the active document as of one
-/// revision and one list of appearance subjects ([`vectorcraft_doc::Selection::subjects`]), shared by
+/// revision and one list of appearance subjects ([`add_vector_doc::Selection::subjects`]), shared by
 /// the Control bar and the Appearance panel ([`summary`]).
 pub(crate) struct Summary {
     uid: u64,
@@ -1161,7 +1161,7 @@ pub(crate) struct Summary {
 
 impl Summary {
     /// [`mixed`] of the subjects this summary was made for.
-    fn mixed<'a>(&'a self, app: &VectorcraftApp) -> Option<&'a Mixed> {
+    fn mixed<'a>(&'a self, app: &AddVectorApp) -> Option<&'a Mixed> {
         self.mixed.get_or_init(|| mixed(app)).as_ref()
     }
 }
@@ -1169,7 +1169,7 @@ impl Summary {
 /// The active document's [`Summary`], made again only when the document changes (its id or its
 /// revision) or the appearance subjects do, compared id by id; kept in
 /// `CanvasCache::appearance_summary`. `None` with no document open.
-pub(crate) fn summary(app: &mut VectorcraftApp) -> Option<Arc<Summary>> {
+pub(crate) fn summary(app: &mut AddVectorApp) -> Option<Arc<Summary>> {
     let st = app.session.active()?;
     let subjects = st.selection.subjects();
     if let Some(s) = &app.canvas.appearance_summary
@@ -1187,7 +1187,7 @@ pub(crate) fn summary(app: &mut VectorcraftApp) -> Option<Arc<Summary>> {
 /// `params` of an item or effect command the panel runs, with `aligned` when the selected objects'
 /// stacks differ: its indices are then rows of the first object's stack, which each other object
 /// edits where it has them (the panel lists only the rows they share).
-pub(super) fn aligned(app: &VectorcraftApp, mut params: Value) -> Value {
+pub(super) fn aligned(app: &AddVectorApp, mut params: Value) -> Value {
     let differ = app.session.active().is_some_and(|st| {
         let mut aps = st.selection.subjects().iter().filter_map(|id| st.doc.node(*id)).map(|n| &n.appearance);
         aps.next().is_some_and(|first| aps.any(|a| a != first))
@@ -1199,7 +1199,7 @@ pub(super) fn aligned(app: &VectorcraftApp, mut params: Value) -> Value {
 }
 
 /// Shows or hides a fill/stroke or effect: its eye was clicked.
-fn toggle_eye(app: &mut VectorcraftApp, key: RowKey, on: bool) {
+fn toggle_eye(app: &mut AddVectorApp, key: RowKey, on: bool) {
     let (cmd, params) = match key {
         RowKey::Item(i) => ("appearance.setItem", json!({"index": i, "visible": on})),
         RowKey::Effect(k) => ("effect.setParams", json!({"item": null, "index": k, "visible": on})),
@@ -1211,13 +1211,13 @@ fn toggle_eye(app: &mut VectorcraftApp, key: RowKey, on: bool) {
 
 /// A double click (or Enter) on a row of `n`: Contents targets the members, Characters opens the
 /// Color panel on the characters' paint, an effect row edits the effect.
-fn activate(app: &mut VectorcraftApp, n: &Node, key: RowKey) {
+fn activate(app: &mut AddVectorApp, n: &Node, key: RowKey) {
     match key {
         RowKey::Contents => {
             select_row(app, Sel::Contents);
             match n.kind {
-                vectorcraft_doc::NodeKind::Text(_) => open_row_popup(app, "color", key),
-                vectorcraft_doc::NodeKind::Image(_) => {}
+                add_vector_doc::NodeKind::Text(_) => open_row_popup(app, "color", key),
+                add_vector_doc::NodeKind::Image(_) => {}
                 _ => {
                     app.run("appearance.targetContents", json!({})).ok();
                 }
@@ -1230,7 +1230,7 @@ fn activate(app: &mut VectorcraftApp, n: &Node, key: RowKey) {
 
 /// Edits effect row `key` of `n`: its settings dialog, or the inline editor of an effect without
 /// settings.
-fn edit_effect(app: &mut VectorcraftApp, n: &Node, key: RowKey) {
+fn edit_effect(app: &mut AddVectorApp, n: &Node, key: RowKey) {
     let Some((item, k)) = key.effect() else { return };
     let Some(id) = n.appearance.effects_at(item).and_then(|fx| fx.get(k)).map(|e| e.id.clone()) else { return };
     select_row(app, key.sel());
@@ -1247,7 +1247,7 @@ fn edit_effect(app: &mut VectorcraftApp, n: &Node, key: RowKey) {
 /// A row's name link was clicked: the row is selected and the panel that edits it opens as its
 /// popover (an effect edits itself); new art's Fill:/Stroke: first makes that paint of the next
 /// object the one the Color panel edits.
-fn follow_link(app: &mut VectorcraftApp, node: Option<&Node>, key: RowKey) {
+fn follow_link(app: &mut AddVectorApp, node: Option<&Node>, key: RowKey) {
     match key {
         RowKey::Item(i) => {
             select_row(app, Sel::Item(i));
@@ -1279,7 +1279,7 @@ fn follow_link(app: &mut VectorcraftApp, node: Option<&Node>, key: RowKey) {
 /// A row's swatch was clicked: Shift opens the Color panel on its paint (selecting its row, or for
 /// new art making that paint the one the Color panel edits); a plain click shows or hides the
 /// document's swatches.
-fn swatch_pressed(app: &mut VectorcraftApp, key: RowKey, painted: Painted, shift: bool) {
+fn swatch_pressed(app: &mut AddVectorApp, key: RowKey, painted: Painted, shift: bool) {
     if !shift {
         let panel = &mut app.ui.appearance_panel;
         panel.swatches_for = (panel.swatches_for != Some(key)).then_some(key);
@@ -1296,14 +1296,14 @@ fn swatch_pressed(app: &mut VectorcraftApp, key: RowKey, painted: Painted, shift
 
 /// Opens panel `id` as the popover of row `row`. A panel showing already (in the dock, a floating
 /// window or an icon column's flyout) opens no popover.
-fn open_row_popup(app: &mut VectorcraftApp, id: &str, row: RowKey) {
+fn open_row_popup(app: &mut AddVectorApp, id: &str, row: RowKey) {
     let showing = crate::panel_docking::showing(&app.ui, id);
     app.ui.transient_panel = (!showing).then(|| id.to_string());
     app.ui.appearance_panel.popup_row = (!showing).then_some(row);
 }
 
 /// Puts a row's popover away.
-fn close_row_popup(app: &mut VectorcraftApp) {
+fn close_row_popup(app: &mut AddVectorApp) {
     app.ui.transient_panel = None;
     app.ui.appearance_panel.popup_row = None;
 }
@@ -1312,7 +1312,7 @@ fn close_row_popup(app: &mut VectorcraftApp) {
 /// it when there is no room), level with the row's link (`links`), so it shows which row it
 /// belongs to. Escape, a press outside, the row leaving the view or the panel showing elsewhere
 /// puts it away.
-fn show_row_popup(app: &mut VectorcraftApp, ui: &mut Ui, links: &[(RowKey, egui::Response)], body: Rect) {
+fn show_row_popup(app: &mut AddVectorApp, ui: &mut Ui, links: &[(RowKey, egui::Response)], body: Rect) {
     let (Some(row), Some(id)) = (app.ui.appearance_panel.popup_row, app.ui.transient_panel.clone()) else { return };
     let opener = links.iter().find(|(key, _)| *key == row).map(|(_, response)| response);
     let Some(opener) = opener.filter(|_| !crate::panel_docking::showing(&app.ui, &id)) else { return close_row_popup(app) };
@@ -1333,7 +1333,7 @@ fn show_row_popup(app: &mut VectorcraftApp, ui: &mut Ui, links: &[(RowKey, egui:
 
 /// The swatches a row's swatch shows (`swatches`: the swatches shown, with what they paint); a pick
 /// or a press outside puts them away, as does the row leaving the view.
-fn show_swatch_popup(app: &mut VectorcraftApp, ui: &mut Ui, swatches: &[(RowKey, Painted, egui::Response)]) {
+fn show_swatch_popup(app: &mut AddVectorApp, ui: &mut Ui, swatches: &[(RowKey, Painted, egui::Response)]) {
     let Some(row) = app.ui.appearance_panel.swatches_for else { return };
     let Some((_, target, opener)) = swatches.iter().find(|(key, ..)| *key == row) else {
         app.ui.appearance_panel.swatches_for = None;
@@ -1348,14 +1348,14 @@ fn show_swatch_popup(app: &mut VectorcraftApp, ui: &mut Ui, swatches: &[(RowKey,
 
 /// Does the effect have a dialog (any parameters, or a Pathfinder effect's Pathfinder Options)?
 fn has_options(id: &str) -> bool {
-    vectorcraft_effects::takes_pathfinder_options(id)
-        || vectorcraft_effects::default_params(id).is_some_and(|d| d.as_object().is_some_and(|o| !o.is_empty()))
+    add_vector_effects::takes_pathfinder_options(id)
+        || add_vector_effects::default_params(id).is_some_and(|d| d.as_object().is_some_and(|o| !o.is_empty()))
 }
 
 /// The values the inline editor lists: the effect's own values over its defaults, with earlier keys
 /// in their current form (Scribble's one `variation` as its Path Overlap and Spacing variations).
 fn editor_params(e: &Effect) -> serde_json::Map<String, Value> {
-    match vectorcraft_effects::merged_params(&e.id, &e.params) {
+    match add_vector_effects::merged_params(&e.id, &e.params) {
         Value::Object(m) => m,
         _ => serde_json::Map::new(),
     }
@@ -1385,7 +1385,7 @@ fn doc_swatches(doc: &Document) -> impl Iterator<Item = (&String, &Paint)> {
 
 /// The document's swatches (its own, then its groups') as chips; a pick paints `target`. Whether a
 /// swatch was picked.
-fn swatch_picker(app: &mut VectorcraftApp, ui: &mut Ui, target: Painted) -> bool {
+fn swatch_picker(app: &mut AddVectorApp, ui: &mut Ui, target: Painted) -> bool {
     // The source borrows the document until it drops, before the pick runs its command.
     let (name, none) = {
         let Some(st) = app.session.active() else { return false };
@@ -1448,7 +1448,7 @@ fn footer_bar(has: bool, can: bool, can_delete: bool, list: egui::Id) -> FooterB
 /// Rows `keys` of `n` dropped on Duplicate Selected Item (`copy`) or Delete Selected Item are
 /// copied or removed, as rows dropped on the Layers panel's buttons are, and the selection follows
 /// ([`highlight_copies`], [`highlight_after_removal`]); `sel` is the active row.
-fn drop_on_footer(app: &mut VectorcraftApp, n: &Node, sel: Sel, keys: &[RowKey], copy: bool) {
+fn drop_on_footer(app: &mut AddVectorApp, n: &Node, sel: Sel, keys: &[RowKey], copy: bool) {
     let Some((cmd, params)) = button_drop_command(keys, copy) else { return };
     let gone: Vec<usize> = params["indices"].as_array().map(|a| a.iter().filter_map(Value::as_u64).map(|k| k as usize).collect()).unwrap_or_default();
     let rows = effects_of(keys).map_or(Rows::Items, |(list, _)| Rows::Effects(list));
@@ -1474,7 +1474,7 @@ fn drop_on_footer(app: &mut VectorcraftApp, n: &Node, sel: Sel, keys: &[RowKey],
 /// After the rows `gone` of kind `rows` were removed while the active row `sel` survived, the active
 /// row, the picked rows and the anchor move up past the removed rows below them; removed rows drop
 /// out. `n` is the object as it was before the removal.
-fn highlight_after_removal(app: &mut VectorcraftApp, n: &Node, sel: Sel, rows: Rows, gone: &[usize]) {
+fn highlight_after_removal(app: &mut AddVectorApp, n: &Node, sel: Sel, rows: Rows, gone: &[usize]) {
     if sel.rows().is_some_and(|(r, _)| r != rows) {
         return;
     }
@@ -1538,7 +1538,7 @@ fn button_drop_command(keys: &[RowKey], copy: bool) -> Option<(&'static str, Val
 
 /// Duplicate the picked fills/strokes or effects of `node` with `sel` active: each copy shows right
 /// above its row and the copies are picked ([`highlight_copies`]).
-fn duplicate_selected(app: &mut VectorcraftApp, node: Option<&Node>, sel: Sel) -> Result<(), String> {
+fn duplicate_selected(app: &mut AddVectorApp, node: Option<&Node>, sel: Sel) -> Result<(), String> {
     let Some(n) = node else { return Ok(()) };
     let (rows, indices) = match selected_effects(app, n, sel) {
         Some((item, ks)) => (Rows::Effects(item), ks),
@@ -1559,7 +1559,7 @@ fn duplicate_selected(app: &mut VectorcraftApp, node: Option<&Node>, sel: Sel) -
 /// paint index, an effect's where the original was (the original one below it). The copy of the
 /// active row `sel` becomes active (else the first copy), the copy of the anchor the anchor. `n`
 /// is the object as it was before the copy.
-fn highlight_copies(app: &mut VectorcraftApp, n: &Node, sel: Sel, rows: Rows, dup: &[usize]) {
+fn highlight_copies(app: &mut AddVectorApp, n: &Node, sel: Sel, rows: Rows, dup: &[usize]) {
     let below = |k: usize| dup.iter().filter(|d| **d < k).count();
     let copy = |k: usize| match rows {
         Rows::Items => k + below(k) + 1,
@@ -1583,7 +1583,7 @@ fn highlight_copies(app: &mut VectorcraftApp, n: &Node, sel: Sel, rows: Rows, du
 /// Remove the picked fills/strokes or effects of `node` with `sel` active; a removed item effect
 /// leaves its fill/stroke selected. A selected Opacity row is set back to Default (100%, Normal)
 /// and stays selected.
-fn delete_selected(app: &mut VectorcraftApp, node: Option<&Node>, sel: Sel) -> Result<(), String> {
+fn delete_selected(app: &mut AddVectorApp, node: Option<&Node>, sel: Sel) -> Result<(), String> {
     let Some(n) = node else { return Ok(()) };
     match sel {
         Sel::Opacity => {
@@ -1619,7 +1619,7 @@ fn accepts(n: &Node, order: &[RowKey], drag: &ListDrag<RowKey>, over: Option<&Ro
 
 /// Runs the reorder `mv` of the rows `order` of `n` and picks the moved rows (the copies), the
 /// grabbed one the lead; a moved Contents row keeps its selection.
-fn reorder(app: &mut VectorcraftApp, n: &Node, order: &[RowKey], mv: &ReorderMove<RowKey>) {
+fn reorder(app: &mut AddVectorApp, n: &Node, order: &[RowKey], mv: &ReorderMove<RowKey>) {
     let Some((cmd, params)) = reorder_command(n, order, mv) else { return };
     let Ok(result) = app.run(cmd, params.clone()) else { return };
     let Some((kind, grabbed)) = mv.key.sel().rows() else { return };
@@ -1783,9 +1783,9 @@ fn effects_move(
 
 /// The fx menu (Appearance panel, Properties), the body of a framework `Menu`: effects grouped by
 /// their Effect-menu submenu; a pick opens the effect dialog.
-pub(crate) fn fx_menu(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub(crate) fn fx_menu(app: &mut AddVectorApp, ui: &mut Ui) {
     let mut groups: Vec<(String, Vec<(String, String)>)> = vec![];
-    let plugins: Vec<_> = vectorcraft_effects::plugin_effects().into_iter().map(catalog_entry).collect();
+    let plugins: Vec<_> = add_vector_effects::plugin_effects().into_iter().map(catalog_entry).collect();
     // Built-in effects named as the Effect menu names them; a plug-in's by the name it gives.
     let lang = crate::i18n::current();
     let built_in = catalog().iter().map(|(id, label, menu)| (id, crate::i18n::effect_name(lang, id).unwrap_or_else(|| label.clone()), menu));
@@ -1809,12 +1809,12 @@ pub(crate) fn fx_menu(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// The panel menu's New Art Has Basic Appearance row: the command turns the preference over.
-fn new_art_basic(app: &VectorcraftApp) -> CommandRef {
+fn new_art_basic(app: &AddVectorApp) -> CommandRef {
     CommandRef::with_params("appearance.setNewArtBasic", json!({ "on": !app.session.prefs.new_art_basic }))
 }
 
 /// The panel menu's rows, in the reference app's order.
-pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(app: &AddVectorApp) -> Vec<PanelRow> {
     let command = |id: &str| PanelRow::Command(CommandRef::new(id));
     vec![
         command("appearance.addFill"),
@@ -1834,7 +1834,7 @@ pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
 }
 
 /// The enabled, checked and title states of the panel menu's rows.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let node = first_subject(app);
     let has = node.is_some();
     let sel = current_sel(app, node.as_deref());
@@ -1858,7 +1858,7 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// Runs the panel's own menu commands (`ui.appearance.*`); `None` for any other id.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     let done = match id {
         DUPLICATE_ITEM | REMOVE_ITEM => {
             let node = first_subject(app);

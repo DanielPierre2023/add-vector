@@ -19,7 +19,7 @@
 //! (1998), listed by PRONOM at https://www.nationalarchives.gov.uk/PRONOM/fmt/423. A file in that
 //! format whose program has its layers (`%AI5_BeginLayer`) comes in through them, as `native` reads
 //! an Illustrator EPS's editing copy (#1027), and one without layers (Illustrator 3) comes in
-//! through its art put on one layer, as its page when that can't be read. One VectorCraft wrote (its prolog the procedure set
+//! through its art put on one layer, as its page when that can't be read. One ADD Vector wrote (its prolog the procedure set
 //! [`crate::legacy_ai::PROCSET`], which prints its gradients flat and leaves its type out) comes in
 //! from those layers alone, without its page.
 //!
@@ -80,10 +80,10 @@ mod tests_type42;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use vectorcraft_color::Paint;
-use vectorcraft_color::swatch::{REGISTRATION, Swatch};
-use vectorcraft_doc::{ColorMode, Document, LayerColor, Node, NodeKind};
-use vectorcraft_geom::{Affine, Rect};
+use add_vector_color::Paint;
+use add_vector_color::swatch::{REGISTRATION, Swatch};
+use add_vector_doc::{ColorMode, Document, LayerColor, Node, NodeKind};
+use add_vector_geom::{Affine, Rect};
 
 use graphics::{GState, Out};
 use interp::{Fault, Interp};
@@ -141,7 +141,7 @@ struct Dsc {
     /// In the legacy Illustrator format: its header has `%AI…` comments or names the app as the
     /// creator (see the module docs for the specification).
     illustrator: bool,
-    /// Its prolog is the one VectorCraft's legacy `.ai` writer includes
+    /// Its prolog is the one ADD Vector's legacy `.ai` writer includes
     /// ([`crate::legacy_ai::PROCSET`] in `%%DocumentSuppliedResources`).
     own_legacy: bool,
 }
@@ -231,7 +231,7 @@ pub const POSTSCRIPT_ERRORS: &[(&str, &str)] = &[
 /// (`fault`).
 fn reason(e: &PsError, fault: Option<&Fault>) -> String {
     let what = match e {
-        PsError::Ps("undefined", at) => format!("it uses `{at}`, which VectorCraft's PostScript reader doesn't know"),
+        PsError::Ps("undefined", at) => format!("it uses `{at}`, which ADD Vector's PostScript reader doesn't know"),
         PsError::Ps(name, at) => {
             let detail = match fault.and_then(|f| f.op) {
                 Some(op) if at.is_empty() || at == op => format!("{name} in `{op}`"),
@@ -311,7 +311,7 @@ pub fn import_ai(bytes: &[u8], editing_data: bool, trust: bool, names: NameEncod
 /// [`import_names`] (a `.ai` when `ai_file`, see [`import_ai`]).
 fn read_checked(bytes: &[u8], editing_data: bool, trust: bool, names: NameEncoding, ai_file: bool) -> Result<Imported, String> {
     let mut r = read_names(bytes, editing_data, trust, names, ai_file)?;
-    r.warnings.extend(vectorcraft_text::FontDb::global().bind_document_file_fonts(&mut r.document));
+    r.warnings.extend(add_vector_text::FontDb::global().bind_document_file_fonts(&mut r.document));
     let (carried, missing) = missing_fonts(&r.document);
     for (note, families) in [(CARRIED_FONTS_NOTE, carried), (MISSING_FONTS_NOTE, missing)] {
         if !families.is_empty() {
@@ -327,7 +327,7 @@ fn read_checked(bytes: &[u8], editing_data: bool, trust: bool, names: NameEncodi
 /// The first list holds those of type drawn in fonts the file carries (bound to that type), the
 /// second those of type in the fallback font; a family both happen to is in both.
 fn missing_fonts(d: &Document) -> (Vec<String>, Vec<String>) {
-    let db = vectorcraft_text::FontDb::global();
+    let db = add_vector_text::FontDb::global();
     let (mut carried, mut missing): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
     let mut add = |n: &Node| {
         let NodeKind::Text(t) = &n.kind else { return };
@@ -360,7 +360,7 @@ fn missing_fonts(d: &Document) -> (Vec<String>, Vec<String>) {
 fn read_names(bytes: &[u8], editing_data: bool, trust: bool, names: NameEncoding, ai_file: bool) -> Result<Imported, String> {
     let ps = program(bytes)?;
     let dsc = Dsc::read(ps);
-    // A legacy `.ai` VectorCraft wrote: its prolog prints the art plainly (gradients flat, no
+    // A legacy `.ai` ADD Vector wrote: its prolog prints the art plainly (gradients flat, no
     // type), and its program has all of it, which is read as the format (as before the file
     // printed).
     if editing_data
@@ -387,7 +387,7 @@ fn read_names(bytes: &[u8], editing_data: bool, trust: bool, names: NameEncoding
     let why = match (&result, drew) {
         (Ok(()), true) if editing_data => return Ok(native::layered(ps, finish(out), trust, dsc.illustrator, ai_file, names)),
         (Ok(()), true) => return Ok(finish(out)),
-        (Ok(()), false) => "it draws nothing VectorCraft's PostScript reader can show".to_string(),
+        (Ok(()), false) => "it draws nothing ADD Vector's PostScript reader can show".to_string(),
         (Err(e), _) => reason(e, fault.as_ref()),
     };
     // A file in the legacy Illustrator format whose program can't be run (a `.ai` that names the
@@ -420,7 +420,7 @@ fn read_names(bytes: &[u8], editing_data: bool, trust: bool, names: NameEncoding
 fn finish(mut out: Out) -> Imported {
     let mut drawn = std::mem::take(&mut out.drawn);
     graphics::merge_strips(&mut drawn, &mut out.shadings);
-    let mut children = vectorcraft_doc::clipnest::nest(&mut out.doc, drawn);
+    let mut children = add_vector_doc::clipnest::nest(&mut out.doc, drawn);
     if !out.shadings.is_empty() {
         graphics::collapse(&mut children, &out.shadings);
     }
@@ -440,7 +440,7 @@ fn finish_with(out: Out, layers: Vec<Arc<Node>>) -> Imported {
     let mut doc = out.doc;
     if out.cmyk > out.rgb {
         doc.color_mode = ColorMode::Cmyk;
-        let (swatches, groups) = vectorcraft_color::default_swatches(ColorMode::Cmyk.model());
+        let (swatches, groups) = add_vector_color::default_swatches(ColorMode::Cmyk.model());
         (doc.swatches, doc.swatch_groups) = (swatches.into(), groups.into());
     }
     // `taken` holds the names `Document::swatch` finds: each swatch's name, and Registration.

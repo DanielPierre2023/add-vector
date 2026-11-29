@@ -110,10 +110,10 @@ fn a_file_linked_from_a_stored_brush_is_collected_and_relinked() {
     std::fs::remove_dir_all(dir.0.join("art")).unwrap();
     let r = open(&mut s, &root.join("poster.vectorcraft").to_string_lossy());
     assert_eq!(r["missingLinks"], json!([]), "{r}");
-    let brush = vectorcraft_brush::find(&s.doc().unwrap().doc, "Leaves Here").unwrap();
+    let brush = add_vector_brush::find(&s.doc().unwrap().doc, "Leaves Here").unwrap();
     let mut paths = vec![];
     brush.art()[0].walk(&mut |n| {
-        if let vectorcraft_doc::NodeKind::Image(im) = &n.kind {
+        if let add_vector_doc::NodeKind::Image(im) = &n.kind {
             paths.push(im.link.as_ref().map(|l| (l.path.clone(), l.relative.clone())));
         }
     });
@@ -163,14 +163,14 @@ fn without_a_folder_the_zip_has_the_same_files() {
     let mut s = poster(&dir);
     let r = run(&mut s, "file.package", json!({"name": "Poster Kit"}));
     assert_eq!(r["name"], "Poster Kit.zip");
-    let zip = unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let zip = unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     let want: Vec<String> = r["files"].as_array().unwrap().iter().map(|f| format!("Poster Kit/{}", f.as_str().unwrap())).collect();
     let mut want_sorted = want.clone();
     want_sorted.sort();
     assert_eq!(zip.keys().cloned().collect::<Vec<_>>(), want_sorted);
     assert_eq!(zip["Poster Kit/Links/blue.png"], png(300, 300, BLUE));
     // The packaged document links to the files beside it.
-    let doc = vectorcraft_format::load(&zip["Poster Kit/poster.vectorcraft"]).unwrap();
+    let doc = add_vector_format::load(&zip["Poster Kit/poster.vectorcraft"]).unwrap();
     let mut rel = vec![];
     doc.visit_images(|_, im| rel.push(im.link.clone().unwrap().relative.unwrap()));
     rel.sort();
@@ -231,7 +231,7 @@ fn a_prepared_package_writes_what_file_package_writes() {
     let want = run(&mut s, "file.package", json!({}));
     let (got, files) = write_prepared(s.prepare_package(&json!({})).unwrap());
     assert!(files.is_empty(), "{:?}", files.keys());
-    let unzipped = |r: &Value| unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let unzipped = |r: &Value| unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     assert_eq!(unzipped(&got), unzipped(&want));
     for key in ["files", "links", "fonts", "missingLinks", "skippedFonts", "warnings", "name", "bytes"] {
         assert_eq!(got[key], want[key], "{key}");
@@ -251,8 +251,8 @@ fn a_prepared_package_holds_the_document_as_it_was() {
     run(&mut s, "edit.clear", json!({}));
     run(&mut s, "shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10}));
     let (r, _) = write_prepared(package);
-    let zip = unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
-    let doc = vectorcraft_format::load(&zip["poster Folder/poster.vectorcraft"]).unwrap();
+    let zip = unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let doc = add_vector_format::load(&zip["poster Folder/poster.vectorcraft"]).unwrap();
     assert_eq!(doc.node_count(), nodes);
     assert_eq!(r["links"], 2, "{r}");
 }
@@ -265,13 +265,13 @@ fn options_leave_out_links_fonts_and_the_report() {
     assert_eq!(r["files"], json!(["poster.vectorcraft", "red.png", "blue.png"]));
     let r = run(&mut s, "file.package", json!({"copyLinks": false}));
     assert_eq!(r["files"], json!(["poster.vectorcraft", "Fonts/SourceSans3-Regular.ttf", "poster Report.txt"]));
-    let zip = unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
-    let doc = vectorcraft_format::load(&zip["poster Folder/poster.vectorcraft"]).unwrap();
+    let zip = unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let doc = add_vector_format::load(&zip["poster Folder/poster.vectorcraft"]).unwrap();
     doc.visit_images(|_, im| assert!(im.link.as_ref().unwrap().path.contains("art"), "not relinked: the originals"));
     let r = run(&mut s, "file.package", json!({"relink": false}));
-    let zip = unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let zip = unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     assert!(zip.contains_key("poster Folder/Links/red.png"), "copied");
-    let doc = vectorcraft_format::load(&zip["poster Folder/poster.vectorcraft"]).unwrap();
+    let doc = add_vector_format::load(&zip["poster Folder/poster.vectorcraft"]).unwrap();
     doc.visit_images(|_, im| assert!(im.link.as_ref().unwrap().path.contains("art"), "not relinked"));
     assert!(s.execute("file.package", &json!({"name": "../up"})).is_err());
 }
@@ -307,7 +307,7 @@ fn a_missing_link_is_reported_not_copied() {
     open(&mut s, &dir.file("poster.vectorcraft"));
     let r = run(&mut s, "file.package", json!({}));
     assert_eq!((r["links"].as_u64(), r["missingLinks"].clone()), (Some(1), json!(["blue.png"])));
-    let zip = unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let zip = unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     let report = String::from_utf8(zip["poster Folder/poster Report.txt"].clone()).unwrap();
     assert!(report.contains("blue.png: not found"), "{report}");
 }
@@ -323,7 +323,7 @@ fn a_confined_package_names_files_outside_the_read_root_by_name() {
     std::fs::remove_file(dir.file("art/blue.png")).unwrap();
     open(&mut s, &dir.file("poster.vectorcraft"));
     let report = |r: &Value| {
-        let zip = unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+        let zip = unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
         String::from_utf8(zip["poster Folder/poster Report.txt"].clone()).unwrap()
     };
     // Reopened existing links use native separators; missing links keep their stored path.
@@ -384,7 +384,7 @@ fn a_confined_package_refuses_a_linked_javascript_file_outside_the_read_root() {
     save(&mut part, &native);
     let r = run(&mut part, "document.serialize", json!({"format": "pdf"}));
     let pdf = home.file("art/part.pdf");
-    write(&pdf, &vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    write(&pdf, &add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     let out = home.file("out");
     refused(&mut part, json!({"folder": out}));
     refused(&mut part, json!({}));
@@ -442,7 +442,7 @@ fn a_confined_package_refuses_a_linked_file_that_keeps_an_export_folder_outside_
         std::sync::Arc::make_mut(&mut part.doc_mut().unwrap().doc).export_settings = serde_json::from_value(json!({"folder": folder})).unwrap();
         save(part, &native);
         let r = run(part, "document.serialize", json!({"format": "pdf"}));
-        write(&pdf, &vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+        write(&pdf, &add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     };
     keep(&mut part, &away.0.to_string_lossy());
     let poster = |placed: &str| {
@@ -462,7 +462,7 @@ fn a_confined_package_refuses_a_linked_file_that_keeps_an_export_folder_outside_
     let r = package(&mut s, json!({"folder": out})).unwrap();
     assert_eq!(r["links"], 1, "{r}");
     let copied = std::fs::read(std::path::Path::new(&out).join("poster Folder/Links/part.vectorcraft")).unwrap();
-    assert_eq!(vectorcraft_format::load_file(&copied).unwrap().doc.export_settings.get("folder"), None);
+    assert_eq!(add_vector_format::load_file(&copied).unwrap().doc.export_settings.get("folder"), None);
     std::fs::remove_dir_all(&out).unwrap();
     // A folder inside the read roots.
     keep(&mut part, &home.file("screens"));
@@ -496,10 +496,10 @@ fn a_confined_package_refuses_a_linked_file_whose_editing_data_cannot_be_read() 
     let pdf = home.file("art/part.pdf");
     save(&mut part, &native);
     let pdf_of =
-        |part: &mut Session, p: Value| vectorcraft_format::base64_decode(run(part, "document.serialize", p)["dataBase64"].as_str().unwrap()).unwrap();
+        |part: &mut Session, p: Value| add_vector_format::base64_decode(run(part, "document.serialize", p)["dataBase64"].as_str().unwrap()).unwrap();
     let editable = pdf_of(&mut part, json!({"format": "pdf"}));
     let locked = pdf_of(&mut part, json!({"format": "pdf", "security": {"openPassword": "open sesame"}}));
-    assert!(vectorcraft_pdf::editing_with(&locked, Some("open sesame")).is_some(), "the locked PDF carries editing data");
+    assert!(add_vector_pdf::editing_with(&locked, Some("open sesame")).is_some(), "the locked PDF carries editing data");
     let plain = pdf_of(&mut part, json!({"format": "pdf", "preserveEditing": false}));
     let poster = |placed: &str| {
         let mut s = session();
@@ -524,7 +524,7 @@ fn a_confined_package_refuses_a_linked_file_whose_editing_data_cannot_be_read() 
     let at = editable.windows(4).position(|w| w.starts_with(b"/EF") && !w[3].is_ascii_alphanumeric()).expect("the editing file's EF");
     let mut detached = editable.clone();
     detached[at..at + 3].copy_from_slice(b"/XF");
-    assert!(vectorcraft_pdf::editing(&detached).is_none(), "the editing data can't be resolved");
+    assert!(add_vector_pdf::editing(&detached).is_none(), "the editing data can't be resolved");
     write(&pdf, &detached);
     refused(&mut s, json!({"folder": out}));
     refused(&mut s, json!({"relink": false}));
@@ -535,8 +535,8 @@ fn a_confined_package_refuses_a_linked_file_whose_editing_data_cannot_be_read() 
     std::fs::remove_dir_all(&out).unwrap();
     // A PDF whose attachments are too many to search to their end, with a readable editing file
     // listed before the ones left unsearched.
-    let cut = attachments_cut_short(&vectorcraft_pdf::editing(&editable).unwrap().data);
-    assert!(vectorcraft_pdf::editing(&cut).is_some(), "the editing data is read");
+    let cut = attachments_cut_short(&add_vector_pdf::editing(&editable).unwrap().data);
+    assert!(add_vector_pdf::editing(&cut).is_some(), "the editing data is read");
     write(&pdf, &cut);
     refused(&mut s, json!({"folder": out}));
     refused(&mut s, json!({"relink": false}));
@@ -552,7 +552,7 @@ fn a_confined_package_refuses_a_linked_file_whose_editing_data_cannot_be_read() 
 /// A one-page PDF carrying `native` as its editing file, listed first in an attachment name tree
 /// whose second subtree has 70,000 nodes, more than are searched.
 fn attachments_cut_short(native: &[u8]) -> Vec<u8> {
-    let name = vectorcraft_pdf::EDITING_FILE;
+    let name = add_vector_pdf::EDITING_FILE;
     let mut stream = format!("<< /Length {} >>\nstream\n", native.len()).into_bytes();
     stream.extend_from_slice(native);
     stream.extend_from_slice(b"\nendstream");
@@ -590,16 +590,16 @@ fn a_relative_link_inside_the_read_root_keeps_its_path() {
     let mut s = session();
     let id = place(&mut s, &dir.file("art/near.png"));
     let mut doc = (*s.doc().unwrap().doc).clone();
-    let Some(vectorcraft_doc::NodeKind::Image(im)) = doc.node_mut(id).map(|n| &mut n.kind) else { panic!("not an image") };
-    im.link = Some(vectorcraft_doc::LinkInfo::new("art/near.png"));
-    write(&dir.file("near.vectorcraft"), &vectorcraft_format::save(&doc, false));
+    let Some(add_vector_doc::NodeKind::Image(im)) = doc.node_mut(id).map(|n| &mut n.kind) else { panic!("not an image") };
+    im.link = Some(add_vector_doc::LinkInfo::new("art/near.png"));
+    write(&dir.file("near.vectorcraft"), &add_vector_format::save(&doc, false));
     // Missing, the link keeps its stored path when the document opens (the package copies the
     // image the document holds).
     std::fs::remove_file(dir.file("art/near.png")).unwrap();
     open(&mut s, &dir.file("near.vectorcraft"));
     let roots = crate::file_access::AutomationRoots::new(&[dir.0.as_path()], &[]).unwrap();
     let r = crate::file_access::confine(roots.as_ref(), || run(&mut s, "file.package", json!({})));
-    let zip = unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let zip = unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     let text = String::from_utf8(zip["near Folder/near Report.txt"].clone()).unwrap();
     assert!(text.contains("\nart/near.png → Links/near.png\n"), "{text}");
     let info = crate::file_access::confine(roots.as_ref(), || run(&mut s, "document.info", json!({})));
@@ -619,10 +619,10 @@ fn a_stored_path_outside_the_read_root_is_left_out_when_its_file_is_found_inside
     let mut s = session();
     let id = place(&mut s, &dir.file("in/near.png"));
     let mut doc = (*s.doc().unwrap().doc).clone();
-    let Some(vectorcraft_doc::NodeKind::Image(im)) = doc.node_mut(id).map(|n| &mut n.kind) else { panic!("not an image") };
+    let Some(add_vector_doc::NodeKind::Image(im)) = doc.node_mut(id).map(|n| &mut n.kind) else { panic!("not an image") };
     let stale = dir.file("out/near.png");
-    im.link = Some(vectorcraft_doc::LinkInfo::new(&stale));
-    write(&dir.file("in/near.vectorcraft"), &vectorcraft_format::save(&doc, false));
+    im.link = Some(add_vector_doc::LinkInfo::new(&stale));
+    write(&dir.file("in/near.vectorcraft"), &add_vector_format::save(&doc, false));
     // Missing when the document opens, the link keeps its stored path; the file then appears beside it.
     std::fs::remove_file(dir.file("in/near.png")).unwrap();
     open(&mut s, &dir.file("in/near.vectorcraft"));
@@ -630,7 +630,7 @@ fn a_stored_path_outside_the_read_root_is_left_out_when_its_file_is_found_inside
     let in_root = dir.0.join("in");
     let roots = crate::file_access::AutomationRoots::new(&[in_root.as_path()], &[]).unwrap();
     let r = crate::file_access::confine(roots.as_ref(), || run(&mut s, "file.package", json!({})));
-    let zip = unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let zip = unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     let text = String::from_utf8(zip["near Folder/near Report.txt"].clone()).unwrap();
     assert!(text.contains("\nnear.png → Links/near.png\n"), "{text}");
     assert!(!text.contains(&stale), "{text}");
@@ -657,7 +657,7 @@ fn a_missing_link_of_a_moved_document_keeps_its_relative_place() {
     let r = run(&mut s, "file.package", json!({"folder": out}));
     assert_eq!(r["missingLinks"], json!(["blue.png"]), "{r}");
     let packaged = std::path::Path::new(&out).join("poster Folder/poster.vectorcraft");
-    let doc = vectorcraft_format::load(&std::fs::read(packaged).unwrap()).unwrap();
+    let doc = add_vector_format::load(&std::fs::read(packaged).unwrap()).unwrap();
     let mut rel = vec![];
     doc.visit_images(|_, im| rel.push(im.link.clone().unwrap().relative));
     rel.sort();
@@ -724,7 +724,7 @@ fn a_link_that_comes_back_after_a_save_elsewhere_is_collected() {
     let r = run(&mut s, "file.package", json!({"folder": out}));
     assert_eq!((r["links"].as_u64(), r["missingLinks"].clone()), (Some(2), json!([])), "{r}");
     let packaged = std::path::Path::new(&out).join("poster Folder/poster.vectorcraft");
-    let doc = vectorcraft_format::load(&std::fs::read(packaged).unwrap()).unwrap();
+    let doc = add_vector_format::load(&std::fs::read(packaged).unwrap()).unwrap();
     let mut rel = vec![];
     doc.visit_images(|_, im| rel.push(im.link.clone().unwrap().relative));
     rel.sort();
@@ -744,7 +744,7 @@ fn a_font_named_by_another_of_its_names_is_copied() {
     run(&mut s, "text.create", json!({"x": 10, "y": 80, "text": "Alias", "font": "SourceSans3-Semibold"}));
     let r = run(&mut s, "file.package", json!({}));
     assert_eq!((r["fonts"].as_u64(), r["skippedFonts"].clone()), (Some(2), json!([])), "{}", r["skippedFonts"]);
-    let zip = unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let zip = unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     let report = String::from_utf8(zip["poster Folder/poster Report.txt"].clone()).unwrap();
     assert!(report.contains("SourceSans3-Semibold Regular → Fonts/"), "{report}");
     // The Font Details row: the Fonts rows above it start with the same label.
@@ -762,7 +762,7 @@ fn a_substituted_style_names_the_style_shown() {
     run(&mut s, "text.create", json!({"x": 10, "y": 80, "text": "Heavy", "font": "Source Sans 3", "style": "Black Wide"}));
     let r = run(&mut s, "file.package", json!({}));
     assert_eq!(r["skippedFonts"], json!([]));
-    let zip = unzip(&vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
+    let zip = unzip(&add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap());
     let report = String::from_utf8(zip["poster Folder/poster Report.txt"].clone()).unwrap();
     assert!(report.contains("Source Sans 3 Black Wide (shown in Source Sans 3 "), "{report}");
     assert!(report.contains("Source Sans 3 Black Wide: substituted: shown in Source Sans 3 "), "{report}");
@@ -818,7 +818,7 @@ fn the_document_info_report_has_every_category() {
     assert!(s.execute("document.info", &json!({"category": "strokes"})).is_err());
     assert!(s.execute("document.info", &json!({"format": "xml"})).is_err());
     // The bundled fonts allow embedding.
-    let face = vectorcraft_text::FontDb::global().face("Source Sans 3", "Regular").unwrap();
+    let face = add_vector_text::FontDb::global().face("Source Sans 3", "Regular").unwrap();
     assert!(face.embeddable() && face.path().is_none());
 }
 
@@ -840,7 +840,7 @@ fn poster_with_placed_document(dir: &Folder) -> Session {
 }
 
 /// Every link must point to a packaged copy, including links inside a linked
-/// VectorCraft file. Validate after original assets have been removed.
+/// ADD Vector file. Validate after original assets have been removed.
 fn verify_portable_nested_package(folder: &std::path::Path) {
     let main = folder.join("poster.vectorcraft");
     let part = folder.join("Links/part.vectorcraft");
@@ -856,7 +856,7 @@ fn verify_portable_nested_package(folder: &std::path::Path) {
     let link = &targets[0];
     assert_eq!(link.relative.as_deref(), Some("Links/part.vectorcraft"));
     let packaged_part = std::fs::read(&part).unwrap();
-    let expected_hash = vectorcraft_doc::links::hash_bytes(&packaged_part);
+    let expected_hash = add_vector_doc::links::hash_bytes(&packaged_part);
     assert_eq!(link.hash.as_deref(), Some(expected_hash.as_str()));
     let mut nested = session();
     let opened = open(&mut nested, &part.to_string_lossy());
@@ -887,7 +887,7 @@ fn zipped_package_recursively_relinks_without_absolute_creator_paths() {
     let mut s = poster_with_placed_document(&dir);
     let result = run(&mut s, "file.package", json!({}));
     assert_eq!(result["links"], 2, "{result}");
-    let bytes = vectorcraft_format::base64_decode(result["dataBase64"].as_str().unwrap()).unwrap();
+    let bytes = add_vector_format::base64_decode(result["dataBase64"].as_str().unwrap()).unwrap();
     let archive = unzip(&bytes);
     let extraction = dir.file("extracted");
     for (name, bytes) in archive {
@@ -900,12 +900,12 @@ fn zipped_package_recursively_relinks_without_absolute_creator_paths() {
 #[test]
 fn package_copies_a_linked_pdf_page_as_it_is() {
     let dir = Folder::new("package-placed-pdf");
-    let mut d = vectorcraft_doc::Document::new(100.0, 50.0);
+    let mut d = add_vector_doc::Document::new(100.0, 50.0);
     let (layer, id) = (d.layers[0].id, d.alloc_id());
-    let red = vectorcraft_color::Paint::solid(vectorcraft_color::Color::rgb8(RED[0], RED[1], RED[2]));
-    let look = vectorcraft_doc::Appearance::basic(red, vectorcraft_color::Paint::None, 0.0);
-    let page = vectorcraft_geom::shapes::rectangle(vectorcraft_geom::Rect::new(0.0, 0.0, 100.0, 50.0));
-    d.insert(Some(layer), 0, vectorcraft_doc::Node::path(id, page, look)).unwrap();
+    let red = add_vector_color::Paint::solid(add_vector_color::Color::rgb8(RED[0], RED[1], RED[2]));
+    let look = add_vector_doc::Appearance::basic(red, add_vector_color::Paint::None, 0.0);
+    let page = add_vector_geom::shapes::rectangle(add_vector_geom::Rect::new(0.0, 0.0, 100.0, 50.0));
+    d.insert(Some(layer), 0, add_vector_doc::Node::path(id, page, look)).unwrap();
     let pdf = cmd::fileio::encode_all(&d, "pdf", &json!({"preserveEditing": false})).unwrap().files.remove(0).1;
     let src = dir.file("art/flyer.pdf");
     write(&src, &pdf);
@@ -969,7 +969,7 @@ fn package_copies_the_files_a_linked_eps_files_native_document_places_beside_it(
     let copy = root.join("Links/seal.eps").to_string_lossy().into_owned();
     let shows_the_file = || {
         let bytes = std::fs::read(&copy).unwrap();
-        let a = cmd::place::document::document_art("seal.eps", &bytes, Some(&copy), 1, false, vectorcraft_doc::PageBox::Crop, "t").unwrap();
+        let a = cmd::place::document::document_art("seal.eps", &bytes, Some(&copy), 1, false, add_vector_doc::PageBox::Crop, "t").unwrap();
         a.doc.images.values().any(|b| !b.is_proxy())
     };
     assert!(shows_the_file());
@@ -1007,21 +1007,21 @@ fn package_copies_held_postscript_only_for_a_placed_document_with_a_postscript_n
     let mut s = session();
     let seal = run(&mut s, "file.place", json!({"path": dir.file("art/seal.eps")}));
     assert_eq!(seal["linked"], true, "{seal}");
-    let seal = vectorcraft_doc::NodeId(seal["ids"][0].as_u64().unwrap());
+    let seal = add_vector_doc::NodeId(seal["ids"][0].as_u64().unwrap());
     run(&mut s, "file.place", json!({"path": dir.file("art/badge.ai")}));
     let logo = place(&mut s, &dir.file("art/logo.png"));
     let (tool, logo_ai) = (dir.file("art/tool.exe"), dir.file("art/logo.ai"));
     s.edit("names", |d, _| {
-        let vectorcraft_doc::NodeKind::PlacedDocument(p) = &mut d.node_mut(seal).unwrap().kind else { panic!("not a placed document") };
+        let add_vector_doc::NodeKind::PlacedDocument(p) = &mut d.node_mut(seal).unwrap().kind else { panic!("not a placed document") };
         p.link.path = tool.clone();
         p.link.relative = None;
-        let vectorcraft_doc::NodeKind::Image(im) = &mut d.node_mut(logo).unwrap().kind else { panic!("not an image") };
+        let add_vector_doc::NodeKind::Image(im) = &mut d.node_mut(logo).unwrap().kind else { panic!("not an image") };
         im.link.as_mut().unwrap().path = logo_ai.clone();
         im.link.as_mut().unwrap().relative = None;
         let key = im.key.clone();
         d.images.insert(
             key,
-            vectorcraft_doc::ImageBlob {
+            add_vector_doc::ImageBlob {
                 mime: "application/postscript".into(),
                 bytes: std::sync::Arc::new(eps.to_vec()),
                 proxy: None,
@@ -1051,7 +1051,7 @@ fn package_copies_the_fonts_of_the_type_on_a_linked_pdf_page() {
     run(&mut src, "text.create", json!({"x": 10, "y": 40, "text": "Flyer"}));
     let pdf = run(&mut src, "document.serialize", json!({"format": "pdf", "preserveEditing": false}));
     let path = dir.file("art/flyer.pdf");
-    write(&path, &vectorcraft_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap());
+    write(&path, &add_vector_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap());
     for (link, copy_links, out) in [(false, true, "embedded"), (true, true, "linked"), (true, false, "fonts only")] {
         let mut s = session();
         let placed = run(&mut s, "file.place", json!({"path": path, "link": link}));
@@ -1072,7 +1072,7 @@ fn package_copies_the_fonts_of_each_page_of_a_pdf_that_two_documents_place() {
     run(&mut src, "text.create", json!({"x": 510, "y": 40, "text": "Two", "font": "SourceSans3-Semibold"}));
     let pdf = run(&mut src, "document.serialize", json!({"format": "pdf", "preserveEditing": false}));
     let path = dir.file("art/flyer.pdf");
-    write(&path, &vectorcraft_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap());
+    write(&path, &add_vector_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap());
     // The poster places page 1, and a document it places shows page 2.
     let mut part = session();
     run(&mut part, "file.place", json!({"path": path, "page": 2}));
@@ -1098,7 +1098,7 @@ fn package_reads_no_placed_pdf_page_without_copy_fonts() {
     run(&mut src, "text.create", json!({"x": 510, "y": 40, "text": "Two"}));
     let pdf = run(&mut src, "document.serialize", json!({"format": "pdf", "preserveEditing": false}));
     let path = dir.file("art/flyer.pdf");
-    write(&path, &vectorcraft_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap());
+    write(&path, &add_vector_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap());
     let mut part = session();
     run(&mut part, "file.place", json!({"path": path, "page": 2}));
     let part_path = dir.file("art/part.vectorcraft");
@@ -1118,7 +1118,7 @@ fn package_reads_no_placed_pdf_page_without_copy_fonts() {
 /// `dir/art/badge.ai`, saved without its PDF part, its art placing each of `pics` (600 × 300 px,
 /// with a 2×1 preview) → its path.
 fn ai_placing(dir: &Folder, pics: &[&str]) -> String {
-    use vectorcraft_testkit::ai;
+    use add_vector_testkit::ai;
     let place = |pic: &str| {
         let pic = pic.replace('\\', "/");
         format!(
@@ -1150,7 +1150,7 @@ fn package_copies_the_files_a_linked_ai_files_editing_data_places_beside_it() {
     let copy = root.join("Links/badge.ai").to_string_lossy().into_owned();
     let shows_the_file = || {
         let bytes = std::fs::read(&copy).unwrap();
-        let a = cmd::place::document::document_art("badge.ai", &bytes, Some(&copy), 1, false, vectorcraft_doc::PageBox::Crop, "t").unwrap();
+        let a = cmd::place::document::document_art("badge.ai", &bytes, Some(&copy), 1, false, add_vector_doc::PageBox::Crop, "t").unwrap();
         a.doc.images.values().any(|b| !b.is_proxy())
     };
     assert!(shows_the_file());
@@ -1176,7 +1176,7 @@ fn package_warns_when_a_file_a_linked_ai_file_places_is_copied_under_another_nam
     std::fs::remove_dir_all(dir.0.join("art")).unwrap();
     let copy = dir.0.join("out/poster Folder/Links/badge.ai").to_string_lossy().into_owned();
     let bytes = std::fs::read(&copy).unwrap();
-    let a = cmd::place::document::document_art("badge.ai", &bytes, Some(&copy), 1, false, vectorcraft_doc::PageBox::Crop, "t").unwrap();
+    let a = cmd::place::document::document_art("badge.ai", &bytes, Some(&copy), 1, false, add_vector_doc::PageBox::Crop, "t").unwrap();
     assert_eq!(a.doc.images.values().filter(|b| !b.is_proxy()).count(), 1);
 }
 
@@ -1245,12 +1245,12 @@ fn identical_stale_paths_in_different_nested_documents_keep_separate_assets() {
 
         // Two otherwise independent linked documents have the *same* obsolete
         // absolute image path. Their relative paths identify different files.
-        let mut saved = vectorcraft_format::load(&std::fs::read(&name).unwrap()).unwrap();
+        let mut saved = add_vector_format::load(&std::fs::read(&name).unwrap()).unwrap();
         saved.update_links(|link| {
             link.path = "/old-computer/illustrations/photo.png".into();
             link.relative = Some("photo.png".into());
         });
-        write(&name, &vectorcraft_format::save_file(&saved));
+        write(&name, &add_vector_format::save_file(&saved));
         run(&mut poster, "file.place", json!({ "path": name, "link": true }));
     }
     save(&mut poster, &dir.file("poster.vectorcraft"));
@@ -1286,22 +1286,22 @@ fn packaging_nested_files_preserves_embedded_preview_pdf_and_compression() {
     let mut parent = poster_with_placed_document(&dir);
     let source = dir.file("art/part.vectorcraft");
     let original = std::fs::read(&source).unwrap();
-    let doc = vectorcraft_format::load(&original).unwrap();
+    let doc = add_vector_format::load(&original).unwrap();
     let preview = png(8, 8, BLUE);
     let pdf = b"%PDF-1.7\n%Embedded client preview\n".to_vec();
-    let mut opts = vectorcraft_format::SaveOptions::for_doc(&doc);
+    let mut opts = add_vector_format::SaveOptions::for_doc(&doc);
     opts.preview = Some(preview.clone());
     opts.pdf = Some(pdf.clone());
     opts.compress = true;
-    write(&source, &vectorcraft_format::save_with(&doc, &opts).unwrap());
+    write(&source, &add_vector_format::save_with(&doc, &opts).unwrap());
 
     let result = run(&mut parent, "file.package", json!({ "folder": dir.file("delivery") }));
     assert_eq!(result["missingLinks"], json!([]), "{result}");
     let packaged = std::fs::read(dir.0.join("delivery/poster Folder/Links/part.vectorcraft")).unwrap();
     assert!(packaged.starts_with(&[0x1f, 0x8b]), "compression must be preserved");
-    assert_eq!(vectorcraft_format::preview(&packaged), Some(preview));
-    assert_eq!(vectorcraft_format::pdf_content(&packaged), Some(pdf));
-    let nested = vectorcraft_format::load(&packaged).unwrap();
+    assert_eq!(add_vector_format::preview(&packaged), Some(preview));
+    assert_eq!(add_vector_format::pdf_content(&packaged), Some(pdf));
+    let nested = add_vector_format::load(&packaged).unwrap();
     let mut images = Vec::new();
     nested.visit_images(|_, image| images.push(image.link.clone()));
     assert_eq!(images.len(), 1);
@@ -1346,7 +1346,7 @@ fn unreadable_placed_document_is_copied_unchanged_with_warning() {
     let dir = Folder::new("package-unreadable-placed");
     let mut parent = poster_with_placed_document(&dir);
     let damaged = dir.file("art/part.vectorcraft");
-    let bytes = b"not a parseable VectorCraft file".to_vec();
+    let bytes = b"not a parseable ADD Vector file".to_vec();
     write(&damaged, &bytes);
 
     let result = run(&mut parent, "file.package", json!({ "folder": dir.file("delivery") }));
@@ -1382,8 +1382,8 @@ fn circular_placed_links_copy_each_document_once_and_warn() {
     assert_eq!(result["missingLinks"], json!([]), "{result}");
     assert!(result["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("circular placed-document link")), "{result}");
     let packaged = dir.0.join("delivery/root Folder");
-    let root_doc = vectorcraft_format::load(&std::fs::read(packaged.join("root.vectorcraft")).unwrap()).unwrap();
-    let child_doc = vectorcraft_format::load(&std::fs::read(packaged.join("Links/child.vectorcraft")).unwrap()).unwrap();
+    let root_doc = add_vector_format::load(&std::fs::read(packaged.join("root.vectorcraft")).unwrap()).unwrap();
+    let child_doc = add_vector_format::load(&std::fs::read(packaged.join("Links/child.vectorcraft")).unwrap()).unwrap();
     let mut direct = Vec::new();
     root_doc.visit_placed(|_, p| direct.push(p.link.relative.clone()));
     assert_eq!(direct, [Some("Links/child.vectorcraft".into())]);
@@ -1405,7 +1405,7 @@ fn nesting_limit_copies_boundary_file_and_reports_uncollected_links() {
     save(&mut deepest, &next);
 
     let mut root = None;
-    for depth in (0..=vectorcraft_doc::placed_document::MAX_DEPTH).rev() {
+    for depth in (0..=add_vector_doc::placed_document::MAX_DEPTH).rev() {
         let mut current = session();
         run(&mut current, "file.place", json!({ "path": next, "link": true }));
         let name = dir.file(&format!("level{depth}.vectorcraft"));
@@ -1418,7 +1418,7 @@ fn nesting_limit_copies_boundary_file_and_reports_uncollected_links() {
 
     let mut root = root.unwrap();
     let result = run(&mut root, "file.package", json!({ "folder": dir.file("delivery") }));
-    let expected_links = vectorcraft_doc::placed_document::MAX_DEPTH + 1;
+    let expected_links = add_vector_doc::placed_document::MAX_DEPTH + 1;
     assert_eq!(result["links"].as_u64(), Some(expected_links as u64), "{result}");
     assert!(result["warnings"].as_array().unwrap().iter().any(|w| w.as_str().unwrap().contains("nesting limit reached")), "{result}");
     let folder = dir.0.join("delivery/level0 Folder");

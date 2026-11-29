@@ -1,20 +1,20 @@
 //! Slices on the canvas and in the menus.
 
+use add_vector_engine::Session;
 use egui::{Pos2, vec2};
 use serde_json::json;
-use vectorcraft_engine::Session;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
-fn app() -> VectorcraftApp {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+fn app() -> AddVectorApp {
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
-    app.session.paint.stroke = vectorcraft_color::Paint::None;
+    app.session.paint.stroke = add_vector_color::Paint::None;
     app
 }
 
 /// One headless canvas frame on an 800 × 600 window; the texts it painted.
-fn frame_texts(app: &mut VectorcraftApp, ctx: &egui::Context) -> Vec<String> {
+fn frame_texts(app: &mut AddVectorApp, ctx: &egui::Context) -> Vec<String> {
     let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))), ..Default::default() };
     let mut out = ctx.run_ui(raw, |ui| crate::canvas::show(app, ui));
     out.textures_delta.clear();
@@ -52,7 +52,7 @@ fn the_canvas_numbers_slices_until_they_are_hidden() {
 #[test]
 fn slice_menu_items_follow_the_state() {
     let mut app = app();
-    let en = |app: &VectorcraftApp, id: &str| crate::menus::enabled(app, id);
+    let en = |app: &AddVectorApp, id: &str| crate::menus::enabled(app, id);
     assert!(!en(&app, "object.slice.make") && !en(&app, "object.slice.release") && !en(&app, "object.slice.deleteAll"));
     assert!(en(&app, "object.slice.fromGuides"));
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
@@ -83,8 +83,8 @@ fn the_slice_tools_are_real_tools() {
     // Double-clicking a slice opens Slice Options.
     let id = app.run("object.slice.create", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap();
     let view = app.view_info();
-    let ev = vectorcraft_tools::PointerEvent::new(vectorcraft_tools::PointerKind::DoubleClick, 20.0, 20.0);
+    let ev = add_vector_tools::PointerEvent::new(add_vector_tools::PointerKind::DoubleClick, 20.0, 20.0);
     crate::canvas::dispatch(&mut app, &ev, view);
     assert!(app.dialogs().unwrap().with(|h| h.is_open::<craft::draw::ui::slice::SliceOptionsDialog>()));
-    assert_eq!(app.session.active().unwrap().selection.slices, vec![vectorcraft_doc::NodeId(id)]);
+    assert_eq!(app.session.active().unwrap().selection.slices, vec![add_vector_doc::NodeId(id)]);
 }

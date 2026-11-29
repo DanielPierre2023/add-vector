@@ -1,14 +1,14 @@
 //! The Color Wheel panel's Show Color Vision Preview row drawn headless through the `Fixture`: the
 //! simulated colors and their names, a gray fill, no solid color, and `ui.colorWheel`.
 
+use add_vector_color::Color;
+use add_vector_color::cms::{self, ProofSetup, ProofTarget};
+use add_vector_engine::Session;
 use serde_json::{Value, json};
-use vectorcraft_color::Color;
-use vectorcraft_color::cms::{self, ProofSetup, ProofTarget};
-use vectorcraft_engine::Session;
 
 use super::color_wheel::vision_colors;
 use super::tests_color_wheel::Panel;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// `#rrggbb` of display sRGB `rgb`, as the chips report it.
 fn hex([r, g, b]: [f32; 3]) -> String {
@@ -18,8 +18,8 @@ fn hex([r, g, b]: [f32; 3]) -> String {
 const NAMES: [&str; 4] = ["Protanopia", "Deuteranopia", "Tritanopia", "Achromatopsia"];
 
 /// A document with a selected rectangle filled with `fill`, with Show Color Vision Preview on.
-fn app(fill: Value) -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app(fill: Value) -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
     app.run("paint.setFill", json!({"color": fill})).unwrap();
@@ -27,7 +27,7 @@ fn app(fill: Value) -> VectorcraftApp {
     app
 }
 
-fn fill(app: &VectorcraftApp) -> Color {
+fn fill(app: &AddVectorApp) -> Color {
     super::current_paints(app).0.color().expect("a solid fill")
 }
 
@@ -87,7 +87,7 @@ fn with_a_none_fill_the_chips_have_no_color() {
 /// included.
 #[test]
 fn ui_color_wheel_sets_and_reads_the_settings() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     let settings = |view: &str, vision: bool| {
         json!({
             "view": view, "channel": "hue", "sliders": "none", "gamut": false, "harmony": false, "harmonyRule": "complementary", "opacity": false,
@@ -119,8 +119,8 @@ fn ui_color_wheel_sets_and_reads_the_settings() {
 fn ui_color_wheel_answers_junk_params_without_a_panic() {
     let doc = crate::menus::UI_COMMANDS.iter().find(|c| c.0 == "ui.colorWheel").expect("registered").3;
     let mut app = app(json!("#3366cc"));
-    let mut empty = VectorcraftApp::new(Session::new(), Default::default());
-    for p in vectorcraft_testkit::strategies::junk_params(doc, "/nonexistent").into_iter().chain(vectorcraft_testkit::strategies::junk_values()) {
+    let mut empty = AddVectorApp::new(Session::new(), Default::default());
+    for p in add_vector_testkit::strategies::junk_params(doc, "/nonexistent").into_iter().chain(add_vector_testkit::strategies::junk_values()) {
         let _ = app.run("ui.colorWheel", p.clone());
         let _ = empty.run("ui.colorWheel", p);
     }

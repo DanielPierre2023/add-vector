@@ -2,17 +2,17 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use add_vector_doc::NodeKind;
+use add_vector_engine::Session;
 use craft::ui::testing::Fixture;
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeKind;
-use vectorcraft_engine::Session;
 
 use crate::addons::dialogs::tests::ctx;
-use crate::{VectorcraftApp, menus};
+use crate::{AddVectorApp, menus};
 
 /// An app with one image open and selected: 12 × 10 pixels, white, a near-white ring one pixel in
 /// (13.7 % from white) and a red block inside it.
-fn app() -> VectorcraftApp {
+fn app() -> AddVectorApp {
     let img = image::RgbaImage::from_fn(12, 10, |x, y| {
         image::Rgba(if (3..9).contains(&x) && (3..7).contains(&y) {
             [200, 0, 0, 255]
@@ -58,21 +58,21 @@ fn app() -> VectorcraftApp {
             .map(|__b| png.extend_from_slice(&__b))
     }
     .unwrap();
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
-    app.run("document.open", json!({"name": "art.png", "dataBase64": vectorcraft_format::base64_encode(&png)})).unwrap();
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
+    app.run("document.open", json!({"name": "art.png", "dataBase64": add_vector_format::base64_encode(&png)})).unwrap();
     app.run("select.all", json!({})).unwrap();
     app
 }
 
 /// The selected image's pixel key and bytes.
-fn image(app: &VectorcraftApp) -> (String, Arc<Vec<u8>>) {
+fn image(app: &AddVectorApp) -> (String, Arc<Vec<u8>>) {
     let st = app.session.doc().unwrap();
     let Some(NodeKind::Image(im)) = st.selection.objects.first().and_then(|id| st.doc.node(*id)).map(|n| &n.kind) else { panic!("an image") };
     (im.key.clone(), st.doc.images[&im.key].bytes.clone())
 }
 
 /// The alpha of the selected image's pixels at the corner, on the ring and in the block.
-fn alphas(app: &VectorcraftApp) -> [u8; 3] {
+fn alphas(app: &AddVectorApp) -> [u8; 3] {
     let px = craft_image_codecs::decode(&image(app).1)
         .map(|__cimg| {
             let (__w, __h) = __cimg.dimensions();
@@ -95,26 +95,26 @@ fn alphas(app: &VectorcraftApp) -> [u8; 3] {
 }
 
 /// Choose Object › Plug-ins › Image Tools › `label`, which must be enabled.
-fn click(app: &mut VectorcraftApp, label: &str) {
+fn click(app: &mut AddVectorApp, label: &str) {
     let item = menu_item(app, label);
     assert!(item.enabled, "{label} enabled");
     let (id, p) = menus::click_target(&item.label, item.command.as_deref().unwrap(), &item.params);
     menus::invoke(app, &id, p);
 }
 
-fn menu_item(app: &VectorcraftApp, label: &str) -> menus::MenuEntry {
+fn menu_item(app: &AddVectorApp, label: &str) -> menus::MenuEntry {
     menus::menu_entries(app).into_iter().find(|e| e.path == ["Object", "Plug-ins", "Image Tools"] && e.label == label).unwrap()
 }
 
 /// The selected image's color mask, if it has one.
-fn mask(app: &VectorcraftApp) -> Option<vectorcraft_doc::color_mask::ColorMask> {
+fn mask(app: &AddVectorApp) -> Option<add_vector_doc::color_mask::ColorMask> {
     let st = app.session.doc().unwrap();
-    st.selection.objects.first().and_then(|id| st.doc.node(*id)).and_then(vectorcraft_doc::Document::color_mask_of).cloned()
+    st.selection.objects.first().and_then(|id| st.doc.node(*id)).and_then(add_vector_doc::Document::color_mask_of).cloned()
 }
 
 /// The alpha of the selected image's masked pixels at the corner, on the ring and in the block
 /// (all 255 without a mask).
-fn masked_alphas(app: &VectorcraftApp) -> [u8; 3] {
+fn masked_alphas(app: &AddVectorApp) -> [u8; 3] {
     let Some(m) = mask(app) else { return [255; 3] };
     let px = craft_image_codecs::decode(&app.session.doc().unwrap().doc.images[&m.key].bytes)
         .map(|__cimg| {
@@ -138,11 +138,11 @@ fn masked_alphas(app: &VectorcraftApp) -> [u8; 3] {
 }
 
 /// The open dialog's values as automation lists them.
-fn dialog_fields(app: &VectorcraftApp) -> Value {
+fn dialog_fields(app: &AddVectorApp) -> Value {
     app.dialogs().expect("window host").with(|host| host.open_dialogs().first().and_then(|d| d.fields.clone())).expect("a dialog opens")
 }
 
-fn set(app: &VectorcraftApp, key: &str, value: Value) {
+fn set(app: &AddVectorApp, key: &str, value: Value) {
     let ctx = ctx(app);
     app.dialogs()
         .expect("window host")
@@ -154,13 +154,13 @@ fn set(app: &VectorcraftApp, key: &str, value: Value) {
 }
 
 /// Runs the frame's pump: the open dialog's preview.
-fn pump(app: &mut VectorcraftApp) {
+fn pump(app: &mut AddVectorApp) {
     let ctx = ctx(app);
     crate::dialogs::host::pump(app, &ctx);
 }
 
 /// Answers the open dialog with OK or Cancel, then runs the frame's pump.
-fn answer(app: &mut VectorcraftApp, ok: bool) {
+fn answer(app: &mut AddVectorApp, ok: bool) {
     let ctx = ctx(app);
     app.dialogs().expect("window host").with(|host| {
         let id = host.open_dialogs().first().map(|d| d.id).expect("a dialog is open");
@@ -171,7 +171,7 @@ fn answer(app: &mut VectorcraftApp, ok: bool) {
     crate::tests_synthetic::key_frame(app, &ctx, vec![]);
 }
 
-fn closed(app: &VectorcraftApp) -> bool {
+fn closed(app: &AddVectorApp) -> bool {
     app.dialogs().is_some_and(|dialogs| dialogs.with(|host| host.open_dialogs().is_empty()))
 }
 
@@ -182,7 +182,7 @@ fn closed(app: &VectorcraftApp) -> bool {
 #[test]
 fn color_mask_previews_keeps_its_settings_and_comes_off() {
     let mut app = app();
-    let steps = |app: &VectorcraftApp| app.session.doc().unwrap().history.undo.len();
+    let steps = |app: &AddVectorApp| app.session.doc().unwrap().history.undo.len();
     let (start, n) = (image(&app), steps(&app));
     assert!(!menu_item(&app, "Remove Color Mask").enabled && !menu_item(&app, "Apply Color Mask").enabled);
 
@@ -228,7 +228,7 @@ fn color_mask_previews_keeps_its_settings_and_comes_off() {
 #[test]
 fn properties_and_the_control_bar_remove_the_background_at_once() {
     let app = Rc::new(RefCell::new(app()));
-    let steps = |app: &VectorcraftApp| app.session.doc().unwrap().history.undo.len();
+    let steps = |app: &AddVectorApp| app.session.doc().unwrap().history.undo.len();
     let n = steps(&app.borrow());
     let shown = Rc::clone(&app);
     let mut properties = Fixture::new(move |ui| crate::panels::properties::show(&mut shown.borrow_mut(), ui));

@@ -7,20 +7,20 @@
 //! places. A Paste the user gives decodes another app's bitmap on the same thread, and runs once it
 //! is decoded ([`adopt_for_paste`]). Files are read and placed in the order they were started.
 //! `file.place`, `file.place.queue` and `edit.paste*` from MCP and scripts run at once, and so does
-//! every place and paste on wasm (no threads), with `VECTORCRAFT_SYNC_OPEN` set, and in unit tests
+//! every place and paste on wasm (no threads), with `ADD_VECTOR_SYNC_OPEN` set, and in unit tests
 //! that do not set `off_the_ui_thread` ([`available`]).
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
+use add_vector_engine::cancel::{self, CancelToken};
+use add_vector_engine::cmd::clipboard::{Clipboard, Flavour, ImageRead, read_image};
+use add_vector_engine::cmd::place::{PlaceRead, QueueRead};
+use add_vector_engine::file_access::ScopeHandle;
 use craft::ui::dialog::{DialogId, dialog_id};
 use serde_json::{Value, json};
-use vectorcraft_engine::cancel::{self, CancelToken};
-use vectorcraft_engine::cmd::clipboard::{Clipboard, Flavour, ImageRead, read_image};
-use vectorcraft_engine::cmd::place::{PlaceRead, QueueRead};
-use vectorcraft_engine::file_access::ScopeHandle;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::background::Lane;
 use crate::export_progress::Shown;
 
@@ -47,7 +47,7 @@ struct Paste {
     /// The objects selected when the paste started, which Paste in Front and Paste in Back paste
     /// next to (`None`: the paste follows an earlier one of its chain, and takes the selection
     /// that one left, [`Chain::left`]).
-    selection: Option<Vec<vectorcraft_doc::NodeId>>,
+    selection: Option<Vec<add_vector_doc::NodeId>>,
     /// The number of its chain in [`Placing::chains`].
     chain: u64,
     /// Where new art went when the paste started, which is where the paste goes.
@@ -64,21 +64,21 @@ struct Paste {
 /// UI thread keep the one from when they were given.
 #[derive(Clone, PartialEq)]
 struct Insertion {
-    layer: Option<vectorcraft_doc::NodeId>,
-    isolation: Option<vectorcraft_doc::NodeId>,
-    draw_mode: vectorcraft_engine::DrawMode,
-    draw_inside: Option<vectorcraft_doc::NodeId>,
+    layer: Option<add_vector_doc::NodeId>,
+    isolation: Option<add_vector_doc::NodeId>,
+    draw_mode: add_vector_engine::DrawMode,
+    draw_inside: Option<add_vector_doc::NodeId>,
 }
 
 impl Insertion {
     /// Where new art goes in `app`'s active document now.
-    fn of(app: &VectorcraftApp) -> Option<Self> {
+    fn of(app: &AddVectorApp) -> Option<Self> {
         let st = app.session.doc().ok()?;
         Some(Self { layer: st.active_layer, isolation: st.isolation, draw_mode: app.session.draw_mode, draw_inside: app.session.draw_inside })
     }
 
     /// Make it where new art goes in `app`'s active document → where new art went before.
-    fn set(self, app: &mut VectorcraftApp) -> Option<Self> {
+    fn set(self, app: &mut AddVectorApp) -> Option<Self> {
         let st = app.session.doc_mut().ok()?;
         let (layer, isolation) = (std::mem::replace(&mut st.active_layer, self.layer), std::mem::replace(&mut st.isolation, self.isolation));
         let draw_mode = std::mem::replace(&mut app.session.draw_mode, self.draw_mode);
@@ -91,9 +91,9 @@ impl Insertion {
     /// `draws_inside` (a paste draws inside it, a placed file does not), else its layer, which must
     /// still be a layer, is still there, shown and unlocked. A paste or a placed file whose layer or
     /// group was deleted, hidden or locked meanwhile goes where new art goes now.
-    fn usable(&self, app: &VectorcraftApp, draws_inside: bool) -> bool {
+    fn usable(&self, app: &AddVectorApp, draws_inside: bool) -> bool {
         app.session.doc().is_ok_and(|st| {
-            let inside = self.draw_inside.filter(|_| draws_inside && self.draw_mode == vectorcraft_engine::DrawMode::Inside);
+            let inside = self.draw_inside.filter(|_| draws_inside && self.draw_mode == add_vector_engine::DrawMode::Inside);
             match (self.isolation, inside, self.layer) {
                 (Some(target), ..) | (None, Some(target), _) => st.doc.is_editable(target),
                 (None, None, Some(l)) => st.doc.node(l).is_some_and(|n| n.is_layer()) && st.doc.is_editable(l),
@@ -104,7 +104,7 @@ impl Insertion {
 
     /// `self` when new art can still go there ([`Self::usable`]), else `now`: where new art went
     /// before the paste or the place selected anything again.
-    fn or_now(self, now: Option<&Self>, app: &VectorcraftApp, draws_inside: bool) -> Self {
+    fn or_now(self, now: Option<&Self>, app: &AddVectorApp, draws_inside: bool) -> Self {
         match now {
             Some(now) if !self.usable(app, draws_inside) => now.clone(),
             _ => self,
@@ -114,7 +114,7 @@ impl Insertion {
     /// Put back each part of `self` (where new art went before [`Self::set`] set `started`) that
     /// differs from `started`, what the user changed meanwhile; a part the paste or the place
     /// itself changed stays as it left it.
-    fn restore_changed(self, started: &Self, app: &mut VectorcraftApp) {
+    fn restore_changed(self, started: &Self, app: &mut AddVectorApp) {
         if let Ok(st) = app.session.doc_mut() {
             if self.layer != started.layer {
                 st.active_layer = self.layer;
@@ -137,12 +137,12 @@ impl Insertion {
 /// it ran, left.
 struct Chain {
     /// The selection and the insertion context a paste given now must have to join the chain.
-    context: (Vec<vectorcraft_doc::NodeId>, Insertion),
+    context: (Vec<add_vector_doc::NodeId>, Insertion),
     /// The selection the chain's latest paste left, which the next one takes.
-    left: Option<Vec<vectorcraft_doc::NodeId>>,
+    left: Option<Vec<add_vector_doc::NodeId>>,
     /// How many of its pastes wait.
     waiting: usize,
-    /// The document's [`vectorcraft_engine::DocState::reverts`] when the chain started: a paste
+    /// The document's [`add_vector_engine::DocState::reverts`] when the chain started: a paste
     /// given after a File → Revert does not join it.
     reverts: u64,
 }
@@ -161,9 +161,9 @@ pub struct Pending {
     pub(crate) name: String,
     /// What the status bar shows ("Placing photo.tif").
     pub label: String,
-    /// The document they are placed in ([`vectorcraft_engine::DocState::uid`]).
+    /// The document they are placed in ([`add_vector_engine::DocState::uid`]).
     doc: u64,
-    /// Its [`vectorcraft_engine::DocState::reverts`] when the read started: a read for content that
+    /// Its [`add_vector_engine::DocState::reverts`] when the read started: a read for content that
     /// File → Revert has since thrown away is dropped.
     reverts: u64,
     /// Whether the file was dropped on the canvas (its messages say so, as
@@ -253,7 +253,7 @@ impl Reading {
 /// Unit tests: waits until the first file read for Place has been read, and leaves the result for
 /// [`poll`].
 #[cfg(test)]
-pub(crate) fn wait(app: &mut VectorcraftApp) {
+pub(crate) fn wait(app: &mut AddVectorApp) {
     let Some(p) = app.placing.pending.first_mut() else { return };
     let (tx, done) = channel();
     // A read that stopped without a result leaves the new channel closed too.
@@ -266,9 +266,9 @@ pub(crate) fn wait(app: &mut VectorcraftApp) {
 struct PendingSwatch {
     clipboard: Clipboard,
     insertion: Insertion,
-    selection: Vec<vectorcraft_doc::NodeId>,
+    selection: Vec<add_vector_doc::NodeId>,
     doc: u64,
-    /// The document's [`vectorcraft_engine::DocState::reverts`] when the dialog opened.
+    /// The document's [`add_vector_engine::DocState::reverts`] when the dialog opened.
     reverts: u64,
     chain: u64,
     /// The question the paste waits on, on the dialog host.
@@ -277,15 +277,15 @@ struct PendingSwatch {
 
 /// Does `app` read a file the user places off the UI thread? Where documents open off it
 /// ([`crate::opening::available`]), and in the unit tests that set `off_the_ui_thread`.
-pub fn available(app: &VectorcraftApp) -> bool {
+pub fn available(app: &AddVectorApp) -> bool {
     app.placing.off_the_ui_thread || crate::opening::available()
 }
 
 /// `file.place` with `p` for the active document, its file read and decoded off the UI thread
-/// ([`vectorcraft_engine::Session::prepare_place`], [`vectorcraft_engine::cmd::place::PlaceJob::read`])
+/// ([`add_vector_engine::Session::prepare_place`], [`add_vector_engine::cmd::place::PlaceJob::read`])
 /// → `{background: true, status}`; `dropped` when it was dropped on the canvas. The params are
 /// checked here first, so a bad one is an error at once.
-pub fn start(app: &mut VectorcraftApp, p: &Value, dropped: bool) -> Result<Value, String> {
+pub fn start(app: &mut AddVectorApp, p: &Value, dropped: bool) -> Result<Value, String> {
     // The edit the tool computes on another thread comes first: the object Replace swaps is the
     // one selected after it.
     let r = app.session.finish_tool_edit();
@@ -299,14 +299,14 @@ pub fn start(app: &mut VectorcraftApp, p: &Value, dropped: bool) -> Result<Value
 /// `file.place.queue` with `p` for the active document, its files read and their thumbnails made off
 /// the UI thread → `{background: true, status}`; the place cursor is loaded once they are ready.
 /// `asks`: the cursor's files ask for their import options when placed ([`crate::place::show_thumbnails`]).
-pub fn start_queue(app: &mut VectorcraftApp, p: &Value, asks: bool) -> Result<Value, String> {
+pub fn start_queue(app: &mut AddVectorApp, p: &Value, asks: bool) -> Result<Value, String> {
     let job = app.session.prepare_place_queue(p).map_err(|e| e.to_string())?;
     let names = job.names().join(", ");
     spawn(app, names.clone(), names, false, move || job.read().map(|r| Read::Queue(r, asks)).map_err(|e| e.to_string()))
 }
 
 /// Before paste command `id` with `p`: what another app put on the system clipboard replaces the
-/// internal clipboard ([`VectorcraftApp::adopt_system_clipboard`]) → `None`, and the paste runs at
+/// internal clipboard ([`AddVectorApp::adopt_system_clipboard`]) → `None`, and the paste runs at
 /// once. For a Paste the user gives ([`crate::menus::invoke`]) where placed files are read off the
 /// UI thread ([`available`]), the bitmap's bytes are copied off the system clipboard at once and
 /// decoded on the thread that reads placed files, after the files started before it →
@@ -315,7 +315,7 @@ pub fn start_queue(app: &mut VectorcraftApp, p: &Value, asks: bool) -> Result<Va
 /// reads it ([`read_image`]). The paste runs once it is decoded, in the document it was given in,
 /// as it would at once ([`poll`]). A Paste the user gives while such a paste waits waits behind it,
 /// also when it has no bitmap to read.
-pub fn adopt_for_paste(app: &mut VectorcraftApp, id: &str, p: &Value) -> Result<Option<Value>, String> {
+pub fn adopt_for_paste(app: &mut AddVectorApp, id: &str, p: &Value) -> Result<Option<Value>, String> {
     if std::mem::take(&mut app.placing.adopted) {
         return Ok(None);
     }
@@ -374,7 +374,7 @@ pub fn adopt_for_paste(app: &mut VectorcraftApp, id: &str, p: &Value) -> Result<
 /// Run `read` for the active document on the place lane, after the reads started before it (so a
 /// batch of large pictures is decoded one at a time, as at once) → `{background: true, status}`.
 fn spawn(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     name: String,
     shown: String,
     dropped: bool,
@@ -385,7 +385,7 @@ fn spawn(
 
 /// [`spawn`] with the status bar's `label`; `chain` for a paste's bitmap, its chain's number.
 fn spawn_labeled(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     name: String,
     label: String,
     dropped: bool,
@@ -405,7 +405,7 @@ fn spawn_labeled(
         #[cfg(test)]
         reading.started();
         let r = scope
-            .run(|| vectorcraft_engine::guard::catch_panic(|| cancel::scope(&raised, None, read)))
+            .run(|| add_vector_engine::guard::catch_panic(|| cancel::scope(&raised, None, read)))
             .unwrap_or_else(|msg| Err(format!("internal error: {msg} (please report this bug)")));
         #[cfg(test)]
         reading.ended();
@@ -413,7 +413,7 @@ fn spawn_labeled(
         let _ = tx.send(r);
     });
     let jobs = app.jobs();
-    app.placing.lane.push(&*jobs, "vectorcraft-place", job);
+    app.placing.lane.push(&*jobs, "add-vector-place", job);
     let started = crate::export_progress::now(app);
     app.placing.pending.push(Pending {
         name,
@@ -443,7 +443,7 @@ fn spawn_labeled(
 /// the document as it was before it began, without the placed art. A tool that is busy while the
 /// button is not held is waiting between its clicks (the Dimension tool after its first point):
 /// the file is placed unless the tool has a preview open (the Flare tool after its center drag).
-pub fn poll(app: &mut VectorcraftApp) {
+pub fn poll(app: &mut AddVectorApp) {
     settle_swatch_paste(app);
     while !app.any_dialog_open()
         && !app.session.in_interaction()
@@ -472,7 +472,7 @@ pub fn poll(app: &mut VectorcraftApp) {
 /// Place files read off the UI thread in their document, which becomes the active one again, as
 /// [`crate::place::run`] and [`crate::place::queue`] place files read at once; an error shows in
 /// the status bar as it does then.
-fn finish(app: &mut VectorcraftApp, p: &Pending, r: Result<Read, String>) {
+fn finish(app: &mut AddVectorApp, p: &Pending, r: Result<Read, String>) {
     let Some(i) = app.session.documents().iter().position(|st| st.uid == p.doc) else {
         let name = &p.name;
         if p.paste {
@@ -552,10 +552,10 @@ fn finish(app: &mut VectorcraftApp, p: &Pending, r: Result<Read, String>) {
 
 /// Run a paste whose bitmap was decoded off the UI thread, in its document, which is the active one:
 /// the image replaces the internal clipboard, the objects selected when the paste started are
-/// selected again, and the paste command runs as it runs at once ([`VectorcraftApp::run`]), into
+/// selected again, and the paste command runs as it runs at once ([`AddVectorApp::run`]), into
 /// the layer that was current when it started, with its errors in the status bar. A Copy or Cut
 /// made since the paste started keeps the internal clipboard it made.
-fn finish_paste(app: &mut VectorcraftApp, paste: Paste) {
+fn finish_paste(app: &mut AddVectorApp, paste: Paste) {
     let kept = (app.clipboard_publishing.latest() != paste.copied).then(|| app.session.clipboard.clone());
     let adopted = match paste.pasted {
         Some(Pasted::Image(mime, read)) => app.adopt_image_read(mime, paste.center, read),
@@ -617,7 +617,7 @@ fn finish_paste(app: &mut VectorcraftApp, paste: Paste) {
     }
 }
 
-fn finish_chain(app: &mut VectorcraftApp, chain: u64) {
+fn finish_chain(app: &mut AddVectorApp, chain: u64) {
     if let Some(ch) = app.placing.chains.get_mut(&chain) {
         ch.waiting = ch.waiting.saturating_sub(1);
         if ch.waiting == 0 {
@@ -628,7 +628,7 @@ fn finish_chain(app: &mut VectorcraftApp, chain: u64) {
 }
 
 /// Release a deferred paste when its Swatch Conflict dialog is canceled or replaced.
-pub(crate) fn cancel_swatch_paste(app: &mut VectorcraftApp) {
+pub(crate) fn cancel_swatch_paste(app: &mut AddVectorApp) {
     if let Some(waiting) = app.placing.swatch_paste.take() {
         if let Some(ch) = app.placing.chains.get_mut(&waiting.chain) {
             ch.left = Some(waiting.selection);
@@ -656,7 +656,7 @@ enum Question {
 }
 
 /// The answer of question `id`, whichever of the two it is.
-fn take_question(app: &mut VectorcraftApp, id: DialogId) -> (Question, Taken) {
+fn take_question(app: &mut AddVectorApp, id: DialogId) -> (Question, Taken) {
     match crate::dialogs::swatch_conflict::take(app, id) {
         Taken::Open => (Question::ProfileMismatch, crate::dialogs::profile_mismatch::take_paste(app, id)),
         taken => (Question::SwatchConflict, taken),
@@ -665,7 +665,7 @@ fn take_question(app: &mut VectorcraftApp, id: DialogId) -> (Question, Taken) {
 
 /// Marks the question the paste just asked as the one chain `chain` waits on, and keeps the
 /// paste's context for its answer → whether a question is open.
-fn defer_question(app: &mut VectorcraftApp, chain: u64, insertion: &Insertion, selection: Vec<vectorcraft_doc::NodeId>) -> bool {
+fn defer_question(app: &mut AddVectorApp, chain: u64, insertion: &Insertion, selection: Vec<add_vector_doc::NodeId>) -> bool {
     let Ok((doc, reverts)) = app.session.doc().map(|st| (st.uid, st.reverts)) else { return false };
     let asked = if let Some(id) = crate::dialogs::swatch_conflict::id(app) {
         crate::dialogs::swatch_conflict::defer(app, chain);
@@ -683,7 +683,7 @@ fn defer_question(app: &mut VectorcraftApp, chain: u64, insertion: &Insertion, s
 
 /// Runs a deferred paste whose question was answered, and releases it when the question closed
 /// without an answer or another dialog took the window over it.
-pub(crate) fn settle_swatch_paste(app: &mut VectorcraftApp) {
+pub(crate) fn settle_swatch_paste(app: &mut AddVectorApp) {
     let asked = app.placing.swatch_paste.as_ref().map(|waiting| waiting.asked);
     let (question, taken) = match asked {
         Some(asked) => take_question(app, asked),
@@ -708,7 +708,7 @@ pub(crate) fn settle_swatch_paste(app: &mut VectorcraftApp) {
     };
     let command = answer["command"].as_str().unwrap_or_default().to_string();
     let seen = answer["asked"].clone();
-    let changed = |app: &mut VectorcraftApp, command: &str, params: &Value| match question {
+    let changed = |app: &mut AddVectorApp, command: &str, params: &Value| match question {
         Question::SwatchConflict => crate::dialogs::swatch_conflict::changed(app, command, params, &seen),
         Question::ProfileMismatch => {
             crate::dialogs::profile_mismatch::paste_changed(app, command, params, seen.as_array().map_or(&[], Vec::as_slice))
@@ -736,11 +736,11 @@ fn pastes_inside(id: &str) -> bool {
 /// answered. The paste then runs without the answer, and so asks again.
 pub(crate) struct Recheck<'a> {
     pub key: &'static str,
-    pub changed: &'a dyn Fn(&mut VectorcraftApp, &str, &Value) -> bool,
+    pub changed: &'a dyn Fn(&mut AddVectorApp, &str, &Value) -> bool,
 }
 
 /// `params` without the answer `recheck` names when the question it answered has changed.
-fn rechecked(app: &mut VectorcraftApp, id: &str, mut params: Value, recheck: Option<&Recheck<'_>>) -> Value {
+fn rechecked(app: &mut AddVectorApp, id: &str, mut params: Value, recheck: Option<&Recheck<'_>>) -> Value {
     if let Some(r) = recheck
         && (r.changed)(app, id, &params)
         && let Some(o) = params.as_object_mut()
@@ -753,7 +753,7 @@ fn rechecked(app: &mut VectorcraftApp, id: &str, mut params: Value, recheck: Opt
 /// Run the command confirmed by the deferred paste's Swatch Conflict or Paste Profile Mismatch
 /// dialog, asking again first when `recheck` finds that the question has changed.
 pub(crate) fn confirm_swatch_paste(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     id: &str,
     params: Value,
     token: Option<u64>,
@@ -821,7 +821,7 @@ pub(crate) fn confirm_swatch_paste(
 }
 
 /// The progress window's Cancel: the files being read for Place aren't placed.
-pub fn cancel_all(app: &mut VectorcraftApp) -> Value {
+pub fn cancel_all(app: &mut AddVectorApp) -> Value {
     let mut cancelled = 0;
     let mut i = 0;
     while i < app.placing.pending.len() {
@@ -845,17 +845,17 @@ pub fn cancel_all(app: &mut VectorcraftApp) -> Value {
 }
 
 /// Can any placed file being read be cancelled?
-pub fn can_cancel(app: &VectorcraftApp) -> bool {
+pub fn can_cancel(app: &AddVectorApp) -> bool {
     app.placing.pending.iter().any(|p| !p.paste)
 }
 
 /// Is a placed file being read that the progress window shows?
-pub fn any_shown(app: &VectorcraftApp) -> bool {
+pub fn any_shown(app: &AddVectorApp) -> bool {
     app.placing.pending.iter().any(|p| !p.paste && !p.hidden)
 }
 
 /// The progress window's entry for the first file being read for Place; it can only be cancelled.
-pub(crate) fn shown(app: &VectorcraftApp) -> Option<Shown> {
+pub(crate) fn shown(app: &AddVectorApp) -> Option<Shown> {
     let waiting: Vec<&Pending> = app.placing.pending.iter().filter(|p| !p.paste && !p.hidden).collect();
     let first = *waiting.first()?;
     let more = waiting.len() - 1;

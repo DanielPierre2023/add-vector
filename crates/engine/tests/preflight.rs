@@ -2,9 +2,9 @@
 
 //! Production preflight must find actual delivery problems and clear them after repairs.
 
+use add_vector_doc::NodeId;
+use add_vector_engine::Session;
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeId;
-use vectorcraft_engine::Session;
 
 fn new() -> Session {
     let mut s = Session::new();
@@ -217,7 +217,7 @@ fn preflight_resource_font_finding_locates_its_instance() {
 struct Folder(std::path::PathBuf);
 impl Folder {
     fn new(name: &str) -> Self {
-        Self(vectorcraft_testkit::temp_dir(name))
+        Self(add_vector_testkit::temp_dir(name))
     }
     fn file(&self, name: &str) -> String {
         self.0.join(name).to_string_lossy().into_owned()

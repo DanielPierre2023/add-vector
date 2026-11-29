@@ -1,7 +1,7 @@
 //! PostScript writing primitives: numbers, strings, paths, the prolog's short operator names, and
 //! the data encodings images and embedded data use (ASCII85, run-length, Flate).
 
-use vectorcraft_geom::{BezPath, FillRule};
+use add_vector_geom::{BezPath, FillRule};
 
 pub(crate) use craft_ps::write::{
     LineCap, LineJoin, ShadingKind, bytes, deflate, inflate, matrix, num, push_image_array_ref, push_inline_image, push_line_style, push_num,
@@ -63,7 +63,7 @@ pub(crate) fn ascii85_decode_within(text: &str, max: usize) -> Option<Vec<u8>> {
 }
 
 /// Run-length encoding (PackBits: what PostScript's `RunLengthDecode` reads), shared with TIFF.
-pub(crate) use vectorcraft_render::encode::tiff::packbits;
+pub(crate) use add_vector_render::encode::tiff::packbits;
 
 #[cfg(test)]
 mod tests {
@@ -71,16 +71,16 @@ mod tests {
 
     #[test]
     fn shared_writer_preserves_vcdict_path_and_operands() {
-        let mut path = vectorcraft_geom::BezPath::new();
+        let mut path = add_vector_geom::BezPath::new();
         path.move_to((1.0, 2.0));
         path.line_to((3.0, 4.0));
         path.close_path();
         let mut output = String::new();
         super::push_path(&mut output, &path);
         assert_eq!(output, "1 2 m\n3 4 l\nh\n");
-        assert_eq!(super::matrix(vectorcraft_geom::Affine::IDENTITY), "[1 0 0 1 0 0]");
-        assert_eq!(super::fill_op(vectorcraft_geom::FillRule::EvenOdd), "f*\n");
-        assert_eq!(super::clip_op(vectorcraft_geom::FillRule::NonZero), "W\n");
+        assert_eq!(super::matrix(add_vector_geom::Affine::IDENTITY), "[1 0 0 1 0 0]");
+        assert_eq!(super::fill_op(add_vector_geom::FillRule::EvenOdd), "f*\n");
+        assert_eq!(super::clip_op(add_vector_geom::FillRule::NonZero), "W\n");
     }
 
     #[test]

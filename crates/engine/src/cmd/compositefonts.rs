@@ -1,4 +1,4 @@
-//! Type › Composite Fonts…: the document's composite fonts ([`vectorcraft_doc::CompositeFont`]),
+//! Type › Composite Fonts…: the document's composite fonts ([`add_vector_doc::CompositeFont`]),
 //! which set each class of character (Kanji, Kana, Punctuation, Symbols, Roman, Numerals) in a
 //! font of its own, and the characters of each custom character set in the set's font. Type names
 //! a composite font as its family, and the font menus list them first. The font database holds the
@@ -10,10 +10,10 @@
 //! custom character sets:
 //! <https://web.archive.org/web/20220911143322/https://helpx.adobe.com/pdf/cs6/illustrator_reference.pdf#page=348>.
 
+use add_vector_doc::text::{COMPOSITE_FONTS_MAX, COMPOSITE_NAME_MAX, CUSTOM_CHARS_MAX, CUSTOM_SETS_MAX};
+use add_vector_doc::{CharClass, CompositeFont, CompositePart, CompositeParts, CustomCharSet};
+use add_vector_text::FontDb;
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::text::{COMPOSITE_FONTS_MAX, COMPOSITE_NAME_MAX, CUSTOM_CHARS_MAX, CUSTOM_SETS_MAX};
-use vectorcraft_doc::{CharClass, CompositeFont, CompositePart, CompositeParts, CustomCharSet};
-use vectorcraft_text::FontDb;
 
 use super::fileio::{read_file_head, write_file};
 use super::textstyles::each_text_mut;
@@ -115,7 +115,7 @@ pub(crate) fn names_in_use(s: &Session) -> std::collections::HashSet<String> {
 }
 
 /// Leave out a file's unusable composite fonts before registering and measuring its type.
-pub(crate) fn filter_loaded(doc: &mut vectorcraft_doc::Document) {
+pub(crate) fn filter_loaded(doc: &mut add_vector_doc::Document) {
     let db = FontDb::global();
     if let Some(kept) = CompositeFont::usable(&doc.composite_fonts) {
         *doc.composite_fonts = kept;
@@ -265,7 +265,7 @@ pub(crate) fn register(s: &mut Session, before: &[CompositeFont], after: &[Compo
 }
 
 /// Make `after` the composite fonts of `d`, and measure the type set in a font of `changed` again.
-pub(crate) fn set_fonts(d: &mut vectorcraft_doc::Document, after: &[CompositeFont], changed: &[String]) -> Result<()> {
+pub(crate) fn set_fonts(d: &mut add_vector_doc::Document, after: &[CompositeFont], changed: &[String]) -> Result<()> {
     *d.composite_fonts = after.to_vec();
     each_text_mut(d, &mut |t| {
         if t.runs.iter().any(|r| changed.contains(&r.style.font_family.to_lowercase())) {
@@ -381,7 +381,7 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
             if b64.len() > MAX_FILE_BYTES / 3 * 4 + 4 {
                 return Err(too_large());
             }
-            vectorcraft_format::base64_decode(b64).ok_or_else(|| bad(C, "dataBase64 is not base64"))?
+            add_vector_format::base64_decode(b64).ok_or_else(|| bad(C, "dataBase64 is not base64"))?
         }
         _ => return Err(bad(C, "give one of path, data or dataBase64")),
     };

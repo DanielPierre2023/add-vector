@@ -1,26 +1,26 @@
 //! The Script Console panel's commands: Clear works during a run, Copy Selected and Copy All through
 //! `ui.scriptConsole.copySelected` and `ui.copyScriptConsole`.
 
+use add_vector_engine::Session;
+use add_vector_engine::script::console::{Ending, Entry};
 use craft::behavior::Selection;
 use craft::keymap::CommandRef;
 use craft::ui::runtime::commands::CommandStates;
 use serde_json::json;
-use vectorcraft_engine::Session;
-use vectorcraft_engine::script::console::{Ending, Entry};
 
 use super::script_console::{menu_states, show, shown};
 use crate::panel_docking::PANEL_MIN_WIDTH;
 use crate::tests::panel_harness::{Panel, Place, ROOM, floated};
-use crate::{Services, VectorcraftApp, script_runs};
+use crate::{AddVectorApp, Services, script_runs};
 
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     app.run("file.new", json!({})).unwrap();
     app
 }
 
 /// Runs `source` to its end, a frame at a time, as the app does.
-fn run(app: &mut VectorcraftApp, source: &str) {
+fn run(app: &mut AddVectorApp, source: &str) {
     app.session.script_frames = true;
     app.run("script.run", json!({"source": source, "name": "c.js"})).unwrap();
     for _ in 0..10_000 {
@@ -33,7 +33,7 @@ fn run(app: &mut VectorcraftApp, source: &str) {
 }
 
 /// Whether `menu_states` enables the console command `id`.
-fn enabled(app: &VectorcraftApp, id: &str) -> bool {
+fn enabled(app: &AddVectorApp, id: &str) -> bool {
     let mut states = CommandStates::new();
     menu_states(app, &mut states);
     states.get(&CommandRef::new(id)).is_some_and(|s| s.is_enabled())

@@ -4,9 +4,9 @@
 //! their options, slices outside the canvas, damaged or unknown slice data, placing scaled and
 //! moved in one undo step, linked files, and `document.psdInfo`'s count.
 
+use add_vector_doc::{SliceKind, SliceOptions};
+use add_vector_geom::Rect;
 use serde_json::{Value, json};
-use vectorcraft_doc::{SliceKind, SliceOptions};
-use vectorcraft_geom::Rect;
 
 use crate::Session;
 
@@ -165,7 +165,7 @@ fn psd(layers: bool) -> Vec<u8> {
     s.execute("layer.new", &json!({ "name": "Top" })).unwrap();
     s.execute("shape.rectangle", &json!({"x": 8, "y": 8, "width": 10, "height": 10})).unwrap();
     let r = s.execute("document.export", &json!({"format": "psd", "layers": layers})).unwrap();
-    vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
+    add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
 }
 
 /// `psd` with image resource `id` holding `data` added to its image resources.
@@ -188,7 +188,7 @@ fn with_resource(psd: &[u8], id: u16, data: &[u8]) -> Vec<u8> {
 }
 
 fn b64(f: &[u8]) -> String {
-    vectorcraft_format::base64_encode(f)
+    add_vector_format::base64_encode(f)
 }
 
 fn open(f: &[u8], extra: Value) -> (Session, Value) {
@@ -246,8 +246,8 @@ fn version_6_slices_open_as_user_slices_with_their_options() {
             assert_eq!((got[3].1.text.as_str(), got[3].1.background.as_str()), ("", "matte"));
             // Web output lays them out with auto slices around them.
             let layout = s.doc().unwrap().doc.slice_layout();
-            assert_eq!(layout.iter().filter(|a| a.source == vectorcraft_doc::SliceSource::User).count(), 4);
-            assert!(layout.iter().any(|a| a.source == vectorcraft_doc::SliceSource::Auto));
+            assert_eq!(layout.iter().filter(|a| a.source == add_vector_doc::SliceSource::User).count(), 4);
+            assert!(layout.iter().any(|a| a.source == add_vector_doc::SliceSource::Auto));
         }
     }
 }
@@ -515,7 +515,7 @@ fn damaged_slices_never_panic() {
 /// The PSD file `document.export` writes from `s`, with its layers or flat.
 fn export(s: &mut Session, layers: bool) -> Vec<u8> {
     let r = s.execute("document.export", &json!({"format": "psd", "layers": layers})).unwrap();
-    vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
+    add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap()
 }
 
 #[test]
@@ -541,7 +541,7 @@ fn an_opened_files_slices_survive_a_psd_export() {
         order(&mut want);
         assert_eq!(got, want);
         let layout = again.doc().unwrap().doc.slice_layout();
-        assert!(layout.iter().any(|a| a.source == vectorcraft_doc::SliceSource::Auto));
+        assert!(layout.iter().any(|a| a.source == add_vector_doc::SliceSource::Auto));
         assert_eq!(s.execute("document.psdInfo", &json!({"dataBase64": b64(&out)})).unwrap()["slices"], json!(3));
     }
 }
@@ -563,7 +563,7 @@ fn object_slices_are_written_as_user_slices_and_html_text_as_its_type() {
     let got = slices(&again);
     assert_eq!(got.len(), 2, "{got:?}");
     let doc = &s.doc().unwrap().doc;
-    let rb = doc.slice_bounds(vectorcraft_doc::NodeId(rect)).unwrap();
+    let rb = doc.slice_bounds(add_vector_doc::NodeId(rect)).unwrap();
     let boxed = got.iter().find(|g| g.1.name == "box").unwrap();
     // Within a pixel of the object's bounds.
     for (a, b) in [(boxed.0.x0, rb.x0), (boxed.0.y0, rb.y0), (boxed.0.x1, rb.x1), (boxed.0.y1, rb.y1)] {

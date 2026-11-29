@@ -3,6 +3,9 @@
 //! `addon.pathtools.shape.set`; with no shape selected, the same fields set the Parametric Shape
 //! Tool's next shape (`tool.setOption`). Convert turns selected plain shapes into parametric ones.
 
+use add_vector_doc::NodeId;
+use add_vector_geom::Point;
+use add_vector_tools::addons::parametric_shape::{self as tool, MAX_COUNT, MAX_SIZE, MIN_COUNT, MIN_SIZE, ParametricShape, ShapeKind, apply, read};
 use craft::ui::buttons::Button;
 use craft::ui::contract::{Bind, Entry, Props as _, Show as _, Sizing, clicked};
 use craft::ui::display::{Divider, Text};
@@ -11,14 +14,11 @@ use craft::ui::runtime::env::UnitKind;
 use craft::ui::text::NumberField;
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeId;
-use vectorcraft_geom::Point;
-use vectorcraft_tools::addons::parametric_shape::{self as tool, MAX_COUNT, MAX_SIZE, MIN_COUNT, MIN_SIZE, ParametricShape, ShapeKind, apply, read};
 
 use super::{row, run, typed};
 use crate::canvas::rulers::general_lengths;
 use crate::panels::empty_state;
-use crate::{VectorcraftApp, fields};
+use crate::{AddVectorApp, fields};
 
 /// The panel's id (`window.panel {panel: "parametricShape"}`).
 pub const ID: &str = "parametricShape";
@@ -53,7 +53,7 @@ fn value_labels(kind: ShapeKind) -> [&'static str; 2] {
 }
 
 /// The one selected object that reads as a parametric shape.
-fn selected(app: &VectorcraftApp) -> Option<(NodeId, ParametricShape)> {
+fn selected(app: &AddVectorApp) -> Option<(NodeId, ParametricShape)> {
     let st = app.session.active()?;
     match st.selection.objects.as_slice() {
         [id] => st.doc.node(*id).and_then(read).map(|s| (*id, s)),
@@ -62,7 +62,7 @@ fn selected(app: &VectorcraftApp) -> Option<(NodeId, ParametricShape)> {
 }
 
 /// What the panel edits: the selected parametric shape, else the tool's next shape over a 100 × 100 polygon.
-pub(super) fn target(app: &VectorcraftApp) -> (Option<NodeId>, ParametricShape) {
+pub(super) fn target(app: &AddVectorApp) -> (Option<NodeId>, ParametricShape) {
     if let Some((id, shape)) = selected(app) {
         return (Some(id), shape);
     }
@@ -71,18 +71,18 @@ pub(super) fn target(app: &VectorcraftApp) -> (Option<NodeId>, ParametricShape) 
 }
 
 /// Whether anchors are direct-selected, so that the selection's box is the box around them.
-fn anchors_selected(app: &VectorcraftApp) -> bool {
+fn anchors_selected(app: &AddVectorApp) -> bool {
     app.session
         .active()
-        .is_some_and(|st| vectorcraft_effects::preview::anchor_bounds_with(&st.selection, &st.doc, app.session.bounds_measure()).is_some())
+        .is_some_and(|st| add_vector_effects::preview::anchor_bounds_with(&st.selection, &st.doc, app.session.bounds_measure()).is_some())
 }
 
 /// Whether something is selected and none of it is a parametric shape Convert could take.
-pub(super) fn plain_selected(app: &VectorcraftApp) -> bool {
+pub(super) fn plain_selected(app: &AddVectorApp) -> bool {
     app.session.active().is_some_and(|st| !st.selection.is_empty()) && selected(app).is_none()
 }
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     if app.session.active().is_none() {
         empty_state(ui, "dc-parametric-shape", tl!("No document"), tl!("Open a document to draw parametric shapes."));
         return;

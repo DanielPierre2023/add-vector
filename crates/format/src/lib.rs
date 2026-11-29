@@ -3,11 +3,11 @@
 //! A `.vectorcraft` file is UTF-8 JSON, gzip-compressed when saved with Use Compression (told apart
 //! by its magic bytes on open, whatever the version):
 //! ```json
-//! { "format": "vectorcraft", "version": 3, "generator": "VectorCraft 0.1.0",
+//! { "format": "vectorcraft", "version": 3, "generator": "ADD Vector 0.1.0",
 //!   "preview": { "mime": "image/png", "data": "<base64>" },
 //!   "profiles": { "<profile name>": { "mime": "application/vnd.iccprofile", "data": "<base64>" } },
 //!   "pdf": { "mime": "application/pdf", "data": "<base64>" },
-//!   "document": { …vectorcraft_doc::Document… },
+//!   "document": { …add_vector_doc::Document… },
 //!   "images": { "<key>": { "mime": "image/png", "data": "<base64>" } } }
 //! ```
 //! It is lossless for everything in the document model; foreign data lives in `document.unknown`
@@ -30,12 +30,12 @@
 //! format name `drawcraft`, which every version reads). Readers reject files whose `version` is
 //! newer than they support.
 //!
-//! The document has a version of its own (`document.version`, [`vectorcraft_doc::FORMAT_VERSION`]),
+//! The document has a version of its own (`document.version`, [`add_vector_doc::FORMAT_VERSION`]),
 //! which readers do not check. A version 2 document's Twist effects turn clockwise for a positive
 //! angle. A version 1 document's Twist angles are negated when it opens, unless the file is of
-//! [`VERSION`] and its `generator` is VectorCraft 0.21.0 or later, which turned them clockwise
+//! [`VERSION`] and its `generator` is ADD Vector 0.21.0 or later, which turned them clockwise
 //! already; [`save_with`] writes a version 1 document with them negated back for an older file
-//! version ([`vectorcraft_doc::twist`]).
+//! version ([`add_vector_doc::twist`]).
 #![forbid(unsafe_code)]
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -49,11 +49,11 @@ use std::fmt;
 use std::io::Write;
 use std::sync::Arc;
 
+use add_vector_brush::stored_art::StoredArt;
+use add_vector_doc::{Document, ImageBlob};
 use craft_vectorcraft_format::{Contents, Head, Image, ReadError, Tail};
 use serde::de::{DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserializer, Serialize};
-use vectorcraft_brush::stored_art::StoredArt;
-use vectorcraft_doc::{Document, ImageBlob};
 
 #[cfg(all(unix, not(target_arch = "wasm32")))]
 pub use atomic::sync_parent;
@@ -70,7 +70,7 @@ use stream::Out;
 
 /// Most bytes the JSON of a compressed file may unpack to (a guard against decompression bombs,
 /// as are [`MAX_BLOB`] and [`MAX_BLOBS`]). A compressed save refuses a document past any of them,
-/// so every file VectorCraft writes reads back. On wasm32 the cap is a quarter of the native
+/// so every file ADD Vector writes reads back. On wasm32 the cap is a quarter of the native
 /// one: the JSON is deserialized into a document several times its size, and the 4 GiB address
 /// space also holds the file, the JSON, the document and the app (#3587).
 pub const MAX_JSON: u64 = if cfg!(target_arch = "wasm32") { 256 << 20 } else { 1 << 30 };
@@ -81,7 +81,7 @@ pub const MAX_BLOB: u64 = craft_vectorcraft_format::MAX_ENTRY;
 /// build, whose 4 GiB address space also holds the JSON, the document and the app, so 4 GiB of
 /// entries failed to allocate rather than being refused.
 pub const MAX_BLOBS: u64 = if cfg!(target_arch = "wasm32") { 1 << 30 } else { 4 << 30 };
-/// Most bytes a compressed file whose JSON isn't followed by the marker where VectorCraft puts it
+/// Most bytes a compressed file whose JSON isn't followed by the marker where ADD Vector puts it
 /// (hand-made or damaged files) may unpack to: it is unpacked whole.
 const MAX_UNPACKED: u64 = 512 << 20;
 
@@ -97,17 +97,17 @@ pub fn is_native_name(name: &str) -> bool {
 
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
-    #[error("not a VectorCraft file: {0}")]
+    #[error("not an ADD Vector file: {0}")]
     NotVectorcraft(String),
-    #[error("file version {0} is newer than this VectorCraft supports ({VERSION})")]
+    #[error("file version {0} is newer than this ADD Vector supports ({VERSION})")]
     TooNew(u32),
     #[error("invalid image data for `{0}`")]
     BadImage(String),
-    #[error("can't save version {0}: VectorCraft writes versions {MIN_VERSION} to {VERSION}")]
+    #[error("can't save version {0}: ADD Vector writes versions {MIN_VERSION} to {VERSION}")]
     BadVersion(u32),
     #[error("version {0} files can't be compressed: only version {COMPRESSED_SINCE} and later open compressed files")]
     CompressedTooOld(u32),
-    #[error("the compressed file unpacks to more than VectorCraft reads ({} MB of document, {} MB per image)", MAX_JSON >> 20, MAX_BLOB >> 20)]
+    #[error("the compressed file unpacks to more than ADD Vector reads ({} MB of document, {} MB per image)", MAX_JSON >> 20, MAX_BLOB >> 20)]
     TooBig,
     #[error("the document is too large to save compressed ({0}): save it with Use Compression off")]
     TooBigToCompress(String),
@@ -133,7 +133,7 @@ fn is_packed(mime: &str) -> bool {
 
 /// The MIME type of a preview's bytes (JPEG or PNG).
 fn preview_mime(bytes: &[u8]) -> &'static str {
-    if bytes.starts_with(&[0xff, 0xd8]) { "image/jpeg" } else { vectorcraft_doc::links::PROXY_MIME }
+    if bytes.starts_with(&[0xff, 0xd8]) { "image/jpeg" } else { add_vector_doc::links::PROXY_MIME }
 }
 
 /// How [`save_with`] writes a document.
@@ -371,7 +371,7 @@ pub fn save_to(doc: &Document, o: &SaveOptions, w: impl Write) -> Result<(), For
     let profiles: BTreeMap<&str, Image> = o.profiles.iter().map(|(name, icc)| (name.as_str(), out_blobs.image(ICC_MIME, icc, false))).collect();
     let pdf = o.pdf.as_deref().map(|p| out_blobs.image("application/pdf", p, false));
     let mut out = if o.compress { Out::Gz(Box::new(Gz::new(w).map_err(encode_err)?)) } else { Out::Plain(w) };
-    let generator = format!("VectorCraft {}", env!("CARGO_PKG_VERSION"));
+    let generator = format!("ADD Vector {}", env!("CARGO_PKG_VERSION"));
     let preview = o.preview.as_deref().map(|png| Image::inline("image/png", png));
     let header = FileHeader {
         version: o.version,
@@ -513,7 +513,7 @@ pub fn load_info(bytes: &[u8]) -> Result<(Document, FileInfo), FormatError> {
 
 /// [`load`], with everything else the file carries.
 pub fn load_file(bytes: &[u8]) -> Result<NativeFile, FormatError> {
-    load_file_within(bytes, vectorcraft_doc::node::MAX_READ_NODES, vectorcraft_doc::node::MAX_BUFFERED_VALUES)
+    load_file_within(bytes, add_vector_doc::node::MAX_READ_NODES, add_vector_doc::node::MAX_BUFFERED_VALUES)
 }
 
 /// [`load_file`] with a compressed file refused when its JSON, or the data after it (images,
@@ -521,12 +521,12 @@ pub fn load_file(bytes: &[u8]) -> Result<NativeFile, FormatError> {
 /// [`MAX_BLOBS`]), or, when it lacks the marker after its JSON, when all of it does.
 pub fn load_file_capped(bytes: &[u8], max: u64) -> Result<NativeFile, FormatError> {
     let file = unpack::Unpacked::within_capped(bytes, max.min(MAX_JSON), max.min(MAX_UNPACKED), max.min(MAX_BLOBS))?;
-    load_unpacked(file, vectorcraft_doc::node::MAX_READ_NODES, vectorcraft_doc::node::MAX_BUFFERED_VALUES)
+    load_unpacked(file, add_vector_doc::node::MAX_READ_NODES, add_vector_doc::node::MAX_BUFFERED_VALUES)
 }
 
 /// [`load_file`] reading at most `max_nodes` objects and buffering at most `max_values` values
 /// before objects' types, so a test can exercise the budgets without documents that large
-/// ([`vectorcraft_doc::node::MAX_READ_NODES`], [`vectorcraft_doc::node::MAX_BUFFERED_VALUES`]).
+/// ([`add_vector_doc::node::MAX_READ_NODES`], [`add_vector_doc::node::MAX_BUFFERED_VALUES`]).
 fn load_file_within(bytes: &[u8], max_nodes: usize, max_values: usize) -> Result<NativeFile, FormatError> {
     load_unpacked(unpack::Unpacked::new(bytes)?, max_nodes, max_values)
 }
@@ -540,8 +540,8 @@ fn load_unpacked(file: unpack::Unpacked<'_>, max_nodes: usize, max_values: usize
     fn within_budgets<T>(max_nodes: usize, max_values: usize, read: impl FnOnce() -> T) -> T {
         #[cfg(test)]
         DOCUMENT_READS.with(|n| n.set(n.get() + 1));
-        vectorcraft_doc::geom::path::with_anchor_budget(vectorcraft_doc::geom::path::MAX_READ_ANCHORS, || {
-            vectorcraft_doc::node::with_node_budget(max_nodes, || vectorcraft_doc::node::with_buffered_value_budget(max_values, read))
+        add_vector_doc::geom::path::with_anchor_budget(add_vector_doc::geom::path::MAX_READ_ANCHORS, || {
+            add_vector_doc::node::with_node_budget(max_nodes, || add_vector_doc::node::with_buffered_value_budget(max_values, read))
         })
     }
     let read_error = |e| match e {
@@ -567,12 +567,12 @@ fn load_unpacked(file: unpack::Unpacked<'_>, max_nodes: usize, max_values: usize
         Err(e) => return Err(read_error(e)),
     };
     let info = FileInfo { version: f.version, legacy: f.format == LEGACY_EXTENSION, pdf_compatible };
-    // A version 1 document saved before VectorCraft 0.21.0, or for an app before it (an older file
+    // A version 1 document saved before ADD Vector 0.21.0, or for an app before it (an older file
     // version): its Twist angles turned the other way. The app that wrote it is read from the JSON
     // before the data after it is taken; the walk's depth is bounded by the JSON reader's nesting
     // limit.
     let current_file = f.version >= VERSION;
-    f.document.migrate_twist_angles(|| current_file && vectorcraft_doc::twist::written_clockwise(generator(file.json()).as_deref()));
+    f.document.migrate_twist_angles(|| current_file && add_vector_doc::twist::written_clockwise(generator(file.json()).as_deref()));
     // The bytes after the JSON, read in one pass: the images' first, then the profiles'.
     let entries: Vec<[u64; 2]> = f.images.values().chain(f.profiles.values()).filter_map(|i| i.blob).collect();
     let tail = file.entries(&entries)?;
@@ -615,7 +615,7 @@ fn load_unpacked(file: unpack::Unpacked<'_>, max_nodes: usize, max_values: usize
     // Untrusted: capped, named and with a zoom and centre the canvas can show.
     doc.tidy_views();
     doc.tidy_graph_designs();
-    doc.raster_effects.add_around = doc.raster_effects.add_around.clamp(0.0, vectorcraft_doc::rastersettings::MAX_ADD_AROUND);
+    doc.raster_effects.add_around = doc.raster_effects.add_around.clamp(0.0, add_vector_doc::rastersettings::MAX_ADD_AROUND);
     let mut depth_notes = vec![];
     doc.limit_depth_noting(&mut depth_notes);
     // Untrusted: ruler guide nodes only directly in layers, above their art (after the depth limit:
@@ -629,7 +629,7 @@ fn load_unpacked(file: unpack::Unpacked<'_>, max_nodes: usize, max_values: usize
     if had_artboards && doc.artboards.is_empty() {
         return Err(FormatError::NotVectorcraft(format!(
             "its artboards all lie beyond the canvas (more than {} pt from the origin)",
-            vectorcraft_doc::MAX_COORD
+            add_vector_doc::MAX_COORD
         )));
     }
     depth_notes.extend(beyond.note());
@@ -656,7 +656,7 @@ fn load_unpacked(file: unpack::Unpacked<'_>, max_nodes: usize, max_values: usize
     // limit: the walk recurses).
     doc.keep_scripts_in_range();
     // The conversions above bring an older document to today's version.
-    doc.version = doc.version.max(vectorcraft_doc::FORMAT_VERSION);
+    doc.version = doc.version.max(add_vector_doc::FORMAT_VERSION);
     let profiles = f
         .profiles
         .into_iter()
@@ -964,7 +964,7 @@ mod tests {
             value["pdfCompatible"] = preference.clone();
             let bytes = serde_json::to_vec(&value).unwrap();
             DOCUMENT_READS.with(|r| r.set(0));
-            let Err(FormatError::NotVectorcraft(why)) = load_file_within(&bytes, n - 1, vectorcraft_doc::node::MAX_BUFFERED_VALUES) else {
+            let Err(FormatError::NotVectorcraft(why)) = load_file_within(&bytes, n - 1, add_vector_doc::node::MAX_BUFFERED_VALUES) else {
                 panic!("one object past the budget must be refused")
             };
             assert!(why.contains(&format!("more than {} objects", n - 1)), "{why}");
@@ -997,18 +997,18 @@ mod tests {
         assert!(load_info(v1.as_bytes()).unwrap().1.is_old());
     }
 
-    /// A file is native when its top-level `format` member names VectorCraft, read as JSON reads
+    /// A file is native when its top-level `format` member names ADD Vector, read as JSON reads
     /// it; the word elsewhere in the head does not count.
     #[test]
     fn sniff_reads_the_format_member() {
-        // `vectorcraft` with its second `c` written as a JSON escape.
+        // `add-vector` with its second `c` written as a JSON escape.
         let escaped = [br#"{"format":"vector\"#.as_slice(), br#"u0063raft","version":4,"document":{}}"#].concat();
         assert!(sniff(&escaped));
         assert!(!sniff(br#"{"format":"other","generator":"vectorcraft"}"#));
         assert!(!sniff(br#"{"names":["vectorcraft"],"format":"svg"}"#));
     }
 
-    /// Every layout VectorCraft has written puts `format` first: the version 1 and 2 files from
+    /// Every layout ADD Vector has written puts `format` first: the version 1 and 2 files from
     /// before the rename (a struct of `format`, `version`, `generator`, `document` and `images`,
     /// compact or pretty), and each version `save_with` writes, compact, pretty and compressed.
     #[test]
@@ -1040,7 +1040,7 @@ mod tests {
         assert!(matches!(e, FormatError::NotVectorcraft(_)), "{e}");
         assert!(e.to_string().contains(&craft_vectorcraft_format::Error::TooBig.to_string()), "{e}");
         let e = FormatError::from(craft_vectorcraft_format::Error::Format("x".into()));
-        assert_eq!(e.to_string(), "not a VectorCraft file: format is `x`");
+        assert_eq!(e.to_string(), "not an ADD Vector file: format is `x`");
         assert!(matches!(FormatError::from(craft_vectorcraft_format::Error::TooNew(9)), FormatError::TooNew(9)));
     }
 
@@ -1097,7 +1097,7 @@ mod tests {
                     let mut file = craft_vectorcraft_format::File::new(Written(&b));
                     file.format = if version < 3 { LEGACY_EXTENSION } else { EXTENSION }.into();
                     file.version = version;
-                    file.generator = Some(format!("VectorCraft {}", env!("CARGO_PKG_VERSION")));
+                    file.generator = Some(format!("ADD Vector {}", env!("CARGO_PKG_VERSION")));
                     file.preview = o.preview.as_deref().map(|p| Image::inline("image/png", p));
                     // The images come first in the data after the JSON, then the profiles and the PDF.
                     let mut tail = file.tail();
@@ -1126,7 +1126,7 @@ mod tests {
         assert_eq!(checked, 20);
     }
 
-    /// Files are read through the crate's `Contents` with the messages VectorCraft gave before,
+    /// Files are read through the crate's `Contents` with the messages ADD Vector gave before,
     /// and a top-level array holds the format, version, document, images and profiles in that
     /// order.
     #[test]
@@ -1134,27 +1134,27 @@ mod tests {
         let message = |json: &str| load(json.as_bytes()).err().map(|e| e.to_string());
         assert_eq!(
             message(r#""x""#).as_deref(),
-            Some(r#"not a VectorCraft file: invalid type: string "x", expected struct File at line 1 column 3"#)
+            Some(r#"not an ADD Vector file: invalid type: string "x", expected struct File at line 1 column 3"#)
         );
         assert!(
-            message(r#"{"format":"vectorcraft","version":4}"#).is_some_and(|m| m.starts_with("not a VectorCraft file: missing field `document`"))
+            message(r#"{"format":"vectorcraft","version":4}"#).is_some_and(|m| m.starts_with("not an ADD Vector file: missing field `document`"))
         );
         let v: serde_json::Value = serde_json::from_slice(&save(&Document::new(10.0, 10.0), false)).unwrap();
         let doc = v["document"].to_string();
         let file = |format: &str, version: u32| format!(r#"{{"format":"{format}","version":{version},"document":{doc}}}"#);
-        assert_eq!(message(&file("svg", 4)).as_deref(), Some("not a VectorCraft file: format is `svg`"));
-        assert_eq!(message(&file("vectorcraft", 9)).as_deref(), Some("file version 9 is newer than this VectorCraft supports (4)"));
+        assert_eq!(message(&file("svg", 4)).as_deref(), Some("not an ADD Vector file: format is `svg`"));
+        assert_eq!(message(&file("vectorcraft", 9)).as_deref(), Some("file version 9 is newer than this ADD Vector supports (4)"));
         // A document that does not read is reported first, as before.
         assert!(
-            message(r#"{"format":"vectorcraft","version":9,"document":7}"#).is_some_and(|m| m.starts_with("not a VectorCraft file: invalid type"))
+            message(r#"{"format":"vectorcraft","version":9,"document":7}"#).is_some_and(|m| m.starts_with("not an ADD Vector file: invalid type"))
         );
         for json in [format!(r#"["vectorcraft",3,{doc},{{}},{{}}]"#), format!(r#"["vectorcraft",3,{doc}]"#)] {
             assert_eq!(load(json.as_bytes()).map(|d| d.artboards.len()).ok(), Some(1), "{json}");
         }
         assert!(load(format!(r#"["vectorcraft",3,{{}},{doc},{{}}]"#).as_bytes()).is_err());
     }
-    use vectorcraft_doc::{Appearance, ImageObject, Node, NodeKind};
-    use vectorcraft_geom::{Affine, Rect, shapes};
+    use add_vector_doc::{Appearance, ImageObject, Node, NodeKind};
+    use add_vector_geom::{Affine, Rect, shapes};
 
     /// Color Halftone's Max Radius is in pixels of the raster effects resolution since document
     /// version 3 (#3260): a file from before (version 1, or version 2 from 0.21.0 on) opens with
@@ -1167,7 +1167,7 @@ mod tests {
             d.raster_effects_ppi = ppi;
             let (l, id) = (d.layers[0].id, d.alloc_id());
             let mut look = Appearance::default_art();
-            look.effects.push(vectorcraft_doc::Effect {
+            look.effects.push(add_vector_doc::Effect {
                 id: "pixelate.colorHalftone".into(),
                 params: serde_json::json!({"maxRadius": 8.0}),
                 visible: true,
@@ -1181,7 +1181,7 @@ mod tests {
             assert!((radius(&v2) - 8.0 * ppi / 72.0).abs() < 1e-9, "version 2, 8 pt at {ppi} ppi: {}", radius(&v2));
             d.version = 1;
             let old = load(&save(&d, false)).unwrap();
-            assert_eq!(old.version, vectorcraft_doc::FORMAT_VERSION);
+            assert_eq!(old.version, add_vector_doc::FORMAT_VERSION);
             assert!((radius(&old) - 8.0 * ppi / 72.0).abs() < 1e-9, "8 pt at {ppi} ppi: {}", radius(&old));
             // Saved for an older app, in every older version: the radius in points, which opens
             // here in pixels again.
@@ -1247,7 +1247,7 @@ mod tests {
     /// with a message naming it, before the rest of the document is read.
     #[test]
     fn a_documents_objects_are_capped() {
-        assert_eq!(vectorcraft_doc::node::MAX_READ_NODES, if cfg!(target_arch = "wasm32") { 512 << 10 } else { 4 << 20 });
+        assert_eq!(add_vector_doc::node::MAX_READ_NODES, if cfg!(target_arch = "wasm32") { 512 << 10 } else { 4 << 20 });
         let mut d = Document::new(100.0, 100.0);
         let l = d.add_layer(None);
         for i in 0..200 {
@@ -1258,11 +1258,11 @@ mod tests {
         let bytes = save_with(&d, &SaveOptions { compress: true, ..SaveOptions::default() }).unwrap();
         assert!(is_compressed(&bytes));
         assert_eq!(
-            load_file_within(&bytes, n, vectorcraft_doc::node::MAX_BUFFERED_VALUES).unwrap().doc.node_count(),
+            load_file_within(&bytes, n, add_vector_doc::node::MAX_BUFFERED_VALUES).unwrap().doc.node_count(),
             n,
             "a document of exactly the budget opens"
         );
-        let Err(FormatError::NotVectorcraft(why)) = load_file_within(&bytes, n - 1, vectorcraft_doc::node::MAX_BUFFERED_VALUES) else {
+        let Err(FormatError::NotVectorcraft(why)) = load_file_within(&bytes, n - 1, add_vector_doc::node::MAX_BUFFERED_VALUES) else {
             panic!("one object past the budget must be refused")
         };
         assert!(why.contains(&format!("more than {} objects", n - 1)), "{why}");
@@ -1277,13 +1277,13 @@ mod tests {
         let id = d.alloc_id();
         d.insert(Some(l), 0, Node::path(id, shapes::ellipse(Rect::new(0.0, 0.0, 10.0, 10.0)), Appearance::default_art())).unwrap();
         for i in 0..50 {
-            d.add_ruler_guide(&vectorcraft_doc::Guide::new(i % 2 == 0, f64::from(i)));
+            d.add_ruler_guide(&add_vector_doc::Guide::new(i % 2 == 0, f64::from(i)));
         }
         let n = d.node_count() + d.ruler_guides().len();
         let bytes = save_with(&d, &SaveOptions { compress: true, ..SaveOptions::default() }).unwrap();
-        let opened = load_file_within(&bytes, n, vectorcraft_doc::node::MAX_BUFFERED_VALUES).unwrap().doc;
+        let opened = load_file_within(&bytes, n, add_vector_doc::node::MAX_BUFFERED_VALUES).unwrap().doc;
         assert_eq!(opened.ruler_guides().len(), 50, "a document of exactly the budget opens with its guides");
-        let Err(FormatError::NotVectorcraft(why)) = load_file_within(&bytes, n - 1, vectorcraft_doc::node::MAX_BUFFERED_VALUES) else {
+        let Err(FormatError::NotVectorcraft(why)) = load_file_within(&bytes, n - 1, add_vector_doc::node::MAX_BUFFERED_VALUES) else {
             panic!("one guide past the budget must be refused")
         };
         assert!(why.contains(&format!("more than {} objects", n - 1)), "{why}");
@@ -1321,7 +1321,7 @@ mod tests {
         let mut d = Document::new(100.0, 100.0);
         let sym = d.alloc_id();
         let art = Node::group(sym, vec![Arc::new(path(d.alloc_id()))]);
-        d.symbols.push(vectorcraft_doc::Symbol { name: "S".into(), art: Arc::new(art), dynamic: false });
+        d.symbols.push(add_vector_doc::Symbol { name: "S".into(), art: Arc::new(art), dynamic: false });
         let mut v: serde_json::Value = serde_json::from_slice(&save(&d, false)).unwrap();
         v["document"]["symbols"][0]["art"]["kind"]["children"].as_array_mut().unwrap().push(guide(60));
         let opened = load(&serde_json::to_vec(&v).unwrap()).unwrap();
@@ -1345,19 +1345,19 @@ mod tests {
         let zeros = vec![0; 1000];
         v["document"]["layers"][0]["kind"]["children"] = serde_json::json!([{"id": 90, "kind": {"children": zeros, "type": "group"}}]);
         let bomb = serde_json::to_vec(&v).unwrap();
-        let Err(FormatError::NotVectorcraft(why)) = load_file_within(&bomb, vectorcraft_doc::node::MAX_READ_NODES, 100) else {
+        let Err(FormatError::NotVectorcraft(why)) = load_file_within(&bomb, add_vector_doc::node::MAX_READ_NODES, 100) else {
             panic!("past the budget must be refused")
         };
         assert!(why.contains("more than 100 values before its type"), "{why}");
     }
 
-    /// A version 1 document written before VectorCraft 0.21.0 (or by an app the file does not
+    /// A version 1 document written before ADD Vector 0.21.0 (or by an app the file does not
     /// name) has its Twist angles negated when it opens; one written by 0.21.0 or later, and a
     /// later document, keep them. Each opens as the current version. A save for an older file
     /// version negates them back.
     #[test]
     fn twist_angles_follow_the_document_version_and_generator() {
-        use vectorcraft_doc::Effect;
+        use add_vector_doc::Effect;
         let mut d = Document::new(100.0, 100.0);
         let l = d.layers[0].id;
         let id = d.alloc_id();
@@ -1365,7 +1365,7 @@ mod tests {
         a.effects.push(Effect { id: "distort.twist".into(), params: serde_json::json!({"angle": 30.0}), visible: true });
         d.insert(Some(l), 0, Node::path(id, shapes::ellipse(Rect::new(0.0, 0.0, 10.0, 10.0)), a)).unwrap();
         let angle = |d: &Document| d.node(id).and_then(|n| n.appearance.effects[0].params["angle"].as_f64());
-        let now = vectorcraft_doc::FORMAT_VERSION;
+        let now = add_vector_doc::FORMAT_VERSION;
         let current = save(&d, false);
         let back = load(&current).unwrap();
         assert_eq!((back.version, angle(&back)), (now, Some(30.0)), "a current document is read as saved");
@@ -1385,22 +1385,22 @@ mod tests {
             let d = load(&serde_json::to_vec(&v).unwrap()).unwrap();
             (d.version, angle(&d))
         };
-        for g in [Some("VectorCraft 0.20.0"), Some("VectorCraft 0.9.12"), Some("DrawCraft 0.1.0"), Some("VectorCraft"), None] {
+        for g in [Some("ADD Vector 0.20.0"), Some("ADD Vector 0.9.12"), Some("DrawCraft 0.1.0"), Some("ADD Vector"), None] {
             assert_eq!(opened(g), (now, Some(-30.0)), "{g:?}");
         }
-        for g in ["VectorCraft 0.21.0", "VectorCraft 0.21.3", "VectorCraft 1.0.0"] {
+        for g in ["ADD Vector 0.21.0", "ADD Vector 0.21.3", "ADD Vector 1.0.0"] {
             assert_eq!(opened(Some(g)), (now, Some(30.0)), "{g}");
         }
         // A file may repeat `generator`: the first one names the app.
         let mut v: serde_json::Value = serde_json::from_slice(&current).unwrap();
         v["document"]["version"] = 1.into();
-        v["generator"] = "VectorCraft 0.21.0".into();
+        v["generator"] = "ADD Vector 0.21.0".into();
         let text = serde_json::to_string(&v).unwrap();
-        let first = r#""generator":"VectorCraft 0.21.0""#;
+        let first = r#""generator":"ADD Vector 0.21.0""#;
         let twice = text.replacen(first, &format!(r#"{first},"generator":"DrawCraft 0.1.0""#), 1);
         assert_ne!(twice, text);
         assert_eq!(angle(&load(twice.as_bytes()).unwrap()), Some(30.0));
-        v["generator"] = "VectorCraft 0.20.0".into();
+        v["generator"] = "ADD Vector 0.20.0".into();
         let old = load(&serde_json::to_vec(&v).unwrap()).unwrap();
         let again = load(&save(&old, false)).unwrap();
         assert_eq!((again.version, angle(&again)), (now, Some(-30.0)), "saved again, it is the current version");

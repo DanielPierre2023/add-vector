@@ -2,8 +2,8 @@
 //! Selection) and a glyph chosen for one character: read from a `GSUB` table built in code, set by
 //! layout, kept by text edits.
 
+use add_vector_doc::{CharStyle, GlyphChoice, TextRun};
 use kurbo::Point;
-use vectorcraft_doc::{CharStyle, GlyphChoice, TextRun};
 
 use crate::test_fonts::{alternates_family, alternates_font, unencoded_glyphs};
 use crate::*;

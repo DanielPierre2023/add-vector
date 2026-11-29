@@ -5,6 +5,9 @@
 
 use std::sync::LazyLock;
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, ArrowAlign, Arrowhead, Dash, Document, LineCap, LineJoin, Node, StrokeAlign, StrokeLayer, Unit, WidthProfile};
+use add_vector_engine::inspect::StrokeMixed;
 use craft::behavior::{IconId, Mixed};
 use craft::draw::ui::stroke::{self as draw, StrokeEditor, StrokeField, StrokeSections};
 use craft::keymap::CommandRef;
@@ -25,12 +28,9 @@ use craft::ui::text::{LinkMode, LinkedFields};
 use craft::ui::text::{NumberField, NumberOutput, NumberPick, StepArrows};
 use egui::{Rect, Ui, pos2};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, ArrowAlign, Arrowhead, Dash, Document, LineCap, LineJoin, Node, StrokeAlign, StrokeLayer, Unit, WidthProfile};
-use vectorcraft_engine::inspect::StrokeMixed;
 
 use super::{Live, character, current_stroke, live_run, stroke_mixed};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 // PLAN: assumed `crate::edits::{apply_edits, EditPath}` (wg.A16).
 use crate::edits::{EditPath, apply_edits};
 
@@ -155,7 +155,7 @@ fn arrow_key(a: Option<&Arrowhead>) -> String {
 
 /// Apply Stroke panel options (`stroke.set` params): while the Type tool edits text, to the
 /// selected characters' stroke.
-fn set(app: &mut VectorcraftApp, p: Value) {
+fn set(app: &mut AddVectorApp, p: Value) {
     if character::text_editing(app).is_some() {
         character::range_style(app, json!({ "strokeOptions": p }));
     } else {
@@ -165,7 +165,7 @@ fn set(app: &mut VectorcraftApp, p: Value) {
 
 /// The weight the Stroke panel, Control bar and Properties panel show: blank where the selected
 /// objects differ, the default for new art without a stroke.
-pub(crate) fn shown_weight(app: &VectorcraftApp, st: Option<&StrokeLayer>, mixed: &StrokeMixed) -> Option<f64> {
+pub(crate) fn shown_weight(app: &AddVectorApp, st: Option<&StrokeLayer>, mixed: &StrokeMixed) -> Option<f64> {
     (!mixed.weight).then(|| st.map_or(app.session.paint.stroke_width, |s| s.width))
 }
 
@@ -237,7 +237,7 @@ pub(crate) fn params_of(old: &draw::StrokeStyle, new: &draw::StrokeStyle, field:
 
 /// Sends an editor edit of `field` (`old` to `new`) to the strokes. Turning dashes off remembers the pattern; turning
 /// them on brings back the remembered one, or 12 pt dashes fitted to corners.
-fn apply_style(app: &mut VectorcraftApp, old: &draw::StrokeStyle, mut new: draw::StrokeStyle, field: StrokeField) {
+fn apply_style(app: &mut AddVectorApp, old: &draw::StrokeStyle, mut new: draw::StrokeStyle, field: StrokeField) {
     if matches!(field, StrokeField::Dashed) {
         if old.dashes.is_empty() {
             let (pattern, corners) = dash_state(None, app.ui.stroke_panel.dash_last.clone());
@@ -293,7 +293,7 @@ static BLANK_WEIGHT_STOPS: [f64; 2] = [0.25, 0.5];
 /// scrubbing by its label, blank when mixed. A plain step stops at each preset (0.52 pt goes down to 0.5 pt, not to
 /// 0 pt); Shift or Page steps the grid by ten.
 // PLAN: the sheet names `NumberField<'static, f64>`; `NumberField::length` takes `Option<f64>`.
-pub(crate) fn weight_number(app: &VectorcraftApp, weight: Option<f64>) -> NumberField<'static> {
+pub(crate) fn weight_number(app: &AddVectorApp, weight: Option<f64>) -> NumberField<'static> {
     let unit = app.session.stroke_unit();
     let lengths =
         crate::fields::bare_points(LengthUnits::new(UnitKind::Points, shown_kind(unit), 72.0), app.session.prefs.numbers_without_units_are_points);
@@ -316,7 +316,7 @@ pub(crate) fn weight_number(app: &VectorcraftApp, weight: Option<f64>) -> Number
 
 /// Sends a weight edit of `out` to `target`: a scrub or slider drag is one undo step, a typed, stepped or picked
 /// value commits at once, and while the Type tool edits text the weight goes to the selected characters.
-pub(crate) fn apply_weight(app: &mut VectorcraftApp, out: &NumberOutput, target: WeightTarget) {
+pub(crate) fn apply_weight(app: &mut AddVectorApp, out: &NumberOutput, target: WeightTarget) {
     apply_edits(app, &out.edit, EditPath::Preview, |app, weight: &Option<f64>, phase| {
         let Some(w) = *weight else { return };
         match target {
@@ -336,14 +336,14 @@ pub(crate) fn apply_weight(app: &mut VectorcraftApp, out: &NumberOutput, target:
 
 /// The weight field in a row labelled `label` with the side label `side`: the output of the number field, none when
 /// the row's body did not run.
-fn weight_row(app: &VectorcraftApp, ui: &mut Ui, label: &'static str, side: SideLabel, weight: Option<f64>) -> Option<NumberOutput> {
+fn weight_row(app: &AddVectorApp, ui: &mut Ui, label: &'static str, side: SideLabel, weight: Option<f64>) -> Option<NumberOutput> {
     Field::new(label).side(side).id_salt("weight").sizing(Sizing::Content).show(ui, |ui, _| weight_number(app, weight).show(ui)).inner
 }
 
 /// The weight field whose link side label (`label`: the Control bar's "Stroke:", the Properties panel's "Stroke")
 /// opens the Stroke panel in a popover under it, and whose drag scrubs the weight. The field keeps its name, Weight:
 /// the label beside the Stroke chip says which paint it is the weight of.
-pub(crate) fn link_field(app: &mut VectorcraftApp, ui: &mut Ui, label: &'static str, weight: Option<f64>) {
+pub(crate) fn link_field(app: &mut AddVectorApp, ui: &mut Ui, label: &'static str, weight: Option<f64>) {
     let side = SideLabel::new().scrub(true).link().role(FieldLabelRole::Describes).tooltip(TooltipSpec::new(tl!("Stroke options")));
     let mut open = app.ui.stroke_panel.link_open;
     if let Some(out) = weight_row(app, ui, label, side, weight) {
@@ -356,7 +356,7 @@ pub(crate) fn link_field(app: &mut VectorcraftApp, ui: &mut Ui, label: &'static 
 
 /// The Stroke panel: the weight, the stroke editor (cap, corner, align, dashes), arrowheads, scale, align and the
 /// width profile.
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     use craft::ui::runtime::env::{WordRows, WordsOverride, with_env};
 
     let st = current_stroke(app);
@@ -373,7 +373,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
         .sections(StrokeSections::PANEL | StrokeSections::DASH_ALIGN)
         .closed(mixed.can_align)
         .mixed(&mixed_of(&mixed));
-    // VectorCraft's catalog calls this field "Miter Limit".
+    // ADD Vector's catalog calls this field "Miter Limit".
     let word = craft::i18n::Word::keyed("strokeEditor.miterLimit", "Miter limit");
     let lang = app.ui_language();
     let translated = crate::i18n::tr(lang, "Miter Limit");
@@ -397,7 +397,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// The arrowhead rows: the start and end heads with Swap, the two scales with their link, and the alignment.
-fn arrow_rows(app: &mut VectorcraftApp, ui: &mut Ui, st: Option<&StrokeLayer>) {
+fn arrow_rows(app: &mut AddVectorApp, ui: &mut Ui, st: Option<&StrokeLayer>) {
     let custom: Vec<Arrowhead> = app.session.arrowheads.heads().iter().cloned().map(Arrowhead::Custom).collect();
     let entries: Vec<Entry<Option<Arrowhead>>> = std::iter::once(None)
         .chain(Arrowhead::ALL.iter().cloned().map(Some))
@@ -453,7 +453,7 @@ fn arrow_rows(app: &mut VectorcraftApp, ui: &mut Ui, st: Option<&StrokeLayer>) {
 }
 
 /// The Flip Along and Flip Across buttons: on only for a stroke with a profile that a brush does not keep the size of.
-fn flip_buttons(app: &mut VectorcraftApp, ui: &mut Ui, st: Option<&StrokeLayer>) {
+fn flip_buttons(app: &mut AddVectorApp, ui: &mut Ui, st: Option<&StrokeLayer>) {
     let can_flip = st.is_some_and(|s| s.profile.is_some()) && brush_keeps_size(app, st).is_none();
     // Lucide names these icons for their mirror line: the vertical-line icon flips the
     // profile along the path, while the horizontal-line icon flips it across the path.
@@ -485,8 +485,8 @@ pub(super) fn arrow_doc(mut a: Option<Arrowhead>, start: bool, w: f64, h: f64) -
         inset = -b.x0.min(0.0) * weight;
         if weight < LEAST {
             let shrink = weight / LEAST;
-            let path = c.path.transformed(vectorcraft_geom::Affine::scale(shrink));
-            let mut head = vectorcraft_doc::CustomArrowhead::new(c.name.clone(), path);
+            let path = c.path.transformed(add_vector_geom::Affine::scale(shrink));
+            let mut head = add_vector_doc::CustomArrowhead::new(c.name.clone(), path);
             if let Some(stop) = c.stop {
                 head = head.with_stop(stop * shrink);
             }
@@ -505,11 +505,11 @@ pub(super) fn arrow_doc(mut a: Option<Arrowhead>, start: bool, w: f64, h: f64) -
         st.end_arrow = a
     }
     let (x0, x1) = if start { (3.0 + inset, w - 3.0) } else { (3.0, w - 3.0 - inset) };
-    let mut bp = vectorcraft_geom::BezPath::new();
+    let mut bp = add_vector_geom::BezPath::new();
     bp.move_to((x0, h / 2.0));
     bp.line_to((x1, h / 2.0));
     let (id, l) = (doc.alloc_id(), doc.layers[0].id);
-    doc.insert(Some(l), 0, Node::path(id, vectorcraft_geom::PathData::from_bezpath(&bp), ap)).ok()?;
+    doc.insert(Some(l), 0, Node::path(id, add_vector_geom::PathData::from_bezpath(&bp), ap)).ok()?;
     Some(doc)
 }
 
@@ -530,7 +530,7 @@ impl ThumbSource<(String, bool)> for ArrowSource<'_> {
         let Some(doc) = arrow_doc(self.0.cloned(), key.1, w, h) else { return ThumbRender::Blank };
         let scale = f64::from(request.side.max(1)) / w;
         let (px, py) = ((w * scale).round().max(1.0) as u32, (h * scale).round().max(1.0) as u32);
-        let img = vectorcraft_render::Renderer::new().render_region(&doc, vectorcraft_geom::Rect::new(0.0, 0.0, w, h), scale, false);
+        let img = add_vector_render::Renderer::new().render_region(&doc, add_vector_geom::Rect::new(0.0, 0.0, w, h), scale, false);
         let rgba: Vec<u8> = (0..py).flat_map(|y| (0..px).map(move |x| (x, y))).flat_map(|(x, y)| img.pixel(x, y)).collect();
         ThumbRender::Ready(egui::ColorImage::from_rgba_unmultiplied([px as usize, py as usize], &rgba))
     }
@@ -717,10 +717,10 @@ pub fn paint_profile(cx: &ContentPainterCx, rect: Rect, points: Option<&[(f64, f
 /// With nothing selected, and while the Live Paint Bucket is active, the list sets up the next
 /// object drawn, whose stroke is `shown` (the stroke the panels show). Otherwise it edits the
 /// strokes `stroke.set` targets
-/// ([`vectorcraft_engine::Session::brushed_strokes_profiled`], cached per document revision and
+/// ([`add_vector_engine::Session::brushed_strokes_profiled`], cached per document revision and
 /// active Appearance row in [`StrokePanel::brushed`]), such as a selected group's own stroke while `shown` is its
 /// first member's.
-pub(crate) fn brush_keeps_size(app: &mut VectorcraftApp, shown: Option<&StrokeLayer>) -> Option<bool> {
+pub(crate) fn brush_keeps_size(app: &mut AddVectorApp, shown: Option<&StrokeLayer>) -> Option<bool> {
     let st = app.session.active()?;
     let bucket = app.session.tool_paints(true);
     if bucket || (st.selection.objects.is_empty() && st.selection.subjects().is_empty()) {
@@ -743,7 +743,7 @@ pub(crate) fn brush_keeps_size(app: &mut VectorcraftApp, shown: Option<&StrokeLa
 /// profile is picked, the built-in profiles come first and then the saved ones. While the strokes draw with a brush
 /// ([`brush_keeps_size`]) the select is disabled and says why; it opens no list while every one is uniform, and only
 /// the Uniform row, which removes the profiles, while one has a profile.
-pub(crate) fn profile_select(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub(crate) fn profile_select(app: &mut AddVectorApp, ui: &mut Ui) {
     let shown = current_stroke(app);
     let cur = shown.as_ref().and_then(|s| s.profile.as_ref());
     let brushed = brush_keeps_size(app, shown.as_ref());
@@ -781,14 +781,14 @@ pub(crate) fn profile_select(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// The command a ≡ menu row runs to ask for the name of a new saved profile.
-fn add_profile(app: &VectorcraftApp) -> CommandRef {
+fn add_profile(app: &AddVectorApp) -> CommandRef {
     let params =
         json!({"command": "stroke.widthProfile.add", "label": "Variable Width Profile", "params": {"name": app.session.next_profile_name()}});
     CommandRef::with_params("ui.paramDialog", params)
 }
 
 /// The rows of the Stroke panel's ≡ menu; their titles and enabled flags come from [`menu_states`].
-pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(app: &AddVectorApp) -> Vec<PanelRow> {
     vec![
         PanelRow::Command(CommandRef::new("ui.stroke.options")),
         PanelRow::Separator,
@@ -802,7 +802,7 @@ pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
 }
 
 /// The titles and enabled flags of the ≡ menu's commands.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let options = if app.ui.stroke_panel.hide_options { tl!("Show Options") } else { tl!("Hide Options") };
     states.set(CommandRef::new("ui.stroke.options"), CommandState::new().title(options));
     let enabled = |id: &str| crate::menus::enabled(app, id);
@@ -822,7 +822,7 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// Runs the Stroke panel's own menu command: Hide or Show Options. `None` for any other id.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     if id != "ui.stroke.options" {
         return None;
     }
@@ -837,8 +837,8 @@ mod tests {
 
     #[test]
     fn editing_an_extended_dash_keeps_other_stroke_options_and_is_undoable() {
-        use vectorcraft_engine::Session;
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        use add_vector_engine::Session;
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         app.session.execute("shape.line", &json!({"x1": 10, "y1": 50, "x2": 90, "y2": 50})).unwrap();
         set(&mut app, json!({"dash": [0, 6, 0, 7, 0, 8, 0, 9], "dashOffset": 3, "alignDashes": true, "cap": "round"}));
@@ -872,8 +872,8 @@ mod tests {
 
     #[test]
     fn custom_arrowhead_thumbnails_preserve_where_the_stroke_ends() {
-        use vectorcraft_doc::CustomArrowhead;
-        use vectorcraft_geom::{PathData, Point, SubPath};
+        use add_vector_doc::CustomArrowhead;
+        use add_vector_geom::{PathData, Point, SubPath};
 
         let outline = PathData::single(SubPath::polyline(&[Point::new(0.0, -60.0), Point::new(4.0, 60.0), Point::new(4.0, -60.0)], true));
         let custom = CustomArrowhead::new("Wide Flag".into(), outline);
@@ -990,10 +990,10 @@ mod tests {
 
     #[test]
     fn while_typing_the_panel_strokes_the_selected_characters() {
-        use vectorcraft_doc::{LineJoin, NodeKind};
-        use vectorcraft_engine::{Session, ViewInfo};
-        use vectorcraft_tools::{PointerEvent, PointerKind};
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        use add_vector_doc::{LineJoin, NodeKind};
+        use add_vector_engine::{Session, ViewInfo};
+        use add_vector_tools::{PointerEvent, PointerKind};
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
         let v = ViewInfo::default();
         app.session.select_tool("type", v).unwrap();

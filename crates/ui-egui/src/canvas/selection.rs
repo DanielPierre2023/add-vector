@@ -6,6 +6,10 @@ use std::collections::HashMap;
 use std::collections::hash_map::{DefaultHasher, Entry};
 use std::hash::{Hash, Hasher};
 
+use add_vector_doc::{NodeId, NodeKind};
+use add_vector_engine::{DocState, Prefs, ViewInfo};
+use add_vector_geom::{AnchorKind, BezPath, PathData, PathEl, Point};
+use add_vector_tools::Mods;
 use craft::behavior::Input;
 use craft::behavior::Metrics;
 use craft::draw::ui::{
@@ -18,15 +22,11 @@ use craft::ui::canvas_controls::{HoverOutline, HoverShape, SelectionOutline};
 use craft::ui::contract::{Access, Bind, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role, Show as _};
 use craft::ui::style::{ComponentStyle, DataColor, StyleCx};
 use egui::{Color32, Rect, Response, Shape, Stroke, StrokeKind, vec2};
-use vectorcraft_doc::{NodeId, NodeKind};
-use vectorcraft_engine::{DocState, Prefs, ViewInfo};
-use vectorcraft_geom::{AnchorKind, BezPath, PathData, PathEl, Point};
-use vectorcraft_tools::Mods;
 
 use super::cursor::ViewKey;
 use super::outline::{ViewHides, c32, linked_crosses, node_outline, selection_hit_at, too_many_anchors, too_many_marks, walk_drawn};
 // PLAN: `BodyKind`, `Win` and `ViewKey::from(CanvasView)` are canvas-w10's (cv.S1, S2, S5); their paths here follow the contract.
-use super::{BodyKind, VectorcraftApp, Win};
+use super::{AddVectorApp, BodyKind, Win};
 // PLAN: `anchors` takes `tool_points` because the Curvature tool's own points come from `session.overlays`, which only `show` may call (`&mut app`).
 // PLAN: BezierOverlay selects anchors of every path under `HandlesShown`, so a whole-selected container draws handles that the old marks hid outside Direct Selection.
 
@@ -143,18 +143,18 @@ fn grow(prefs: &Prefs) -> f32 {
 }
 
 /// The mark rules do not apply: Halftone Preview selects its dots, whose marks would hide the art.
-fn hidden(app: &VectorcraftApp) -> bool {
+fn hidden(app: &AddVectorApp) -> bool {
     crate::dialogs::halftone::previewing(app)
 }
 
 /// Whether the selection has too many points to outline and cross in `app`'s view: its bounds stand for it.
-fn too_big(app: &VectorcraftApp, st: &DocState) -> bool {
+fn too_big(app: &AddVectorApp, st: &DocState) -> bool {
     too_many_marks(st.selection.objects.iter().filter_map(|id| st.doc.node(*id)), ViewHides::of(app))
 }
 
 /// The rectangle of `bounds` as a path.
-fn bounds_path(bounds: vectorcraft_geom::Rect) -> BezPath {
-    vectorcraft_geom::shapes::rectangle(bounds).to_bezpath()
+fn bounds_path(bounds: add_vector_geom::Rect) -> BezPath {
+    add_vector_geom::shapes::rectangle(bounds).to_bezpath()
 }
 
 /// The group of `out` in layer colour `color`, added when there is none.
@@ -169,7 +169,7 @@ fn group(out: &mut Vec<Outlined>, color: Color32) -> &mut Outlined {
 /// The outlines of the selection, one [`Outlined`] per layer colour: each selected object's outline and the lines
 /// across its linked images and placed documents (the bounds of all of them when they have too many points), the spine of each selected blend, and the key object's outline (its
 /// bounds when it has too many points). Nothing during Halftone Preview.
-pub(super) fn outlines(app: &VectorcraftApp, st: &DocState) -> Vec<Outlined> {
+pub(super) fn outlines(app: &AddVectorApp, st: &DocState) -> Vec<Outlined> {
     let mut out: Vec<Outlined> = vec![];
     if hidden(app) {
         return out;
@@ -224,7 +224,7 @@ fn blend_spines(st: &DocState) -> Vec<(NodeId, PathData)> {
         let Some(blend) = [Some(*id), st.doc.parent_of(*id)].into_iter().flatten().find(is_blend).filter(|b| !seen.contains(b)) else { continue };
         seen.push(blend);
         let Some(NodeKind::Blend { children, spec }) = st.doc.node(blend).map(|n| &n.kind) else { continue };
-        if let Some((path, _)) = vectorcraft_doc::live::blend_spine(children, spec) {
+        if let Some((path, _)) = add_vector_doc::live::blend_spine(children, spec) {
             spines.push((blend, path));
         }
     }
@@ -261,7 +261,7 @@ fn grid_path(key: u64, points: impl Iterator<Item = Point>, color: Color32) -> E
 /// the chosen anchors are, and a selected segment hollows the others. `tool_points` is whether the tool draws its own
 /// points (the Curvature tool while it draws), which leaves nothing here. `tool` is the tool whose marks show
 /// ([`super::shown_tool`]). Nothing too big to outline, and nothing during Halftone Preview.
-pub(super) fn anchors(app: &VectorcraftApp, st: &DocState, tool: &str, tool_points: bool) -> Anchors {
+pub(super) fn anchors(app: &AddVectorApp, st: &DocState, tool: &str, tool_points: bool) -> Anchors {
     let curvature = tool == "curvature";
     let prefs = &app.session.prefs;
     let mut out = Anchors {
@@ -284,7 +284,7 @@ pub(super) fn anchors(app: &VectorcraftApp, st: &DocState, tool: &str, tool_poin
         let partial = sel.partial(*id);
         let color = c32(st.doc.layer_color(*id));
         walk_drawn(node, hides, &mut |c| {
-            let envelope = vectorcraft_doc::live::envelope_overlay(c).and_then(|(_, grid)| grid);
+            let envelope = add_vector_doc::live::envelope_overlay(c).and_then(|(_, grid)| grid);
             let grid = match &c.kind {
                 NodeKind::Mesh(m) => Some(m),
                 _ => envelope.as_ref(),
@@ -355,7 +355,7 @@ fn by_key<K: Copy + Eq + Hash, V>(listed: impl IntoIterator<Item = (K, Vec<V>)>)
 /// None while the view moves (`still` false), under Snap to Grid or Pixel Preview, with a tool that is busy or is not
 /// a selection tool, and with the preference off. `tool` is the tool whose marks show ([`super::shown_tool`]): while
 /// Cmd is held, the selection tool a press borrows.
-pub(super) fn hover(app: &VectorcraftApp, st: &DocState, tool: &str, at: Point, zoom: f64, still: bool) -> Option<Hovered> {
+pub(super) fn hover(app: &AddVectorApp, st: &DocState, tool: &str, at: Point, zoom: f64, still: bool) -> Option<Hovered> {
     let (view, prefs) = (&app.ui.view, &app.session.prefs);
     if !still || !view.smart_guides || !prefs.object_highlighting || view.snap_to_grid || view.pixel_preview {
         return None;
@@ -368,7 +368,7 @@ pub(super) fn hover(app: &VectorcraftApp, st: &DocState, tool: &str, at: Point, 
     // A Selection tool press on selected art inside `id`, such as a group member picked with Group Selection, keeps
     // the selection and selects nothing new.
     let kept = if tool == "selection" {
-        vectorcraft_tools::select::selected_under_in(&st.doc, &st.selection, &hit, id).is_some()
+        add_vector_tools::select::selected_under_in(&st.doc, &st.selection, &hit, id).is_some()
     } else {
         st.selection.contains(id)
     };
@@ -389,7 +389,7 @@ fn outline_of(st: &DocState, id: NodeId, hides: ViewHides) -> Option<Hovered> {
 /// tools, since a press then pans the view; with the Eyedropper, the object its click there acts on
 /// ([`eyedropper_hover`]); else the selection tools' outline ([`hover`]). `tool`, `zoom` and `still` are as [`hover`]
 /// takes them.
-pub(super) fn hover_target(app: &mut VectorcraftApp, tool: &str, at: Point, held: Mods, zoom: f64, still: bool) -> Option<Hovered> {
+pub(super) fn hover_target(app: &mut AddVectorApp, tool: &str, at: Point, held: Mods, zoom: f64, still: bool) -> Option<Hovered> {
     if held.space && (held.cmd || !app.session.tool_wants_text()) {
         return None;
     }
@@ -401,11 +401,11 @@ pub(super) fn hover_target(app: &mut VectorcraftApp, tool: &str, at: Point, held
 }
 
 /// The outline of the object the Eyedropper's click at `at` with `mods` would act on
-/// ([`vectorcraft_engine::Session::hover_object`]), for Smart Guides › Object Highlighting: the source of a plain
+/// ([`add_vector_engine::Session::hover_object`]), for Smart Guides › Object Highlighting: the source of a plain
 /// click (locked and template art included), the selected mesh it recolors, with Alt the object that gets the
 /// selection's attributes, and with Shift the object the color comes from. A selected object is outlined too, since a
 /// click on it still acts on it. None under the conditions [`hover`] names.
-pub(super) fn eyedropper_hover(app: &mut VectorcraftApp, at: Point, mods: Mods, still: bool) -> Option<Hovered> {
+pub(super) fn eyedropper_hover(app: &mut AddVectorApp, at: Point, mods: Mods, still: bool) -> Option<Hovered> {
     let (view, prefs) = (&app.ui.view, &app.session.prefs);
     if !still || !view.smart_guides || !prefs.object_highlighting || view.snap_to_grid || view.pixel_preview || app.session.tool_busy() {
         return None;
@@ -424,23 +424,23 @@ pub struct HoverObjectKey {
     at: Point,
     mods: Mods,
     doc: (u64, u64),
-    selection: vectorcraft_doc::Selection,
+    selection: add_vector_doc::Selection,
     isolation: Option<NodeId>,
     options: serde_json::Value,
-    paint: vectorcraft_tools::PaintDefaults,
+    paint: add_vector_tools::PaintDefaults,
     fill_active: bool,
     stop: Option<usize>,
     tolerance: f64,
-    eyedropper: vectorcraft_engine::EyedropperOptions,
+    eyedropper: add_vector_engine::EyedropperOptions,
     guides: (bool, bool),
     zoom: f64,
     outline: bool,
 }
 
-/// [`vectorcraft_engine::Session::hover_object`] at `at`, found again only when its [`HoverObjectKey`] changes: over
+/// [`add_vector_engine::Session::hover_object`] at `at`, found again only when its [`HoverObjectKey`] changes: over
 /// an image, or with Shift held, finding it samples a color. The cached key is compared field by field, the cheap
 /// fields first, and the key is copied only when it changed.
-fn eyedropper_hover_object(app: &mut VectorcraftApp, at: Point, mods: Mods, view: ViewInfo) -> Option<NodeId> {
+fn eyedropper_hover_object(app: &mut AddVectorApp, at: Point, mods: Mods, view: ViewInfo) -> Option<NodeId> {
     let st = app.session.active()?;
     let s = &app.session;
     let cached = app.canvas.hover_object.as_ref().filter(|(k, _)| {
@@ -500,7 +500,7 @@ fn eyedropper_hover_object(app: &mut VectorcraftApp, at: Point, mods: Mods, view
 }
 
 /// The dots of the selection: point type's origin, the centre of each object that shows it, and the key anchor.
-pub(super) fn dots(app: &VectorcraftApp, st: &DocState) -> Dots {
+pub(super) fn dots(app: &AddVectorApp, st: &DocState) -> Dots {
     let mut out = Dots { grow: grow(&app.session.prefs), ..Dots::default() };
     if hidden(app) || too_big(app, st) {
         return out;
@@ -515,7 +515,7 @@ pub(super) fn dots(app: &VectorcraftApp, st: &DocState) -> Dots {
             out.centers.push((b.center(), color));
         }
         if let NodeKind::Text(tx) = &node.kind
-            && matches!(tx.kind, vectorcraft_doc::TextKind::Point)
+            && matches!(tx.kind, add_vector_doc::TextKind::Point)
         {
             out.origins.push((tx.xf * Point::ZERO, color));
         }
@@ -595,18 +595,18 @@ impl Component for SelectionDots<'_> {
 }
 
 /// Whether the active tool draws its own points over the paths: the Curvature tool while it has a draft.
-fn tool_draws_points(app: &mut VectorcraftApp) -> bool {
+fn tool_draws_points(app: &mut AddVectorApp) -> bool {
     if app.session.tool_id() != "curvature" {
         return false;
     }
     let view = app.view_info();
-    app.session.overlays(view).iter().any(|o| matches!(o, vectorcraft_tools::Overlay::CurvePoint { .. }))
+    app.session.overlays(view).iter().any(|o| matches!(o, add_vector_tools::Overlay::CurvePoint { .. }))
 }
 
 /// Shows the selection's marks in the canvas body, in the order the old canvas drew them: the hover outline, the
 /// outlines, the anchors, then the dots. They show only with the edges on and outside a Revolve edit. A `Pane` body is
 /// display-only, so it shows no hover.
-pub(super) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSpace, _win: Win, kind: BodyKind) {
+pub(super) fn show(app: &mut AddVectorApp, ui: &mut egui::Ui, space: &CanvasSpace, _win: Win, kind: BodyKind) {
     if !app.ui.view.edges || super::revolve_editing(app) {
         return;
     }

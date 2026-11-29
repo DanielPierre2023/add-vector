@@ -13,7 +13,7 @@ use egui::{Event, Modifiers, PointerButton, Pos2, Rect};
 use serde_json::{Value, json};
 
 use super::{Fields, GROUP_ACTION, KIND, RecolorDialog};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 #[test]
 fn preserve_grays_can_be_clicked_in_a_narrow_localized_dialog() {
@@ -21,7 +21,7 @@ fn preserve_grays_can_be_clicked_in_a_narrow_localized_dialog() {
     use egui::{RawInput, pos2, vec2};
 
     for lang in ["de", "el"] {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), Default::default()));
         app.session.prefs.interface_language = lang.into();
         app.run("file.new", json!({"width": 400, "height": 200})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
@@ -30,7 +30,7 @@ fn preserve_grays_can_be_clicked_in_a_narrow_localized_dialog() {
         let ctx = app.ui_ctx.clone().unwrap();
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(540.0, 500.0));
         let mut time = 0.0;
-        let mut draw = |app: &mut VectorcraftApp, events| {
+        let mut draw = |app: &mut AddVectorApp, events| {
             time += 0.25;
             crate::testing::app_frame(app, &ctx, RawInput { events, time: Some(time), screen_rect: Some(screen), ..Default::default() })
         };
@@ -62,12 +62,12 @@ fn preserve_grays_can_be_clicked_in_a_narrow_localized_dialog() {
 /// Recolor Artwork over an app, in a window-sized fixture.
 pub(crate) struct Recolor {
     fixture: Fixture,
-    app: Rc<RefCell<VectorcraftApp>>,
+    app: Rc<RefCell<AddVectorApp>>,
 }
 
 impl Recolor {
     /// `app` in a fixture whose frames run the window's dialog host and then the app's dialog pump.
-    pub(crate) fn new(app: VectorcraftApp) -> Self {
+    pub(crate) fn new(app: AddVectorApp) -> Self {
         let app = Rc::new(RefCell::new(app));
         let shared = Rc::clone(&app);
         let mut fixture = Fixture::new(move |ui| {
@@ -84,7 +84,7 @@ impl Recolor {
     }
 
     /// The app, for commands and the document; drop it before the next frame.
-    pub(crate) fn app(&self) -> RefMut<'_, VectorcraftApp> {
+    pub(crate) fn app(&self) -> RefMut<'_, AddVectorApp> {
         self.app.borrow_mut()
     }
 
@@ -101,7 +101,7 @@ impl Recolor {
     }
 
     /// Runs `f` on the open dialog with the app; `None` while it is not open.
-    pub(crate) fn with_dialog<R>(&self, f: impl FnOnce(&VectorcraftApp, &mut RecolorDialog) -> R) -> Option<R> {
+    pub(crate) fn with_dialog<R>(&self, f: impl FnOnce(&AddVectorApp, &mut RecolorDialog) -> R) -> Option<R> {
         let app = self.app.borrow();
         let dialogs = app.dialogs()?;
         dialogs.with(|host| host.get_mut::<RecolorDialog>().map(|d| f(&app, d)))

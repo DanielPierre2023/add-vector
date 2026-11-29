@@ -19,7 +19,7 @@ use craft::ui::pickers::Select;
 use egui::Ui;
 use serde_json::{Map, Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::menus::{Sep, c, cp, sub};
 use crate::panels::empty_state;
 
@@ -83,7 +83,7 @@ fn print_fixes() -> (&'static str, &'static str, Value) {
 
 /// Duotone's menu item: its label, and its effect's dialog.
 fn duotone() -> (&'static str, &'static str, Value) {
-    ("Duotone…", "effect.dialog", json!({ "effect": vectorcraft_effects::addons::duotone::DUOTONE }))
+    ("Duotone…", "effect.dialog", json!({ "effect": add_vector_effects::addons::duotone::DUOTONE }))
 }
 
 /// Adjustment `i` of [`ADJUSTMENTS`] (the first past the end).
@@ -153,7 +153,7 @@ impl Picked {
     }
 }
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     if app.session.active().is_none_or(|d| d.selection.is_empty()) {
         empty_state(ui, "sun", tl!("No selection"), tl!("Select objects to adjust their colors."));
         return;

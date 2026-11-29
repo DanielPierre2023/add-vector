@@ -338,7 +338,7 @@ fn use_palette(data: &[u8], doc: &mut Document, names: &mut ai::Names) -> bool {
     }
     let named = |name: &str| swatches.iter().chain(groups.iter().flat_map(|g| &g.swatches)).any(|s| s.name == name);
     let art: Vec<_> =
-        doc.swatches.iter().filter(|s| (s.spot || matches!(s.paint, vectorcraft_color::Paint::Pattern { .. })) && !named(&s.name)).cloned().collect();
+        doc.swatches.iter().filter(|s| (s.spot || matches!(s.paint, add_vector_color::Paint::Pattern { .. })) && !named(&s.name)).cloned().collect();
     let mut swatches = swatches;
     swatches.extend(art);
     (doc.swatches, doc.swatch_groups) = (swatches.into(), groups.into());
@@ -374,7 +374,7 @@ fn use_brushes(data: &[u8], doc: &mut Document, have: usize, warnings: &mut Vec<
         p.art = p.art.iter().map(|n| Arc::new(reid_page_art(doc, n))).collect();
         doc.patterns.push(p);
     }
-    vectorcraft_brush::store(doc, &brushes);
+    add_vector_brush::store(doc, &brushes);
     warnings.extend(note.filter(|n| !warnings.contains(n)));
 }
 
@@ -395,7 +395,7 @@ fn use_styles(data: &[u8], doc: &mut Document, large_canvas: bool, unit: f64, bo
     if !large_canvas && let Some(k) = data_scale(data, doc, unit, canvas, boards) {
         for g in &mut styles {
             g.appearance.scale_strokes(k);
-            g.appearance.scale_effects(k, vectorcraft_effects::scale_effect);
+            g.appearance.scale_effects(k, add_vector_effects::scale_effect);
         }
     }
     doc.graphic_styles = styles.into();
@@ -432,7 +432,7 @@ fn data_scale(data: &[u8], doc: &Document, unit: f64, canvas: f64, boards: Optio
 /// ([`scale_symbol_art`]): with `units` `None` (an EPS's page), as many times as large as the data's
 /// declared large canvas scale; with `Some((unit, boards))`, as many times as large as
 /// [`use_styles`] draws the styles' strokes and effects ([`data_scale`], `boards` the editing data's
-/// artboards); at its own size in data VectorCraft wrote. Left as it is when `doc` has symbols
+/// artboards); at its own size in data ADD Vector wrote. Left as it is when `doc` has symbols
 /// already or the editing data has none this reads. `names` reads the symbols' names and keeps the
 /// notes on them.
 fn use_symbols(
@@ -461,9 +461,9 @@ fn use_symbols(
     }
     // A color whose name a swatch of another color has takes that swatch's place when it is a
     // default swatch, and else a free variant of the name, as does one whose name a color group has.
-    let (defaults, groups) = vectorcraft_color::default_swatches(doc.color_mode.model());
+    let (defaults, groups) = add_vector_color::default_swatches(doc.color_mode.model());
     let is_default =
-        |have: &vectorcraft_color::Swatch| !own_palette && defaults.iter().chain(groups.iter().flat_map(|g| &g.swatches)).any(|d| d == have);
+        |have: &add_vector_color::Swatch| !own_palette && defaults.iter().chain(groups.iter().flat_map(|g| &g.swatches)).any(|d| d == have);
     let mut renamed = std::collections::HashMap::new();
     for s in swatches {
         match doc.swatch(&s.name) {
@@ -477,11 +477,11 @@ fn use_symbols(
             _ => {
                 let name = doc.free_swatch_name(&s.name);
                 renamed.insert(s.name.clone(), name.clone());
-                doc.swatches.push(vectorcraft_color::Swatch { name, ..s });
+                doc.swatches.push(add_vector_color::Swatch { name, ..s });
             }
         }
     }
-    let mut follow = |_: &mut vectorcraft_color::Color, link: &mut Option<String>, _: &mut f32| {
+    let mut follow = |_: &mut add_vector_color::Color, link: &mut Option<String>, _: &mut f32| {
         let Some(new) = link.as_ref().and_then(|l| renamed.get(l)) else { return false };
         *link = Some(new.clone());
         true
@@ -489,7 +489,7 @@ fn use_symbols(
     for (mut symbol, registration) in symbols.into_iter().zip(registrations) {
         let mut art = reid_page_art(doc, &symbol.art);
         if !renamed.is_empty() {
-            vectorcraft_doc::swatches::map_node_solid_paints(&mut art, &mut follow);
+            add_vector_doc::swatches::map_node_solid_paints(&mut art, &mut follow);
         }
         symbol.art = Arc::new(art);
         doc.set_symbol_registration(&symbol.name, registration);
@@ -682,7 +682,7 @@ pub(super) fn closed_where_ends_meet(mut path: PathData) -> PathData {
 #[cfg(test)]
 mod closed_ends_tests {
     use super::{PathData, closed_where_ends_meet};
-    use vectorcraft_geom::Point;
+    use add_vector_geom::Point;
 
     /// A path drawn round to its start (the last anchor on the first) is closed there, its first
     /// anchor taking the last one's incoming handle; one whose ends are apart stays open.

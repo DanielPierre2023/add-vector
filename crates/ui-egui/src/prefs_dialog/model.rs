@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 
 // PLAN: assumed import paths through the `craft_ui` facade, as in `prefs_dialog.rs`.
+use add_vector_engine::Prefs;
+use add_vector_engine::cmd::prefscmds::{PREF_CATEGORIES, PREF_SPECS, PrefKind, PrefSpec, folder_check, spec};
 use craft::host::{PickKind, PickRequest};
 use craft::theme::Rgba;
 use craft::ui::buttons::Button;
@@ -14,11 +16,9 @@ use craft::ui::layout_components::Row;
 use craft::ui::patterns::preferences::{GroupSpec, PageSpec, PathSetting, PrefValue, PreferencesDraft, PreferencesModel, RowKind, RowSpec};
 use craft::ui::runtime::env::{LengthUnits, UnitKind};
 use serde_json::{Map, Value, json};
-use vectorcraft_engine::Prefs;
-use vectorcraft_engine::cmd::prefscmds::{PREF_CATEGORIES, PREF_SPECS, PrefKind, PrefSpec, folder_check, spec};
 
 use super::{APP_TITLE_BAR_SHOWN, PrefsWindow, UI_FIELDS, descriptions, script_access};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::i18n::{Lang, LangExt as _};
 use craft::color_ui::ui::ColorPickerDialog;
 use craft::ui::dialog::{DialogResult, PromptChoice, StandardPrompt};
@@ -28,7 +28,7 @@ const PIXELS_PER_INCH: f64 = 72.0;
 
 /// The model of the open window: the app, and the window taken out of it for the pass.
 pub(super) struct Live<'a> {
-    pub(super) app: &'a mut VectorcraftApp,
+    pub(super) app: &'a mut AddVectorApp,
     pub(super) w: &'a mut PrefsWindow,
 }
 
@@ -60,7 +60,7 @@ fn counted(unit: &str) -> Option<UnitKind> {
 
 /// The note under a setting the desktop app reads once, when it starts.
 fn applies_at_start() -> String {
-    tl!("Applies the next time VectorCraft starts.").to_string()
+    tl!("Applies the next time ADD Vector starts.").to_string()
 }
 
 /// The groups of a page, one per run of equal sections.
@@ -96,7 +96,7 @@ impl Live<'_> {
 
     /// Is one of the Units (General, Stroke, Type, East Asian Type) Picas?
     fn picas_in_use(&self) -> bool {
-        ["unitsGeneral", "unitsStroke", "unitsType", "unitsAsianType"].iter().any(|k| self.text_of(k) == vectorcraft_doc::Unit::Picas.key())
+        ["unitsGeneral", "unitsStroke", "unitsType", "unitsAsianType"].iter().any(|k| self.text_of(k) == add_vector_doc::Unit::Picas.key())
     }
 
     /// Whether the row `key` acts now: a setting that works only while another allows it is dimmed otherwise.
@@ -110,9 +110,9 @@ impl Live<'_> {
             // Draws the samples that Enable in-menu font previews shows.
             "fontSamplesOnWhite" => self.bool_of("fontPreview"),
             "keyHoldDelay" => self.bool_of("holdShortcuts"),
-            // VECTORCRAFT_TITLEBAR chooses the frame while it is set.
+            // ADD_VECTOR_TITLEBAR chooses the frame while it is set.
             "systemTitleBar" => !self.app.titlebar_from_env,
-            // System Title Bar and VECTORCRAFT_TITLEBAR take precedence over it.
+            // System Title Bar and ADD_VECTOR_TITLEBAR take precedence over it.
             "appTitleBar" => !self.app.titlebar_from_env && !self.bool_of("systemTitleBar"),
             // The Classic colour scheme has its own accent.
             "uiAccent" => crate::theme::Scheme::parse(self.text_of("uiColorScheme")).unwrap_or_default() == crate::theme::Scheme::Modern,
@@ -148,11 +148,11 @@ impl Live<'_> {
                     notes.push(applies_at_start());
                 }
                 // Where the desktop draws the frame, its title bar stays with this option on or off until
-                // VectorCraft Title Bar on Every Desktop is turned on.
+                // ADD Vector Title Bar on Every Desktop is turned on.
                 if APP_TITLE_BAR_SHOWN && self.app.desktop_keeps_frame && !from_env && !self.bool_of("appTitleBar") {
                     notes.push(
                         tl!(
-                            "This desktop draws the window's title bar with this option on or off while VectorCraft Title Bar on Every Desktop is off."
+                            "This desktop draws the window's title bar with this option on or off while ADD Vector Title Bar on Every Desktop is off."
                         )
                         .to_string(),
                     );
@@ -165,7 +165,7 @@ impl Live<'_> {
                     notes.push(tl!("System Title Bar takes precedence over this option while it is on.").to_string());
                 }
                 notes.push(if from_env {
-                    tl!("The VECTORCRAFT_TITLEBAR environment variable chooses the title bar while it is set.").to_string()
+                    tl!("The ADD_VECTOR_TITLEBAR environment variable chooses the title bar while it is set.").to_string()
                 } else {
                     applies_at_start()
                 });
@@ -216,7 +216,7 @@ impl Live<'_> {
             }
             PrefKind::Length { min, max, measure } => {
                 // In the window's own Units choice, so a change there shows right away.
-                let shown = crate::canvas::rulers::unit_kind(vectorcraft_doc::Unit::named(self.text_of(measure.pref_key())).unwrap_or_default());
+                let shown = crate::canvas::rulers::unit_kind(add_vector_doc::Unit::named(self.text_of(measure.pref_key())).unwrap_or_default());
                 let lengths = LengthUnits::new(UnitKind::Points, shown, PIXELS_PER_INCH);
                 let lengths = crate::fields::bare_points(lengths, self.app.session.prefs.numbers_without_units_are_points);
                 RowKind::length(self.num_of(key).unwrap_or(min), min..=max, lengths)
@@ -258,7 +258,7 @@ impl Live<'_> {
         for sp in PREF_SPECS.iter().filter(|s| s.category == cat) {
             groups.add(sp.section, self.spec_row(sp));
             if sp.key == "editOriginalSystemDefaults" {
-                groups.add(sp.section, self.row("editOriginal", "", "Edit Original with PhotoCraft", RowKind::Custom));
+                groups.add(sp.section, self.row("editOriginal", "", "Edit Original with ADD Photo", RowKind::Custom));
             }
             if sp.key == "showExternalScriptWarning" {
                 let english = "Script File Access revoke read write file folder";

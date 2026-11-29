@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
+use add_vector_color::Paint;
+use add_vector_doc::{Appearance, Node, NodeKind};
+use add_vector_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Shape, shapes};
 use serde_json::{Value, json};
-use vectorcraft_color::Paint;
-use vectorcraft_doc::{Appearance, Node, NodeKind};
-use vectorcraft_geom::{Affine, BezPath, FillRule, PathData, Point, Rect, Shape, shapes};
 
 use super::super::super::super::pathops::text_outline;
 use crate::*;
@@ -108,7 +108,7 @@ fn lines_stop_at_the_outline_and_cross_the_hole_of_a_compound_path() {
     // Both subpaths wind the same way, so the fill rule alone decides whether the inner one is a
     // hole.
     let same_way = |rule: FillRule| {
-        move |d: &mut vectorcraft_doc::Document, _: &mut vectorcraft_doc::Selection| -> Result<()> {
+        move |d: &mut add_vector_doc::Document, _: &mut add_vector_doc::Selection| -> Result<()> {
             let Some(NodeKind::Compound { children, rule: r }) = d.node_mut(c).map(|n| &mut n.kind) else { panic!("not a compound path") };
             *r = rule;
             let area = |n: &Node| match &n.kind {
@@ -546,7 +546,7 @@ fn indexed_crossings_find_the_same_stretches() {
 /// and (0.30000000000000004 - 0.1) / 0.2 is 1.0000000000000002.
 #[test]
 fn an_outline_on_a_rounded_line_position_stops_the_line() {
-    let doc = vectorcraft_doc::Document::new(800.0, 600.0);
+    let doc = add_vector_doc::Document::new(800.0, 600.0);
     let c = 0.1 + 0.2;
     let mut p = BezPath::new();
     p.move_to((20.0, c));
@@ -563,7 +563,7 @@ fn an_outline_on_a_rounded_line_position_stops_the_line() {
 fn art_nested_too_deep_is_refused() {
     // A rectangle inside `levels` groups, each holding the next. A document keeps none this deep,
     // but the art symbol instances and live objects draw nests further.
-    let doc = vectorcraft_doc::Document::new(800.0, 600.0);
+    let doc = add_vector_doc::Document::new(800.0, 600.0);
     let nested = |levels: usize| {
         let mut n = Node::path(NodeId(1), shapes::rectangle(Rect::new(100.0, 100.0, 150.0, 140.0)), Appearance::default());
         for i in 0..levels {
@@ -645,7 +645,7 @@ fn diamond_weeding(s: &mut Session) -> (Rect, f64) {
 #[test]
 fn an_image_is_measured_by_its_frame_as_turned() {
     let mut s = session();
-    let im = vectorcraft_doc::ImageObject {
+    let im = add_vector_doc::ImageObject {
         key: "image".into(),
         width: 100,
         height: 100,
@@ -666,7 +666,7 @@ fn an_image_is_measured_by_its_frame_as_turned() {
 #[test]
 fn a_distorted_image_is_measured_by_the_frame_through_its_corners() {
     let mut s = session();
-    let im = vectorcraft_doc::ImageObject {
+    let im = add_vector_doc::ImageObject {
         key: "image".into(),
         width: 100,
         height: 100,
@@ -693,16 +693,16 @@ fn a_placed_file_is_measured_by_the_art_it_shows() {
     // `hidden`), placed centered on (200, 150) and selected.
     let place = |s: &mut Session, name: &str, hidden: bool| {
         let src = dir.file(name);
-        let mut d = vectorcraft_doc::Document::new(60.0, 40.0);
+        let mut d = add_vector_doc::Document::new(60.0, 40.0);
         let layer = d.layers[0].id;
         for x in [0.0, 40.0] {
             let id = d.alloc_id();
-            let look = Appearance::basic(Paint::solid(vectorcraft_color::Color::BLACK), Paint::None, 0.0);
+            let look = Appearance::basic(Paint::solid(add_vector_color::Color::BLACK), Paint::None, 0.0);
             let mut n = Node::path(id, shapes::rectangle(Rect::new(x, 0.0, x + 20.0, 40.0)), look);
             n.visible = !hidden;
             d.insert(Some(layer), 0, n).unwrap();
         }
-        crate::tests_links::write(&src, &vectorcraft_format::save_file(&d));
+        crate::tests_links::write(&src, &add_vector_format::save_file(&d));
         let r = s.execute("file.place", &json!({"path": src, "at": [200, 150]})).unwrap();
         select(s, &[NodeId(r["ids"][0].as_u64().unwrap())]);
     };
@@ -730,13 +730,13 @@ fn a_placed_file_is_measured_by_the_art_it_shows() {
     assert!(e.to_string().contains("has no outlines"), "{e}");
     // A file whose art is an instance of a symbol of its own: the instance's art is measured.
     let src = dir.file("symbol.vectorcraft");
-    let mut d = vectorcraft_doc::Document::new(60.0, 40.0);
-    let look = Appearance::basic(Paint::solid(vectorcraft_color::Color::BLACK), Paint::None, 0.0);
+    let mut d = add_vector_doc::Document::new(60.0, 40.0);
+    let look = Appearance::basic(Paint::solid(add_vector_color::Color::BLACK), Paint::None, 0.0);
     let art = Node::path(NodeId(900), shapes::rectangle(Rect::new(0.0, 0.0, 20.0, 40.0)), look);
-    d.symbols.push(vectorcraft_doc::Symbol { dynamic: false, name: "Bar".into(), art: Arc::new(art) });
+    d.symbols.push(add_vector_doc::Symbol { dynamic: false, name: "Bar".into(), art: Arc::new(art) });
     let (layer, id) = (d.layers[0].id, d.alloc_id());
     d.insert(Some(layer), 0, Node::new(id, NodeKind::SymbolInstance { symbol: "Bar".into(), xf: Affine::IDENTITY })).unwrap();
-    crate::tests_links::write(&src, &vectorcraft_format::save_file(&d));
+    crate::tests_links::write(&src, &add_vector_format::save_file(&d));
     let mut s = session();
     let r = s.execute("file.place", &json!({"path": src, "at": [200, 150]})).unwrap();
     select(&mut s, &[NodeId(r["ids"][0].as_u64().unwrap())]);
@@ -748,8 +748,8 @@ fn a_placed_file_is_measured_by_the_art_it_shows() {
 #[test]
 fn a_placed_file_that_cant_be_read_is_measured_by_its_box_as_turned() {
     let mut s = session();
-    let p = vectorcraft_doc::PlacedDocument {
-        link: vectorcraft_doc::LinkInfo::new("/no/such/file.pdf"),
+    let p = add_vector_doc::PlacedDocument {
+        link: add_vector_doc::LinkInfo::new("/no/such/file.pdf"),
         key: "missing".into(),
         bounding: false,
         page_box: Default::default(),

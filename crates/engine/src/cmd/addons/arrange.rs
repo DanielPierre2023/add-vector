@@ -14,11 +14,11 @@ mod tests;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use add_vector_color::recolor::Rng;
+use add_vector_doc::{Node, NodeId, OrientedBox};
+use add_vector_geom::{Affine, Point, Rect};
+use add_vector_render::effects;
 use serde_json::{Value, json};
-use vectorcraft_color::recolor::Rng;
-use vectorcraft_doc::{Node, NodeId, OrientedBox};
-use vectorcraft_geom::{Affine, Point, Rect};
-use vectorcraft_render::effects;
 
 use super::super::appearance::series_children_in_paint_order;
 use super::super::colorcmds::edit_if_changed;
@@ -420,7 +420,7 @@ fn randomize_opacity(s: &mut Session, p: &Value) -> Result<Value> {
 /// directly in a graph series, with their blend mode, so that every path of the series has them when the graph is drawn
 /// again; the frontmost of them in a series sets them. A series group among `changed` has its own opacity stored for the
 /// group.
-fn keep_series_opacity(d: &mut vectorcraft_doc::Document, changed: &[NodeId]) {
+fn keep_series_opacity(d: &mut add_vector_doc::Document, changed: &[NodeId]) {
     let mut marks = series_children_in_paint_order(d, changed);
     marks.extend(series_groups_among(d, changed));
     capture_series_object_opacity(d, &marks);

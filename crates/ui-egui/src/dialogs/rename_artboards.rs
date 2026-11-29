@@ -10,7 +10,7 @@ use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDia
 use serde_json::{Value, json};
 
 use super::host::open_held;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The command Rename answers for; the key of its dialog.
 pub(crate) const CMD: &str = "artboard.rename";
@@ -19,7 +19,7 @@ const TARGET: &str = "__target";
 
 /// `artboard.rename` for the selected artboards: opens the dialog on the one artboard's name, or on an empty name
 /// for several.
-pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let ctx = app.ui_ctx.clone().ok_or("no window")?;
     let st = app.session.active().ok_or_else(|| tl!("No document").to_owned())?;
     let selected: Vec<_> =
@@ -37,7 +37,7 @@ pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
         let rows = vec![Param::new("name", tl!("Name:"), ParamKind::text(""))];
         ParamDialog::command(CMD, tl!("Rename"), rows).values(Bind::bound(fields))
     });
-    let ok = |app: &mut VectorcraftApp, result: &ParamResult| {
+    let ok = |app: &mut AddVectorApp, result: &ParamResult| {
         let name = result.fields.text("name").unwrap_or_default();
         // An empty name keeps the names as they are, as the Artboards panel's name field does.
         if name.trim().is_empty() {
@@ -73,7 +73,7 @@ pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
     struct SavedFile(std::path::PathBuf);
 
@@ -83,26 +83,26 @@ mod tests {
         }
     }
 
-    fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 100, "height": 50, "artboards": 3})).unwrap();
         app.select_tool("artboard");
         app
     }
 
-    fn names(app: &VectorcraftApp) -> Vec<String> {
+    fn names(app: &AddVectorApp) -> Vec<String> {
         app.session.active().unwrap().doc.artboards.iter().map(|a| a.name.clone()).collect()
     }
 
     /// The open Rename dialog: its id and fields.
-    fn open_rename(app: &VectorcraftApp) -> (craft::ui::dialog::DialogId, Value) {
+    fn open_rename(app: &AddVectorApp) -> (craft::ui::dialog::DialogId, Value) {
         let dialogs = app.dialogs().unwrap();
         let open = dialogs.with(|host| host.open_dialogs().into_iter().find(|d| d.key.as_deref() == Some(CMD))).unwrap();
         (open.id, open.fields.unwrap())
     }
 
     /// Sets `name` in the open dialog, presses OK and runs the host pump, which runs the held OK.
-    fn rename(app: &mut VectorcraftApp, name: &str) {
+    fn rename(app: &mut AddVectorApp, name: &str) {
         let ctx = app.ui_ctx.clone().unwrap();
         let (id, _) = open_rename(app);
         let dialogs = app.dialogs().unwrap();
@@ -173,7 +173,7 @@ mod tests {
             write: Some(Box::new(|path: &str, bytes: &[u8]| std::fs::write(path, bytes).map_err(|e| e.to_string()))),
             ..Default::default()
         };
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), services));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), services));
         app.run("file.new", json!({"width": 100, "height": 50, "artboards": 3})).unwrap();
         app.select_tool("artboard");
         app.run("file.saveAs", json!({"path": path.0})).unwrap();

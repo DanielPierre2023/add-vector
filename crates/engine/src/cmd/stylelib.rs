@@ -1,6 +1,6 @@
 //! Graphic style libraries (Window → Graphic Style Libraries, the Graphic Styles panel's library
 //! button): read-only sets of graphic styles the library panel shows. The built-in libraries are
-//! generated in [`vectorcraft_doc::style_libs`]; User Defined ones are the `.vcstyles` files in the
+//! generated in [`add_vector_doc::style_libs`]; User Defined ones are the `.vcstyles` files in the
 //! user library folder ([`Libraries`]), and Other Library… loads more from files.
 //! `graphicStyle.addFromLibrary` copies styles into the document; `graphicStyle.saveLibrary`
 //! writes the document's.
@@ -8,10 +8,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use add_vector_color::Paint;
+use add_vector_doc::style_libs::{self, STYLE_LIBRARIES, STYLES_EXT, builtin_style_library};
+use add_vector_doc::{Document, GraphicStyle, PatternDef, StyleLibrary};
 use serde_json::{Value, json};
-use vectorcraft_color::Paint;
-use vectorcraft_doc::style_libs::{self, STYLE_LIBRARIES, STYLES_EXT, builtin_style_library};
-use vectorcraft_doc::{Document, GraphicStyle, PatternDef, StyleLibrary};
 
 use super::menucmds::squash;
 use super::swatchlib::{
@@ -62,7 +62,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Other Library…",
             ["Window", "Graphic Style Libraries"],
             None,
-            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .vcstyles library, or the graphic styles of any document VectorCraft opens (see document.formats), for the library panel (Window → Graphic Style Libraries lists it until the app quits; a file of the user library folder, or a file with the same extension and bytes as one there, opens as that User Defined library; a .ai or EPS style painting with one of the file's gradients by name takes it at the style's angle, fitted to each object it is applied to, VectorCraft's own placement) → {library: id, name, count}",
+            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load a .vcstyles library, or the graphic styles of any document ADD Vector opens (see document.formats), for the library panel (Window → Graphic Style Libraries lists it until the app quits; a file of the user library folder, or a file with the same extension and bytes as one there, opens as that User Defined library; a .ai or EPS style painting with one of the file's gradients by name takes it at the style's angle, fitted to each object it is applied to, ADD Vector's own placement) → {library: id, name, count}",
             always,
             load
         ),

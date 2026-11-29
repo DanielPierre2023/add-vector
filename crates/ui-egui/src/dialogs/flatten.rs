@@ -8,10 +8,10 @@
 //! `strokesToOutlines`, `clipComplexRegions`, `antiAlias`, `preserveAlpha`, `preserveOverprints`)
 //! and `preview`.
 
+use add_vector_engine::cmd::fileio::pdf;
+use add_vector_engine::cmd::{FlattenOptions, FlattenerPreset};
+use add_vector_pdf::Overprint;
 use serde_json::{Map, Value, json};
-use vectorcraft_engine::cmd::fileio::pdf;
-use vectorcraft_engine::cmd::{FlattenOptions, FlattenerPreset};
-use vectorcraft_pdf::Overprint;
 
 use craft::ui::contract::{Bind, TooltipSpec};
 use craft::ui::dialog::DialogId;
@@ -24,7 +24,7 @@ use super::form;
 use super::host::{HeldOptions, open_held_with};
 use super::preview::LivePreview;
 use super::save_pdf::SavePdfJob;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The key of the Flatten Transparency dialog.
 const KEY: &str = "flattenTransparency";
@@ -64,7 +64,7 @@ pub(crate) struct Open {
 impl Open {
     /// Is the active drawing the one the dialog opened on, as it was then? Another drawing, or
     /// the same one reverted meanwhile, is the refusal.
-    fn check_source(&self, app: &VectorcraftApp) -> Result<(), String> {
+    fn check_source(&self, app: &AddVectorApp) -> Result<(), String> {
         let active = app.session.active().map(|doc| (doc.uid, doc.reverts));
         match (active, self.source) {
             (Some(now), Some(source)) if now == source => Ok(()),
@@ -74,7 +74,7 @@ impl Open {
     }
 
     /// Is the interaction running in the opening drawing this dialog's preview?
-    fn owns_preview(&self, app: &VectorcraftApp) -> bool {
+    fn owns_preview(&self, app: &AddVectorApp) -> bool {
         self.check_source(app).is_ok()
             && app
                 .session
@@ -84,7 +84,7 @@ impl Open {
     }
 
     /// Rolls the preview back, leaving any other drawing's interaction alone.
-    fn cancel_preview(self, app: &mut VectorcraftApp) {
+    fn cancel_preview(self, app: &mut AddVectorApp) {
         if self.owns_preview(app) {
             self.preview.cancel(app);
         }
@@ -143,7 +143,7 @@ pub(crate) fn is_builtin(name: &str) -> bool {
 }
 
 /// The presets the session lists, as (name, shown name): a built-in preset's name is translated.
-pub(crate) fn preset_names(app: &VectorcraftApp) -> Vec<(String, String)> {
+pub(crate) fn preset_names(app: &AddVectorApp) -> Vec<(String, String)> {
     let shown = |name: &str| if is_builtin(name) { tl!(name).to_string() } else { name.to_string() };
     app.session.flattener_presets().iter().map(|p| (p.name.clone(), shown(&p.name))).collect()
 }
@@ -158,7 +158,7 @@ pub(crate) type PresetRows = (Vec<PresetRow<String>>, Vec<(String, DialogFields)
 
 /// The presets the session lists, as what a presets row takes: the rows (the built-in ones
 /// translated), the values each applies, and the built-in names.
-pub(crate) fn preset_rows(app: &VectorcraftApp) -> PresetRows {
+pub(crate) fn preset_rows(app: &AddVectorApp) -> PresetRows {
     let presets = app.session.flattener_presets();
     let rows = preset_names(app).into_iter().map(|(name, shown)| PresetRow::item(name, shown, 0)).collect();
     let values = presets.iter().map(|p| (p.name.clone(), option_fields(&p.options))).collect();
@@ -247,7 +247,7 @@ pub(crate) fn apply_custom(job: &mut SavePdfJob, parent: &HostedPdfExport, field
 }
 
 /// Open Flatten Transparency for the selection with the default preset.
-pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let ctx = app.ui_ctx.clone().ok_or("no window")?;
     let dialog = HostedParamDialog::new(&ctx, KEY, option_fields(&FlattenOptions::default()), |fields| {
         ParamDialog::new(KEY, tl!("Flatten Transparency"), option_params(&[], "")).values(Bind::bound(fields)).previews(true)
@@ -256,7 +256,7 @@ pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
     .preview_off();
     let held = HeldOptions {
         parent: None,
-        cancel: Some(Box::new(|app: &mut VectorcraftApp| {
+        cancel: Some(Box::new(|app: &mut AddVectorApp| {
             if let Some(open) = app.flatten_dialog.open.take() {
                 open.cancel_preview(app);
             }
@@ -279,7 +279,7 @@ fn command_params(params: &[Param], fields: &DialogFields, saved: &[FlattenerPre
 /// OK: flatten with the dialog's options, keeping the preview as the one undo step. A refusal
 /// keeps the dialog open with its reason, still on the drawing it opened on; OK in another drawing
 /// is refused.
-fn ok(app: &mut VectorcraftApp, result: &ParamResult) -> Result<(), String> {
+fn ok(app: &mut AddVectorApp, result: &ParamResult) -> Result<(), String> {
     let params = command_params(&option_params(&[], ""), &result.fields, &app.session.prefs.flattener_presets)?;
     let Some(mut open) = app.flatten_dialog.open.take() else { return Err("the Flatten Transparency dialog is closed".into()) };
     if let Err(why) = open.check_source(app) {
@@ -296,7 +296,7 @@ fn ok(app: &mut VectorcraftApp, result: &ParamResult) -> Result<(), String> {
 }
 
 /// Gives the dialog `id` the session's flattener presets.
-fn list_presets(app: &VectorcraftApp, host: &mut craft::ui::dialog::DialogHost, id: DialogId) {
+fn list_presets(app: &AddVectorApp, host: &mut craft::ui::dialog::DialogHost, id: DialogId) {
     let (rows, values, built_in) = preset_rows(app);
     if let Some(d) = host.get_mut_by_id::<HostedParamDialog>(id) {
         d.set_presets(rows, values, built_in);
@@ -305,7 +305,7 @@ fn list_presets(app: &VectorcraftApp, host: &mut craft::ui::dialog::DialogHost, 
 
 /// Saves `params` as the preset `name` and selects it in the dialog `id`; a refusal (a built-in
 /// name) goes to the status bar.
-fn create(app: &mut VectorcraftApp, ctx: &egui::Context, id: DialogId, params: Value, name: &str) {
+fn create(app: &mut AddVectorApp, ctx: &egui::Context, id: DialogId, params: Value, name: &str) {
     let Value::Object(mut p) = params else { return };
     p.insert("name".into(), json!(name));
     match app.run("flattener.presets.save", Value::Object(p)) {
@@ -325,7 +325,7 @@ fn create(app: &mut VectorcraftApp, ctx: &egui::Context, id: DialogId, params: V
 
 /// Once per frame: lists the presets, runs the live preview for the dialog's values and saves the
 /// presets the user created.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     let Some(id) = app.flatten_dialog.open.as_ref().map(|o| o.id) else { return };
     let Some(dialogs) = app.dialogs() else { return };
     let params = option_params(&[], "");
@@ -368,17 +368,17 @@ pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
     /// A frame of the whole app: the shell pass runs the dialog host, then the pump.
-    fn frame(app: &mut VectorcraftApp) {
+    fn frame(app: &mut AddVectorApp) {
         let ctx = app.ui_ctx.clone().unwrap();
         crate::testing::app_frame(app, &ctx, egui::RawInput::default());
     }
 
     /// A document with a half-transparent red square over a blue one, both selected.
-    fn scene() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn scene() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         for (x, color) in [(10, "#0000ff"), (60, "#ff0000")] {
             let id = app.run("shape.rectangle", json!({"x": x, "y": x, "width": 100, "height": 100})).unwrap()["id"].clone();
@@ -390,19 +390,19 @@ mod tests {
         app
     }
 
-    fn open_dialog(app: &mut VectorcraftApp) -> DialogId {
+    fn open_dialog(app: &mut AddVectorApp) -> DialogId {
         app.run("ui.flattenTransparencyDialog", json!({})).unwrap();
         frame(app);
         app.flatten_dialog.open.as_ref().unwrap().id
     }
 
-    fn open_scene() -> (VectorcraftApp, DialogId) {
+    fn open_scene() -> (AddVectorApp, DialogId) {
         let mut app = scene();
         let id = open_dialog(&mut app);
         (app, id)
     }
 
-    fn transparent_left(app: &VectorcraftApp) -> bool {
+    fn transparent_left(app: &AddVectorApp) -> bool {
         let mut any = false;
         for l in &app.session.doc().unwrap().doc.layers {
             l.walk(&mut |n| any |= n.opacity < 1.0 && !n.is_container());
@@ -410,16 +410,16 @@ mod tests {
         any
     }
 
-    fn set(app: &VectorcraftApp, id: DialogId, field: &str, value: Value) {
+    fn set(app: &AddVectorApp, id: DialogId, field: &str, value: Value) {
         let ctx = app.ui_ctx.clone().unwrap();
         app.dialogs().unwrap().with(|h| h.set_json_field(&ctx, id, field, value)).unwrap();
     }
 
-    fn number(app: &VectorcraftApp, id: DialogId, key: &str) -> f64 {
+    fn number(app: &AddVectorApp, id: DialogId, key: &str) -> f64 {
         app.dialogs().unwrap().with(|h| h.get_by_id::<HostedParamDialog>(id).and_then(|d| d.fields().number(key))).unwrap()
     }
 
-    fn confirm(app: &mut VectorcraftApp) {
+    fn confirm(app: &mut AddVectorApp) {
         let ctx = app.ui_ctx.clone().unwrap();
         // A held OK answers in the frames after the press.
         app.dialogs().unwrap().with(|h| h.confirm::<HostedParamDialog>(&ctx));
@@ -451,13 +451,13 @@ mod tests {
         let st = app.session.doc().unwrap();
         assert_eq!(st.history.undo.len(), undo + 1);
         let mut images = 0;
-        st.doc.layers[0].walk(&mut |n| images += matches!(n.kind, vectorcraft_doc::NodeKind::Image(_)) as usize);
+        st.doc.layers[0].walk(&mut |n| images += matches!(n.kind, add_vector_doc::NodeKind::Image(_)) as usize);
         assert_eq!(images, 1, "balance 0 rasterizes");
         assert!(!transparent_left(&app));
     }
 
     /// [`scene`] with a second drawing holding a half-transparent square, the first one active.
-    fn two_drawings() -> VectorcraftApp {
+    fn two_drawings() -> AddVectorApp {
         let mut app = scene();
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 80, "height": 80})).unwrap();
@@ -467,16 +467,16 @@ mod tests {
         app
     }
 
-    fn activate(app: &mut VectorcraftApp, index: usize) {
+    fn activate(app: &mut AddVectorApp, index: usize) {
         app.run("document.activate", json!({"index": index})).unwrap();
         frame(app);
     }
 
-    fn undo_steps(app: &VectorcraftApp) -> usize {
+    fn undo_steps(app: &AddVectorApp) -> usize {
         app.session.active().unwrap().history.undo.len()
     }
 
-    fn refused(app: &VectorcraftApp, id: DialogId) -> bool {
+    fn refused(app: &AddVectorApp, id: DialogId) -> bool {
         matches!(app.dialogs().unwrap().with(|h| h.held_state(id)), Some(craft::ui::dialog::HeldOk::Refused(_)))
     }
 
@@ -540,7 +540,7 @@ mod tests {
         let mut app = scene();
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
-        let folder = vectorcraft_testkit::TempDir::new("flatten-opening-revert");
+        let folder = add_vector_testkit::TempDir::new("flatten-opening-revert");
         app.run("file.saveAs", json!({"path": folder.join("drawing.vectorcraft")})).unwrap();
         app.run("shape.rectangle", json!({"x": 150, "y": 150, "width": 20, "height": 20})).unwrap();
         app.run("select.all", json!({})).unwrap();
@@ -585,7 +585,7 @@ mod tests {
         let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
         for preview in [true, false] {
             let mut app = scene();
-            let placed = vectorcraft_testkit::fixtures::place_cut_png(&mut app.session, &png, json!({}));
+            let placed = add_vector_testkit::fixtures::place_cut_png(&mut app.session, &png, json!({}));
             // The image is half transparent itself, so Flatten Transparency flattens it wherever it was placed.
             app.run("transparency.set", json!({"ids": placed["ids"], "opacity": 50})).unwrap();
             app.run("select.all", json!({})).unwrap();
@@ -652,7 +652,7 @@ mod tests {
             flattener: Some(FlattenOptions { line_art_ppi: 611.0, ..FlattenOptions::default() }),
             selection: false,
         };
-        let parent = HostedPdfExport::new(vectorcraft_pdf::APP, vectorcraft_pdf::PdfSettings::default());
+        let parent = HostedPdfExport::new(add_vector_pdf::APP, add_vector_pdf::PdfSettings::default());
         let id = {
             let mut app = app.borrow_mut();
             app.ui_ctx = Some(ctx.clone());

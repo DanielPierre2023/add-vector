@@ -3,17 +3,17 @@
 //! or its selection changed meanwhile; Cancel stops the search and changes nothing; its progress
 //! window shows it.
 
+use add_vector_engine::{EngineError, Session};
 use serde_json::json;
-use vectorcraft_engine::{EngineError, Session};
 
 use crate::export_progress::{self, DELAY};
-use crate::{VectorcraftApp, retype_runs};
+use crate::{AddVectorApp, retype_runs};
 
 /// An app whose searches run off the UI thread, with "Retype me" set in Source Sans 3, outlined and
 /// selected → the app and the outlines' group.
-fn outlined() -> (VectorcraftApp, u64) {
+fn outlined() -> (AddVectorApp, u64) {
     crate::i18n::set_current(crate::i18n::Lang::EN);
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.session.execute("file.new", &json!({"width": 600, "height": 400})).unwrap();
     let id = app.session.execute("text.create", &json!({"x": 40, "y": 100, "text": "Retype me", "size": 30, "font": "Source Sans 3"})).unwrap()["id"]
         .as_u64()
@@ -25,18 +25,18 @@ fn outlined() -> (VectorcraftApp, u64) {
     (app, g)
 }
 
-fn undos(app: &VectorcraftApp) -> usize {
+fn undos(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().history.undo.len()
 }
 
-fn has_type(app: &VectorcraftApp) -> bool {
+fn has_type(app: &AddVectorApp) -> bool {
     let mut found = false;
-    app.session.doc().unwrap().doc.walk(|n| found |= matches!(n.kind, vectorcraft_doc::NodeKind::Text(_)));
+    app.session.doc().unwrap().doc.walk(|n| found |= matches!(n.kind, add_vector_doc::NodeKind::Text(_)));
     found
 }
 
 /// Draws the progress window at `time` seconds in a frame as the hosts run it → the texts it drew.
-fn progress(app: &mut VectorcraftApp, ctx: &egui::Context, time: f64) -> String {
+fn progress(app: &mut AddVectorApp, ctx: &egui::Context, time: f64) -> String {
     let out = crate::testing::part_frame(app, ctx, egui::RawInput { time: Some(time), ..Default::default() }, export_progress::show);
     let mut texts = String::new();
     for shape in out.shapes {

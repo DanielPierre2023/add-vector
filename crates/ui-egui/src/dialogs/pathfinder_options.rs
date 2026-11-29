@@ -12,15 +12,15 @@ use serde_json::{Map, Value, json};
 
 use super::form;
 use super::host::open_held;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 const KEY: &str = "object.pathfinder.options";
 
 /// The rows of Pathfinder Options, which the Pathfinder effect's dialog shows too.
 pub(crate) fn params() -> Vec<Param> {
-    let range = vectorcraft_engine::cmd::PATHFINDER_PRECISION_RANGE;
+    let range = add_vector_engine::cmd::PATHFINDER_PRECISION_RANGE;
     vec![
-        Param::number("precision", tl!("Precision:"), vectorcraft_engine::PathfinderOptions::default().precision, 0.001, 3)
+        Param::number("precision", tl!("Precision:"), add_vector_engine::PathfinderOptions::default().precision, 0.001, 3)
             .bounds(Some(*range.start()), Some(*range.end()))
             .unit(UnitKind::Points),
         Param::new("removeRedundantPoints", tl!("Remove Redundant Points"), ParamKind::bool(false)),
@@ -29,7 +29,7 @@ pub(crate) fn params() -> Vec<Param> {
 }
 
 /// Open the dialog with the current options.
-pub fn open(app: &mut VectorcraftApp) {
+pub fn open(app: &mut AddVectorApp) {
     let Some(ctx) = app.ui_ctx.clone() else {
         app.status("There is no window to show the dialog in.");
         return;
@@ -41,7 +41,7 @@ pub fn open(app: &mut VectorcraftApp) {
     let dialog = HostedParamDialog::new(&ctx, KEY, form::fields_of(&params(), &current), |f| {
         ParamDialog::new(KEY, tl!("Pathfinder Options"), params()).values(Bind::bound(f))
     });
-    let ok = |app: &mut VectorcraftApp, result: &craft::ui::patterns::form_dialogs::ParamResult| {
+    let ok = |app: &mut AddVectorApp, result: &craft::ui::patterns::form_dialogs::ParamResult| {
         app.run(KEY, Value::Object(form::json_of(&params(), &result.fields))).map(drop)
     };
     if open_held(app, dialog, ok).is_none() {
@@ -50,16 +50,16 @@ pub fn open(app: &mut VectorcraftApp) {
 }
 
 /// The Pathfinder Options that `effect.apply` gives a new Pathfinder effect, as its params.
-pub fn options_in_force(app: &VectorcraftApp) -> Value {
-    vectorcraft_engine::cmd::pathfinder_effect_options(&app.session).to_params()
+pub fn options_in_force(app: &AddVectorApp) -> Value {
+    add_vector_engine::cmd::pathfinder_effect_options(&app.session).to_params()
 }
 
 /// The params that an Effect › Pathfinder menu item with params `p` (`effect.apply`) runs with: its
 /// `params` with the Pathfinder Options in force ([`options_in_force`]) added where they are
 /// missing, as `effect.apply` journals them. Insert Menu Item stores the same params as the item's
 /// step. Params of any other effect are returned unchanged.
-pub fn menu_effect_params(app: &VectorcraftApp, mut p: Value) -> Value {
-    if !p.get("effect").and_then(Value::as_str).is_some_and(vectorcraft_effects::takes_pathfinder_options) {
+pub fn menu_effect_params(app: &AddVectorApp, mut p: Value) -> Value {
+    if !p.get("effect").and_then(Value::as_str).is_some_and(add_vector_effects::takes_pathfinder_options) {
         return p;
     }
     let options = options_in_force(app);

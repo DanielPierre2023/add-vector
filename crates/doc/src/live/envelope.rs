@@ -1,7 +1,7 @@
 use super::expand::{Hooks, Outliner, Warper, map_node};
 use super::mesh::{GradientMesh, MeshPoint, grid_len, grid_points, surface_of};
 use super::{Affine, Arc, Color, Deserialize, Node, NodeId, NodeKind, PathData, Point, Rect, Serialize, Vec2, yes};
-use vectorcraft_geom::Homography;
+use add_vector_geom::Homography;
 
 fn is_zero(n: &u32) -> bool {
     *n == 0
@@ -176,7 +176,7 @@ pub fn envelope_content_bounds(content: &[Arc<Node>]) -> Option<Rect> {
 
 /// The union of the boxes [`content_box`] gives each of `content`.
 fn content_set_box(content: &[Arc<Node>], stroked: bool, to: Affine, blank_type_box: bool) -> Option<Rect> {
-    content.iter().fold(None, |acc, c| vectorcraft_geom::union_opt(acc, content_box(c, stroked, to, blank_type_box)))
+    content.iter().fold(None, |acc, c| add_vector_geom::union_opt(acc, content_box(c, stroked, to, blank_type_box)))
 }
 
 /// The box of type's glyph outlines, underlines and strikethroughs with its text space mapped by
@@ -453,7 +453,7 @@ fn content_box_in(n: &Arc<Node>, stroked: bool, to: Affine, typed: &std::collect
             } else {
                 members
                     .filter(|c| c.visible || !layer)
-                    .fold(None, |acc, c| vectorcraft_geom::union_opt(acc, content_box_in(c, false, to, typed, blank_type_box)))
+                    .fold(None, |acc, c| add_vector_geom::union_opt(acc, content_box_in(c, false, to, typed, blank_type_box)))
             }
         }
         _ => own(&moved()),
@@ -866,7 +866,7 @@ mod tests {
     fn a_stroked_group_of_type_is_measured_with_its_strokes_in_the_frame() {
         let text = type_node(1, "Group");
         let mut group = Node::group(NodeId(2), vec![text.clone()]);
-        group.appearance = crate::Appearance::basic(vectorcraft_color::Paint::None, vectorcraft_color::Paint::solid(Color::BLACK), 4.0).into();
+        group.appearance = crate::Appearance::basic(add_vector_color::Paint::None, add_vector_color::Paint::solid(Color::BLACK), 4.0).into();
         let group = Arc::new(group);
         let to = Affine::scale(2.0);
         let mut moved = (*group).clone();
@@ -884,7 +884,7 @@ mod tests {
     /// A warp envelope of `style` at `bend` with map `version` around a 200×100 rectangle at
     /// (100, 50).
     fn warp_node(style: &str, bend: f64, h: f64, version: u32) -> Node {
-        let rect = vectorcraft_geom::shapes::rectangle(Rect::new(100.0, 50.0, 300.0, 150.0));
+        let rect = add_vector_geom::shapes::rectangle(Rect::new(100.0, 50.0, 300.0, 150.0));
         let content = Arc::new(Node::path(NodeId(1), rect, crate::Appearance::default_art()));
         let kind = EnvelopeKind::Warp { style: style.into(), bend, h, v: 0.0, horizontal: true, version };
         Node::new(

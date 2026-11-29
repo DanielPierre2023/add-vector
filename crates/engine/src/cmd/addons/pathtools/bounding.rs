@@ -1,11 +1,11 @@
 //! Add Bounding Rectangle and Add Bounding Circle: a live rectangle on the selection's geometric
 //! bounding box, or the smallest live circle around its outlines. The circle is the geometry crate's
-//! ([`enclosing_circle`](vectorcraft_geom::shapes::enclosing_circle)).
+//! ([`enclosing_circle`](add_vector_geom::shapes::enclosing_circle)).
 
+use add_vector_doc::{Document, LiveShape, Node, NodeId, NodeKind, SymbolBoxes};
+use add_vector_geom::kurbo::ParamCurveExtrema;
+use add_vector_geom::{Affine, CubicBez, FillRule, ParamCurve, PathSeg, Point, Rect, shapes};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, LiveShape, Node, NodeId, NodeKind, SymbolBoxes};
-use vectorcraft_geom::kurbo::ParamCurveExtrema;
-use vectorcraft_geom::{Affine, CubicBez, FillRule, ParamCurve, PathSeg, Point, Rect, shapes};
 
 use super::super::super::edit::{no_symbol_part, selected_roots_to_transform};
 use super::super::super::{CommandSpec, bad, cmd, has_selection, number_or, switch_or};
@@ -186,10 +186,10 @@ fn shape_around(d: &Document, symbols: &SymbolBoxes, ids: &[NodeId], kind: Kind,
 /// contents; the shown contents of a sublayer (a layer that an opened file put inside a group); the
 /// corners of an image; and the corners of the geometric bounding box of anything else. A group or
 /// layer `depth` levels below the selected object that is nested deeper than a document holds
-/// ([`vectorcraft_doc::MAX_DEPTH`]) counts by the corners of its geometric bounding box.
+/// ([`add_vector_doc::MAX_DEPTH`]) counts by the corners of its geometric bounding box.
 fn outline_points(n: &Node, symbols: &SymbolBoxes, out: &mut Gathered, depth: usize) {
     let nests = matches!(n.kind, NodeKind::Group { .. } | NodeKind::Layer { .. } | NodeKind::Compound { .. });
-    if nests && depth >= vectorcraft_doc::MAX_DEPTH {
+    if nests && depth >= add_vector_doc::MAX_DEPTH {
         out.points.extend(n.geometric_bounds_with(symbols).map(corners).into_iter().flatten());
         return;
     }

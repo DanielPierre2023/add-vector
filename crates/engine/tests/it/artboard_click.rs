@@ -2,11 +2,11 @@
 //! The second click of a double-click on an object does not fit another artboard, and that
 //! double-click does not open Artboard Options. Empty artboard space still does.
 
+use add_vector_doc::NodeId;
+use add_vector_engine::{Session, UiRequest, ViewInfo};
+use add_vector_geom::Rect;
+use add_vector_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 use serde_json::json;
-use vectorcraft_doc::NodeId;
-use vectorcraft_engine::{Session, UiRequest, ViewInfo};
-use vectorcraft_geom::Rect;
-use vectorcraft_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
 fn fixture(x: f64, y: f64) -> (Session, NodeId) {
     let mut s = Session::new();

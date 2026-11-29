@@ -13,11 +13,11 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use kurbo::{PathSeg, Point};
-use vectorcraft_doc::{
+use add_vector_doc::{
     Appearance, DEFAULT_FILLED_LINE_WIDTH, GraphKind, GraphSpec, MAX_GRAPH_CATEGORIES, MAX_GRAPH_SERIES, MIN_FILLED_LINE_WIDTH, SeriesPaint,
     TickLength,
 };
+use kurbo::{PathSeg, Point};
 
 use super::types::{GRAPH_OPS, GRAPH_PLAIN, GRAPH_UNENDED, Kind};
 use super::{Affine, AppearanceItem, BlendMode, Node, NodeId, NodeKind, Paint, Reader, Rect, V, obj};
@@ -662,7 +662,7 @@ impl<'a> Reader<'a> {
             let Some(paints) = series_paints(art, &tags, line, line && spec.filled_lines) else { return false };
             spec.series_paints = paints;
             spec.placed = Some(placed);
-            spec.placed_art = art.children().and_then(|c| vectorcraft_doc::graph::graph_art_without_type(c));
+            spec.placed_art = art.children().and_then(|c| add_vector_doc::graph::graph_art_without_type(c));
             tag_series(art, &tags);
             art.extras_mut().graph = Some(Box::new(spec));
             true
@@ -676,9 +676,9 @@ impl<'a> Reader<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vectorcraft_color::Color;
-    use vectorcraft_doc::FILLED_LINE_OUTLINE_WIDTH;
-    use vectorcraft_geom::shapes;
+    use add_vector_color::Color;
+    use add_vector_doc::FILLED_LINE_OUTLINE_WIDTH;
+    use add_vector_geom::shapes;
 
     /// A graph's art: one series group (id 2) holding one mark painted `ap`, the group changed by
     /// `group`.

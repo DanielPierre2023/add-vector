@@ -2,9 +2,9 @@
 
 use std::collections::BTreeSet;
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{AppearanceItem, Node, NodeKind};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{AppearanceItem, Node, NodeKind};
 
 use crate::*;
 
@@ -39,7 +39,7 @@ fn err(s: &mut Session, cmd: &str, p: Value) -> String {
 }
 
 fn b64(v: &Value) -> Vec<u8> {
-    vectorcraft_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
+    add_vector_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
 }
 
 /// The `roles` query's counts, in role order.
@@ -218,7 +218,7 @@ fn the_free_role_swatch_name_is_searched_past_ten_thousand() {
     let mut s = session("cmyk");
     let a = rect(&mut s, 20.0);
     let taken = std::iter::once("Cut".to_string()).chain((2..10_000).map(|i| format!("Cut {i}"))).chain(["Cut 10004".to_string()]);
-    let process = |name: String| vectorcraft_color::Swatch { name, paint: Paint::solid(Color::rgb(1.0, 0.0, 0.0)), global: false, spot: false };
+    let process = |name: String| add_vector_color::Swatch { name, paint: Paint::solid(Color::rgb(1.0, 0.0, 0.0)), global: false, spot: false };
     Arc::make_mut(&mut s.doc_mut().unwrap().doc).swatches.extend(taken.map(process));
     set_role(&mut s, json!({"role": "cut", "ids": [a.0]}));
     let d = &s.doc().unwrap().doc;
@@ -478,11 +478,9 @@ fn pdf_prints_each_role_on_its_swatch_s_separation_and_overprints_it() {
     let mut s = two_roles();
     let c = rect(&mut s, 180.0);
     set_role(&mut s, json!({"role": "partialCut", "ids": [c.0]}));
-    let bytes = vectorcraft_pdf::export(
-        &s.doc().unwrap().doc,
-        &vectorcraft_pdf::PdfOptions { created: Some(0), ..vectorcraft_pdf::PdfOptions::uncompressed() },
-    )
-    .unwrap();
+    let bytes =
+        add_vector_pdf::export(&s.doc().unwrap().doc, &add_vector_pdf::PdfOptions { created: Some(0), ..add_vector_pdf::PdfOptions::uncompressed() })
+            .unwrap();
     let pdf = String::from_utf8_lossy(&bytes);
     assert!(pdf.contains("/Separation/Cut"), "the Cut line prints on the Cut plate");
     assert!(pdf.contains("/Separation/Crease"));
@@ -493,9 +491,9 @@ fn pdf_prints_each_role_on_its_swatch_s_separation_and_overprints_it() {
     let (a, b) = (rect(&mut plain, 20.0), rect(&mut plain, 100.0));
     set_role(&mut plain, json!({"role": "cut", "ids": [a.0], "overprint": false}));
     set_role(&mut plain, json!({"role": "crease", "ids": [b.0], "overprint": false}));
-    let bytes = vectorcraft_pdf::export(
+    let bytes = add_vector_pdf::export(
         &plain.doc().unwrap().doc,
-        &vectorcraft_pdf::PdfOptions { created: Some(0), ..vectorcraft_pdf::PdfOptions::uncompressed() },
+        &add_vector_pdf::PdfOptions { created: Some(0), ..add_vector_pdf::PdfOptions::uncompressed() },
     )
     .unwrap();
     assert!(!String::from_utf8_lossy(&bytes).contains("/OP true"));

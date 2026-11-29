@@ -15,7 +15,7 @@ use craft::ui::text::{NumberField, NumberPick};
 use egui::Ui;
 use serde_json::json;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::{links, transform};
 
 /// Two equal columns: a pair of buttons side by side.
@@ -23,7 +23,7 @@ pub(super) const HALVES: [ColumnWidth; 2] = [ColumnWidth::fill(1.0); 2];
 
 /// The one selected image: its file (or Embedded), colour mode and resolution, and the Links
 /// panel's actions for it.
-pub(super) fn image_section(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub(super) fn image_section(app: &mut AddVectorApp, ui: &mut Ui) {
     let Some(i) = crate::place::selected_image_info(app) else { return };
     let (name, details) = crate::place::image_summary(i);
     let (Some(id), linked) = (i["id"].as_u64(), i["linked"] == true) else { return };
@@ -50,7 +50,7 @@ pub(super) fn image_section(app: &mut VectorcraftApp, ui: &mut Ui) {
 
 /// The one selected Image Trace object: its preset (choosing another traces it again with that
 /// one), view, a button to reveal the tracing controls, Expand and Release.
-pub(super) fn trace_section(app: &mut VectorcraftApp, ui: &mut Ui, preset: &str, view: vectorcraft_doc::TraceView) {
+pub(super) fn trace_section(app: &mut AddVectorApp, ui: &mut Ui, preset: &str, view: add_vector_doc::TraceView) {
     super::section(tl!("Image Trace")).show(ui, |ui, _| {
         Field::new(tl!("Preset")).show(ui, |ui, _| crate::panels::image_trace::preset_dropdown(app, ui, preset));
         crate::panels::image_trace::view_row(app, ui, view);
@@ -79,7 +79,7 @@ pub(super) struct ObjectsOnPathSelection {
 
 /// The selection as Objects on Path groups ([`ObjectsOnPathSelection`]), when every selected
 /// object is one.
-pub(super) fn selected_objects_on_path(app: &VectorcraftApp) -> Option<ObjectsOnPathSelection> {
+pub(super) fn selected_objects_on_path(app: &AddVectorApp) -> Option<ObjectsOnPathSelection> {
     let st = app.session.active()?;
     let mut out: Option<ObjectsOnPathSelection> = None;
     for id in &st.selection.objects {
@@ -110,8 +110,8 @@ pub(super) fn selected_objects_on_path(app: &VectorcraftApp) -> Option<ObjectsOn
 /// Where the groups differ, no Pivot square is chosen and Rotate is blank. Detach takes the object
 /// chosen with its Select/Move widget off the path (`object.objectsOnPath.detach`), and is dimmed
 /// until one is chosen.
-pub(super) fn objects_on_path_section(app: &mut VectorcraftApp, ui: &mut Ui, oop: &ObjectsOnPathSelection) {
-    let set = |app: &mut VectorcraftApp, mut p: serde_json::Value| {
+pub(super) fn objects_on_path_section(app: &mut AddVectorApp, ui: &mut Ui, oop: &ObjectsOnPathSelection) {
+    let set = |app: &mut AddVectorApp, mut p: serde_json::Value| {
         p["ids"] = json!(oop.ids);
         if let Err(e) = app.run("object.objectsOnPath.options", p) {
             app.status(e);

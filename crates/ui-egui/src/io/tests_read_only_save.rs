@@ -3,13 +3,13 @@
 use std::io::ErrorKind;
 use std::sync::{Arc, Mutex, mpsc};
 
+use add_vector_engine::{EngineError, READ_ONLY_LOCATION, Session};
 use serde_json::{Value, json};
-use vectorcraft_engine::{EngineError, READ_ONLY_LOCATION, Session};
 
 use super::{fileio, save};
 use crate::dialogs::confirm;
 use crate::tests::picks::{self, answer_dialog, answer_replace, open_dialogs, scripted};
-use crate::{Services, VectorcraftApp, background};
+use crate::{AddVectorApp, Services, background};
 
 const DOCUMENTS: &str = "/home/artist/Documents";
 
@@ -21,7 +21,7 @@ struct Files {
     fail_second: bool,
 }
 
-fn write(files: &Mutex<Files>, path: &str) -> vectorcraft_engine::Result<()> {
+fn write(files: &Mutex<Files>, path: &str) -> add_vector_engine::Result<()> {
     let mut files = files.lock().unwrap();
     files.attempts.push(path.into());
     if path == files.original || files.fail_second {
@@ -34,7 +34,7 @@ fn write(files: &Mutex<Files>, path: &str) -> vectorcraft_engine::Result<()> {
     Ok(())
 }
 
-fn app(format: &str, kind: ErrorKind) -> (VectorcraftApp, Arc<Mutex<Files>>) {
+fn app(format: &str, kind: ErrorKind) -> (AddVectorApp, Arc<Mutex<Files>>) {
     let files = Arc::new(Mutex::new(Files { original: format!("/locked/Poster.{format}"), kind: Some(kind), ..Default::default() }));
     let typed = files.clone();
     let ordinary = files.clone();
@@ -48,7 +48,7 @@ fn app(format: &str, kind: ErrorKind) -> (VectorcraftApp, Arc<Mutex<Files>>) {
         })),
         ..Default::default()
     };
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), services));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), services));
     app.run("file.new", json!({"width": 40, "height": 40})).unwrap();
     app.run("shape.rectangle", json!({"x": 1, "y": 1, "width": 10, "height": 10})).unwrap();
     let st = app.session.doc_mut().unwrap();
@@ -65,17 +65,17 @@ fn app(format: &str, kind: ErrorKind) -> (VectorcraftApp, Arc<Mutex<Files>>) {
     (app, files)
 }
 
-fn state(app: &VectorcraftApp) -> (Option<String>, bool, &'static str, Value) {
+fn state(app: &AddVectorApp) -> (Option<String>, bool, &'static str, Value) {
     let st = app.session.doc().unwrap();
     (st.path.clone(), st.is_dirty(), st.format, json!(st.save_options))
 }
 
-fn poll(app: &mut VectorcraftApp) {
+fn poll(app: &mut AddVectorApp) {
     let ctx = app.ui_ctx.clone().expect("a window context");
     picks::poll(app, &ctx);
 }
 
-fn normal_error(app: &VectorcraftApp) {
+fn normal_error(app: &AddVectorApp) {
     let (_, detail) = confirm::open_message(app).expect("a persistent error dialog");
     assert!(detail.contains("injected refusal"));
     assert!(!detail.contains(READ_ONLY_LOCATION));
@@ -83,7 +83,7 @@ fn normal_error(app: &VectorcraftApp) {
 }
 
 /// The fields of the open dialog with `key`, as automation lists them.
-fn fields_of(app: &VectorcraftApp, key: &str) -> Option<Value> {
+fn fields_of(app: &AddVectorApp, key: &str) -> Option<Value> {
     open_dialogs(app).into_iter().rfind(|d| d.key.as_deref() == Some(key)).and_then(|d| d.fields)
 }
 

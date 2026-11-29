@@ -1,9 +1,9 @@
 //! The fonts available (`text.fontList`), the installed ones listed without asking for them (#36),
 //! and Refresh Font List (`text.rescanFonts`).
 
+use add_vector_text::test_fonts::steady_fonts;
+use add_vector_text::{FontDb, system_font_dirs};
 use serde_json::{Value, json};
-use vectorcraft_text::test_fonts::steady_fonts;
-use vectorcraft_text::{FontDb, system_font_dirs};
 
 use crate::*;
 
@@ -92,7 +92,7 @@ fn refreshing_the_font_list_redraws_type_without_editing_the_document() {
 /// stylistic set's name, and refuses a font that isn't available and params that aren't strings.
 #[test]
 fn glyph_categories_list_the_glyphs_of_each_kind_of_feature() {
-    use vectorcraft_text::test_fonts::{CATEGORIES_FAMILY, categories_font, source_sans_gid};
+    use add_vector_text::test_fonts::{CATEGORIES_FAMILY, categories_font, source_sans_gid};
     FontDb::global().add_font(categories_font().expect("the test font builds"));
     let mut s = Session::new();
     let g = |c| u32::from(source_sans_gid(c).expect("a glyph"));

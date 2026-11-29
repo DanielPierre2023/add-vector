@@ -8,9 +8,9 @@
 //! No font is committed: the tests use installed faces and print SKIPPED when none is found, except
 //! the check of the half-form test's face filter, which builds its faces in code.
 use crate::*;
+use add_vector_doc::CharStyle;
 use kurbo::Point;
 use std::sync::Arc;
-use vectorcraft_doc::CharStyle;
 
 const ZWNJ: char = '\u{200C}';
 const ZWJ: char = '\u{200D}';

@@ -6,7 +6,7 @@ use craft::ui::runtime::env::WindowKey;
 use craft::ui::shell::WindowDialogs;
 use serde_json::Value;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The most dialogs waiting for an answer at once.
 pub(crate) const MAX_WAITING: usize = 16;
@@ -21,7 +21,7 @@ pub(crate) fn window_dialogs(ctx: &egui::Context) -> WindowDialogs {
     WindowDialogs::of(ctx, &WindowKey::main())
 }
 
-impl VectorcraftApp {
+impl AddVectorApp {
     /// The dialog host of the window, `None` before the first frame gave the app its context.
     pub(crate) fn dialogs(&self) -> Option<WindowDialogs> {
         self.ui_ctx.as_ref().map(window_dialogs)
@@ -38,10 +38,10 @@ pub(crate) struct HeldOptions {
 }
 
 /// Rolls back what a held dialog did, when it is cancelled.
-pub(crate) type Cancel = Box<dyn FnOnce(&mut VectorcraftApp)>;
+pub(crate) type Cancel = Box<dyn FnOnce(&mut AddVectorApp)>;
 
 /// Runs one held dialog's pass; `Some(cancelled)` once the dialog is gone.
-type Drain = Box<dyn FnMut(&mut VectorcraftApp) -> Option<bool>>;
+type Drain = Box<dyn FnMut(&mut AddVectorApp) -> Option<bool>>;
 
 struct Record {
     id: DialogId,
@@ -59,7 +59,7 @@ impl Held {
     }
 }
 
-fn drain<D: HoldsOk>(id: DialogId, serial: u64, mut ok: impl FnMut(&mut VectorcraftApp, &D::Answer) -> Result<(), String> + 'static) -> Drain {
+fn drain<D: HoldsOk>(id: DialogId, serial: u64, mut ok: impl FnMut(&mut AddVectorApp, &D::Answer) -> Result<(), String> + 'static) -> Drain {
     Box::new(move |app| {
         // Without a window nothing can answer: the dialog counts as cancelled so its rollback runs.
         let Some(host) = app.dialogs() else { return Some(true) };
@@ -92,18 +92,18 @@ fn drain<D: HoldsOk>(id: DialogId, serial: u64, mut ok: impl FnMut(&mut Vectorcr
 /// Opens `dialog` holding its OK: OK runs `ok`, and an `Err` keeps the dialog open with the reason under its
 /// rows. `None` without a window.
 pub(crate) fn open_held<D: HoldsOk>(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     dialog: D,
-    ok: impl FnMut(&mut VectorcraftApp, &D::Answer) -> Result<(), String> + 'static,
+    ok: impl FnMut(&mut AddVectorApp, &D::Answer) -> Result<(), String> + 'static,
 ) -> Option<DialogId> {
     open_held_with(app, dialog, ok, HeldOptions::default())
 }
 
 /// [`open_held`] with a parent and a cancel hook.
 pub(crate) fn open_held_with<D: HoldsOk>(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     dialog: D,
-    ok: impl FnMut(&mut VectorcraftApp, &D::Answer) -> Result<(), String> + 'static,
+    ok: impl FnMut(&mut AddVectorApp, &D::Answer) -> Result<(), String> + 'static,
     options: HeldOptions,
 ) -> Option<DialogId> {
     let host = app.dialogs()?;
@@ -122,19 +122,19 @@ pub(crate) fn open_held_with<D: HoldsOk>(
 }
 
 /// The dialog on top of the stack.
-pub(crate) fn top_dialog(app: &VectorcraftApp) -> Option<DialogId> {
+pub(crate) fn top_dialog(app: &AddVectorApp) -> Option<DialogId> {
     // `open_dialogs` lists in opening order, the top one last.
     app.dialogs()?.with(|h| h.open_dialogs().last().map(|d| d.id))
 }
 
 /// Whether the top dialog has a Reset to run.
-pub(crate) fn can_reset_top(app: &VectorcraftApp) -> bool {
+pub(crate) fn can_reset_top(app: &AddVectorApp) -> bool {
     let (Some(host), Some(top)) = (app.dialogs(), top_dialog(app)) else { return false };
     host.with(|h| h.can_reset_by_id(top))
 }
 
 /// `ui.dialogReset`: resets the top dialog.
-pub(crate) fn reset_top(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn reset_top(app: &mut AddVectorApp) -> Result<Value, String> {
     let (Some(host), Some(ctx), Some(top)) = (app.dialogs(), app.ui_ctx.clone(), top_dialog(app)) else {
         return Err("no dialog open".into());
     };
@@ -143,7 +143,7 @@ pub(crate) fn reset_top(app: &mut VectorcraftApp) -> Result<Value, String> {
 
 /// Pushes the app's facts into the dialogs that convert against them (Create Object Mosaic against the selected
 /// image, Width Point Edit against the selected stroke).
-pub(crate) fn sync(app: &mut VectorcraftApp) {
+pub(crate) fn sync(app: &mut AddVectorApp) {
     super::object_mosaic::sync(app);
     super::width_point::sync(app);
 }
@@ -153,7 +153,7 @@ macro_rules! pumps {
 }
 
 /// Runs once per frame after the shell pass: every dialog module's pump, then the held dialogs.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     sync(app);
     pumps!(app, ctx;
         crate::file_asks::pump,
@@ -275,16 +275,16 @@ mod opening_tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
+    use add_vector_engine::Session;
     use craft::ui::dialog::HeldOk;
     use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, ParamDialog};
-    use vectorcraft_engine::Session;
 
     use super::*;
 
     const KEY: &str = "testHeldOpening";
 
-    fn app() -> (VectorcraftApp, egui::Context) {
-        let app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> (AddVectorApp, egui::Context) {
+        let app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         let ctx = app.ui_ctx.clone().unwrap();
         (app, ctx)
     }

@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 use craft::ui::dialog::{Alert, HostedAlert};
 #[cfg(not(target_arch = "wasm32"))]
@@ -11,9 +11,9 @@ use craft::update::stack_dialogs::{CheckChoice, UpdateCheckDialog, UpdatePromptD
 #[cfg(not(target_arch = "wasm32"))]
 use craft::update::updater::{Action, Status, Updater};
 
-/// Whether this build checks for, downloads and installs VectorCraft's releases itself. A nightly
-/// does not: ArtCraft Launcher manages its updates, and the updater keeps its records, downloads
-/// and logs in the stable app's folders (`%LOCALAPPDATA%\VectorCraft` on Windows), which the
+/// Whether this build checks for, downloads and installs ADD Vector's releases itself. A nightly
+/// does not: ADD Launcher manages its updates, and the updater keeps its records, downloads
+/// and logs in the stable app's folders (`%LOCALAPPDATA%\ADD Vector` on Windows), which the
 /// profile fence refuses.
 #[cfg(not(target_arch = "wasm32"))]
 const fn app_updates_allowed_for(identity: crate::os_window::LaunchIdentity) -> bool {
@@ -47,7 +47,7 @@ impl Default for Runtime {
     }
 }
 
-impl VectorcraftApp {
+impl AddVectorApp {
     /// Whether the app asks for a newer release when it starts (off until the desktop app turns it on).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn set_startup_update_check(&mut self, on: bool) {
@@ -70,8 +70,8 @@ fn check_dialog() -> UpdateCheckDialog {
     UpdateCheckDialog::new(env!("CARGO_PKG_VERSION"))
 }
 
-pub(crate) fn check(app: &mut VectorcraftApp) -> Result<Value, String> {
-    // PLAN: assumed `VectorcraftApp::dialogs() -> Option<handle>` whose `with(|host: &mut DialogHost| ..)` runs on the host (wg.S1).
+pub(crate) fn check(app: &mut AddVectorApp) -> Result<Value, String> {
+    // PLAN: assumed `AddVectorApp::dialogs() -> Option<handle>` whose `with(|host: &mut DialogHost| ..)` runs on the host (wg.S1).
     let dialogs = app.dialogs().ok_or("no window")?;
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -82,8 +82,8 @@ pub(crate) fn check(app: &mut VectorcraftApp) -> Result<Value, String> {
                 // One notice is enough: a second Check while it is open shows nothing new.
                 if !h.is_open::<HostedAlert>() {
                     h.open(HostedAlert::new(Alert::new(
-                        tl!("VectorCraft Updates").to_string(),
-                        tl!("VectorCraft Nightly's updates come from ArtCraft Launcher.").to_string(),
+                        tl!("ADD Vector Updates").to_string(),
+                        tl!("ADD Vector Nightly's updates come from ADD Launcher.").to_string(),
                     )));
                 }
             });
@@ -98,7 +98,7 @@ pub(crate) fn check(app: &mut VectorcraftApp) -> Result<Value, String> {
     #[cfg(target_arch = "wasm32")]
     dialogs.with(|h| {
         h.open(HostedAlert::new(Alert::new(
-            tl!("VectorCraft Updates").to_string(),
+            tl!("ADD Vector Updates").to_string(),
             tl!("Update check is not supported in the web browser.").to_string(),
         )));
     });
@@ -107,7 +107,7 @@ pub(crate) fn check(app: &mut VectorcraftApp) -> Result<Value, String> {
 
 /// Before the shell pass: the updater works, and puts its startup prompt on the host, which must
 /// happen before `DialogHost::run`.
-pub(crate) fn tick(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn tick(app: &mut AddVectorApp, ctx: &egui::Context) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         // A nightly keeps no updater: nothing here runs, so nothing checks, downloads or installs.
@@ -140,7 +140,7 @@ pub(crate) fn tick(app: &mut VectorcraftApp, ctx: &egui::Context) {
 /// dialog (the update's own aside) or file dialog is open, and no tool is in the middle of a drag
 /// or an edit it computes on another thread.
 #[cfg(not(target_arch = "wasm32"))]
-fn safe_to_close(app: &VectorcraftApp) -> bool {
+fn safe_to_close(app: &AddVectorApp) -> bool {
     let session = &app.session;
     // The update's own dialogs would hold the install back forever.
     let others_open = app.dialogs().is_some_and(|d| {
@@ -160,7 +160,7 @@ fn safe_to_close(app: &VectorcraftApp) -> bool {
 /// After the shell pass: feeds the check dialog the updater's status and opens it for every
 /// status but idle (a requested check, and the first start after an update, which reports that it
 /// installed or why it failed), never over the startup prompt; carries out what it answered.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     #[cfg(not(target_arch = "wasm32"))]
     {
         let Some(dialogs) = app.dialogs() else { return };
@@ -204,13 +204,13 @@ pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
 
 /// Opens the update prompt for a test in another module.
 #[cfg(all(test, not(target_arch = "wasm32")))]
-pub(crate) fn open_prompt_for_test(app: &mut VectorcraftApp) {
+pub(crate) fn open_prompt_for_test(app: &mut AddVectorApp) {
     tests::offer(app);
 }
 
 /// Closes the update prompt and the result dialog for a test in another module.
 #[cfg(all(test, not(target_arch = "wasm32")))]
-pub(crate) fn close_dialogs_for_test(app: &mut VectorcraftApp) {
+pub(crate) fn close_dialogs_for_test(app: &mut AddVectorApp) {
     app.updates_rt.updater = Some(tests::isolated_updater(env!("CARGO_PKG_VERSION"), "closed"));
     // The dialogs are the host's: a new updater does not take them down.
     if let (Some(ctx), Some(dialogs)) = (app.ui_ctx.clone(), app.dialogs()) {
@@ -224,14 +224,14 @@ pub(crate) fn close_dialogs_for_test(app: &mut VectorcraftApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use add_vector_engine::Session;
+    use add_vector_tools::{PointerEvent, PointerKind};
     use serde_json::json;
-    use vectorcraft_engine::Session;
-    use vectorcraft_tools::{PointerEvent, PointerKind};
 
     /// The folder that holds `name`'s update records.
     #[cfg(not(target_arch = "wasm32"))]
     fn update_root(name: &str) -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("vectorcraft-updates-{}-{name}", std::process::id()))
+        std::env::temp_dir().join(format!("add-vector-updates-{}-{name}", std::process::id()))
     }
 
     /// An updater that reads its records and the launcher's pins only under [`update_root`].
@@ -245,7 +245,7 @@ mod tests {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn offer(app: &mut VectorcraftApp) {
+    pub(super) fn offer(app: &mut AddVectorApp) {
         let mut updater = isolated_updater(env!("CARGO_PKG_VERSION"), "prompt");
         offer_and_wait(&mut updater, release_99());
         app.updates_rt.updater = Some(updater);
@@ -257,8 +257,8 @@ mod tests {
         craft::update::Release {
             tag: "v99.0.0".into(),
             version: craft::update::parse_version("99.0.0"),
-            name: "VectorCraft 99.0.0".into(),
-            html_url: "https://github.com/storytold/vectorcraft/releases/tag/v99.0.0".into(),
+            name: "ADD Vector 99.0.0".into(),
+            html_url: "https://github.com/DanielPierre2023/add-vector/releases/tag/v99.0.0".into(),
             ..Default::default()
         }
     }
@@ -287,9 +287,9 @@ mod tests {
 
     /// An app with one saved document holding a selected rectangle.
     #[cfg(not(target_arch = "wasm32"))]
-    fn app_with_saved_object() -> VectorcraftApp {
+    fn app_with_saved_object() -> AddVectorApp {
         let services = crate::Services { write: Some(Box::new(|_: &str, _: &[u8]| Ok(()))), ..Default::default() };
-        let mut app = VectorcraftApp::new(Session::new(), services);
+        let mut app = AddVectorApp::new(Session::new(), services);
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
         app.run("file.save", json!({"path": "/docs/saved.vectorcraft"})).unwrap();
@@ -297,7 +297,7 @@ mod tests {
         app
     }
 
-    /// A nightly keeps no updater: its check points at ArtCraft Launcher, and no frame or exit
+    /// A nightly keeps no updater: its check points at ADD Launcher, and no frame or exit
     /// hook starts a check, a download or an install.
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
@@ -323,7 +323,7 @@ mod tests {
         assert_eq!(opened, 0, "a nightly opens no update dialog on its own");
         // Asked to check, it says who manages its updates instead of asking about a release.
         check(&mut app).unwrap();
-        assert!(app.dialogs().unwrap().with(|h| h.is_open::<HostedAlert>()), "the check names ArtCraft Launcher");
+        assert!(app.dialogs().unwrap().with(|h| h.is_open::<HostedAlert>()), "the check names ADD Launcher");
     }
 
     #[test]
@@ -370,7 +370,7 @@ mod tests {
         crate::background::wait_all(&mut app);
         assert!(safe_to_close(&app));
 
-        crate::opening::start(&mut app, "/art/Wait.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(10.0, 10.0), false));
+        crate::opening::start(&mut app, "/art/Wait.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(10.0, 10.0), false));
         assert!(!safe_to_close(&app), "a file opening");
         app.opening.pending.clear();
         assert!(safe_to_close(&app));

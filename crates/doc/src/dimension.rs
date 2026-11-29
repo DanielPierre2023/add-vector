@@ -1,7 +1,7 @@
 //! Persistent dimension recipes. Children are ordinary paths and type for all renderers/exporters.
 use crate::{Document, NodeId, Unit};
+use add_vector_geom::{Affine, Anchor, PathData, Point, Vec2};
 use serde::{Deserialize, Serialize};
-use vectorcraft_geom::{Affine, Anchor, PathData, Point, Vec2};
 
 /// What a dimension measures.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -643,7 +643,7 @@ impl FreePoint {
     /// `p` on the segment `edge`, at the curve parameter of the segment's point nearest to it.
     /// None when the segment is gone or `p` is not on it.
     pub fn on_segment(doc: &Document, edge: &SegmentRef, p: Point) -> Option<Self> {
-        use vectorcraft_geom::kurbo::ParamCurveNearest;
+        use add_vector_geom::kurbo::ParamCurveNearest;
         let sp = doc.node(edge.node)?.path_data()?.subpaths.get(edge.subpath)?;
         if edge.segment >= sp.segment_count() {
             return None;
@@ -680,7 +680,7 @@ impl FreePoint {
     /// Where the point is now. None when its segment or an anchor is gone or the point is not
     /// [`Self::valid`].
     pub fn position(&self, doc: &Document) -> Option<Point> {
-        use vectorcraft_geom::kurbo::ParamCurve;
+        use add_vector_geom::kurbo::ParamCurve;
         if !self.valid() {
             return None;
         }
@@ -1073,7 +1073,7 @@ impl Dimension {
 
 /// Accept circular paths (including imported circles), reject ellipses and arbitrary closed shapes.
 pub fn circle(doc: &Document, id: NodeId) -> Option<(Point, f64)> {
-    use vectorcraft_geom::kurbo::ParamCurve;
+    use add_vector_geom::kurbo::ParamCurve;
     let path = doc.node(id)?.path_data()?;
     let sp = path.subpaths.first()?;
     if path.subpaths.len() != 1 || !sp.closed || !(2..=64).contains(&sp.segment_count()) {
@@ -1097,7 +1097,7 @@ pub fn circle(doc: &Document, id: NodeId) -> Option<(Point, f64)> {
 
 /// A curved segment that follows one circle (a perfect arc): its centre and radius.
 pub fn arc(doc: &Document, edge: &SegmentRef) -> Option<(Point, f64)> {
-    use vectorcraft_geom::kurbo::ParamCurve;
+    use add_vector_geom::kurbo::ParamCurve;
     let sp = doc.node(edge.node)?.path_data()?.subpaths.get(edge.subpath)?;
     if edge.segment >= sp.segment_count() || sp.segment_is_line(edge.segment) {
         return None;
@@ -1132,7 +1132,7 @@ pub fn arc(doc: &Document, edge: &SegmentRef) -> Option<(Point, f64)> {
 /// them and the second the bottommost or rightmost, so a straight vertical line has two points
 /// across its width too. None for a node without a path or without segments.
 pub fn extents(doc: &Document, id: NodeId) -> Option<[(Point, Point); 2]> {
-    use vectorcraft_geom::kurbo::{ParamCurve, ParamCurveExtrema};
+    use add_vector_geom::kurbo::{ParamCurve, ParamCurveExtrema};
     let path = doc.node(id)?.path_data()?;
     let before = |p: Point, q: Point, vertical: bool| {
         let key = |p: Point| if vertical { (p.y, p.x) } else { (p.x, p.y) };
@@ -1184,7 +1184,7 @@ pub fn extent(doc: &Document, id: NodeId, vertical: bool) -> Option<(Point, Poin
 /// How far a path's outline reaches along the unit direction `u`: the lowest and the highest
 /// `p · u` over the points of its segments. None for a node without a path or without segments.
 pub fn reach(doc: &Document, id: NodeId, u: Vec2) -> Option<(f64, f64)> {
-    use vectorcraft_geom::kurbo::{ParamCurve, ParamCurveExtrema};
+    use add_vector_geom::kurbo::{ParamCurve, ParamCurveExtrema};
     let path = doc.node(id)?.path_data()?;
     // Turns `u` onto the x axis, so the turned curve's extrema include those along `u`.
     let turn = Affine::new([u.x, -u.y, u.y, u.x, 0.0, 0.0]);

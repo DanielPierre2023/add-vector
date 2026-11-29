@@ -1,12 +1,12 @@
-//! `plugin.*` commands: sandboxed WebAssembly plug-ins (`vectorcraft-plugins`).
+//! `plugin.*` commands: sandboxed WebAssembly plug-ins (`add-vector-plugins`).
 //!
 //! Plug-ins are installed with `plugin.install` (kept across restarts in the apps' plug-in folder,
 //! [`Session::attach_plugin_store`]) or from every `*.wasm` in the Additional Plug-ins Folder
 //! preference, and listed with `plugin.list` / `plugin.info`. Object filters run
 //! with `plugin.run` on the selected paths and compound paths (one undo step, transactional: a
 //! plug-in that fails leaves the document untouched), and read and write the data they keep with
-//! the document ([`vectorcraft_doc::plugin_data`], theirs alone); live-effect plug-ins are applied
-//! like any effect (`effect.apply {effect: "plugin.<id>"}`) and drawn by `vectorcraft-effects`;
+//! the document ([`add_vector_doc::plugin_data`], theirs alone); live-effect plug-ins are applied
+//! like any effect (`effect.apply {effect: "plugin.<id>"}`) and drawn by `add-vector-effects`;
 //! exporters add a file format that `document.export` writes, and importers one that
 //! `document.open` reads (`fileio::plugin_formats`).
 //!
@@ -32,8 +32,8 @@
 //! id in `_context`, its own checked parameters and the plug-in's permissions, as one undo step.
 //!
 //! A plug-in of API level 2 that lists `progress` may import the host's `vc_progress`,
-//! `vc_cancelled` and `vc_log` ([`vectorcraft_plugins::host`]): run inside a
-//! [`vectorcraft_doc::cancel::scope`] (the app's heavy filters and background exports), its
+//! `vc_cancelled` and `vc_log` ([`add_vector_plugins::host`]): run inside a
+//! [`add_vector_doc::cancel::scope`] (the app's heavy filters and background exports), its
 //! progress goes to the scope's sink and it sees the scope's Cancel; its log lines go to the log
 //! under its id. One that lists `settings` or `cache` may keep settings and a cache of its own
 //! (`vc_settings_*`, `vc_cache_*`), in the plug-in store under its id ([`crate::store`]):
@@ -51,29 +51,29 @@
 //! anything is selected: the settings, artboards, layers and swatches, as plain values
 //! ([`context`]).
 //!
-//! A filter may be written in JavaScript ([`vectorcraft_plugins::js`]): `plugin.install {path}`
+//! A filter may be written in JavaScript ([`add_vector_plugins::js`]): `plugin.install {path}`
 //! takes its `.vcplugin` manifest and reads the `.js` file the manifest names beside it, and the
 //! plug-in store keeps the two as one module.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, RwLock};
 
+use add_vector_doc::{Document, Effect, Node, NodeKind};
+use add_vector_plugins::{Budget, Command, Kind, Plugin, effect, export, objects, registry, safe_mode};
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::{Document, Effect, Node, NodeKind};
-use vectorcraft_plugins::{Budget, Command, Kind, Plugin, effect, export, objects, registry, safe_mode};
 
 use super::{CommandSpec, EngineError, NodeId, Result, Session, always, bad, cmd, has_doc, ids_param, str_param, switch_or};
 use crate::store::{PluginLoad, StoreTurn};
 
-use vectorcraft_plugins::permissions::{self, Grant, GrantToken, Permission};
+use add_vector_plugins::permissions::{self, Grant, GrantToken, Permission};
 
 mod context;
 pub use context::{CONTEXT_FUEL_PER_ITEM, MAX_CONTEXT_BYTES, MAX_CONTEXT_ITEMS};
 
 /// What a plug-in error looks like to the user. A run the caller cancelled changed nothing.
-fn err(e: vectorcraft_plugins::Error) -> EngineError {
+fn err(e: add_vector_plugins::Error) -> EngineError {
     match e {
-        vectorcraft_plugins::Error::Cancelled => EngineError::Cancelled,
+        add_vector_plugins::Error::Cancelled => EngineError::Cancelled,
         e => EngineError::Other(e.to_string()),
     }
 }
@@ -180,7 +180,7 @@ pub fn plugin_params(p: &Value) -> Value {
 
 fn plugin_by_id(cmd: &str, p: &Value) -> Result<Arc<Plugin>> {
     let id = str_param(p, "id").ok_or_else(|| bad(cmd, "missing `id` (see plugin.list)"))?;
-    registry::get(id).ok_or_else(|| err(vectorcraft_plugins::Error::NotFound(id.into())))
+    registry::get(id).ok_or_else(|| err(add_vector_plugins::Error::NotFound(id.into())))
 }
 
 /// One run of an object filter, split so the plug-in can compute away from the session: made from
@@ -204,7 +204,7 @@ pub struct FilterRun {
     /// The document it was made from, and that document's revision then.
     document: (u64, u64),
     /// The plug-in's limits with the Plug-in Instruction Budget in force when it was made.
-    limits: vectorcraft_plugins::Limits,
+    limits: add_vector_plugins::Limits,
 }
 
 /// What running a [`FilterRun`] away from the session takes ([`FilterRun::job`]).
@@ -212,7 +212,7 @@ pub struct FilterJob {
     pub plugin: Arc<Plugin>,
     pub input: Vec<u8>,
     pub params: Vec<u8>,
-    pub limits: vectorcraft_plugins::Limits,
+    pub limits: add_vector_plugins::Limits,
 }
 
 /// The run of a filter that calls commands that holds the documents ([`FilterRun::begin_calls`]):
@@ -305,7 +305,7 @@ impl FilterRun {
         let parent = st.insertion_parent();
         let bounds = st.doc.bounds_of(&inputs, false);
         let board = bounds.and_then(|b| st.doc.artboard_at(b.center())).and_then(|i| st.doc.artboards.get(i)).or(st.doc.artboards.first());
-        let rect = |r: vectorcraft_geom::Rect| json!([r.x0, r.y0, r.x1, r.y1]);
+        let rect = |r: add_vector_geom::Rect| json!([r.x0, r.y0, r.x1, r.y1]);
         // What the plug-in keeps with the document, as it last wrote it.
         let data = st.doc.plugin_data(&m.id).filter(|_| may.contains(&Permission::State)).cloned().unwrap_or(Value::Null);
         params["_context"] = json!({"mode": "filter", "bounds": bounds.map(rect), "artboard": board.map(|a| rect(a.rect)), "documentData": data});
@@ -359,7 +359,7 @@ impl FilterRun {
     }
 
     /// Runs the plug-in → its output, or why it failed or stopped. It touches no document, so it
-    /// can run on any thread; inside a [`vectorcraft_doc::cancel::scope`] Cancel stops it between
+    /// can run on any thread; inside a [`add_vector_doc::cancel::scope`] Cancel stops it between
     /// two slices of its budget.
     pub fn run(&self) -> Result<Vec<u8>> {
         self.plugin.run_limited(&self.input, &self.params, &self.limits).map_err(err)
@@ -367,7 +367,7 @@ impl FilterRun {
 
     /// The limits it runs under: the plug-in's, with the Plug-in Instruction Budget in force when
     /// it was made, less what its document context costs.
-    pub fn limits(&self) -> &vectorcraft_plugins::Limits {
+    pub fn limits(&self) -> &add_vector_plugins::Limits {
         &self.limits
     }
 
@@ -490,9 +490,7 @@ impl FilterRun {
         // plug-in was given, and the output would replace it ([`keep_unapplied_typing`] keeps it
         // before the run is prepared).
         if unapplied_typing(s) {
-            return Err(err(vectorcraft_plugins::Error::Output(
-                "typing in progress isn't in what the plug-in was given: nothing was changed".into(),
-            )));
+            return Err(err(add_vector_plugins::Error::Output("typing in progress isn't in what the plug-in was given: nothing was changed".into())));
         }
         let data = out.document_data;
         // The output applied to `now`, with the checks that refuse it.
@@ -571,7 +569,7 @@ fn same_art(a: &[Arc<Node>], b: &[Arc<Node>]) -> bool {
 /// The error of a filter `name` whose output needs `permission`, which it wasn't granted.
 fn not_granted(name: &str, permission: Permission) -> EngineError {
     let (name, p) = (permissions::display_text(name, permissions::MAX_SHOWN_NAME), permission.name());
-    err(vectorcraft_plugins::Error::Output(format!("“{name}” wasn't granted `{p}`, which its output needs: nothing was changed")))
+    err(add_vector_plugins::Error::Output(format!("“{name}” wasn't granted `{p}`, which its output needs: nothing was changed")))
 }
 
 /// Is typing in progress whose text Real-time Drawing off left out of the document (not in a
@@ -651,18 +649,18 @@ fn end_held(s: &mut Session, c: &str, p: &Value, handed: &mut Option<HandedIn>) 
 
 /// The command id of plug-in `plugin`'s command `command`: `plugin.<plugin>.<command>`.
 pub fn command_id(plugin: &str, command: &str) -> String {
-    format!("{}{plugin}.{command}", vectorcraft_plugins::PREFIX)
+    format!("{}{plugin}.{command}", add_vector_plugins::PREFIX)
 }
 
 /// Is `id` shaped as a plug-in command's id (`plugin.<plug-in id>.<command id>`)? This module's
 /// own `plugin.*` commands have no dot after the prefix, and a command id has none.
 pub fn is_command_id(id: &str) -> bool {
-    id.strip_prefix(vectorcraft_plugins::PREFIX).is_some_and(|rest| rest.contains('.'))
+    id.strip_prefix(add_vector_plugins::PREFIX).is_some_and(|rest| rest.contains('.'))
 }
 
 /// The installed plug-in and its command that command id `id` names.
 pub fn command_of(id: &str) -> Option<(Arc<Plugin>, Command)> {
-    let (plugin, command) = id.strip_prefix(vectorcraft_plugins::PREFIX)?.rsplit_once('.')?;
+    let (plugin, command) = id.strip_prefix(add_vector_plugins::PREFIX)?.rsplit_once('.')?;
     let p = registry::get(plugin)?;
     let c = p.manifest().command(command)?.clone();
     Some((p, c))
@@ -847,7 +845,7 @@ fn find_place(p: &Plugin, c: &Command) -> Option<&'static [&'static str]> {
 }
 
 /// The labels of the desktop app's own items (not engine commands) in the menus of
-/// [`vectorcraft_plugins::manifest::MENU_PLACES`], with both labels of an item that switches
+/// [`add_vector_plugins::manifest::MENU_PLACES`], with both labels of an item that switches
 /// between two. [`placed_menu`] reads them, so its result is the same with and without the desktop
 /// app.
 pub const DESKTOP_MENU_ITEMS: &[(&[&str], &str)] = &[
@@ -1096,7 +1094,7 @@ fn admit_effects(fx: &[Effect], n: &Node) -> std::result::Result<Vec<Effect>, St
 /// [`admit_effects`] for command `cmd`, which bad parameters name: `plugin.run`, or `document.open`
 /// for the objects an importer plug-in returns.
 pub(crate) fn admit_effects_for(cmd: &str, fx: &[Effect], n: &Node) -> std::result::Result<Vec<Effect>, String> {
-    use vectorcraft_render::effects;
+    use add_vector_render::effects;
     let mut out = Vec::with_capacity(fx.len());
     for (j, e) in fx.iter().enumerate() {
         if n.appearance.effects.contains(e) {
@@ -1136,7 +1134,7 @@ const MAX_DATA_CHARS: usize = (32 << 20) / 3 * 4 + 4;
 
 /// The extensions plug-in files have (File › Open installs them): a WebAssembly module, and a
 /// JavaScript plug-in's manifest.
-pub const EXTS: &[&str] = &["wasm", vectorcraft_plugins::js::PACKAGE_EXT];
+pub const EXTS: &[&str] = &["wasm", add_vector_plugins::js::PACKAGE_EXT];
 
 /// The plug-in module command `c`'s params give, loaded and checked, and its bytes: `path` (a
 /// `.wasm` file) or `dataBase64` (the module, with `name` shown as its source). A module that a
@@ -1147,8 +1145,8 @@ fn load_given(s: &Session, c: &str, p: &Value) -> Result<(Plugin, Vec<u8>)> {
             if data.len() > MAX_DATA_CHARS {
                 return Err(bad(c, "`dataBase64` is larger than the module limit"));
             }
-            let bytes = vectorcraft_format::base64_decode(data).ok_or_else(|| bad(c, "`dataBase64` is not valid base64"))?;
-            let limits = vectorcraft_plugins::Limits::default();
+            let bytes = add_vector_format::base64_decode(data).ok_or_else(|| bad(c, "`dataBase64` is not valid base64"))?;
+            let limits = add_vector_plugins::Limits::default();
             let hash = permissions::sha256_hex(&bytes);
             let plugin = match s.plugin_checked.iter().find(|k| k.hash == hash) {
                 Some(k) => Plugin::load_checked(&bytes, limits, &k.manifest),
@@ -1203,7 +1201,7 @@ impl InstallApproval {
 
 impl Session {
     /// Hands in the manifest JSON `manifest` that a load of the module with SHA-256 `hash` read in
-    /// another place (the web build's plug-in worker, [`vectorcraft_plugins::worker`]): a
+    /// another place (the web build's plug-in worker, [`add_vector_plugins::worker`]): a
     /// `plugin.inspect` or `plugin.install` of those very bytes (`dataBase64`) then loads the module
     /// with [`Plugin::load_checked`], which runs none of its code here. The newest
     /// [`MAX_CHECKED`] are kept.
@@ -1250,10 +1248,10 @@ impl Session {
     /// Makes the command call `id` with `args` that the run [`FilterRun::begin_calls`] started asked
     /// for, as a call of that run on the page makes it → its result, or why it didn't run. With no
     /// such run, nothing runs.
-    pub fn plugin_call(&mut self, id: &str, args: &Value) -> std::result::Result<Value, vectorcraft_plugins::host::CallFailure> {
+    pub fn plugin_call(&mut self, id: &str, args: &Value) -> std::result::Result<Value, add_vector_plugins::host::CallFailure> {
         let Some(c) = self.plugin_calling.take() else {
-            return Err(vectorcraft_plugins::host::CallFailure {
-                code: vectorcraft_plugins::host::CALL_NO_CONTEXT,
+            return Err(add_vector_plugins::host::CallFailure {
+                code: add_vector_plugins::host::CALL_NO_CONTEXT,
                 why: EngineError::Cancelled.to_string(),
             });
         };
@@ -1265,7 +1263,7 @@ impl Session {
         self.plugin_calling = Some(c);
         r.unwrap_or_else(|msg| {
             let why = EngineError::Internal { cmd: id.to_string(), msg }.to_string();
-            Err(vectorcraft_plugins::host::CallFailure { code: vectorcraft_plugins::host::CALL_COMMAND_FAILED, why })
+            Err(add_vector_plugins::host::CallFailure { code: add_vector_plugins::host::CALL_COMMAND_FAILED, why })
         })
     }
 
@@ -1301,7 +1299,7 @@ impl Session {
     }
 
     /// Makes `plugin.install` accept `grant` and `allowHeavy` from any request in this session.
-    /// For the person starting the process (`vectorcraft-cli --allow-plugin-grants`), never for
+    /// For the person starting the process (`add-vector-cli --allow-plugin-grants`), never for
     /// a request.
     pub fn allow_plugin_grants_from_requests(&mut self) {
         self.plugin_grants_from_requests = true;
@@ -1458,7 +1456,7 @@ fn install(s: &mut Session, p: &Value) -> Result<Value> {
     let unknown: Vec<String> = unknown.into_iter().map(str::to_string).collect();
     // A heavy plug-in is installed once a person agrees.
     if plugin.manifest().budget == Budget::Heavy && !allow_heavy {
-        let (minutes, times) = vectorcraft_plugins::heavy_terms();
+        let (minutes, times) = add_vector_plugins::heavy_terms();
         return Err(bad(
             C,
             format!(
@@ -1616,7 +1614,7 @@ fn inspect(s: &mut Session, p: &Value) -> Result<Value> {
 #[cfg(not(target_arch = "wasm32"))]
 fn load_path(path: &str) -> Result<(Plugin, Vec<u8>)> {
     crate::file_access::check_read(path).map_err(EngineError::Other)?;
-    let limits = vectorcraft_plugins::Limits::default();
+    let limits = add_vector_plugins::Limits::default();
     let file = std::path::Path::new(path);
     let bytes = if registry::is_js_package(file) {
         let allow = |script: &std::path::Path| match script.to_str() {
@@ -1637,7 +1635,7 @@ fn load_path(_: &str) -> Result<(Plugin, Vec<u8>)> {
 
 /// The plug-in folder last loaded, the plug-in store whose grants it was loaded with, what
 /// happened, the load whose report it is ([`FOLDER_LOADS`]), and whether a file failed because no
-/// loader thread was left to load it ([`vectorcraft_plugins::loader::NO_THREAD`]), so that the next
+/// loader thread was left to load it ([`add_vector_plugins::loader::NO_THREAD`]), so that the next
 /// [`sync_prefs`] loads the folder again.
 type FolderRecord = (String, Option<std::path::PathBuf>, Value, u64, bool);
 
@@ -2316,10 +2314,10 @@ fn remove(s: &mut Session, p: &Value) -> Result<Value> {
         .map_err(|e| EngineError::Other(format!("plugin.remove: {}: {e}: nothing was removed", crate::store::STORE_NOT_LOCKED)))?;
     let installed = registry::get(id).is_some();
     // Settings and cache the store keeps for an id that isn't installed are deleted too.
-    let stored = !installed && vectorcraft_plugins::manifest::valid_id(id) && s.has_plugin_storage(id);
+    let stored = !installed && add_vector_plugins::manifest::valid_id(id) && s.has_plugin_storage(id);
     // A module stored for an id that isn't installed (one no grant covers is skipped at startup)
     // counts as removed once its file is gone.
-    let module = !installed && vectorcraft_plugins::manifest::valid_id(id) && s.holds_stored_plugin(id);
+    let module = !installed && add_vector_plugins::manifest::valid_id(id) && s.holds_stored_plugin(id);
     // An installed plug-in's stored module is deleted with its grant too, so that one that can't be
     // deleted leaves the plug-in installed. Without a plug-in folder it has none.
     let unstore = module || (installed && s.plugin_dir.is_some());
@@ -2354,7 +2352,7 @@ fn remove(s: &mut Session, p: &Value) -> Result<Value> {
     // names no grant and no module.
     let failed = if installed || stored {
         s.remove_plugin_storage(&turn, id, forget).err().map(|e| e.to_string())
-    } else if vectorcraft_plugins::manifest::valid_id(id) {
+    } else if add_vector_plugins::manifest::valid_id(id) {
         (!forget()).then(|| crate::store::GRANT_NOT_REMOVED.to_string())
     } else {
         None
@@ -2371,7 +2369,7 @@ fn remove(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(EngineError::Other(cant_delete()));
     }
     if !stored && !module && (!installed || !registry::remove(id)) {
-        return Err(err(vectorcraft_plugins::Error::NotFound(id.into())));
+        return Err(err(add_vector_plugins::Error::NotFound(id.into())));
     }
     Ok(json!({"removed": id}))
 }
@@ -2429,7 +2427,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Install Plug-in",
             [],
             None,
-            "{path: a .wasm file or a JavaScript plug-in's .vcplugin manifest (read with the .js file its script names) (desktop) | dataBase64: the module or a JavaScript plug-in as one JSON object (its manifest, with the script's text in source) (+ name?: shown as its source), replace?: bool (true once the user agreed: a module with other bytes than the plug-in installed with its id, or with none installed, one whose id has settings or a cache in the plug-in store, installs only with it, takes that plug-in's place and gets its settings and cache; false: one whose id is installed is refused; left out, the same module installs again), name?: file name (with dataBase64), allowHeavy?: bool (a filter whose manifest asks for a heavy budget, budget \"heavy\" in plugin.inspect, installs only with it), grant?: [permission] (a plug-in whose manifest lists permissions, needsApproval in plugin.inspect, installs only when grant holds every one of them; the grant is recorded with the module's hash and covers only that module, so a module with other bytes needs a new grant even when it lists the same permissions; installing a module that lists no permissions forgets the grant held for its id; a refused install keeps the grant, a failed write of the module to the plug-in store leaves the grant in the store, and a stored module that is disabled or not read in Safe Mode keeps the grant for its id; with a plug-in store attached, only the grants kept there count, and a grants.json without VectorCraft's MAC for that folder grants nothing; when the system key store can't be reached, the grant lasts for this session only; a request's allowHeavy and grant are refused unless the session was started with vectorcraft-cli --allow-plugin-grants: in the desktop app a person approves the install, see ui.installPlugin, and a module whose hash is already recorded, by a person's approval or by a grant accepted under that flag, needs no grant), hash?: string (the module's SHA-256 as plugin.inspect gave it: a module with other bytes is refused)} validate and install a plug-in for this session (with a plug-in store, the install waits while another window or process changes the store and writes the module and its grant before that window or process changes it again; when the store's disabled.lock can't be locked, nothing is installed) (a module whose commandAllowlist names a command no plug-in may call, such as one that reads or writes files, is refused) → its plugin.list entry, plus unknownCommands?: [id] (commandAllowlist ids no command has; a call of one fails)",
+            "{path: a .wasm file or a JavaScript plug-in's .vcplugin manifest (read with the .js file its script names) (desktop) | dataBase64: the module or a JavaScript plug-in as one JSON object (its manifest, with the script's text in source) (+ name?: shown as its source), replace?: bool (true once the user agreed: a module with other bytes than the plug-in installed with its id, or with none installed, one whose id has settings or a cache in the plug-in store, installs only with it, takes that plug-in's place and gets its settings and cache; false: one whose id is installed is refused; left out, the same module installs again), name?: file name (with dataBase64), allowHeavy?: bool (a filter whose manifest asks for a heavy budget, budget \"heavy\" in plugin.inspect, installs only with it), grant?: [permission] (a plug-in whose manifest lists permissions, needsApproval in plugin.inspect, installs only when grant holds every one of them; the grant is recorded with the module's hash and covers only that module, so a module with other bytes needs a new grant even when it lists the same permissions; installing a module that lists no permissions forgets the grant held for its id; a refused install keeps the grant, a failed write of the module to the plug-in store leaves the grant in the store, and a stored module that is disabled or not read in Safe Mode keeps the grant for its id; with a plug-in store attached, only the grants kept there count, and a grants.json without ADD Vector's MAC for that folder grants nothing; when the system key store can't be reached, the grant lasts for this session only; a request's allowHeavy and grant are refused unless the session was started with add-vector-cli --allow-plugin-grants: in the desktop app a person approves the install, see ui.installPlugin, and a module whose hash is already recorded, by a person's approval or by a grant accepted under that flag, needs no grant), hash?: string (the module's SHA-256 as plugin.inspect gave it: a module with other bytes is refused)} validate and install a plug-in for this session (with a plug-in store, the install waits while another window or process changes the store and writes the module and its grant before that window or process changes it again; when the store's disabled.lock can't be locked, nothing is installed) (a module whose commandAllowlist names a command no plug-in may call, such as one that reads or writes files, is refused) → its plugin.list entry, plus unknownCommands?: [id] (commandAllowlist ids no command has; a call of one fails)",
             always,
             install
         ),

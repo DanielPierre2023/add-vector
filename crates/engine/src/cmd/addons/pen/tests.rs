@@ -3,10 +3,10 @@
 
 use std::collections::BTreeSet;
 
+use add_vector_doc::NodeId;
+use add_vector_geom::{AnchorKind, PathData, Point, Vec2};
+use add_vector_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeId;
-use vectorcraft_geom::{AnchorKind, PathData, Point, Vec2};
-use vectorcraft_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
 use crate::{Session, ViewInfo};
 

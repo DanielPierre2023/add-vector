@@ -17,7 +17,7 @@ use craft::ui::runtime::env::Label;
 use serde_json::{Value, json};
 
 use super::host::open_held;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kind of Text Import Options.
 pub const KIND: &str = "textImport";
@@ -46,7 +46,7 @@ const SPACES: std::ops::RangeInclusive<i64> = 2..=100;
 /// Is the file `p` names (`path` or `name`) a text file?
 pub fn is_text(p: &Value) -> bool {
     let name = p.get("path").or_else(|| p.get("name")).and_then(Value::as_str).unwrap_or_default();
-    vectorcraft_engine::cmd::fileio::TEXT_EXTS.contains(&vectorcraft_engine::cmd::fileio::extension(name).as_str())
+    add_vector_engine::cmd::fileio::TEXT_EXTS.contains(&add_vector_engine::cmd::fileio::extension(name).as_str())
 }
 
 /// The rows of the dialog.
@@ -74,7 +74,7 @@ fn build(fields: &mut DialogFields) -> ParamDialog<'_> {
 
 /// The values the dialog opens with: the options confirmed last where they are ones the dialog offers
 /// (a remembered value from another version falls back to the default).
-fn starting_fields(app: &VectorcraftApp) -> DialogFields {
+fn starting_fields(app: &AddVectorApp) -> DialogFields {
     let last = &app.ui.text_import;
     let text = |key: &str, offered: &[(&str, &str)], default: &str| {
         last.get(key).and_then(Value::as_str).filter(|v| offered.iter().any(|(id, _)| id == v)).unwrap_or(default).to_string()
@@ -94,7 +94,7 @@ fn starting_fields(app: &VectorcraftApp) -> DialogFields {
 
 /// Ask how to place the text file `params` (`file.place` params) names, starting from the options
 /// confirmed last.
-pub fn open(app: &mut VectorcraftApp, params: &Value) -> Value {
+pub fn open(app: &mut AddVectorApp, params: &Value) -> Value {
     let ctx = app.ui_ctx.clone().unwrap_or_default();
     let dialog = HostedParamDialog::new(&ctx, KIND, starting_fields(app), build).held_ok();
     let drawing = crate::place::import_options_drawing(app, params);
@@ -108,7 +108,7 @@ pub fn open(app: &mut VectorcraftApp, params: &Value) -> Value {
 
 /// The `text` options a text file is placed with when Show Import Options is off: those confirmed
 /// last, else `file.place`'s defaults.
-pub fn last_options(app: &VectorcraftApp) -> Value {
+pub fn last_options(app: &AddVectorApp) -> Value {
     if app.ui.text_import.is_object() { app.ui.text_import.clone() } else { json!({}) }
 }
 
@@ -128,7 +128,7 @@ fn options(fields: &DialogFields) -> Value {
 
 /// Places the file `params` name with the options and remembers them for the next text file; an
 /// error keeps the dialog open.
-fn confirm(app: &mut VectorcraftApp, params: &Value, result: &ParamResult) -> Result<(), String> {
+fn confirm(app: &mut AddVectorApp, params: &Value, result: &ParamResult) -> Result<(), String> {
     let mut params = params.clone();
     params["text"] = options(&result.fields);
     crate::place::run_for_user(app, &params)?;
@@ -141,51 +141,51 @@ fn confirm(app: &mut VectorcraftApp, params: &Value, result: &ParamResult) -> Re
 // PLAN: the shared home of these helpers is `dialogs/host.rs` (hub-w2); they live here until it has one.
 #[cfg(test)]
 pub(super) mod test_support {
+    use add_vector_engine::Session;
     use craft::ui::dialog::{HeldOk, OpenDialog};
     use serde_json::Value;
-    use vectorcraft_engine::Session;
 
-    use crate::VectorcraftApp;
+    use crate::AddVectorApp;
 
     /// An empty app with a window.
-    pub fn app() -> VectorcraftApp {
-        crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()))
+    pub fn app() -> AddVectorApp {
+        crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()))
     }
 
-    fn ctx(app: &VectorcraftApp) -> egui::Context {
+    fn ctx(app: &AddVectorApp) -> egui::Context {
         app.ui_ctx.clone().expect("the test app has a window")
     }
 
     /// The open dialog `key` names.
-    pub fn open_dialog(app: &VectorcraftApp, key: &str) -> Option<OpenDialog> {
+    pub fn open_dialog(app: &AddVectorApp, key: &str) -> Option<OpenDialog> {
         app.dialogs()?.with(|h| h.open_dialogs().into_iter().find(|d| d.key.as_deref() == Some(key)))
     }
 
     /// Whether a dialog `key` names is open.
-    pub fn is_open(app: &VectorcraftApp, key: &str) -> bool {
+    pub fn is_open(app: &AddVectorApp, key: &str) -> bool {
         open_dialog(app, key).is_some()
     }
 
     /// The fields of the open dialog `key` names, as automation lists them.
-    pub fn fields(app: &VectorcraftApp, key: &str) -> Value {
+    pub fn fields(app: &AddVectorApp, key: &str) -> Value {
         open_dialog(app, key).and_then(|d| d.fields).expect("the dialog is open and lists its fields")
     }
 
     /// Sets `field` of the open dialog as the control channel does; `Err` is the dialog's refusal.
-    pub fn try_set(app: &VectorcraftApp, key: &str, field: &str, value: Value) -> Result<(), String> {
+    pub fn try_set(app: &AddVectorApp, key: &str, field: &str, value: Value) -> Result<(), String> {
         let id = open_dialog(app, key).ok_or("the dialog is not open")?.id;
         let windows = app.dialogs().ok_or("no window")?;
         windows.with(|h| h.set_json_field(&ctx(app), id, field, value))
     }
 
     /// [`try_set`] that must succeed.
-    pub fn set(app: &VectorcraftApp, key: &str, field: &str, value: Value) {
+    pub fn set(app: &AddVectorApp, key: &str, field: &str, value: Value) {
         try_set(app, key, field, value).expect("the dialog takes the value");
     }
 
     /// Presses OK on the open dialog `key` names and lets the host run the import: `Err` is the reason
     /// the import refused, with the dialog left open.
-    pub fn confirm(app: &mut VectorcraftApp, key: &str) -> Result<(), String> {
+    pub fn confirm(app: &mut AddVectorApp, key: &str) -> Result<(), String> {
         let id = open_dialog(app, key).ok_or("the dialog is not open")?.id;
         let windows = app.dialogs().ok_or("no window")?;
         let ctx = ctx(app);
@@ -205,7 +205,7 @@ pub(super) mod test_support {
     }
 
     /// Cancels the open dialog `key` names.
-    pub fn cancel(app: &VectorcraftApp, key: &str) {
+    pub fn cancel(app: &AddVectorApp, key: &str) {
         let Some(id) = open_dialog(app, key).map(|d| d.id) else { return };
         if let Some(windows) = app.dialogs() {
             windows.with(|h| h.cancel_by_id(&ctx(app), id));
@@ -217,10 +217,10 @@ pub(super) mod test_support {
 mod tests {
     use super::test_support as host;
     use super::*;
-    use vectorcraft_engine::doc::NodeKind;
+    use add_vector_engine::doc::NodeKind;
 
     /// The text of the one text object in the active document.
-    fn placed_text(app: &VectorcraftApp) -> Option<String> {
+    fn placed_text(app: &AddVectorApp) -> Option<String> {
         let mut found = None;
         app.session.doc().unwrap().doc.walk(|n| {
             if let NodeKind::Text(t) = &n.kind {
@@ -265,31 +265,31 @@ mod tests {
 
         let ctx = app.ui_ctx.clone().unwrap();
         let mut time = 0.0;
-        let mut frame = |app: &mut VectorcraftApp, events: Vec<Event>| {
+        let mut frame = |app: &mut AddVectorApp, events: Vec<Event>| {
             time += 0.1;
             let raw = RawInput { events, time: Some(time), screen_rect: Some(screen), focused: true, ..Default::default() };
             crate::testing::app_frame(app, &ctx, raw).platform_output.accesskit_update.unwrap()
         };
-        let settle = |app: &mut VectorcraftApp, frame: &mut dyn FnMut(&mut VectorcraftApp, Vec<Event>) -> TreeUpdate| {
+        let settle = |app: &mut AddVectorApp, frame: &mut dyn FnMut(&mut AddVectorApp, Vec<Event>) -> TreeUpdate| {
             for _ in 0..5 {
                 frame(app, vec![]);
             }
             frame(app, vec![])
         };
-        let click = |app: &mut VectorcraftApp, frame: &mut dyn FnMut(&mut VectorcraftApp, Vec<Event>) -> TreeUpdate, pos| {
+        let click = |app: &mut AddVectorApp, frame: &mut dyn FnMut(&mut AddVectorApp, Vec<Event>) -> TreeUpdate, pos| {
             frame(app, vec![Event::PointerMoved(pos)]);
             for pressed in [true, false] {
                 frame(app, vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
             }
             frame(app, vec![]);
         };
-        let press = |app: &mut VectorcraftApp, frame: &mut dyn FnMut(&mut VectorcraftApp, Vec<Event>) -> TreeUpdate, key, modifiers| {
+        let press = |app: &mut AddVectorApp, frame: &mut dyn FnMut(&mut AddVectorApp, Vec<Event>) -> TreeUpdate, key, modifiers| {
             for pressed in [true, false] {
                 frame(app, vec![Event::ModifiersChanged(modifiers), Event::Key { key, physical_key: None, pressed, repeat: false, modifiers }]);
             }
         };
 
-        let file = json!({"name": "notes.txt", "dataBase64": vectorcraft_format::base64_encode(b"one    two")});
+        let file = json!({"name": "notes.txt", "dataBase64": add_vector_format::base64_encode(b"one    two")});
         let mut replace = file.clone();
         replace["replace"] = json!(true);
         settle(&mut app, &mut frame);
@@ -339,7 +339,7 @@ mod tests {
         let mut app = host::app();
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         let text = b"one\r\ntwo\r\n\r\nthree\r\n";
-        let file = json!({"name": "notes.txt", "dataBase64": vectorcraft_format::base64_encode(text)});
+        let file = json!({"name": "notes.txt", "dataBase64": add_vector_format::base64_encode(text)});
         let r = app.run("file.place", file).unwrap();
         assert_eq!(r["dialog"], KIND);
         let fields = host::fields(&app, KIND);
@@ -357,7 +357,7 @@ mod tests {
     fn normal_text_place_options_wait_for_the_original_drawing() {
         let mut app = host::app();
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
-        let file = json!({"name": "notes.txt", "dataBase64": vectorcraft_format::base64_encode(b"one\r\ntwo")});
+        let file = json!({"name": "notes.txt", "dataBase64": add_vector_format::base64_encode(b"one\r\ntwo")});
         assert_eq!(app.run("file.place", file).unwrap()["dialog"], KIND);
         host::set(&app, KIND, "removeLineReturns", json!(true));
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
@@ -377,7 +377,7 @@ mod tests {
     fn a_remembered_character_set_comes_back_and_places_the_file() {
         let mut app = host::app();
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
-        let file = json!({"name": "notes.txt", "dataBase64": vectorcraft_format::base64_encode(&[0x93, 0xFA, 0x96, 0x7B])});
+        let file = json!({"name": "notes.txt", "dataBase64": add_vector_format::base64_encode(&[0x93, 0xFA, 0x96, 0x7B])});
         app.ui.text_import = json!({"characterSet": "shiftJis", "platform": "windows"});
         app.run("file.place", file.clone()).unwrap();
         assert_eq!(host::fields(&app, KIND)["characterSet"], "shiftJis");
@@ -400,7 +400,7 @@ mod tests {
         }
         app.session.set_active(0);
         let st = app.session.doc().unwrap();
-        let target = DropTarget::Place(DropAt { doc: st.uid, reverts: st.reverts, at: vectorcraft_geom::Point::new(100.0, 100.0), embed: true });
+        let target = DropTarget::Place(DropAt { doc: st.uid, reverts: st.reverts, at: add_vector_geom::Point::new(100.0, 100.0), embed: true });
         crate::place::drop_files(&mut app, vec![(target, ("notes.txt".into(), None, b"one".to_vec()))]);
         assert!(host::is_open(&app, KIND));
         app.session.set_active(1);

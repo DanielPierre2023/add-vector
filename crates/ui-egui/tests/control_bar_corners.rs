@@ -4,13 +4,13 @@
 
 use std::sync::{Mutex, MutexGuard};
 
+use add_vector_doc::NodeId;
+use add_vector_engine::Session;
+use add_vector_ui_egui::{AddVectorApp, chrome, i18n, ui_fonts};
 use craft::ui::runtime::frame::take_output;
 use craft::ui::shell::embed;
 use egui::{Event, Rect, vec2};
 use serde_json::json;
-use vectorcraft_doc::NodeId;
-use vectorcraft_engine::Session;
-use vectorcraft_ui_egui::{VectorcraftApp, chrome, i18n, ui_fonts};
 
 static CASE: Mutex<()> = Mutex::new(());
 
@@ -32,8 +32,8 @@ impl Drop for Language {
     }
 }
 
-fn ordinary_corner() -> (VectorcraftApp, NodeId) {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn ordinary_corner() -> (AddVectorApp, NodeId) {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 500, "height": 400, "profile": null})).unwrap();
     // A plain, original Pen-like path, not a live rectangle.
     let result = app
@@ -86,7 +86,7 @@ impl Frames {
 
     /// One frame of the bar as the hosts run the window's: the app gives the frame's input, and the commands the
     /// pass fired run as the next frame begins.
-    fn frame(&mut self, app: &mut VectorcraftApp, events: Vec<Event>) -> Painted {
+    fn frame(&mut self, app: &mut AddVectorApp, events: Vec<Event>) -> Painted {
         self.time += 0.05;
         app.adopt_context(&self.ctx);
         embed::before_input(&self.ctx, |out| app.frame_input(out));
@@ -107,34 +107,34 @@ impl Frames {
         Painted { nodes }
     }
 
-    fn settled(&mut self, app: &mut VectorcraftApp) -> Painted {
+    fn settled(&mut self, app: &mut AddVectorApp) -> Painted {
         self.frame(app, vec![]);
         self.frame(app, vec![]);
         self.frame(app, vec![])
     }
 }
 
-fn node_path(app: &VectorcraftApp, id: NodeId) -> vectorcraft_geom::PathData {
+fn node_path(app: &AddVectorApp, id: NodeId) -> add_vector_geom::PathData {
     app.session.doc().unwrap().doc.node(id).unwrap().path_data().unwrap().clone()
 }
 
-fn corner_state(app: &VectorcraftApp, id: NodeId) -> (vectorcraft_geom::PathData, serde_json::Value, vectorcraft_doc::Selection, usize) {
+fn corner_state(app: &AddVectorApp, id: NodeId) -> (add_vector_geom::PathData, serde_json::Value, add_vector_doc::Selection, usize) {
     let state = app.session.doc().unwrap();
     let node = state.doc.node(id).unwrap();
     (node.path_data().unwrap().clone(), serde_json::to_value(node.live_shape()).unwrap(), state.selection.clone(), state.history.undo.len())
 }
 
-fn picked_corner(app: &mut VectorcraftApp, id: NodeId, corner: usize, mode: &str) {
+fn picked_corner(app: &mut AddVectorApp, id: NodeId, corner: usize, mode: &str) {
     let anchors = {
         let node = app.session.doc().unwrap().doc.node(id).unwrap();
-        vectorcraft_doc::LiveCorners::of(node).unwrap().anchors_of(&std::collections::BTreeSet::from([corner]))
+        add_vector_doc::LiveCorners::of(node).unwrap().anchors_of(&std::collections::BTreeSet::from([corner]))
     };
     app.run("select.anchors", json!({"id": id.0, "anchors": anchors, "mode": mode})).unwrap();
 }
 
-fn radius(app: &VectorcraftApp, id: NodeId, corner: usize) -> f64 {
+fn radius(app: &AddVectorApp, id: NodeId, corner: usize) -> f64 {
     let node = app.session.doc().unwrap().doc.node(id).unwrap();
-    vectorcraft_doc::LiveCorners::of(node).unwrap().radius(corner)
+    add_vector_doc::LiveCorners::of(node).unwrap().radius(corner)
 }
 
 fn field_text(painted: &Painted) -> &str {
@@ -146,7 +146,7 @@ fn close(a: f64, b: f64) -> bool {
 }
 
 impl Frames {
-    fn edit_radius(&mut self, app: &mut VectorcraftApp, text: &str) -> Painted {
+    fn edit_radius(&mut self, app: &mut AddVectorApp, text: &str) -> Painted {
         let painted = self.settled(app);
         let bounds = painted.radius_field().unwrap().bounds().unwrap();
         let at = egui::pos2(((bounds.x0 + bounds.x1) / 2.0) as f32, ((bounds.y0 + bounds.y1) / 2.0) as f32);
@@ -175,7 +175,7 @@ fn corner_radius_typing_edits_only_the_selected_corner_and_undo_restores_it() {
     let before = corner_state(&app, id);
     let base = {
         let node = app.session.doc().unwrap().doc.node(id).unwrap();
-        let corners = vectorcraft_doc::LiveCorners::of(node).unwrap();
+        let corners = add_vector_doc::LiveCorners::of(node).unwrap();
         assert!(corners.drawn_radius(1) < corners.radius(1), "the stored request exceeds the fitted radius");
         corners.base.clone().into_owned()
     };
@@ -184,13 +184,13 @@ fn corner_radius_typing_edits_only_the_selected_corner_and_undo_restores_it() {
     frames.edit_radius(&mut app, "6 pt");
     let state = app.session.doc().unwrap();
     let node = state.doc.node(id).unwrap();
-    let corners = vectorcraft_doc::LiveCorners::of(node).unwrap();
+    let corners = add_vector_doc::LiveCorners::of(node).unwrap();
     assert_eq!(&*corners.base, &base, "the uncut outline does not move");
     assert!(close(corners.radius(1), 6.0));
-    assert_eq!(corners.kind(1), vectorcraft_geom::shapes::CornerKind::Chamfer);
+    assert_eq!(corners.kind(1), add_vector_geom::shapes::CornerKind::Chamfer);
     for corner in [0, 2, 3] {
         assert_eq!(corners.radius(corner), 0.0);
-        assert_eq!(corners.kind(corner), vectorcraft_geom::shapes::CornerKind::Round);
+        assert_eq!(corners.kind(corner), add_vector_geom::shapes::CornerKind::Round);
     }
     let logical = std::collections::BTreeSet::from([1]);
     assert_eq!(state.selection.objects, vec![id]);
@@ -224,7 +224,7 @@ fn corner_radius_mixed_targets_resolve_relative_units_and_skip_noncorner_partial
     let noncorners = std::collections::BTreeSet::from([(0, 0), (0, 2)]);
     {
         let node = app.session.doc().unwrap().doc.node(excluded).unwrap();
-        let corners = vectorcraft_doc::LiveCorners::of(node).unwrap();
+        let corners = add_vector_doc::LiveCorners::of(node).unwrap();
         assert!(!corners.all().is_empty(), "this path has another corner that fallback must not edit");
         assert!(corners.corners_of(&noncorners).is_empty(), "an endpoint and a smooth anchor are selected");
     }
@@ -240,7 +240,7 @@ fn corner_radius_mixed_targets_resolve_relative_units_and_skip_noncorner_partial
     assert!(close(radius(&app, ordinary, 1), expected));
     assert_eq!(field_text(&shown), app.session.general_unit().format(expected));
     let node = app.session.doc().unwrap().doc.node(live).unwrap();
-    let corners = vectorcraft_doc::LiveCorners::of(node).unwrap();
+    let corners = add_vector_doc::LiveCorners::of(node).unwrap();
     assert!(corners.radii_relative());
     let maximum = corners.corner(1).unwrap().max_radius();
     assert!(close(corners.radius(1), expected / maximum));

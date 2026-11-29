@@ -40,8 +40,8 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+use add_vector_apischema::shown_key;
 use serde_json::Value;
-use vectorcraft_apischema::shown_key;
 
 use super::{bad, command_specs, find_command};
 use crate::Result;
@@ -215,7 +215,7 @@ fn text_key(doc: &str) -> (usize, usize) {
 /// keys change as plug-ins are installed and removed.
 fn read_descriptions(docs: impl IntoIterator<Item = &'static str>) -> HashMap<(usize, usize), Known> {
     let names_plugin =
-        |more: &str| more.split_whitespace().any(|w| w.trim_matches(|c: char| !c.is_ascii_alphanumeric()).starts_with(vectorcraft_plugins::PREFIX));
+        |more: &str| more.split_whitespace().any(|w| w.trim_matches(|c: char| !c.is_ascii_alphanumeric()).starts_with(add_vector_plugins::PREFIX));
     let mut parsed: HashMap<(usize, usize), (Option<ParamKeys<'static>>, bool)> = HashMap::new();
     let mut table = HashMap::new();
     for doc in docs {
@@ -467,10 +467,10 @@ fn check_member_keys(id: &str, params: &Value) -> Result<()> {
 /// manifest, and an unknown effect is the command's to report.
 pub fn check_effect_params(id: &str, effect: &str, params: &Value) -> Result<()> {
     let Value::Object(given) = params else { return Ok(()) };
-    if effect.starts_with(vectorcraft_plugins::effect::PREFIX) {
+    if effect.starts_with(add_vector_plugins::effect::PREFIX) {
         return check_effect_types(id, effect, params);
     }
-    let Some(info) = vectorcraft_render::effects::effect_info(effect) else { return Ok(()) };
+    let Some(info) = add_vector_render::effects::effect_info(effect) else { return Ok(()) };
     let defaults = info.defaults.as_object();
     let mut keys: Vec<&str> = defaults.into_iter().flat_map(|d| d.keys().map(String::as_str)).collect();
     // A description that doesn't parse names no more keys (the tests rule that out).
@@ -485,39 +485,39 @@ pub fn check_effect_params(id: &str, effect: &str, params: &Value) -> Result<()>
     check_effect_blend(id, effect, params)?;
     check_effect_types(id, effect, params)?;
     // An SVG filter's XML is one drawable <filter> element.
-    if effect == vectorcraft_render::effects::SVG_FILTER
+    if effect == add_vector_render::effects::SVG_FILTER
         && let Some(xml) = given.get("xml")
     {
         let xml = xml.as_str().ok_or_else(|| bad(id, "`xml` must be a string"))?;
-        vectorcraft_render::effects::svg_filter::check(xml).map_err(|e| bad(id, e))?;
+        add_vector_render::effects::svg_filter::check(xml).map_err(|e| bad(id, e))?;
     }
-    if effect == vectorcraft_render::effects::SVG_FILTER
+    if effect == add_vector_render::effects::SVG_FILTER
         && let Some(scale) = given.get("scale")
         && !scale.as_f64().is_some_and(|k| (0.001..=1000.0).contains(&k))
     {
         return Err(bad(id, "`scale` must be a number from 0.001 to 1000"));
     }
-    if effect == vectorcraft_render::effects::SVG_FILTER
+    if effect == add_vector_render::effects::SVG_FILTER
         && let Some(origin) = given.get("origin")
         && !origin.as_array().is_some_and(|o| o.len() == 2 && o.iter().all(|v| v.as_f64().is_some_and(f64::is_finite)))
     {
         return Err(bad(id, "`origin` must be [x, y] in points"));
     }
-    if effect == vectorcraft_render::effects::SVG_FILTER
+    if effect == add_vector_render::effects::SVG_FILTER
         && let Some(axes) = given.get("axes")
-        && vectorcraft_render::effects::svg_filter::valid_axes(axes).is_none()
+        && add_vector_render::effects::svg_filter::valid_axes(axes).is_none()
     {
         return Err(bad(id, "`axes` must be [a, b, c, d], each from -1000 to 1000, with a·d - b·c at least 0.001 from 0"));
     }
     // Its name is the filter's id.
-    if effect == vectorcraft_render::effects::SVG_FILTER && given.contains_key("name") && !given.contains_key("xml") {
+    if effect == add_vector_render::effects::SVG_FILTER && given.contains_key("name") && !given.contains_key("xml") {
         return Err(bad(id, "an SVG filter is named by its id: give `xml` with `name`"));
     }
     // A Warp's map is one this build draws: 0, the earlier map, or its style's Bézier net.
-    let newest = vectorcraft_render::effects::WARP_NET;
+    let newest = add_vector_render::effects::WARP_NET;
     if effect.starts_with("warp.")
         && let Some(v) = given.get("version")
-        && vectorcraft_render::effects::warp_version(v).is_none()
+        && add_vector_render::effects::warp_version(v).is_none()
     {
         return Err(bad(id, format!("`version` must be 0 or {newest}")));
     }
@@ -532,7 +532,7 @@ pub fn check_effect_params(id: &str, effect: &str, params: &Value) -> Result<()>
 /// `removeUnpainted` true or false. `effect.apply` and `effect.setParams` run this themselves
 /// before they edit, as they run [`check_effect_color`].
 pub(crate) fn check_effect_pathfinder(id: &str, effect: &str, params: &Value) -> Result<()> {
-    use vectorcraft_render::effects;
+    use add_vector_render::effects;
     if !effects::takes_pathfinder_options(effect) {
         return Ok(());
     }
@@ -557,13 +557,13 @@ pub(crate) fn check_effect_pathfinder(id: &str, effect: &str, params: &Value) ->
 /// switch and `null` for either are refused.
 fn check_effect_types(id: &str, effect: &str, params: &Value) -> Result<()> {
     let Value::Object(given) = params else { return Ok(()) };
-    if effect.starts_with(vectorcraft_plugins::effect::PREFIX) {
-        return match vectorcraft_plugins::effect::installed(effect) {
+    if effect.starts_with(add_vector_plugins::effect::PREFIX) {
+        return match add_vector_plugins::effect::installed(effect) {
             Some(plugin) => plugin.manifest().resolve_params(params).map(drop).map_err(|why| bad(id, why.to_string())),
             None => Ok(()),
         };
     }
-    let Some(info) = vectorcraft_render::effects::effect_info(effect) else { return Ok(()) };
+    let Some(info) = add_vector_render::effects::effect_info(effect) else { return Ok(()) };
     for (key, v) in given {
         let want = info.defaults.get(key).cloned().or_else(|| undefaulted_type(effect, key));
         match want {
@@ -575,9 +575,9 @@ fn check_effect_types(id: &str, effect: &str, params: &Value) -> Result<()> {
         }
     }
     // Crop Marks draw one of two styles.
-    if effect == vectorcraft_render::effects::CROP_MARKS
+    if effect == add_vector_render::effects::CROP_MARKS
         && let Some(style) = given.get("style")
-        && style.as_str().and_then(vectorcraft_doc::marks::MarkStyle::parse).is_none()
+        && style.as_str().and_then(add_vector_doc::marks::MarkStyle::parse).is_none()
     {
         return Err(bad(id, "`style` must be roman or japanese"));
     }
@@ -593,7 +593,7 @@ fn check_effect_types(id: &str, effect: &str, params: &Value) -> Result<()> {
 /// Marks and an Extrude & Bevel's custom `bevelName` and `bevelProfile` have checks of their own;
 /// they aren't listed.
 pub(crate) fn undefaulted_type(effect: &str, key: &str) -> Option<Value> {
-    use vectorcraft_render::effects;
+    use add_vector_render::effects;
     let number = || Some(Value::from(0.0));
     match key {
         "perspective" | "lightAzimuth" | "lightElevation" if effects::is_three_d(effect) => number(),
@@ -612,12 +612,12 @@ pub(crate) fn undefaulted_type(effect: &str, key: &str) -> Option<Value> {
 /// default color for any other value, except that an array of three or more entries draws an
 /// entry that isn't a number as 0.
 ///
-/// [`Color::from_hex`]: vectorcraft_color::Color::from_hex
+/// [`Color::from_hex`]: add_vector_color::Color::from_hex
 fn is_effect_color(v: &Value) -> bool {
     match v {
-        Value::String(s) => vectorcraft_color::Color::from_hex(s).is_some(),
+        Value::String(s) => add_vector_color::Color::from_hex(s).is_some(),
         Value::Array(a) => a.len() >= 3 && a.iter().take(3).all(Value::is_number),
-        Value::Object(_) => serde_json::from_value::<vectorcraft_color::Color>(v.clone()).is_ok(),
+        Value::Object(_) => serde_json::from_value::<add_vector_color::Color>(v.clone()).is_ok(),
         _ => false,
     }
 }
@@ -639,46 +639,46 @@ pub(crate) fn check_effect_color(id: &str, effect: &str, params: &Value) -> Resu
 /// Does built-in effect `effect` have a `color` parameter (one whose default is a string)? Plug-in
 /// effects have none here.
 pub(crate) fn effect_takes_color(effect: &str) -> bool {
-    !effect.starts_with(vectorcraft_plugins::effect::PREFIX)
-        && vectorcraft_render::effects::effect_info(effect).is_some_and(|info| info.defaults.get("color").is_some_and(Value::is_string))
+    !effect.starts_with(add_vector_plugins::effect::PREFIX)
+        && add_vector_render::effects::effect_info(effect).is_some_and(|info| info.defaults.get("color").is_some_and(Value::is_string))
 }
 
 /// The color that built-in effect `effect` draws with `params`: their `color`, else the effect's
 /// default color. `None` when the effect has no `color` parameter ([`effect_takes_color`]) or
 /// `params` hold a `color` it can't read ([`is_effect_color`]).
-pub(crate) fn effect_color(effect: &str, params: &Value) -> Option<vectorcraft_color::Color> {
+pub(crate) fn effect_color(effect: &str, params: &Value) -> Option<add_vector_color::Color> {
     if !effect_takes_color(effect) || params.get("color").is_some_and(|v| !is_effect_color(v)) {
         return None;
     }
-    let merged = vectorcraft_render::effects::merged_params(effect, params);
-    Some(vectorcraft_render::effects::color_param(&merged, vectorcraft_color::Color::BLACK))
+    let merged = add_vector_render::effects::merged_params(effect, params);
+    Some(add_vector_render::effects::color_param(&merged, add_vector_color::Color::BLACK))
 }
 
 /// The `channel` in `params` of Levels or Curves (`effect`), as command `id` was given it: a
 /// parameter error naming the channels unless the effect reads it
-/// ([`vectorcraft_render::effects::is_channel`]); the effect draws any other value as RGB.
+/// ([`add_vector_render::effects::is_channel`]); the effect draws any other value as RGB.
 /// `effect.apply` and `effect.setParams` run this themselves before they edit, as they run
 /// [`check_effect_color`].
 pub(crate) fn check_effect_channel(id: &str, effect: &str, params: &Value) -> Result<()> {
     let key = "channel";
     let Some(v) = params.get(key) else { return Ok(()) };
-    if !matches!(effect, "adjust.levels" | "adjust.curves") || v.as_str().is_some_and(vectorcraft_render::effects::is_channel) {
+    if !matches!(effect, "adjust.levels" | "adjust.curves") || v.as_str().is_some_and(add_vector_render::effects::is_channel) {
         return Ok(());
     }
-    Err(bad(id, format!("`{key}` must be one of {}", vectorcraft_render::effects::CHANNELS.join(", "))))
+    Err(bad(id, format!("`{key}` must be one of {}", add_vector_render::effects::CHANNELS.join(", "))))
 }
 
 /// The `mode` in `params` of Drop Shadow, Inner Glow or Outer Glow (`effect`), as command `id` was
 /// given it: a parameter error naming the blend modes unless the effect reads it as one
-/// ([`vectorcraft_render::effects::parse_blend_mode`]); an older step with another value still replays in Normal.
+/// ([`add_vector_render::effects::parse_blend_mode`]); an older step with another value still replays in Normal.
 fn check_effect_blend(id: &str, effect: &str, params: &Value) -> Result<()> {
-    use vectorcraft_render::effects;
+    use add_vector_render::effects;
     let key = "mode";
     let Some(v) = params.get(key) else { return Ok(()) };
     if !effects::takes_blend_mode(effect, key) || v.as_str().and_then(effects::parse_blend_mode).is_some() {
         return Ok(());
     }
-    let modes: Vec<String> = vectorcraft_color::BlendMode::ALL.into_iter().map(effects::blend_mode_id).collect();
+    let modes: Vec<String> = add_vector_color::BlendMode::ALL.into_iter().map(effects::blend_mode_id).collect();
     Err(bad(id, format!("`{key}` must be one of {}", modes.join(", "))))
 }
 
@@ -834,7 +834,7 @@ pub const UNCHECKED: &[&str] = &[
 /// The object options of a PDF export, key by key: the Save PDF settings as a preset stores them,
 /// with the passwords it leaves out.
 fn pdf_option_tree() -> Value {
-    let mut tree = serde_json::to_value(vectorcraft_pdf::PdfSettings::default()).unwrap_or_default();
+    let mut tree = serde_json::to_value(add_vector_pdf::PdfSettings::default()).unwrap_or_default();
     if let Some(security) = tree.get_mut("security").and_then(Value::as_object_mut) {
         security.extend(["openPassword", "permissionsPassword"].map(|k| (k.to_string(), Value::Null)));
     }
@@ -956,7 +956,7 @@ fn option_trees() -> Value {
     let mut trees = pdf_option_tree();
     if let Some(tree) = trees.as_object_mut() {
         tree.insert("flattener".into(), serde_json::to_value(super::flatten::FlattenOptions::default()).unwrap_or_default());
-        let mut svg = serde_json::to_value(vectorcraft_svg::ExportOptions::default()).unwrap_or_default();
+        let mut svg = serde_json::to_value(add_vector_svg::ExportOptions::default()).unwrap_or_default();
         if let Some(svg) = svg.as_object_mut() {
             svg.extend(super::fileio::ARTBOARD_PARAMS.iter().chain(&["useArtboards"]).map(|k| (k.to_string(), Value::Null)));
         }

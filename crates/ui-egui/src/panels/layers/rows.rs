@@ -1,16 +1,16 @@
 use std::collections::HashSet;
 
+use add_vector_engine::DocState;
+use add_vector_tools::intertwine::{in_intertwine, refused_member};
 use craft::behavior::{EditEvent, SelectionChange};
 use craft::keymap::{CommandRef, Mods};
 use craft::layers::ui::panel::{ActivateOn, LayerColumn, LayerDrop, LayerMove, LayerPosition, LayerSelect, LayerToggle, LayersEvent};
 use craft::layers::ui::tree::{LayerRowKey, LayerTree};
 use craft::ui::contract::{DropPayload, OpenChange, ReorderMove};
-use vectorcraft_engine::DocState;
-use vectorcraft_tools::intertwine::{in_intertwine, refused_member};
 
 use super::cells::ArtDrag;
 use super::model::{DocLayers, RowId, opens};
-use super::{Document, LayerFilter, Node, NodeId, NodeKind, Value, VectorcraftApp, json};
+use super::{AddVectorApp, Document, LayerFilter, Node, NodeId, NodeKind, Value, json};
 use crate::edits::{EditPath, apply_event};
 use crate::panels::Live;
 
@@ -241,7 +241,7 @@ pub(super) fn has_styled_target(n: &Node) -> bool {
 }
 
 /// Applies what the panel reported this pass, in order, each through its commands.
-pub(super) fn apply(app: &mut VectorcraftApp, events: Vec<LayersEvent<RowId>>) {
+pub(super) fn apply(app: &mut AddVectorApp, events: Vec<LayersEvent<RowId>>) {
     for event in events {
         match event {
             LayersEvent::Toggle(toggle) => apply_toggle(app, &toggle),
@@ -254,7 +254,7 @@ pub(super) fn apply(app: &mut VectorcraftApp, events: Vec<LayersEvent<RowId>>) {
 }
 
 /// Runs the commands of one event other than a toggle sweep or an open.
-fn run_commands(app: &mut VectorcraftApp, event: LayersEvent<RowId>) {
+fn run_commands(app: &mut AddVectorApp, event: LayersEvent<RowId>) {
     let Some(st) = app.session.active() else { return };
     for (c, p) in commands(app, st, event) {
         app.run(&c, p).ok();
@@ -262,7 +262,7 @@ fn run_commands(app: &mut VectorcraftApp, event: LayersEvent<RowId>) {
 }
 
 /// The commands of one event other than a toggle sweep or an open.
-fn commands(app: &VectorcraftApp, st: &DocState, event: LayersEvent<RowId>) -> Vec<(String, Value)> {
+fn commands(app: &AddVectorApp, st: &DocState, event: LayersEvent<RowId>) -> Vec<(String, Value)> {
     match event {
         LayersEvent::Select(select) => select_commands(st, &select),
         LayersEvent::ShowOnly(LayerRowKey::Layer(row)) => {
@@ -342,7 +342,7 @@ fn select_commands(st: &DocState, select: &LayerSelect<RowId>) -> Vec<(String, V
         }
         [id] if toggle => out.push(("layer.highlight".into(), json!({"ids": [id.0], "mode": "toggle"}))),
         [id] => {
-            let selected_guides = vectorcraft_engine::cmd::guide_indexes(&st.doc, &st.selection.guides);
+            let selected_guides = add_vector_engine::cmd::guide_indexes(&st.doc, &st.selection.guides);
             if !selected_guides.is_empty() {
                 // Toggled out of the selection, so the selected art stays.
                 out.push(("guide.select".into(), json!({"indexes": selected_guides, "toggle": true})));
@@ -377,7 +377,7 @@ fn cell_click(st: &DocState, row: &RowId, column: LayerColumn, mods: Mods) -> Op
 
 /// A sweep down the eye or lock column: live while it runs, one undo step at its release, taken
 /// back by Escape. A ruler guide's row sets its guide alone.
-fn apply_toggle(app: &mut VectorcraftApp, toggle: &LayerToggle<RowId>) {
+fn apply_toggle(app: &mut AddVectorApp, toggle: &LayerToggle<RowId>) {
     let Some(st) = app.session.active() else { return };
     let ids: Vec<u64> = toggle
         .rows
@@ -391,13 +391,13 @@ fn apply_toggle(app: &mut VectorcraftApp, toggle: &LayerToggle<RowId>) {
         LayerColumn::Visibility => ("visible", "Visibility"),
         _ => ("locked", "Lock"),
     };
-    apply_event(app, &toggle.edit, &EditPath::Preview, &mut |app: &mut VectorcraftApp, on: &bool, phase: Live| {
+    apply_event(app, &toggle.edit, &EditPath::Preview, &mut |app: &mut AddVectorApp, on: &bool, phase: Live| {
         crate::panels::live_run(app, label, "layer.setProps", json!({"ids": ids, prop: on}), phase);
     });
 }
 
 /// A row opened or closed; Alt opens or closes every row inside it too. A view change: no undo step.
-fn set_open(app: &mut VectorcraftApp, change: &OpenChange<RowId>) {
+fn set_open(app: &mut AddVectorApp, change: &OpenChange<RowId>) {
     let RowId::Node(id) = change.key else { return };
     let opts = &app.ui.layers_panel;
     let Some(st) = app.session.active_mut() else { return };

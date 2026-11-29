@@ -15,7 +15,7 @@ use std::time::Duration;
 use craft::ui::dialog::{JobAnswer, JobProgress};
 use serde_json::json;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// Seconds a job runs before the window opens.
 pub const DELAY: f64 = 0.4;
@@ -42,13 +42,13 @@ pub(crate) struct Shown {
 
 /// Seconds on the clock the jobs record their start with: the app's clock, which a test can hold
 /// still.
-pub(crate) fn now(app: &VectorcraftApp) -> f64 {
+pub(crate) fn now(app: &AddVectorApp) -> f64 {
     app.now()
 }
 
 /// The window of the first table that has a job it shows. Opening and placing wait for the tables
 /// before them, as the windows never showed together.
-fn first(app: &VectorcraftApp) -> Option<Shown> {
+fn first(app: &AddVectorApp) -> Option<Shown> {
     crate::background::shown(app)
         .or_else(|| crate::plugin_runs::shown(app))
         .or_else(|| crate::trace_runs::shown(app))
@@ -59,7 +59,7 @@ fn first(app: &VectorcraftApp) -> Option<Shown> {
 
 /// Draws the progress window of the first job that has one, once it has run [`DELAY`] seconds and
 /// no other dialog is open, and runs the command of the button pressed.
-pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+pub(crate) fn show(app: &mut AddVectorApp, ui: &mut egui::Ui) {
     let Some(shown) = first(app) else { return };
     let age = now(app) - shown.started;
     if age < DELAY {
@@ -95,16 +95,16 @@ pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
 mod tests {
     use std::sync::Arc;
 
+    use add_vector_engine::Session;
+    use add_vector_engine::cmd::fileio::progress::Progress;
     use serde_json::json;
-    use vectorcraft_engine::Session;
-    use vectorcraft_engine::cmd::fileio::progress::Progress;
 
     use super::DELAY;
-    use crate::{Services, VectorcraftApp, background};
+    use crate::{AddVectorApp, Services, background};
 
     /// An app whose background writer waits until `go` is set. Its clock stands still: a job is only
     /// old enough for its window after [`age`].
-    fn app(go: Arc<std::sync::atomic::AtomicBool>) -> VectorcraftApp {
+    fn app(go: Arc<std::sync::atomic::AtomicBool>) -> AddVectorApp {
         let services = Services {
             write_shared: Some(Arc::new(move |_: &str, _: &[u8]| {
                 while !go.load(std::sync::atomic::Ordering::SeqCst) {
@@ -114,21 +114,21 @@ mod tests {
             })),
             ..Default::default()
         };
-        let mut app = VectorcraftApp::new(Session::new(), services);
+        let mut app = AddVectorApp::new(Session::new(), services);
         crate::tests_background::threaded(&mut app);
         app.now_override = Some(0.0);
         app
     }
 
     /// Makes every job old enough for its window.
-    fn age(app: &mut VectorcraftApp) {
+    fn age(app: &mut AddVectorApp) {
         for job in &mut app.background.jobs {
             job.started -= 2.0 * DELAY;
         }
     }
 
     /// Draws one frame of the dialog → the texts it drew.
-    fn frame(app: &mut VectorcraftApp, ctx: &egui::Context) -> String {
+    fn frame(app: &mut AddVectorApp, ctx: &egui::Context) -> String {
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| super::show(app, ui));
         out.textures_delta.clear();
         let mut texts = String::new();

@@ -6,14 +6,14 @@
 //! the inset; with [`ArrowAlign::Extend`] the path keeps its length and the tip sits the inset
 //! past the end point. Heads added after the first ten are drawn in local units ([`local`]), as are
 //! custom heads, whose stroke ends at their own stop or else halfway along their length
-//! ([`vectorcraft_doc::CustomArrowhead::stop`]).
+//! ([`add_vector_doc::CustomArrowhead::stop`]).
 
 use std::borrow::Cow;
 
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI};
 
+use add_vector_doc::{ArrowAlign, Arrowhead, StrokeLayer};
 use kurbo::{Affine, BezPath, ParamCurve, ParamCurveArclen, PathSeg, Point, Shape, Vec2};
-use vectorcraft_doc::{ArrowAlign, Arrowhead, StrokeLayer};
 
 use super::{ARCLEN_ACCURACY, StrokePieces, cap_extent, push_seg, segments, subpaths, tangent, unit};
 

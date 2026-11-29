@@ -3,6 +3,10 @@
 //! drag, the Zoom tool's magnification, the Paintbrush's brush) and the selection's fill and
 //! stroke colour values.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{NodeKind, Unit};
+use add_vector_geom::Point;
+use add_vector_tools::Readout;
 use craft::behavior::ColumnWidth;
 use craft::keymap::CommandRef;
 use craft::ui::contract::{Show as _, ShowContainer as _};
@@ -13,13 +17,9 @@ use craft::ui::menu::PanelRow;
 use craft::ui::runtime::commands::{CommandState, CommandStates};
 use egui::Ui;
 use serde_json::Value;
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{NodeKind, Unit};
-use vectorcraft_geom::Point;
-use vectorcraft_tools::Readout;
 
 use super::{current_paints, mixed_paints, swatches};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// Color values in the color's own model, for the Info panel.
 pub fn color_values(c: &Color) -> Vec<(&'static str, String)> {
@@ -42,7 +42,7 @@ pub fn color_values(c: &Color) -> Vec<(&'static str, String)> {
 /// gradient swatch a gradient is linked to.
 fn paint_name(p: &Paint) -> Option<String> {
     match p {
-        Paint::Solid { swatch: Some(n), tint, .. } if *tint < 1.0 => Some(format!("{n} {:.0}%", vectorcraft_color::tint_percent(*tint))),
+        Paint::Solid { swatch: Some(n), tint, .. } if *tint < 1.0 => Some(format!("{n} {:.0}%", add_vector_color::tint_percent(*tint))),
         Paint::Gradient(g) => g.swatch.clone(),
         _ => None,
     }
@@ -183,7 +183,7 @@ impl Rows {
 /// The font and size the selected objects share when every one of them is type: the first
 /// object's first style, as the Character panel shows its size. None when an object is not type or
 /// two of them differ.
-fn shared_type(app: &VectorcraftApp) -> Option<(String, f64, f64)> {
+fn shared_type(app: &AddVectorApp) -> Option<(String, f64, f64)> {
     let st = app.session.active()?;
     let mut shared = None;
     for id in &st.selection.objects {
@@ -203,7 +203,7 @@ fn shared_type(app: &VectorcraftApp) -> Option<(String, f64, f64)> {
 }
 
 /// What the panel shows for the document, the tool in use and the selection.
-pub(crate) fn lines(app: &mut VectorcraftApp, ctx: &egui::Context) -> InfoLines {
+pub(crate) fn lines(app: &mut AddVectorApp, ctx: &egui::Context) -> InfoLines {
     let options = !app.ui.info_hide_options;
     // W and H are the sides of the bounding box the Transform panel shows, measured as Use Preview
     // Bounds says.
@@ -246,7 +246,7 @@ pub(crate) fn lines(app: &mut VectorcraftApp, ctx: &egui::Context) -> InfoLines 
 /// The panel's two columns of numbers: two equal halves of its width.
 const HALVES: &[ColumnWidth] = &[ColumnWidth::fill(1.0); 2];
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let l = lines(app, ui.ctx());
     let mut copy = None;
     // Two equal halves of the panel, as the reference app's columns were.
@@ -284,18 +284,18 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// The panel menu's rows.
-pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_app: &AddVectorApp) -> Vec<PanelRow> {
     vec![PanelRow::Command(CommandRef::new("ui.info.options"))]
 }
 
 /// The title of Show Options / Hide Options.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let title = if app.ui.info_hide_options { tl!("Show Options") } else { tl!("Hide Options") };
     states.set(CommandRef::new("ui.info.options"), CommandState::new().title(title));
 }
 
 /// Runs the panel menu's own rows; `None` for an id that is not one of them.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     match id {
         "ui.info.options" => {
             app.ui.info_hide_options = !app.ui.info_hide_options;
@@ -309,12 +309,12 @@ pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option
 mod tests {
     use super::super::tests_appearance::{app_with_rect, run};
     use super::*;
+    use add_vector_engine::ViewInfo;
+    use add_vector_tools::{PointerEvent, PointerKind};
     use serde_json::json;
-    use vectorcraft_engine::ViewInfo;
-    use vectorcraft_tools::{PointerEvent, PointerKind};
 
     /// Every line the panel shows.
-    fn texts(app: &mut VectorcraftApp) -> Vec<String> {
+    fn texts(app: &mut AddVectorApp) -> Vec<String> {
         let l = lines(app, &crate::testing::ui_context());
         let mut out: Vec<String> = l.left.into_iter().chain(l.right).chain(l.zoom).chain(l.brush).collect();
         for p in [l.fill, l.stroke] {
@@ -329,7 +329,7 @@ mod tests {
         ViewInfo { smart_guides: false, snap_to_point: false, ..Default::default() }
     }
 
-    fn pointer(app: &mut VectorcraftApp, kind: PointerKind, x: f64, y: f64) {
+    fn pointer(app: &mut AddVectorApp, kind: PointerKind, x: f64, y: f64) {
         app.session.pointer(&PointerEvent::new(kind, x, y), view()).unwrap();
     }
 
@@ -383,7 +383,7 @@ mod tests {
     fn w_and_h_follow_use_preview_bounds() {
         let mut app = app_with_rect();
         run(&mut app, "stroke.set", json!({"weight": 10}));
-        let has = |app: &mut VectorcraftApp, s: &str| texts(app).iter().any(|t| t == s);
+        let has = |app: &mut AddVectorApp, s: &str| texts(app).iter().any(|t| t == s);
         assert!(has(&mut app, "W: 100 pt") && has(&mut app, "H: 100 pt"), "{:?}", texts(&mut app));
         run(&mut app, "prefs.set", json!({"key": "usePreviewBounds", "value": true}));
         assert!(has(&mut app, "W: 110 pt") && has(&mut app, "H: 110 pt"), "{:?}", texts(&mut app));
@@ -427,7 +427,7 @@ mod tests {
         let full = Paint::Solid { color: Color::rgb8(255, 0, 0), swatch: Some("Brand".into()), tint: 1.0 };
         assert_eq!(paint_name(&full), None);
         assert_eq!(paint_name(&Paint::None), None);
-        let mut g = vectorcraft_color::GradientPaint::new(vectorcraft_color::Gradient::default());
+        let mut g = add_vector_color::GradientPaint::new(add_vector_color::Gradient::default());
         assert_eq!(paint_name(&Paint::Gradient(Box::new(g.clone()))), None);
         g.swatch = Some("Sunset".into());
         assert_eq!(paint_name(&Paint::Gradient(Box::new(g))), Some("Sunset".into()));

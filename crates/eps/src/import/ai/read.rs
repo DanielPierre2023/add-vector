@@ -21,7 +21,7 @@
 //! - State: hidden `Xw`, locked `A`, transparency `mode opacity isolate knockout shape Xy`.
 //! - Names: an `/ArtDictionary` after an object, its `AI10_ArtUID` the name's XML id.
 //! - Artboards: the `ArtboardArray` of the `/Document` dictionary, with each one's display
-//!   options, else `%AI3_Cropmarks`, else the art size (`%AI5_ArtSize`; VectorCraft's own default,
+//!   options, else `%AI3_Cropmarks`, else the art size (`%AI5_ArtSize`; ADD Vector's own default,
 //!   US Letter, in a `.ai` of versions 3 and 4, which don't give it) around the template box's center (`%AI3_TemplateBox`,
 //!   `%%TemplateBox` in older files), which the version 7 specification (§2.2) puts at the
 //!   artboard's center, else (a file in the legacy format another app wrote) the bounding box.
@@ -118,16 +118,16 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kurbo::{Affine, BezPath, PathEl, Point, Rect};
-use vectorcraft_color::gradient::Gradient;
-use vectorcraft_color::swatch::Swatch;
-use vectorcraft_color::{BlendMode, Paint};
-use vectorcraft_doc::cmyk::Inks;
-use vectorcraft_doc::{
+use add_vector_color::gradient::Gradient;
+use add_vector_color::swatch::Swatch;
+use add_vector_color::{BlendMode, Paint};
+use add_vector_doc::cmyk::Inks;
+use add_vector_doc::{
     Appearance, AppearanceItem, Artboard, ColorMode, CustomArrowhead, Dash, Document, FillLayer, ImageBlob, ImageObject, Knockout, LayerColor,
     LineCap, LineJoin, LinkInfo, Node, NodeId, NodeKind, OpacityMask, PageBox, PatternDef, StrokeLayer, Unit,
 };
-use vectorcraft_geom::{AnchorKind, FillRule, PathData};
+use add_vector_geom::{AnchorKind, FillRule, PathData};
+use kurbo::{Affine, BezPath, PathEl, Point, Rect};
 
 use super::super::ate::CANVAS_CENTRE;
 use super::super::graphics::HAIRLINE;
@@ -226,7 +226,7 @@ pub struct Structure {
     pub text_paints: HashMap<String, Paint>,
     /// The file's `%AI24_LargeCanvasScale` (1 when it declares none), applied or not.
     pub canvas_scale: f64,
-    /// The data's symbols are at their own size, whatever its scale: VectorCraft wrote it (its
+    /// The data's symbols are at their own size, whatever its scale: ADD Vector wrote it (its
     /// `%%Creator` is [`crate::ai_editing::CREATOR_TEXT`]).
     pub symbols_own_size: bool,
     /// The objects by their XML id (`AI10_ArtUID`), a text object by its slot's id: `None` for an
@@ -357,7 +357,7 @@ fn swatch_names(data: &[u8], encoding: NameEncoding) -> (ShownNames, Option<&[u8
         false
     }
     let mut names = ShownNames::default();
-    names.reserve(vectorcraft_color::swatch::REGISTRATION);
+    names.reserve(add_vector_color::swatch::REGISTRATION);
     // The reader reads these names again, and keeps the notes on them.
     let mut decoder = obj::Names::new(encoding);
     let mut colors = paint::ColorNames::new(encoding);
@@ -448,7 +448,7 @@ fn swatch_names(data: &[u8], encoding: NameEncoding) -> (ShownNames, Option<&[u8
     let palette = palette.map(|p| super::palette::palette(p, &mut decoder)).unwrap_or_default();
     if palette.is_empty() {
         for mode in [ColorMode::Rgb, ColorMode::Cmyk] {
-            let (swatches, groups) = vectorcraft_color::default_swatches(mode.model());
+            let (swatches, groups) = add_vector_color::default_swatches(mode.model());
             for g in &groups {
                 names.reserve(&g.name);
                 g.swatches.iter().for_each(|s| names.reserve(&s.name));
@@ -802,7 +802,7 @@ impl<'a> Reader<'a> {
     fn new(data: &'a [u8]) -> Self {
         // An envelope's saved margins and its check against its drawn art measure type by its
         // glyphs, as the app maps it.
-        vectorcraft_text::register_envelope_ink();
+        add_vector_text::register_envelope_ink();
         let mut doc = Document::new(1.0, 1.0);
         doc.layers.clear();
         Self {

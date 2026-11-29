@@ -1,27 +1,27 @@
 [package]
-name = "vectorcraft-mcp"
+name = "add-vector-mcp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft MCP server: JSON-RPC 2.0 over stdio, driving a running app or a headless session"
+description = "ADD Vector MCP server: JSON-RPC 2.0 over stdio, driving a running app or a headless session"
 
 [lints]
 workspace = true
 
 [features]
 default = ["bundled-fonts"]
-# The fonts vectorcraft-text bundles for documents, through the engine's `bundled-fonts`, as
-# vectorcraft-ui-egui's. Off, for an embedder that supplies every document font at run time.
-bundled-fonts = ["vectorcraft-engine/bundled-fonts"]
+# The fonts add-vector-text bundles for documents, through the engine's `bundled-fonts`, as
+# add-vector-ui-egui's. Off, for an embedder that supplies every document font at run time.
+bundled-fonts = ["add-vector-engine/bundled-fonts"]
 
 [dependencies]
-vectorcraft-engine = { workspace = true }
-vectorcraft-render = { workspace = true }
-vectorcraft-svg = { workspace = true }
-vectorcraft-format = { workspace = true }
-vectorcraft-tools = { workspace = true }
-vectorcraft-geom = { workspace = true }
-vectorcraft-doc = { workspace = true }
+add-vector-engine = { workspace = true }
+add-vector-render = { workspace = true }
+add-vector-svg = { workspace = true }
+add-vector-format = { workspace = true }
+add-vector-tools = { workspace = true }
+add-vector-geom = { workspace = true }
+add-vector-doc = { workspace = true }
 craft = { workspace = true, features = ["automation"] }
 serde_json = { workspace = true }
 log = { workspace = true }
@@ -30,6 +30,6 @@ image = { workspace = true }
 craft-image-codecs = { workspace = true }
 
 [dev-dependencies]
-vectorcraft-testkit = { workspace = true }
+add-vector-testkit = { workspace = true }
 proptest = { workspace = true }
 socket2 = { workspace = true }

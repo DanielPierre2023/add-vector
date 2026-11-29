@@ -3,8 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+use add_vector_doc::{NodeId, NodeKind};
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, NodeKind};
 
 use crate::Session;
 
@@ -263,7 +263,7 @@ fn export_all_open_documents_writes_one_file_each() {
             .map(|__b| png.extend_from_slice(&__b))
     }
     .unwrap();
-    s.execute("file.place", &json!({"name": "a.png", "dataBase64": vectorcraft_format::base64_encode(&png)})).unwrap();
+    s.execute("file.place", &json!({"name": "a.png", "dataBase64": add_vector_format::base64_encode(&png)})).unwrap();
     s.execute("document.save", &json!({"path": dir.join("pic.svg"), "format": "svg", "options": {"images": "link"}})).unwrap();
     let saved: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).filter(|e| e.path().is_file()).collect();
     assert!(saved.len() > 1, "the linked save wrote its image beside it: {saved:?}");
@@ -386,7 +386,7 @@ fn batch_trace_folder_traces_a_layered_psd_as_its_merged_image() {
     s.execute("paint.setFill", &json!({"color": "#000000"})).unwrap();
     s.execute("shape.rectangle", &json!({"x": 6, "y": 6, "width": 12, "height": 12})).unwrap();
     let psd = s.execute("document.export", &json!({"format": "psd"})).unwrap();
-    std::fs::write(src.join("two.psd"), vectorcraft_format::base64_decode(psd["dataBase64"].as_str().unwrap()).unwrap()).unwrap();
+    std::fs::write(src.join("two.psd"), add_vector_format::base64_decode(psd["dataBase64"].as_str().unwrap()).unwrap()).unwrap();
     let r =
         s.execute(C, &json!({"folder": src, "destinationFolder": out, "format": "svg", "preset": "Black and White Logo", "expand": true})).unwrap();
     assert_eq!(r["traced"].as_array().unwrap().len(), 1, "{r}");

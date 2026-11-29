@@ -34,8 +34,8 @@ mod encode;
 mod import;
 mod scene;
 
-use vectorcraft_doc::Document;
-use vectorcraft_geom::Rect;
+use add_vector_doc::Document;
+use add_vector_geom::Rect;
 
 /// A Windows metafile format.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,8 +102,8 @@ pub fn export_regions(doc: &Document, regions: &[Rect], kind: Kind) -> Result<Ve
         return Ok(Vec::new());
     }
     // The scene writes layers that do not print and leaves hidden layers and objects out.
-    let layers = vectorcraft_effects::WrittenLayers { hidden: false, non_printing: true, hidden_objects: false };
-    let baked = vectorcraft_effects::bake_document_placing_symbols(doc, kind == Kind::Emf, layers);
+    let layers = add_vector_effects::WrittenLayers { hidden: false, non_printing: true, hidden_objects: false };
+    let baked = add_vector_effects::bake_document_placing_symbols(doc, kind == Kind::Emf, layers);
     let doc = baked.as_ref().unwrap_or(doc);
     regions
         .into_iter()
@@ -118,25 +118,25 @@ pub fn export_regions(doc: &Document, regions: &[Rect], kind: Kind) -> Result<Ve
 #[derive(Clone, Debug)]
 pub enum Painted {
     Fill {
-        path: vectorcraft_geom::BezPath,
-        rule: vectorcraft_geom::FillRule,
+        path: add_vector_geom::BezPath,
+        rule: add_vector_geom::FillRule,
         rgb: [u8; 3],
         /// The solid paint `rgb` comes from (`None`: the one colour of a gradient or pattern).
-        paint: Option<vectorcraft_color::Paint>,
+        paint: Option<add_vector_color::Paint>,
     },
     Stroke {
-        path: vectorcraft_geom::BezPath,
+        path: add_vector_geom::BezPath,
         rgb: [u8; 3],
         /// The solid paint `rgb` comes from (`None`: the one colour of a gradient or pattern).
-        paint: Option<vectorcraft_color::Paint>,
+        paint: Option<add_vector_color::Paint>,
         /// Points.
         width: f64,
-        cap: vectorcraft_doc::LineCap,
-        join: vectorcraft_doc::LineJoin,
+        cap: add_vector_doc::LineCap,
+        join: add_vector_doc::LineJoin,
         /// The miter limit, as a multiple of the width.
         miter: f64,
         /// A dash pattern that draws dashes (points).
-        dash: Option<vectorcraft_doc::Dash>,
+        dash: Option<add_vector_doc::Dash>,
     },
 }
 
@@ -152,7 +152,7 @@ pub struct PaintedLayers {
     /// warning).
     pub images: bool,
     /// The swatches the paints name: the document's, and those of the documents it places.
-    pub swatches: Vec<vectorcraft_color::Swatch>,
+    pub swatches: Vec<add_vector_color::Swatch>,
 }
 
 /// The visible art of `doc` over `region` as fills and strokes, one list for each top-level
@@ -162,8 +162,8 @@ pub struct PaintedLayers {
 /// left out. An empty region is an error.
 pub fn painted_layers(doc: &Document, region: Rect) -> Result<PaintedLayers, String> {
     check_regions(&[region])?;
-    let layers = vectorcraft_effects::WrittenLayers { hidden: false, non_printing: true, hidden_objects: false };
-    let baked = vectorcraft_effects::bake_document_placing_symbols(doc, false, layers);
+    let layers = add_vector_effects::WrittenLayers { hidden: false, non_printing: true, hidden_objects: false };
+    let baked = add_vector_effects::bake_document_placing_symbols(doc, false, layers);
     let doc = baked.as_ref().unwrap_or(doc);
     let (by_layer, mut warnings) = scene::Scene::new(doc, region.abs(), false).run_by_layer();
     let mut out = PaintedLayers::default();

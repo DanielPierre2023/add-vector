@@ -1,7 +1,7 @@
 # Hindi interface terminology and verification
 
-The `hi` catalog is a machine-assisted Hindi draft written from VectorCraft's English strings.
-It starts from matching entries in PhotoCraft's clean-room Hindi catalog. VectorCraft's current
+The `hi` catalog is a machine-assisted Hindi draft written from ADD Vector's English strings.
+It starts from matching entries in ADD Photo's clean-room Hindi catalog. ADD Vector's current
 loanword preferences below take precedence over that starting vocabulary.
 The remaining drafts used the local Argos English–Hindi 1.1 model, followed by an agent wording
 pass on commands, vector vocabulary, counted messages, warnings and diagnostic identifiers.
@@ -110,7 +110,7 @@ A separate scan of the release's `tl!` literals checks strings beyond its catalo
 main added paragraph labels, spine-index validation and two error messages: six rows in total.
 Main's workspace version is still 0.21.0; this PR does not change release versioning.
 
-`cargo test -p vectorcraft-ui-egui --lib i18n::tests` passes all 55 tests in Ubuntu 24.04 (WSL).
+`cargo test -p add-vector-ui-egui --lib i18n::tests` passes all 55 tests in Ubuntu 24.04 (WSL).
 On 2026-11-14 the untranslated report on main (`f793044f83`) has a Hindi section with 608
 missing rows: 28 menu strings, 30 `tl!` strings, 11 undo labels and 539 messages. Its
 `every language` section lists 68 more that every checked language lacks, Hindi included: 10 menu

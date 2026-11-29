@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthetic launcher tests: every VectorCraft Nightly placement starts the GUI the flavor's way.
+"""Synthetic launcher tests: every ADD Vector Nightly placement starts the GUI the flavor's way.
 
 No build and no window: a recorder script stands in for the GUI, so the argv and environment the
 launcher passes are read directly.
@@ -16,11 +16,11 @@ HERE = Path(__file__).resolve().parent
 LAUNCHER = HERE / "nightly-launch.sh"
 # The plain tar's entrypoint is craft-common-actions' template rendered for this app; these are its bytes.
 TAR_LAUNCHER = HERE / "nightly-tar-launch.sh"
-TAR_PROFILE = "ai.storyteller.vectorcraft.nightly"
+TAR_PROFILE = "com.addindividualsolutions.add-vector.nightly"
 TAR_LAUNCHER_SHA256 = "bf00f60a1644c1fd0ce440f4c992cd009f812e539c729a4b63638b1b8aed0c01"
 
 RECORDER = """#!/bin/sh
-printf 'config=<%s>\n' "${VECTORCRAFT_CONFIG_DIR:-}"
+printf 'config=<%s>\n' "${ADD_VECTOR_CONFIG_DIR:-}"
 for arg in "$@"; do
   printf '<%s>\n' "$arg"
 done
@@ -30,11 +30,11 @@ done
 # AppImage's AppRun, the Arch handoff and the Flatpak (see package.sh, nightly-arch-tar.sh and
 # flatpak-bundle.sh).
 PLACEMENTS = {
-    "tar": ("vectorcraft", "vectorcraft-bin"),
-    "deb-rpm": ("usr/bin/vectorcraft-nightly", "usr/lib/vectorcraft-nightly/vectorcraft-bin"),
-    "appimage": ("AppRun", "usr/bin/vectorcraft-bin"),
-    "arch": ("bin/vectorcraft", "bin/.vectorcraft-nightly/vectorcraft-bin"),
-    "flatpak": ("bin/vectorcraft", "libexec/vectorcraft-bin"),
+    "tar": ("add-vector", "add-vector-bin"),
+    "deb-rpm": ("usr/bin/add-vector-nightly", "usr/lib/add-vector-nightly/add-vector-bin"),
+    "appimage": ("AppRun", "usr/bin/add-vector-bin"),
+    "arch": ("bin/add-vector", "bin/.add-vector-nightly/add-vector-bin"),
+    "flatpak": ("bin/add-vector", "libexec/add-vector-bin"),
 }
 
 
@@ -46,7 +46,7 @@ class Launchers(unittest.TestCase):
         self.home = self.root / "home with space"
         self.home.mkdir()
         self.env = {"HOME": str(self.home), "PATH": "/usr/bin:/bin"}
-        self.profile = f"{self.home}/.local/share/vectorcraft-nightly"
+        self.profile = f"{self.home}/.local/share/add-vector-nightly"
 
     def place(self, name):
         launcher_rel, gui_rel = PLACEMENTS[name]
@@ -109,7 +109,7 @@ class Launchers(unittest.TestCase):
                 xdg = f"{self.root}/xdg with space"
                 self.expect(
                     launcher,
-                    ["config=<>", "<--launch-profile>", "<nightly-v1>", "<--profile-root>", f"<{xdg}/vectorcraft-nightly>", "<-->"],
+                    ["config=<>", "<--launch-profile>", "<nightly-v1>", "<--profile-root>", f"<{xdg}/add-vector-nightly>", "<-->"],
                     env={"XDG_DATA_HOME": xdg},
                 )
 
@@ -173,7 +173,7 @@ class Launchers(unittest.TestCase):
 
 
 class TarLauncher(unittest.TestCase):
-    """The plain tar's entrypoint: the shared template, rendered for VectorCraft."""
+    """The plain tar's entrypoint: the shared template, rendered for ADD Vector."""
 
     def setUp(self):
         self.scratch = tempfile.TemporaryDirectory()
@@ -184,14 +184,14 @@ class TarLauncher(unittest.TestCase):
         self.env = {"HOME": str(self.home), "PATH": "/usr/bin:/bin"}
 
     def place(self):
-        """The kit's flat tar: the `vectorcraft` launcher beside the `vectorcraft-bin` GUI."""
+        """The kit's flat tar: the `add-vector` launcher beside the `add-vector-bin` GUI."""
         tree = self.root / "tar"
         tree.mkdir()
-        (tree / "vectorcraft-bin").write_text(RECORDER, encoding="utf-8")
-        (tree / "vectorcraft-bin").chmod(0o755)
-        (tree / "vectorcraft").write_bytes(TAR_LAUNCHER.read_bytes())
-        (tree / "vectorcraft").chmod(0o755)
-        return tree / "vectorcraft"
+        (tree / "add-vector-bin").write_text(RECORDER, encoding="utf-8")
+        (tree / "add-vector-bin").chmod(0o755)
+        (tree / "add-vector").write_bytes(TAR_LAUNCHER.read_bytes())
+        (tree / "add-vector").chmod(0o755)
+        return tree / "add-vector"
 
     def lines(self, launcher, *args, env=None):
         result = subprocess.run([str(launcher), *args], cwd=str(self.root), env=env or self.env,
@@ -233,23 +233,23 @@ class TarLauncher(unittest.TestCase):
 
     def test_a_missing_gui_fails_rather_than_starting_another_binary(self):
         launcher = self.place()
-        (self.root / "tar/vectorcraft-bin").unlink()
+        (self.root / "tar/add-vector-bin").unlink()
         result = subprocess.run([str(launcher)], cwd=str(self.root), env=self.env,
                                 capture_output=True, text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, "")
 
-    def test_the_bytes_are_the_shared_template_rendered_for_vectorcraft(self):
+    def test_the_bytes_are_the_shared_template_rendered_for_add_vector(self):
         data = TAR_LAUNCHER.read_bytes()
         self.assertEqual(hashlib.sha256(data).hexdigest(), TAR_LAUNCHER_SHA256,
-                         "the tar launcher must stay byte for byte scripts/nightly-launcher.sh.in rendered for vectorcraft")
-        self.assertIn(b'target="$dir/vectorcraft-bin"', data)
+                         "the tar launcher must stay byte for byte scripts/nightly-launcher.sh.in rendered for add-vector")
+        self.assertIn(b'target="$dir/add-vector-bin"', data)
         self.assertIn(f'{TAR_PROFILE}"'.encode(), data)
 
     def test_the_flat_tar_stages_the_template(self):
         source = (HERE / "nightly.sh").read_text(encoding="utf-8")
-        self.assertIn('"$ROOT/packaging/linux/nightly-tar-launch.sh" "$STAGE/vectorcraft"', source)
-        self.assertNotIn('"$ROOT/packaging/linux/nightly-launch.sh" "$STAGE/vectorcraft"', source)
+        self.assertIn('"$ROOT/packaging/linux/nightly-tar-launch.sh" "$STAGE/add-vector"', source)
+        self.assertNotIn('"$ROOT/packaging/linux/nightly-launch.sh" "$STAGE/add-vector"', source)
 
 
 if __name__ == "__main__":

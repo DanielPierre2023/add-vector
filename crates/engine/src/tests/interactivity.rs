@@ -246,7 +246,7 @@ fn events_and_files_survive_a_native_round_trip_and_reach_svg() {
     run(&mut s, "svgInteractivity.setEvent", json!({"event": "onclick", "script": "show(\"menu\") && x < 1"}));
     run(&mut s, "svgInteractivity.addFile", json!({"file": "menu.js"}));
     let doc = s.doc().unwrap().doc.clone();
-    let back = vectorcraft_format::load(&vectorcraft_format::save(&doc, false)).unwrap();
+    let back = add_vector_format::load(&add_vector_format::save(&doc, false)).unwrap();
     assert_eq!(back.node(a).unwrap().extras().attrs, doc.node(a).unwrap().extras().attrs);
     assert_eq!(back.svg_scripts, ["menu.js"]);
     let svg = run(&mut s, "document.serialize", json!({"format": "svg"}))["text"].as_str().unwrap().to_string();
@@ -323,9 +323,9 @@ fn svg_output_keeps_linked_javascript_files_a_caller_may_read() {
         match r["text"].as_str() {
             Some(text) => text.to_string(),
             None => {
-                let bytes = vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
-                assert!(vectorcraft_svg::is_svgz(&bytes), "gzip magic");
-                vectorcraft_svg::text_of(&bytes).unwrap().into_owned()
+                let bytes = add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
+                assert!(add_vector_svg::is_svgz(&bytes), "gzip magic");
+                add_vector_svg::text_of(&bytes).unwrap().into_owned()
             }
         }
     };
@@ -344,9 +344,9 @@ fn svg_output_keeps_linked_javascript_files_a_caller_may_read() {
 
 /// The JavaScript files that the native document a `document.serialize` reply carries links.
 fn carried_scripts(r: &Value) -> Vec<String> {
-    let bytes = vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
-    let native = if bytes.starts_with(b"%PDF") { vectorcraft_pdf::editing(&bytes).expect("editing data").data } else { bytes };
-    vectorcraft_format::load(&native).unwrap().svg_scripts
+    let bytes = add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
+    let native = if bytes.starts_with(b"%PDF") { add_vector_pdf::editing(&bytes).expect("editing data").data } else { bytes };
+    add_vector_format::load(&native).unwrap().svg_scripts
 }
 
 /// A caller confined to read roots: every output that carries the native document (a native file

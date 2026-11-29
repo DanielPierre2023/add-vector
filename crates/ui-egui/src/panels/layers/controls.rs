@@ -13,7 +13,7 @@ use craft::ui::sections::{FooterAction, FooterBar};
 // `state() -> &DocState`, `root() -> Option<NodeId>`, `layers_only() -> bool`, `guides() -> &[usize]`,
 // `targets(&MenuTarget<RowId>) -> Vec<u64>`: the ids a menu command acts on) and `RowId::{Node(NodeId), Guide(usize), Spine(NodeId)}`.
 use super::model::{DocLayers, FilterObject, FilterState, RowId, names, painted_name, parse_names};
-use super::{Arc, HashSet, Node, NodeId, NodeKind, Ui, Value, VectorcraftApp, json};
+use super::{AddVectorApp, Arc, HashSet, Node, NodeId, NodeKind, Ui, Value, json};
 use crate::panel_drag::PanelDrag;
 
 /// The command of a Save Selection row that recalls one of the document's saved selections.
@@ -64,7 +64,7 @@ fn toggle(id: &str, params: Value, title: &str, checked: bool) -> Item {
 }
 
 /// The rows of the Layers panel menu with their states: what `menu_rows` shows and `menu_states` answers.
-fn items(app: &VectorcraftApp) -> Vec<Item> {
+fn items(app: &AddVectorApp) -> Vec<Item> {
     let Some(st) = app.session.active() else { return vec![] };
     let doc = &st.doc;
     let rows = listed_highlighted_rows(st);
@@ -177,7 +177,7 @@ fn toggle_or_enabled_template(enabled: bool, checked: bool) -> Item {
 
 /// Save Selection › Save Selection…, Update Selection and Edit Selection…, enabled as in the Select
 /// menu, then the active document's saved selections: choosing one recalls it.
-fn save_selection(app: &VectorcraftApp) -> Item {
+fn save_selection(app: &AddVectorApp) -> Item {
     let mut rows: Vec<Item> = [("Save Selection…", "select.save"), ("Update Selection", "select.update"), ("Edit Selection…", "select.editSaved")]
         .into_iter()
         .map(|(label, id)| command(id, json!({}), label, crate::menus::enabled(app, id)))
@@ -191,20 +191,20 @@ fn save_selection(app: &VectorcraftApp) -> Item {
 }
 
 /// The rows of the Layers panel's (≡) menu.
-pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(app: &AddVectorApp) -> Vec<PanelRow> {
     items(app).iter().map(Item::row).collect()
 }
 
 /// The states of the menu's commands (enabled, checked and the titles that follow the state), for
 /// the frame's one set of command states.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     items(app).iter().for_each(|item| item.set_states(states));
 }
 
 /// Run this panel's own menu command: `ui.layers.recall {name}` recalls a saved selection and
 /// answers `None` for any other id. The panel's own command reveals nothing for the selection it
 /// makes ([`super::unrevealed`]).
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, params: &Value) -> Option<Result<Value, String>> {
     if id != RECALL {
         return None;
     }
@@ -483,12 +483,12 @@ pub(crate) fn footer(tree: &DocLayers, ui: &mut Ui, out: &mut Vec<(String, Value
 /// Switching documents or reverting the drawing invalidates the approval. In isolation mode a row
 /// outside the isolated art is an error. Other rows, and rows `layer.delete` refuses (an unknown id, every top-level layer),
 /// go to `layer.delete` at once. → `layer.delete`'s result, or null while the question is open
-pub fn delete(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn delete(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     super::unrevealed(app, |app| delete_rows(app, p))
 }
 
 /// [`delete`], which locates nothing.
-fn delete_rows(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn delete_rows(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let confirmed = crate::menus::opt_bool(p, "confirmed")?.unwrap_or(false);
     let opening = |key| match p.get(key) {
         None | Some(Value::Null) => Ok(None),
@@ -546,19 +546,19 @@ fn delete_rows(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 
 /// Whether `id` is the isolated node or inside it: a row the panel can list. Always true outside
 /// isolation mode.
-fn in_isolated_art(st: &vectorcraft_engine::DocState, id: NodeId) -> bool {
+fn in_isolated_art(st: &add_vector_engine::DocState, id: NodeId) -> bool {
     let root = st.isolation.filter(|i| st.doc.node(*i).is_some());
     root.is_none_or(|r| st.doc.ancestry(id).is_some_and(|a| a.contains(&r)))
 }
 
 /// The highlighted rows the panel lists: in isolation mode only those in the isolated art.
-fn listed_highlighted_rows(st: &vectorcraft_engine::DocState) -> Vec<NodeId> {
+fn listed_highlighted_rows(st: &add_vector_engine::DocState) -> Vec<NodeId> {
     st.highlighted_rows().into_iter().filter(|id| in_isolated_art(st, *id)).collect()
 }
 
 /// The current layer, which the panel's commands act on when no row is highlighted. In isolation
 /// mode it is None unless the layer is inside the isolated art, the only art the panel lists.
-fn listed_current_layer(st: &vectorcraft_engine::DocState) -> Option<NodeId> {
+fn listed_current_layer(st: &add_vector_engine::DocState) -> Option<NodeId> {
     st.current_layer().filter(|l| in_isolated_art(st, *l))
 }
 
@@ -566,7 +566,7 @@ fn listed_current_layer(st: &vectorcraft_engine::DocState) -> Option<NodeId> {
 /// layer) or New Sublayer makes would be outside the isolated art, where the panel does not list
 /// it. New Layer goes beside the current layer, New Sublayer into the layer of the last highlighted
 /// row, else into the current layer, as `layer.new` and `layer.newSublayer` place them.
-pub(crate) fn new_layer_unlisted(st: &vectorcraft_engine::DocState, sublayer: bool, top: bool) -> bool {
+pub(crate) fn new_layer_unlisted(st: &add_vector_engine::DocState, sublayer: bool, top: bool) -> bool {
     let Some(root) = st.isolation.filter(|i| st.doc.node(*i).is_some()) else { return false };
     if sublayer {
         let row = st.highlighted_rows().last().and_then(|r| st.doc.layer_containing(*r));
@@ -598,7 +598,7 @@ fn holds_art(layer: &Node) -> bool {
 
 /// `ui.layersExpand {ids?, open?}`: open (or close) rows of the active document's Layers panel;
 /// without `ids`, every row that holds others.
-pub fn expand(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn expand(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let open = p.get("open").and_then(Value::as_bool).unwrap_or(true);
     let ids: Vec<u64> = match p.get("ids").and_then(Value::as_array) {
@@ -626,7 +626,7 @@ pub fn expand(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 /// other value that is not an array of those names is an error, and then nothing changes. The
 /// panel deselects nothing.
 /// → {objects, layers}
-pub fn set_filter(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn set_filter(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let objects = parse_names(p, "objects", &FilterObject::ALL)?;
     let layers = parse_names(p, "layers", &FilterState::ALL)?;
     let f = &mut app.ui.layers_ui.filter;

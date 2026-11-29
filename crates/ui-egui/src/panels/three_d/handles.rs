@@ -4,6 +4,8 @@
 
 use std::sync::Arc;
 
+use add_vector_effects::{GRAPHICS, GraphicFrame, MappedGraphic};
+use add_vector_geom::{Point, Vec2 as DocVec};
 use craft::behavior::kurbo::Point as DocPoint;
 use craft::behavior::{CanvasView, HitShape, Metrics, PartKey, PointerButton, PressPhase, Sense};
 use craft::ui::canvas::{CanvasSpace, canvas_space};
@@ -15,11 +17,9 @@ use craft::ui::runtime::focus::KeyUse;
 use craft::ui::style::{ComponentStyle, StyleColor, StyleCx};
 use egui::{Pos2, Response, Ui, Vec2};
 use serde_json::{Map, Value};
-use vectorcraft_effects::{GRAPHICS, GraphicFrame, MappedGraphic};
-use vectorcraft_geom::{Point, Vec2 as DocVec};
 
 use super::{Target, find, send, set_selected_graphic};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::Live;
 
 /// What the cached frame was built for: the document's uid and revision, the object's id, and the
@@ -42,7 +42,7 @@ type Handles = (Arc<Option<GraphicFrame>>, Vec<MappedGraphic>, Vec<(usize, Point
 /// The active document's uid and its selected objects' ids: what a handle drag moves graphics for.
 type Owner = (u64, Vec<u64>);
 
-fn drag_owner(app: &VectorcraftApp) -> Owner {
+fn drag_owner(app: &AddVectorApp) -> Owner {
     app.session.active().map(|st| (st.uid, st.selection.objects.iter().map(|id| id.0).collect())).unwrap_or_default()
 }
 
@@ -50,7 +50,7 @@ fn drag_owner(app: &VectorcraftApp) -> Owner {
 /// open: each graphic's index, its face and where its center lands on the page, for the graphics
 /// whose face the viewer sees, and none while a geometry effect follows a selected object's 3D
 /// effect. The frame is built once for each revision of the document ([`super::Model::frames`]).
-pub(super) fn graphic_handles(app: &mut VectorcraftApp) -> Option<Handles> {
+pub(super) fn graphic_handles(app: &mut AddVectorApp) -> Option<Handles> {
     if app.three_d.page != "materials" || !crate::panel_docking::visible(app, super::ID) {
         return None;
     }
@@ -64,11 +64,11 @@ pub(super) fn graphic_handles(app: &mut VectorcraftApp) -> Option<Handles> {
     // A geometry effect after the 3D effect of any selected object moves or bends its drawn
     // graphics away from their places in the frame: no handles, so a drag does not put a graphic
     // away from the pointer.
-    let reshaped = |n: &vectorcraft_doc::Node| find(n).is_some_and(|t| vectorcraft_effects::graphics_reshaped_after(n, t.item, t.index));
+    let reshaped = |n: &add_vector_doc::Node| find(n).is_some_and(|t| add_vector_effects::graphics_reshaped_after(n, t.item, t.index));
     if st.selection.objects.iter().filter_map(|id| st.doc.node(*id)).any(reshaped) {
         return None;
     }
-    let graphics_of = |t: &Target| vectorcraft_effects::mapped_graphics(&vectorcraft_effects::merged_params(&t.effect, &t.params));
+    let graphics_of = |t: &Target| add_vector_effects::mapped_graphics(&add_vector_effects::merged_params(&t.effect, &t.params));
     let list = graphics_of(&t);
     // Without graphics there are no handles, and no frame is built.
     if list.is_empty() {
@@ -82,7 +82,7 @@ pub(super) fn graphic_handles(app: &mut VectorcraftApp) -> Option<Handles> {
     let frame = match &app.three_d.frames {
         Some((k, frame)) if *k == key => frame.clone(),
         _ => {
-            let frame = Arc::new(vectorcraft_effects::graphic_frame_at(Some(&st.doc), n, t.item, t.index));
+            let frame = Arc::new(add_vector_effects::graphic_frame_at(Some(&st.doc), n, t.item, t.index));
             app.three_d.frames = Some((key, frame.clone()));
             frame
         }
@@ -265,7 +265,7 @@ impl Component for GraphicHandles<'_> {
 /// Shows the handles over the canvas `space` and applies what they report. A press with Space held,
 /// or with the Hand, Zoom or Rotate View tool, is left to the canvas, which pans, zooms or turns
 /// the view as anywhere else.
-pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace) {
+pub(crate) fn show(app: &mut AddVectorApp, ui: &mut Ui, space: &CanvasSpace) {
     let Some((frame, list, handles)) = graphic_handles(app) else {
         // Nothing to grab: a grab in progress ends with what it previewed.
         send(app, Map::new(), Live::Released);

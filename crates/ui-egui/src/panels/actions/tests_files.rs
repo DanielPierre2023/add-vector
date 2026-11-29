@@ -57,7 +57,7 @@ fn browser_picks_load_and_replace_action_sets_without_a_file_reader() {
 fn defaults_are_valid_commands() {
     for a in default_sets().actions {
         for step in a.steps {
-            assert!(vectorcraft_engine::find_command(&step.command).is_some(), "{}", step.command);
+            assert!(add_vector_engine::find_command(&step.command).is_some(), "{}", step.command);
         }
     }
 }
@@ -70,10 +70,10 @@ fn the_built_in_reflect_follows_the_turned_box() {
     let mut app = new_app();
     app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
     let id =
-        vectorcraft_doc::NodeId(app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 50})).unwrap()["id"].as_u64().unwrap());
+        add_vector_doc::NodeId(app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 50})).unwrap()["id"].as_u64().unwrap());
     app.run("select.set", json!({"ids": [id.0]})).unwrap();
     app.run("object.rotate", json!({"angle": 30})).unwrap();
-    let angle = |app: &VectorcraftApp| app.session.active().unwrap().doc.bbox_angle(&[id]);
+    let angle = |app: &AddVectorApp| app.session.active().unwrap().doc.bbox_angle(&[id]);
     let reflect = default_sets().actions.iter().position(|a| a.name == "Reflect Horizontal").unwrap();
     app.ui.actions = default_list();
     play(&mut app, 0, reflect).unwrap();
@@ -89,7 +89,7 @@ fn excluded_steps_do_not_play_and_survive_saved_sets() {
     let mut app = new_app();
     app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
     let id =
-        vectorcraft_doc::NodeId(app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap());
+        add_vector_doc::NodeId(app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap());
     app.run("select.set", json!({"ids": [id.0]})).unwrap();
     let mut action = action("Move twice", &[("object.move", json!({"dx": 5, "dy": 0})), ("object.move", json!({"dx": 20, "dy": 0}))]);
     action.disabled.insert(1);
@@ -100,7 +100,7 @@ fn excluded_steps_do_not_play_and_survive_saved_sets() {
     );
     app.ui.actions = ActionList::new();
     push_set(&mut app, "Test", vec![action]);
-    let x = |app: &VectorcraftApp| app.session.active().unwrap().doc.node(id).unwrap().geometric_bounds().unwrap().x0;
+    let x = |app: &AddVectorApp| app.session.active().unwrap().doc.node(id).unwrap().geometric_bounds().unwrap().x0;
     let before = x(&app);
     play(&mut app, 0, 0).unwrap();
     assert!((x(&app) - before - 5.0).abs() < 1e-9, "the excluded second move did not run");
@@ -380,7 +380,7 @@ fn load_actions_refuses_a_file_that_is_not_an_action_set() {
         (json!(" ".repeat(files::MAX_SET_FILE + 1)), "the action set file is larger than 8 MiB"),
         (
             json!("{\"format\": \"vcactions\", \"version\": 8, \"name\": \"S\", \"actions\": []}"),
-            "the action set file needs a later version of VectorCraft",
+            "the action set file needs a later version of ADD Vector",
         ),
     ] {
         assert_eq!(app.run(LOAD_SET, json!({ "data": data })).unwrap_err(), want);
@@ -484,7 +484,7 @@ fn load_actions_reads_a_file_no_further_than_one_byte_past_its_limit() {
 }
 
 /// Load Actions… reads an action set another app saved as text: its actions come in with the
-/// steps with no recorded values whose label is a VectorCraft command's that takes no values and
+/// steps with no recorded values whose label is an ADD Vector command's that takes no values and
 /// has no dialog, a step that is off stays excluded from playback, the other steps are left out
 /// and listed, and the status bar says how many. An action plays the steps that are on.
 #[test]
@@ -589,7 +589,7 @@ fn set_selection_values(note: &[u8], whole_word: u8, case_sensitive: u8) -> Vec<
 
 /// Load Actions… reads an `.aia` Set Selection step, found by its internal name whatever its
 /// label, as a Select Object step with its note (trimmed), Case Sensitive and Whole Word, in any
-/// order; a step that is off stays excluded. The set saves to VectorCraft's own file and loads
+/// order; a step that is off stays excluded. The set saves to ADD Vector's own file and loads
 /// back the same, and playing it selects the objects with that note.
 #[test]
 fn load_actions_reads_set_selection_steps_as_select_object() {
@@ -750,7 +750,7 @@ fn steps_do_not_stand_for_file_commands_paste_undo_or_add_ons() {
     assert_eq!(set_actions(&app, 3)[0].steps, [ActionStep::new("object.group", json!({}))]);
 }
 
-/// A set loaded from another app's file saves to VectorCraft's own file with its excluded steps,
+/// A set loaded from another app's file saves to ADD Vector's own file with its excluded steps,
 /// and loads back the same.
 #[test]
 fn another_apps_set_saves_and_loads_back_with_its_excluded_steps() {
@@ -930,7 +930,7 @@ fn a_saved_stop_survives_and_older_files_still_load() {
         assert_eq!(files::read_set(&old.to_string(), "Test").unwrap().1[0].steps.len(), 1, "version {version}");
     }
     let later = json!({"format": "vcactions", "version": 8, "name": "New", "actions": []});
-    assert_eq!(files::read_set(&later.to_string(), "Test").unwrap_err(), "the action set file needs a later version of VectorCraft");
+    assert_eq!(files::read_set(&later.to_string(), "Test").unwrap_err(), "the action set file needs a later version of ADD Vector");
     for params in [json!({"message": 5}), json!({"allowContinue": "yes"}), json!(42)] {
         let stop = json!({"command": "action.stop", "params": params});
         for step in [stop.clone(), json!({"command": "command.batch", "params": {"commands": [stop]}})] {

@@ -12,6 +12,8 @@
 
 use std::path::PathBuf;
 
+use add_vector_doc::CopyrightStatus;
+use add_vector_doc::metadata::MAX_RATING;
 use craft::behavior::IconId;
 use craft::host::{Host, PickId, PickKind, PickRequest, Picked};
 use craft::theme::variant::Tone;
@@ -32,10 +34,8 @@ use craft::ui::runtime::overlay::CloseReason;
 use craft::ui::sections::GroupBox;
 use craft::ui::text::{ChipField, SelectableText, TextField};
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::CopyrightStatus;
-use vectorcraft_doc::metadata::MAX_RATING;
 
-use crate::{VectorcraftApp, file_asks};
+use crate::{AddVectorApp, file_asks};
 
 /// The key of the File Info dialog on the host.
 const KEY: &str = "fileInfo";
@@ -52,12 +52,12 @@ const PURPOSE: &str = "metadata-template";
 type Info = Map<String, Value>;
 
 /// Open File Info on the active document's.
-pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let fields = app.session.execute("file.info", &json!({})).map_err(|e| e.to_string())?;
     let fields = fields.as_object().cloned().ok_or("file.info gave no fields")?;
     let source = app.session.active().ok_or("no document")?;
     let document = (source.uid, source.reverts);
-    let ok = |app: &mut VectorcraftApp, ((uid, generation), fields): &((u64, u64), Info)| {
+    let ok = |app: &mut AddVectorApp, ((uid, generation), fields): &((u64, u64), Info)| {
         let source = app.session.active().filter(|st| st.uid == *uid).ok_or(tl!("File Info can only change the document it was opened for."))?;
         if source.reverts != *generation {
             return Err(tl!("Reopen File Info after reverting the drawing").into());
@@ -160,10 +160,10 @@ impl Templates {
             self.ticket = None;
             if let (Pick::Open, Picked::Contents(files)) = (kind, &answer) {
                 let Some((_, bytes)) = files.first() else { return };
-                if bytes.len() > vectorcraft_pdf::MAX_TEMPLATE_BYTES {
+                if bytes.len() > add_vector_pdf::MAX_TEMPLATE_BYTES {
                     self.requests.push(Request::TemplateTooLarge);
                 } else {
-                    *import = Some(source("dataBase64", vectorcraft_format::base64_encode(bytes)));
+                    *import = Some(source("dataBase64", add_vector_format::base64_encode(bytes)));
                 }
                 return;
             }
@@ -528,19 +528,19 @@ impl StackDialog for FileInfoDialog {
 
 /// Whether the session has a metadata templates folder for Templates Folder to show (the web build
 /// has none).
-fn has_templates_folder(app: &VectorcraftApp) -> bool {
+fn has_templates_folder(app: &AddVectorApp) -> bool {
     app.session.metadata_templates_dir().is_some()
 }
 
 /// Templates Folder: the metadata templates folder (made when it is missing) in the file manager.
-fn show_folder(app: &mut VectorcraftApp) -> Result<(), String> {
+fn show_folder(app: &mut AddVectorApp) -> Result<(), String> {
     let r = app.session.execute("file.info.templates", &json!({ "create": true })).map_err(|e| e.to_string())?;
     let folder = r["folder"].as_str().ok_or("no metadata templates folder here")?.to_string();
     crate::io::open_in_app(app, &folder)
 }
 
 /// The templates `file.info.templates` lists as `(label, file)`, and the folder they are in.
-fn list_templates(app: &mut VectorcraftApp) -> (Vec<(String, String)>, Option<String>) {
+fn list_templates(app: &mut AddVectorApp) -> (Vec<(String, String)>, Option<String>) {
     let r = app.session.execute("file.info.templates", &json!({})).unwrap_or_default();
     let listed: Vec<(&str, &str)> =
         r["templates"].as_array().into_iter().flatten().filter_map(|t| Some((t.get("name")?.as_str()?, t.get("file")?.as_str()?))).collect();
@@ -557,14 +557,14 @@ fn list_templates(app: &mut VectorcraftApp) -> (Vec<(String, String)>, Option<St
 /// Save Metadata Template…: the fields as they are in the dialog, at the path a save pick answered. A name
 /// typed without `.xmp` takes it, so the templates list shows the file; a file already there under the
 /// completed name is replaced only after a question.
-fn save_template(app: &mut VectorcraftApp, picked: PathBuf, fields: Info) -> Result<(), String> {
+fn save_template(app: &mut AddVectorApp, picked: PathBuf, fields: Info) -> Result<(), String> {
     let picked = picked.to_string_lossy().into_owned();
     let path = if picked.to_ascii_lowercase().ends_with(&format!(".{XMP_EXT}")) { picked.clone() } else { format!("{picked}.{XMP_EXT}") };
     // The save pick does not ask about the completed name.
     app.session.execute("file.info.templates", &json!({ "create": true })).map_err(|e| e.to_string())?;
     let save = {
         let path = path.clone();
-        move |app: &mut VectorcraftApp| app.run("file.info.saveTemplate", json!({ "path": path, "fields": fields }))
+        move |app: &mut AddVectorApp| app.run("file.info.saveTemplate", json!({ "path": path, "fields": fields }))
     };
     if path != picked && std::path::Path::new(&path).exists() {
         file_asks::ask_replace(app, &path, &picked, save);
@@ -574,9 +574,9 @@ fn save_template(app: &mut VectorcraftApp, picked: PathBuf, fields: Info) -> Res
 }
 
 /// Save the draft through the browser's file service. Serializing it changes neither drawing nor draft.
-fn download_template(app: &mut VectorcraftApp, fields: Info) -> Result<(), String> {
+fn download_template(app: &mut AddVectorApp, fields: Info) -> Result<(), String> {
     let title = text_of(&fields, "title");
-    let stem = vectorcraft_engine::cmd::library::file_stem_for(if title.trim().is_empty() { "Metadata" } else { &title });
+    let stem = add_vector_engine::cmd::library::file_stem_for(if title.trim().is_empty() { "Metadata" } else { &title });
     let name = format!("{stem}.{XMP_EXT}");
     let result = app.run("file.info.saveTemplate", json!({"fields": fields}))?;
     let data = result["data"].as_str().ok_or("the metadata template contains no data")?.as_bytes().to_vec();
@@ -594,7 +594,7 @@ fn download_template(app: &mut VectorcraftApp, fields: Info) -> Result<(), Strin
 }
 
 /// Merge the template `source` names into the dialog's fields as `mode` says.
-fn import(app: &mut VectorcraftApp, d: &mut FileInfoDialog, source: Info, mode: &str) -> Result<(), String> {
+fn import(app: &mut AddVectorApp, d: &mut FileInfoDialog, source: Info, mode: &str) -> Result<(), String> {
     let mut p = Value::Object(source);
     p["mode"] = json!(mode);
     p["apply"] = json!(false);
@@ -609,7 +609,7 @@ fn import(app: &mut VectorcraftApp, d: &mut FileInfoDialog, source: Info, mode: 
 }
 
 /// Runs what the open File Info dialog asked the session for, and tells it what the app can do with templates.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     // PLAN: fl.A9 lists no `file_info::pump`; the Templates menu needs the session, so hub-w2 adds this line to `dialogs::host::pump`.
     let Some(dialogs) = app.dialogs() else { return };
     let id = dialog_id(KEY);
@@ -659,28 +659,28 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_engine::Session;
     use craft::ui::dialog::{HeldOk, dialog_id};
     use serde_json::json;
-    use vectorcraft_engine::Session;
 
     use super::{FileInfoDialog, KEY, PENDING};
-    use crate::VectorcraftApp;
+    use crate::AddVectorApp;
 
     /// An app with a window, so its dialogs have a host.
-    fn windowed() -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    fn windowed() -> AddVectorApp {
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         // PLAN: files-w7's `scripted` gives the app its window context (`ui_ctx`) and a held file service.
         let _ = crate::tests::picks::scripted(&mut app);
         app
     }
 
     /// Runs `f` on the open File Info dialog.
-    fn with_dialog<R>(app: &VectorcraftApp, f: impl FnOnce(&mut FileInfoDialog) -> R) -> Option<R> {
+    fn with_dialog<R>(app: &AddVectorApp, f: impl FnOnce(&mut FileInfoDialog) -> R) -> Option<R> {
         app.dialogs()?.with(|host| host.get_mut_by_id::<FileInfoDialog>(dialog_id(KEY)).map(f))
     }
 
     /// Sets the dialog's field `field`, as automation does.
-    fn set(app: &VectorcraftApp, field: &str, value: serde_json::Value) -> Result<(), String> {
+    fn set(app: &AddVectorApp, field: &str, value: serde_json::Value) -> Result<(), String> {
         let ctx = app.ui_ctx.clone().unwrap_or_default();
         app.dialogs().unwrap().with(|host| host.set_json_field(&ctx, dialog_id(KEY), field, value))
     }
@@ -690,7 +690,7 @@ mod tests {
         let mut app = windowed();
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
-        let dir = vectorcraft_testkit::TempDir::new("file-info-metadata-revert");
+        let dir = add_vector_testkit::TempDir::new("file-info-metadata-revert");
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.run("file.info", json!({"title": "Saved Title"})).unwrap();
         app.run("file.saveAs", json!({"path": dir.join("metadata.vectorcraft")})).unwrap();
@@ -723,11 +723,11 @@ mod tests {
 
     /// Presses OK: the dialog files its fields, and the frames after it run the app's OK and close an accepted dialog
     /// (a second OK would file a refused answer again). Whether it closed.
-    fn press_ok(app: &mut VectorcraftApp) -> bool {
+    fn press_ok(app: &mut AddVectorApp) -> bool {
         crate::dialogs::tests::confirm(app)
     }
 
-    fn held_state(app: &VectorcraftApp) -> Option<HeldOk> {
+    fn held_state(app: &AddVectorApp) -> Option<HeldOk> {
         app.dialogs().unwrap().with(|host| host.held_state(dialog_id(KEY)))
     }
 
@@ -794,7 +794,7 @@ mod tests {
             assert!(document.path.is_none(), "saving a template does not save the drawing");
         }
         let xmp = files.file(Path::new("draft.xmp")).expect("the service received the XMP bytes");
-        let template = vectorcraft_pdf::read_template(&xmp).expect("the saved draft is a metadata template");
+        let template = add_vector_pdf::read_template(&xmp).expect("the saved draft is a metadata template");
         assert_eq!(template.title.as_deref(), Some("Draft Template"));
         assert_eq!(template.author.as_deref(), Some("Ada"));
         assert_eq!(template.keywords, Some(vec!["print".into()]));
@@ -821,7 +821,7 @@ mod tests {
         assert!(with_dialog(&app, |_| ()).is_none(), "OK closes the dialog");
         let st = app.session.active().unwrap();
         let m = &st.doc.metadata;
-        assert_eq!((m.author.as_str(), m.rating, m.copyright_status), ("Ada", 4, vectorcraft_doc::CopyrightStatus::Copyrighted));
+        assert_eq!((m.author.as_str(), m.rating, m.copyright_status), ("Ada", 4, add_vector_doc::CopyrightStatus::Copyrighted));
         assert_eq!(m.keywords, ["poster", "print", "blue"], "typed keywords join the chips, each once");
         assert_eq!(st.history.undo.len(), 1);
         // A bad value keeps the dialog open and says why.
@@ -839,7 +839,7 @@ mod tests {
             app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
             app.run("file.info", json!({"title": title, "author": author})).unwrap();
         }
-        let activate = |app: &mut VectorcraftApp, index| app.run("document.activate", json!({"index": index})).unwrap();
+        let activate = |app: &mut AddVectorApp, index| app.run("document.activate", json!({"index": index})).unwrap();
         activate(&mut app, 0);
         let a_undo = app.session.active().unwrap().history.undo.len();
         app.run("ui.fileInfoDialog", json!({})).unwrap();
@@ -886,7 +886,7 @@ mod tests {
 
     #[test]
     fn an_imported_template_fills_the_fields_and_ok_is_one_undo_step() {
-        let dir = vectorcraft_testkit::TempDir::new("ui-file-info-template");
+        let dir = add_vector_testkit::TempDir::new("ui-file-info-template");
         let mut app = windowed();
         app.session.attach_metadata_templates_dir(dir.join("Metadata Templates"));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
@@ -923,7 +923,7 @@ mod tests {
 
         use craft::host::{Files, PickRequest, Picked, ScriptedFiles};
 
-        let template = vectorcraft_pdf::metadata_template(&vectorcraft_pdf::FileInfo {
+        let template = add_vector_pdf::metadata_template(&add_vector_pdf::FileInfo {
             description: Some("À l’affiche 版".into()),
             rating: Some(3),
             ..Default::default()

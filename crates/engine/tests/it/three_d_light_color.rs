@@ -1,7 +1,7 @@
 //! Colored 3D lighting remains a live command and survives native and vector output.
+use add_vector_doc::{Document, Node, NodeId};
+use add_vector_engine::Session;
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, Node, NodeId};
-use vectorcraft_engine::Session;
 
 const EFFECTS: [&str; 4] = ["threeD.revolve", "threeD.extrude", "threeD.inflate", "threeD.rotate"];
 
@@ -40,7 +40,7 @@ fn all_four_light_colors_save_reopen_undo_and_expand_without_editing_source() {
         s.execute("effect.setParams", &change).unwrap();
         assert_eq!(doc(&s).node(id).unwrap().path_data(), Some(&path));
         let red = doc(&s).clone();
-        let reopened = vectorcraft_format::load(&vectorcraft_format::save(&red, false)).unwrap();
+        let reopened = add_vector_format::load(&add_vector_format::save(&red, false)).unwrap();
         assert_eq!(reopened.node(id).unwrap().appearance.effects[0].params["lightColor"], json!("#ff0000"));
         s.execute("edit.undo", &json!({})).unwrap();
         assert_eq!(doc(&s), &original);
@@ -48,12 +48,12 @@ fn all_four_light_colors_save_reopen_undo_and_expand_without_editing_source() {
         assert_eq!(doc(&s), &red);
         let svg = s.execute("document.serialize", &json!({"format":"svg"})).unwrap();
         let text = svg["text"].as_str().unwrap();
-        assert!(vectorcraft_testkit::svg_shapes(text) > 0 && !text.contains("<image"), "{effect}");
+        assert!(add_vector_testkit::svg_shapes(text) > 0 && !text.contains("<image"), "{effect}");
         if effect == "threeD.rotate" {
             assert!(text.contains("#ff4040"), "front plane is white under red light and neutral 25% ambient: {text}");
         }
         let pdf = s.execute("document.serialize", &json!({"format":"pdf"})).unwrap();
-        let bytes = vectorcraft_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
+        let bytes = add_vector_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
         assert!(!bytes.windows(b"/Subtype /Image".len()).any(|s| s == b"/Subtype /Image"), "{effect}");
         assert_eq!(doc(&s), &red, "exports leave the live document intact");
         s.execute("effect.expandAppearance", &json!({})).unwrap();
@@ -97,13 +97,13 @@ fn capped_profile() -> (Session, NodeId) {
     (s, NodeId(r["id"].as_u64().unwrap()))
 }
 
-fn render(d: &Document) -> vectorcraft_render::Rendered {
-    vectorcraft_render::Renderer::new().render(
+fn render(d: &Document) -> add_vector_render::Rendered {
+    add_vector_render::Renderer::new().render(
         d,
         400,
         400,
         kurbo::Affine::IDENTITY,
-        &vectorcraft_render::RenderOptions { background: None, artboards: false, ..Default::default() },
+        &add_vector_render::RenderOptions { background: None, artboards: false, ..Default::default() },
     )
 }
 
@@ -115,7 +115,7 @@ fn vector_exports(s: &mut Session) -> String {
         "continuous curved cap boundaries survive export"
     );
     let pdf = s.execute("document.serialize", &json!({"format":"pdf"})).unwrap();
-    let bytes = vectorcraft_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
+    let bytes = add_vector_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
     assert!(!bytes.windows(b"/Subtype /Image".len()).any(|s| s == b"/Subtype /Image"));
     svg
 }
@@ -167,7 +167,7 @@ fn colored_smooth_source_gradients_keep_alpha_and_vector_output() {
         .unwrap();
         let red = render(doc(&s));
         if opacity == 1.0 {
-            let vectorcraft_doc::color::Paint::Gradient(source) = doc(&s).node(id).unwrap().appearance.items[0].paint() else {
+            let add_vector_doc::color::Paint::Gradient(source) = doc(&s).node(id).unwrap().appearance.items[0].paint() else {
                 panic!("source gradient")
             };
             let mut checked = 0;
@@ -217,7 +217,7 @@ fn colored_smooth_source_gradients_keep_alpha_and_vector_output() {
         } else {
             assert!(!svg.contains("<mask"), "opaque faces use vector clipping without opacity-mask buffers");
         }
-        let imported = vectorcraft_svg::import(&svg).unwrap();
+        let imported = add_vector_svg::import(&svg).unwrap();
         let svg_image = render(&imported);
         let mut checked = 0;
         for y in (110..290).step_by(11) {
@@ -252,7 +252,7 @@ fn multiple_lights_survive_commands_history_native_save_and_vector_expansion() {
         s.execute("effect.setParams", &change).unwrap();
         let lit = doc(&s).clone();
         assert_eq!(params(&s, id)["lights"], lights);
-        let restored = vectorcraft_format::load(&vectorcraft_format::save(&lit, false)).unwrap();
+        let restored = add_vector_format::load(&add_vector_format::save(&lit, false)).unwrap();
         assert_eq!(restored.node(id).unwrap().appearance.effects[0].params["lights"], lights);
         assert_eq!(doc(&s).node(id).unwrap().path_data(), Some(&source));
         s.execute("edit.undo", &json!({})).unwrap();
@@ -266,7 +266,7 @@ fn multiple_lights_survive_commands_history_native_save_and_vector_expansion() {
         let svg = s.execute("document.serialize", &json!({"format":"svg"})).unwrap()["text"].as_str().unwrap().to_owned();
         assert!(!svg.contains("<image"));
         let pdf = s.execute("document.serialize", &json!({"format":"pdf"})).unwrap();
-        let bytes = vectorcraft_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
+        let bytes = add_vector_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
         assert!(!bytes.windows(b"/Subtype /Image".len()).any(|s| s == b"/Subtype /Image"));
         s.execute("effect.expandAppearance", &json!({})).unwrap();
         let expanded = render(doc(&s));
@@ -355,7 +355,7 @@ fn smooth_multi_light_color_varies_in_two_directions_and_stays_vector_with_sourc
         }
         let svg = vector_exports(&mut s);
         assert!(svg.contains("screen") && svg.contains("multiply"));
-        let imported = vectorcraft_svg::import(&svg).unwrap();
+        let imported = add_vector_svg::import(&svg).unwrap();
         let roundtrip = render(&imported);
         for y in (150..250).step_by(13) {
             for x in (90..185).step_by(13) {
@@ -380,12 +380,12 @@ fn inflate_lighting_has_no_polygon_steps_and_stays_vector_after_expansion() {
     // Check the export pipeline's continuous shading. The 8-bit canvas is also reviewed
     // natively at high zoom; it can quantize a short gradient ramp differently at 1:1.
     let render = |d: &Document| {
-        vectorcraft_render::Renderer::new().render(
+        add_vector_render::Renderer::new().render(
             d,
             400,
             400,
             kurbo::Affine::IDENTITY,
-            &vectorcraft_render::RenderOptions { background: None, artboards: false, precise: true, supersample: true, ..Default::default() },
+            &add_vector_render::RenderOptions { background: None, artboards: false, precise: true, supersample: true, ..Default::default() },
         )
     };
     let mut s = Session::new();
@@ -414,7 +414,7 @@ fn inflate_lighting_has_no_polygon_steps_and_stays_vector_after_expansion() {
     }
     let svg = s.execute("document.serialize", &json!({"format":"svg"})).unwrap()["text"].as_str().unwrap().to_owned();
     assert!(svg.contains("linearGradient") && svg.contains("screen") && !svg.contains("<image"));
-    let roundtrip = render(&vectorcraft_svg::import(&svg).unwrap());
+    let roundtrip = render(&add_vector_svg::import(&svg).unwrap());
     for y in (110..290).step_by(9) {
         for x in (110..290).step_by(9) {
             let a = live.pixel(x, y);
@@ -439,7 +439,7 @@ fn inflate_lighting_has_no_polygon_steps_and_stays_vector_after_expansion() {
     assert!((150..=156).contains(&live.pixel(200, 200)[3]), "surface opacity is applied once: {:?}", live.pixel(200, 200));
     let svg = vector_exports(&mut s);
     assert!(svg.contains("linearGradient") && svg.contains("screen") && svg.contains("multiply"));
-    let imported = vectorcraft_svg::import(&svg).unwrap();
+    let imported = add_vector_svg::import(&svg).unwrap();
     let roundtrip = render(&imported);
     for y in (155..245).step_by(9) {
         for x in (155..245).step_by(9) {
@@ -489,13 +489,13 @@ fn solid_gradient_opacity_is_applied_once_even_without_shading() {
 /// light changes close to linearly across the pixel. Returns (pixels measured, premultiplied RGB
 /// channels more than 3 levels off, the largest RGB difference, alphas off: below 255 where the 3x
 /// average is opaque, otherwise more than 3 levels off, the first few pixels off).
-fn seams_against_supersampled(d: &Document, image: &vectorcraft_render::Rendered) -> (usize, usize, u8, usize, Vec<String>) {
-    let fine = vectorcraft_render::Renderer::new().render(
+fn seams_against_supersampled(d: &Document, image: &add_vector_render::Rendered) -> (usize, usize, u8, usize, Vec<String>) {
+    let fine = add_vector_render::Renderer::new().render(
         d,
         1200,
         1200,
         kurbo::Affine::scale(3.0),
-        &vectorcraft_render::RenderOptions { background: None, artboards: false, ..Default::default() },
+        &add_vector_render::RenderOptions { background: None, artboards: false, ..Default::default() },
     );
     let average = fine.area_resized(400, 400).unwrap();
     let (mut measured, mut color, mut max, mut holes) = (0, 0, 0, 0);
@@ -624,7 +624,7 @@ fn colored_light_seams_stay_closed_in_svg_pdf_and_expansion() {
         let svg = s.execute("document.serialize", &json!({"format":"svg"})).unwrap()["text"].as_str().unwrap().to_owned();
         assert!(svg.contains("<clipPath") && svg.contains("linearGradient") && svg.contains("screen") && !svg.contains("<image"), "{fill}");
         let pdf = s.execute("document.serialize", &json!({"format":"pdf"})).unwrap();
-        let bytes = vectorcraft_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
+        let bytes = add_vector_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
         assert!(!bytes.windows(b"/Subtype /Image".len()).any(|w| w == b"/Subtype /Image"), "{fill}");
         let before = doc(&s).clone();
         s.execute("effect.expandAppearance", &json!({})).unwrap();
@@ -632,8 +632,8 @@ fn colored_light_seams_stay_closed_in_svg_pdf_and_expansion() {
         s.execute("edit.undo", &json!({})).unwrap();
         assert_eq!(doc(&s), &before);
         for (name, image) in [
-            ("SVG", render(&vectorcraft_svg::import(&svg).unwrap())),
-            ("PDF", render(&vectorcraft_pdf::import(&bytes).unwrap())),
+            ("SVG", render(&add_vector_svg::import(&svg).unwrap())),
+            ("PDF", render(&add_vector_pdf::import(&bytes).unwrap())),
             ("expanded", expanded),
         ] {
             let mut checked = 0;
@@ -679,12 +679,12 @@ fn batched_colored_inflate_preserves_compound_holes_and_surface_opacity() {
 /// outline, the first few of either).
 fn alpha_against_supersampled(d: &Document) -> (usize, usize, u8, usize, Vec<String>) {
     let image = render(d);
-    let fine = vectorcraft_render::Renderer::new().render(
+    let fine = add_vector_render::Renderer::new().render(
         d,
         1200,
         1200,
         kurbo::Affine::scale(3.0),
-        &vectorcraft_render::RenderOptions { background: None, artboards: false, ..Default::default() },
+        &add_vector_render::RenderOptions { background: None, artboards: false, ..Default::default() },
     );
     let average = fine.area_resized(400, 400).unwrap();
     let (mut measured, mut off, mut worst, mut past) = (0, 0, 0, 0);
@@ -754,14 +754,14 @@ fn colored_revolve_faces_leave_no_alpha_holes_at_one_to_one() {
         let svg = s.execute("document.serialize", &json!({"format":"svg"})).unwrap()["text"].as_str().unwrap().to_owned();
         assert!(!svg.contains("<image"), "{name}");
         let pdf = s.execute("document.serialize", &json!({"format":"pdf"})).unwrap();
-        let pdf = vectorcraft_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
+        let pdf = add_vector_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
         assert!(!pdf.windows(b"/Subtype /Image".len()).any(|w| w == b"/Subtype /Image"), "{name}");
         let live = doc(&s).clone();
         s.execute("effect.expandAppearance", &json!({})).unwrap();
         for (of, d) in [
             ("live", live),
-            ("SVG", vectorcraft_svg::import(&svg).unwrap()),
-            ("PDF", vectorcraft_pdf::import(&pdf).unwrap()),
+            ("SVG", add_vector_svg::import(&svg).unwrap()),
+            ("PDF", add_vector_pdf::import(&pdf).unwrap()),
             ("expanded", doc(&s).clone()),
         ] {
             let (measured, off, worst, past, first) = alpha_against_supersampled(&d);
@@ -809,12 +809,12 @@ fn colored_solid_inflate_faces_in_one_order_keep_the_composites_colors_and_seams
     )
     .unwrap();
     let at = |d: &Document, scale: f64| {
-        vectorcraft_render::Renderer::new().render(
+        add_vector_render::Renderer::new().render(
             d,
             400,
             400,
             kurbo::Affine::scale(scale) * kurbo::Affine::translate((-140.0, -140.0)),
-            &vectorcraft_render::RenderOptions { background: None, artboards: false, ..Default::default() },
+            &add_vector_render::RenderOptions { background: None, artboards: false, ..Default::default() },
         )
     };
     let ordered = doc(&s).clone();
@@ -855,7 +855,7 @@ fn colored_solid_inflate_faces_in_one_order_keep_the_composites_colors_and_seams
     let live = render(doc(&s));
     let svg = s.execute("document.serialize", &json!({"format":"svg"})).unwrap()["text"].as_str().unwrap().to_owned();
     assert!(!svg.contains("<image"));
-    let roundtrip = render(&vectorcraft_svg::import(&svg).unwrap());
+    let roundtrip = render(&add_vector_svg::import(&svg).unwrap());
     for y in (110..290).step_by(9) {
         for x in (110..290).step_by(9) {
             let (a, b) = (live.pixel(x, y), roundtrip.pixel(x, y));

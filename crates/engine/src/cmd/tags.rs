@@ -4,8 +4,8 @@
 
 use std::collections::BTreeSet;
 
+use add_vector_doc::{Document, MAX_TAG_TEXT, MAX_TAGS, Node, ObjectTag};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, MAX_TAG_TEXT, MAX_TAGS, Node, ObjectTag};
 
 use super::{CommandSpec, NodeId, Result, Session, bad, cmd, has_doc, ids_param, targets, text_param, u64_req};
 
@@ -63,7 +63,7 @@ fn object(s: &Session, p: &Value, c: &str) -> Result<NodeId> {
 }
 
 fn is_page_item(n: &Node) -> bool {
-    !matches!(n.kind, vectorcraft_doc::NodeKind::Layer { .. }) && !n.is_ruler_guide()
+    !matches!(n.kind, add_vector_doc::NodeKind::Layer { .. }) && !n.is_ruler_guide()
 }
 
 /// The tags of `n`.

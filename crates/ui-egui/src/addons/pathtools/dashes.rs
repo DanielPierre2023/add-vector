@@ -5,7 +5,7 @@ use craft::ui::contract::Bind;
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, Param, ParamDialog, ParamKind};
 use serde_json::{Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::addons::dialogs::{self, Spec};
 use crate::canvas::rulers::general_lengths;
 
@@ -29,7 +29,7 @@ pub(crate) fn params(fields: &DialogFields) -> Value {
 }
 
 /// Opens Divide into Dashes' dialog on the command's defaults.
-pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let fields = DialogFields::from_pairs([
         ("dash", FieldValue::Number(10.0)),
         ("gap", FieldValue::Number(0.0)),
@@ -55,25 +55,25 @@ mod tests {
     use super::*;
     use crate::addons::dialogs::tests::{dialog_id, open_item, read};
     use crate::tests::panel_harness::Panel;
+    use add_vector_engine::Session;
     use craft::ui::contract::Role;
-    use vectorcraft_engine::Session;
 
-    fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
         let path = app.run("path.create", json!({"anchors": [{"x": 0, "y": 0}, {"x": 100, "y": 0}]})).unwrap();
         app.run("select.set", json!({"ids": [path["id"]]})).unwrap();
         app
     }
 
-    fn draw(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+    fn draw(app: &mut AddVectorApp, ui: &mut egui::Ui) {
         if let Some(dialogs) = app.dialogs() {
             dialogs.with(|host| host.run(ui));
         }
         crate::dialogs::host::pump(app, ui.ctx());
     }
 
-    fn spans(app: &VectorcraftApp) -> Vec<(f64, f64)> {
+    fn spans(app: &AddVectorApp) -> Vec<(f64, f64)> {
         app.session.active().unwrap().doc.layers[0]
             .children()
             .unwrap()

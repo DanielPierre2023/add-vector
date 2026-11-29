@@ -17,7 +17,7 @@ use craft::ui::runtime::env::LengthUnits;
 use serde_json::{Map, Value, json};
 
 use super::warichu::set_shared;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kind of Tate-chu-yoko Settings.
 pub const KIND: &str = "tateChuYokoSettings";
@@ -37,7 +37,7 @@ fn rows(lengths: LengthUnits) -> Vec<Param> {
 }
 
 /// Open Tate-chu-yoko Settings on the characters the Character panel acts on.
-pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     crate::panels::character::text_style(app).ok_or("select some type first")?;
     let target = crate::panels::character::format_target_kept(app)?;
     let active = app.session.active().ok_or("no document")?;
@@ -89,12 +89,12 @@ fn params(fields: &DialogFields, initial: &DialogFields) -> Map<String, Value> {
 mod tests {
     use super::super::warichu::driver;
     use super::*;
-    use vectorcraft_engine::Session;
-    use vectorcraft_engine::doc::{NodeId, NodeKind};
+    use add_vector_engine::Session;
+    use add_vector_engine::doc::{NodeId, NodeKind};
 
     /// A selected point type object with four characters.
-    fn app() -> (VectorcraftApp, u64) {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> (AddVectorApp, u64) {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
         let id = app.run("text.create", json!({"x": 10, "y": 50, "text": "2026"})).unwrap()["id"].as_u64().unwrap();
         app.run("select.set", json!({"ids": [id]})).unwrap();
@@ -102,7 +102,7 @@ mod tests {
     }
 
     /// (Up/Down, Left/Right) of each run.
-    fn offsets(app: &VectorcraftApp, id: u64) -> Vec<(f64, f64)> {
+    fn offsets(app: &AddVectorApp, id: u64) -> Vec<(f64, f64)> {
         match &app.session.active().unwrap().doc.node(NodeId(id)).unwrap().kind {
             NodeKind::Text(t) => t.runs.iter().map(|r| (r.style.tcy_up_down, r.style.tcy_left_right)).collect(),
             _ => panic!("not text"),
@@ -210,7 +210,7 @@ mod tests {
     #[test]
     fn tate_chu_yoko_approval_keeps_its_opening_text_target() {
         let (mut app, id) = app();
-        let select = |app: &mut VectorcraftApp, anchor, caret| {
+        let select = |app: &mut AddVectorApp, anchor, caret| {
             app.session.set_tool_option("textSelection", &json!({"editing": id, "anchor": anchor, "caret": caret}));
         };
         app.session.select_tool("type", Default::default()).unwrap();
@@ -236,7 +236,7 @@ mod tests {
     #[test]
     fn tate_chu_yoko_approval_refuses_to_change_restored_text() {
         let (mut app, id) = app();
-        let dir = vectorcraft_testkit::TempDir::new("tate_chu_yoko-revert");
+        let dir = add_vector_testkit::TempDir::new("tate_chu_yoko-revert");
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
         app.run("file.saveAs", json!({"path": dir.join("Art.vectorcraft")})).unwrap();

@@ -1,13 +1,13 @@
 //! A command sent through the control channel (`engine.execute`, which MCP's `run_command` sends)
 //! or run as a menu item while a tool's drag is in progress is a step of its own, before the drag's.
 
+use add_vector_engine::Session;
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// Send a control request → its reply.
-fn control(app: &mut VectorcraftApp, ctx: &egui::Context, method: &str, params: Value) -> Value {
+fn control(app: &mut AddVectorApp, ctx: &egui::Context, method: &str, params: Value) -> Value {
     let (request, _) = craft::automation::ControlRequest::new(method, params);
     let craft::automation::Reply::Done(reply) = crate::control::handle(app, ctx, &request) else { panic!("{method}: not done") };
     reply
@@ -17,14 +17,14 @@ fn control(app: &mut VectorcraftApp, ctx: &egui::Context, method: &str, params: 
 fn a_command_from_the_control_channel_or_a_menu_during_a_drag_is_a_step_of_its_own() {
     for through_control in [true, false] {
         let at = format!("control channel {through_control}");
-        let mut app = VectorcraftApp::new(Session::new(), crate::Services::default());
+        let mut app = AddVectorApp::new(Session::new(), crate::Services::default());
         app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
         let other = app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
         app.run("select.none", json!({})).unwrap();
         app.select_tool("rectangle");
         let ctx = egui::Context::default();
-        let objects = |app: &VectorcraftApp| app.session.doc().unwrap().doc.layers[0].children().map_or(0, Vec::len);
-        let hidden = |app: &VectorcraftApp| !app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(other)).unwrap().visible;
+        let objects = |app: &AddVectorApp| app.session.doc().unwrap().doc.layers[0].children().map_or(0, Vec::len);
+        let hidden = |app: &AddVectorApp| !app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(other)).unwrap().visible;
         let steps = app.session.doc().unwrap().history.undo.len();
         let down = json!({"events": [{"kind": "down", "x": 100, "y": 100}, {"kind": "drag", "x": 150, "y": 150}]});
         assert_eq!(control(&mut app, &ctx, "ui.pointer", down)["ok"], true, "{at}");

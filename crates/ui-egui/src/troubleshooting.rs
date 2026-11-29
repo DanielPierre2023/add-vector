@@ -6,7 +6,7 @@
 
 use serde_json::{Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The status message after the text was put on the clipboard.
 pub const COPIED: &str = "Copied the troubleshooting info";
@@ -14,10 +14,10 @@ pub const COPIED: &str = "Copied the troubleshooting info";
 /// The status message at launch when the last session stopped responding and was closed before it
 /// answered again.
 pub const LAST_SESSION_STOPPED: &str =
-    "The last session of VectorCraft stopped responding before it closed. Help › Copy Troubleshooting Info copies the details for a bug report";
+    "The last session of ADD Vector stopped responding before it closed. Help › Copy Troubleshooting Info copies the details for a bug report";
 
 /// The text the command copies.
-pub fn text(app: &VectorcraftApp) -> String {
+pub fn text(app: &AddVectorApp) -> String {
     match &app.services.troubleshooting {
         Some(text) => text(),
         None => format!("{} {}\n", crate::os_window::name(), crate::os_window::version()),
@@ -26,7 +26,7 @@ pub fn text(app: &VectorcraftApp) -> String {
 
 /// `help.copyTroubleshootingInfo`: put [`text`] on the clipboard. → `{chars}`, the text's length in
 /// characters.
-pub fn copy(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn copy(app: &mut AddVectorApp) -> Result<Value, String> {
     let text = text(app);
     let chars = text.chars().count();
     app.clipboard_out = Some(text);
@@ -35,19 +35,19 @@ pub fn copy(app: &mut VectorcraftApp) -> Result<Value, String> {
 }
 
 /// Tell the user, at launch, that the last session stopped responding and was closed.
-pub fn last_session_stopped(app: &mut VectorcraftApp) {
+pub fn last_session_stopped(app: &mut AddVectorApp) {
     app.status(LAST_SESSION_STOPPED);
 }
 
 #[cfg(test)]
 mod tests {
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
     use super::*;
 
     #[test]
     fn the_command_copies_the_hosts_text_and_says_so() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.services.troubleshooting = Some(Box::new(|| "platform: test\n".to_string()));
         let r = app.run("help.copyTroubleshootingInfo", json!({})).unwrap();
         assert_eq!(r["chars"], 15);
@@ -57,14 +57,14 @@ mod tests {
 
     #[test]
     fn without_the_service_the_version_is_copied() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("help.copyTroubleshootingInfo", json!({})).unwrap();
         assert_eq!(app.clipboard_out, Some(format!("{} {}\n", crate::os_window::name(), crate::os_window::version())));
     }
 
     #[test]
     fn running_a_command_marks_it_for_the_hang_report() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.beacon = Box::leak(Box::new(crate::hang_beacon::Beacon::new()));
         app.run("help.copyTroubleshootingInfo", json!({})).unwrap();
         assert_eq!(app.beacon.recent_commands(), Some(vec!["help.copyTroubleshootingInfo".to_string()]));

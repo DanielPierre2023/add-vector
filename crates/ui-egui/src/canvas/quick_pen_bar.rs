@@ -8,9 +8,10 @@
 //! ([Draw with the Quick Pen tool](https://helpx.adobe.com/illustrator/web/add-and-edit-artwork/draw-and-edit-paths/draw-with-quick-pen-tool.html)).
 //! The toolbar follows the drawing, beside the point the path goes on from and away from what was
 //! drawn ([Behind the design: the Quick Pen tool](https://adobe.design/ideas/behind-the-design-adobe-illustrator-s-quick-pen-tool)).
-//! VectorCraft's own rules: moving to the drawn side where the other side runs off the canvas, the
+//! ADD Vector's own rules: moving to the drawn side where the other side runs off the canvas, the
 //! place with no path being drawn, and Window › Quick Pen Toolbar to show it again.
 
+use add_vector_tools::quickpen::{self, Stroke as Action};
 use craft::behavior::IconId;
 use craft::behavior::overlay::{Align, Side};
 use craft::ui::buttons::IconButton;
@@ -20,18 +21,17 @@ use craft::ui::choice::Segmented;
 use craft::ui::contract::{Bind, Entry, Props as _, Show as _};
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::{Direction, Env};
-use vectorcraft_tools::quickpen::{self, Stroke as Action};
 
-use super::{Ui, VectorcraftApp, json};
+use super::{AddVectorApp, Ui, json};
 
 /// The Quick Pen toolbar, while the Quick Pen tool is active, Window › Quick Pen Toolbar is on and
 /// no gesture is under way on the canvas. Selecting the tool turns Window › Quick Pen Toolbar on
-/// ([`VectorcraftApp::try_select_tool`]).
-pub(super) fn quick_pen_bar(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace) {
+/// ([`AddVectorApp::try_select_tool`]).
+pub(super) fn quick_pen_bar(app: &mut AddVectorApp, ui: &mut Ui, space: &CanvasSpace) {
     if !app.ui.quick_pen_bar || app.session.tool_id() != quickpen::ID {
         return;
     }
-    // PLAN: assumed `super::tool_adapter::in_gesture(app: &VectorcraftApp, ctx: &egui::Context) -> bool` (cv.S3)
+    // PLAN: assumed `super::tool_adapter::in_gesture(app: &AddVectorApp, ctx: &egui::Context) -> bool` (cv.S3)
     if super::tool_adapter::in_gesture(app, ui.ctx()) {
         return;
     }
@@ -42,7 +42,7 @@ pub(super) fn quick_pen_bar(app: &mut VectorcraftApp, ui: &mut Ui, space: &Canva
     let Some(uid) = app.session.active().map(|st| st.uid) else { return };
     let view = app.view_info();
     let end = app.session.tool_drawing_end(view);
-    let flip = app.session.tool_claims_key(vectorcraft_tools::ToolKey::Letter('c'), view);
+    let flip = app.session.tool_claims_key(add_vector_tools::ToolKey::Letter('c'), view);
     let current = app.session.tool_options().get("action").and_then(serde_json::Value::as_str).and_then(Action::parse).unwrap_or_default();
     let key = (uid, end.is_some());
     let mut local = app.ui.quick_pen_bar_place.for_key(key);

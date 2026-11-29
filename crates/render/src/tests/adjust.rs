@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::text::{CharStyle, TextObject};
+use add_vector_doc::{Appearance, Effect, ImageBlob, ImageObject, Node, NodeKind, Symbol};
+use add_vector_geom::{Point, shapes};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::text::{CharStyle, TextObject};
-use vectorcraft_doc::{Appearance, Effect, ImageBlob, ImageObject, Node, NodeKind, Symbol};
-use vectorcraft_geom::{Point, shapes};
 
 use crate::*;
 

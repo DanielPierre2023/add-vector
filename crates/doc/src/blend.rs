@@ -19,9 +19,9 @@
 use std::f64::consts::PI;
 use std::sync::Arc;
 
-use vectorcraft_color::{Color, Gradient, GradientMethod, GradientPaint, GradientSpread, GradientStop, Paint};
-use vectorcraft_geom::kurbo::{ParamCurve, ParamCurveArclen, ParamCurveDeriv};
-use vectorcraft_geom::{Affine, Anchor, BezPath, FillRule, PathData, Point, Rect, SubPath, Vec2};
+use add_vector_color::{Color, Gradient, GradientMethod, GradientPaint, GradientSpread, GradientStop, Paint};
+use add_vector_geom::kurbo::{ParamCurve, ParamCurveArclen, ParamCurveDeriv};
+use add_vector_geom::{Affine, Anchor, BezPath, FillRule, PathData, Point, Rect, SubPath, Vec2};
 
 use crate::appearance::{AngleProfile, Appearance, AppearanceItem, Dash, PressureProfile, StrokeGradientMode, StrokeLayer, WidthProfile};
 use crate::live::{BlendOrientation, BlendSpacing, BlendSpec};
@@ -404,7 +404,7 @@ fn lerp_angle(x: Option<&AngleProfile>, y: Option<&AngleProfile>, t: f64) -> Opt
     let pairs = paired_samples(x.map(|p| p.points.as_slice()), y.map(|p| p.points.as_slice()), |f| read(x, f), |f| read(y, f), clean);
     // Whole turns that bring the two angles within half a turn of each other at the first position.
     let d0 = pairs.first().map_or(0.0, |&(_, a, b)| b - a);
-    let turns = vectorcraft_geom::normalize_deg(d0) - d0;
+    let turns = add_vector_geom::normalize_deg(d0) - d0;
     let value = |a: f64, b: f64| a + (b - a + turns) * t;
     // Both curves are straight between two positions; samples are added where the steps turn
     // through 90° or more between them, since `AngleProfile::from_samples` joins neighbours the
@@ -1481,8 +1481,8 @@ impl Spine {
             } else {
                 bp.curve_to(c.p1, c.p2, c.p3);
             }
-            vectorcraft_geom::kurbo::flatten(bp.iter(), 0.1, |el| {
-                if let vectorcraft_geom::PathEl::MoveTo(p) | vectorcraft_geom::PathEl::LineTo(p) = el
+            add_vector_geom::kurbo::flatten(bp.iter(), 0.1, |el| {
+                if let add_vector_geom::PathEl::MoveTo(p) | add_vector_geom::PathEl::LineTo(p) = el
                     && p.x.is_finite()
                     && p.y.is_finite()
                     && pts.last().is_none_or(|q| q.distance(p) > 1e-9)
@@ -1846,8 +1846,8 @@ impl SpreadLengths {
         } else {
             bp.curve_to(c.p1, c.p2, c.p3);
         }
-        vectorcraft_geom::kurbo::flatten(bp.iter(), 0.1, |el| {
-            if let vectorcraft_geom::PathEl::MoveTo(p) | vectorcraft_geom::PathEl::LineTo(p) = el
+        add_vector_geom::kurbo::flatten(bp.iter(), 0.1, |el| {
+            if let add_vector_geom::PathEl::MoveTo(p) | add_vector_geom::PathEl::LineTo(p) = el
                 && p.x.is_finite()
                 && p.y.is_finite()
             {
@@ -2030,13 +2030,13 @@ fn paints_opaquely(n: &Node) -> bool {
         _ => true,
     };
     n.opacity >= 1.0
-        && n.blend == vectorcraft_color::BlendMode::Normal
+        && n.blend == add_vector_color::BlendMode::Normal
         && n.extras().mask.is_none()
         && n.appearance.effects.is_empty()
         && n.appearance
             .items
             .iter()
-            .all(|i| i.opacity() >= 1.0 && i.blend() == vectorcraft_color::BlendMode::Normal && i.effects().is_empty() && paint(i.paint()))
+            .all(|i| i.opacity() >= 1.0 && i.blend() == add_vector_color::BlendMode::Normal && i.effects().is_empty() && paint(i.paint()))
         && n.children().is_none_or(|c| c.iter().all(|c| paints_opaquely(c)))
 }
 
@@ -2302,7 +2302,7 @@ pub fn blend_expand(keys: &[Arc<Node>], spec: &BlendSpec) -> Vec<Node> {
 mod tests {
     use super::*;
     use crate::appearance::Arrowhead;
-    use vectorcraft_geom::{Rect, shapes};
+    use add_vector_geom::{Rect, shapes};
 
     #[test]
     fn clicked_start_points_pair_up() {
@@ -2370,7 +2370,7 @@ mod tests {
     }
 
     fn key(x: f64) -> Arc<Node> {
-        Arc::new(Node::path(NodeId(1), vectorcraft_geom::shapes::rectangle(Rect::new(x, 0.0, x + 10.0, 10.0)), Appearance::default()))
+        Arc::new(Node::path(NodeId(1), add_vector_geom::shapes::rectangle(Rect::new(x, 0.0, x + 10.0, 10.0)), Appearance::default()))
     }
 
     #[test]
@@ -2751,7 +2751,7 @@ mod tests {
     /// pads and one that repeats switches halfway, as the method does.
     #[test]
     fn blend_between_repeating_gradients_steps_the_count() {
-        use vectorcraft_color::GradientSpread;
+        use add_vector_color::GradientSpread;
         let spread = |spread, repeats| Paint::Gradient(Box::new(GradientPaint::new(Gradient { spread, repeats, ..Gradient::default() })));
         let at = |a: &Paint, b: &Paint, t: f32| match lerp_paint(a, b, t) {
             Paint::Gradient(g) => (g.gradient.spread, g.gradient.repeat_count()),
@@ -3083,7 +3083,7 @@ mod tests {
             assert!((got - want).abs() < 2e-3, "at {u}: {got} for {want}: {:?}", s.profile);
         }
         let rot = |t: f64, f: f64| stroke(&blend.at(t)).rotation.as_ref().map_or(0.0, |p| p.unwrapped_at(f));
-        assert!((vectorcraft_geom::normalize_deg(rot(1.0, 0.25)) + 90.0).abs() < 1e-6, "{:?}", s.rotation);
+        assert!((add_vector_geom::normalize_deg(rot(1.0, 0.25)) + 90.0).abs() < 1e-6, "{:?}", s.rotation);
         assert!((rot(0.5, 0.499) - rot(0.5, 0.501)).abs() < 1.0, "no jump where the key started: {:?}", stroke(&blend.at(0.5)).rotation);
     }
 
@@ -3269,7 +3269,7 @@ mod tests {
                 method: GradientMethod::HueClockwise,
                 spread: GradientSpread::Reflect,
                 repeats: 2,
-                ..Gradient::new(vectorcraft_color::GradientKind::Linear, vec![red, blue])
+                ..Gradient::new(add_vector_color::GradientKind::Linear, vec![red, blue])
             };
             s.paint = Paint::Gradient(Box::new(GradientPaint::new(g)));
             s.gradient_mode = StrokeGradientMode::Along;
@@ -3296,7 +3296,7 @@ mod tests {
                 method: GradientMethod::HueClockwise,
                 spread: GradientSpread::Reflect,
                 repeats: 2,
-                ..Gradient::new(vectorcraft_color::GradientKind::Linear, stops)
+                ..Gradient::new(add_vector_color::GradientKind::Linear, stops)
             };
             s.paint = Paint::Gradient(Box::new(GradientPaint::new(g)));
             s.gradient_mode = StrokeGradientMode::Along;
@@ -3323,7 +3323,7 @@ mod tests {
                 method: GradientMethod::HueClockwise,
                 spread: GradientSpread::Reflect,
                 repeats: 2,
-                ..Gradient::new(vectorcraft_color::GradientKind::Linear, vec![GradientStop::new(0.0, Color::Rgb { r: 1.0, g: 0.0, b: 0.0 }), a, b])
+                ..Gradient::new(add_vector_color::GradientKind::Linear, vec![GradientStop::new(0.0, Color::Rgb { r: 1.0, g: 0.0, b: 0.0 }), a, b])
             };
             s.paint = Paint::Gradient(Box::new(GradientPaint::new(g)));
             s.gradient_mode = StrokeGradientMode::Along;
@@ -3369,7 +3369,7 @@ mod tests {
     fn gradients_of_other_stop_counts_keep_their_steps() {
         let red = Color::Rgb { r: 1.0, g: 0.0, b: 0.0 };
         let stepped = Gradient::new(
-            vectorcraft_color::GradientKind::Linear,
+            add_vector_color::GradientKind::Linear,
             vec![
                 GradientStop::new(0.0, Color::WHITE),
                 GradientStop::new(0.5, Color::BLACK),
@@ -3385,7 +3385,7 @@ mod tests {
         assert_eq!(b.stops.get(1).map(|s| s.color), b.stops.get(2).map(|s| s.color), "a gradient without the step paints one color there");
         // A gradient with two stops close to the other's step, but no step of its own, does not step there.
         let close = Gradient::new(
-            vectorcraft_color::GradientKind::Linear,
+            add_vector_color::GradientKind::Linear,
             vec![
                 GradientStop::new(0.0, Color::WHITE),
                 GradientStop::new(0.5, Color::BLACK),

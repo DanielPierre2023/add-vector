@@ -3,6 +3,10 @@
 //! surface rows, and the Map Art page with its surface outline on the artboard. Position (presets, rotation,
 //! perspective) is the page every 3D effect shares; the classic effects add the track cube to it ([`super::track_cube`]).
 
+use add_vector_doc::Unit;
+use add_vector_effects::{
+    CLASSIC_EXTRUDE, CLASSIC_ROTATE, GRAPHIC_MAX_OFFSET, GRAPHIC_SCALE_RANGE, MAP_ART, MAP_INVISIBLE, MAP_SHADE, MAX_MAPS, SurfaceMap,
+};
 use craft::behavior::CanvasView;
 use craft::behavior::geometry::quad::{BoxAllow, BoxRules, BoxState, Parts, ScaleRule};
 use craft::behavior::kurbo::{BezPath, Point, Rect, Size, Vec2};
@@ -27,15 +31,11 @@ use craft::ui::text::NumberField;
 use craft::ui::value_drag::SliderScale;
 use egui::{Color32, Response, Sense, Ui, vec2};
 use serde_json::{Value, json};
-use vectorcraft_doc::Unit;
-use vectorcraft_effects::{
-    CLASSIC_EXTRUDE, CLASSIC_ROTATE, GRAPHIC_MAX_OFFSET, GRAPHIC_SCALE_RANGE, MAP_ART, MAP_INVISIBLE, MAP_SHADE, MAX_MAPS, SurfaceMap,
-};
 
 use super::revolve::{Place, bevel_row, c3, light_editor};
 use super::three_d::{Data, with_fields};
 use super::track_cube::{SHADE_DARK, SHADE_LIGHT};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The field that holds the number of the surface Map Art shows.
 const MAP_SURFACE: &str = "__mapSurface";
@@ -68,13 +68,13 @@ fn options_of(effect: &str, key: &str) -> Vec<(&'static str, &'static str)> {
 /// `options_of` as the options of a choice row.
 fn choice_row(effect: &str, key: &str, label: &'static str) -> Param {
     let options = options_of(effect, key).into_iter().map(|(value, label)| (value.to_string(), label.into())).collect();
-    let default = vectorcraft_effects::default_params(effect).and_then(|p| p.get(key).and_then(Value::as_str).map(str::to_string));
+    let default = add_vector_effects::default_params(effect).and_then(|p| p.get(key).and_then(Value::as_str).map(str::to_string));
     Param::new(key, label, ParamKind::choice(options, default)).resettable()
 }
 
 /// A slider row over `range` with the effect's default.
 fn range_row(effect: &str, key: &str, label: &'static str, range: (f64, f64), unit: Option<UnitKind>, decimals: u32) -> Param {
-    let default = vectorcraft_effects::default_params(effect).and_then(|p| p.get(key).and_then(Value::as_f64)).unwrap_or(range.0);
+    let default = add_vector_effects::default_params(effect).and_then(|p| p.get(key).and_then(Value::as_f64)).unwrap_or(range.0);
     let row = Param::new(key, label, ParamKind::range(range.0, range.1, default, SliderScale::Linear)).decimals(decimals).resettable();
     match unit {
         Some(unit) => row.unit(unit),
@@ -84,13 +84,13 @@ fn range_row(effect: &str, key: &str, label: &'static str, range: (f64, f64), un
 
 /// A Boolean row with the effect's default.
 fn toggle_row(effect: &str, key: &str, label: &'static str) -> Param {
-    let default = vectorcraft_effects::default_params(effect).and_then(|p| p.get(key).and_then(Value::as_bool)).unwrap_or(false);
+    let default = add_vector_effects::default_params(effect).and_then(|p| p.get(key).and_then(Value::as_bool)).unwrap_or(false);
     Param::new(key, label, ParamKind::bool(default)).resettable()
 }
 
 /// The Cap row: its two ids are the JSON booleans the effect stores.
 fn cap_row(effect: &str) -> Param {
-    let default = vectorcraft_effects::default_params(effect).and_then(|p| p.get("cap").and_then(Value::as_bool)).unwrap_or(true);
+    let default = add_vector_effects::default_params(effect).and_then(|p| p.get("cap").and_then(Value::as_bool)).unwrap_or(true);
     Param::new(
         "cap",
         c3("Cap"),
@@ -207,7 +207,7 @@ fn shading_custom() -> Param {
 
 /// The dialog's maps, read as the effect reads them.
 fn maps_of(fields: &DialogFields) -> Vec<SurfaceMap> {
-    vectorcraft_effects::surface_maps(&json!({ MAP_ART: json_field(fields, MAP_ART) }))
+    add_vector_effects::surface_maps(&json!({ MAP_ART: json_field(fields, MAP_ART) }))
 }
 
 /// The JSON a field holds, null when it has none.
@@ -236,7 +236,7 @@ fn has_room(maps: &[SurfaceMap], has_map: bool) -> bool {
 /// Writes `map` as surface `surface`'s map (none clears it) into the dialog's `mapArt`.
 fn store_map(fields: &mut DialogFields, surface: usize, map: Option<&SurfaceMap>) {
     let raw = json!({ MAP_ART: json_field(fields, MAP_ART) });
-    let next = vectorcraft_effects::with_surface_map(&raw, surface, map);
+    let next = add_vector_effects::with_surface_map(&raw, surface, map);
     fields.set(MAP_ART, FieldValue::Json(next.get(MAP_ART).cloned().unwrap_or_else(|| json!([]))));
 }
 
@@ -335,7 +335,7 @@ struct Flat {
     visible: bool,
     /// The art's bounds at its own size.
     art: Option<(f64, f64)>,
-    doc: Option<std::sync::Arc<vectorcraft_doc::Document>>,
+    doc: Option<std::sync::Arc<add_vector_doc::Document>>,
     revision: u64,
 }
 
@@ -407,7 +407,7 @@ fn flat_view(ui: &mut Ui, fields: &mut DialogFields, flat: &Flat) -> Response {
         {
             let keys = crate::panels::symbols::document_symbols(doc, flat.revision);
             let at = egui::Rect::from_two_pos(view.to_screen(state.quad[0]), view.to_screen(state.quad[2]));
-            let art = vectorcraft_geom::Rect::new(0.0, 0.0, w, h);
+            let art = add_vector_geom::Rect::new(0.0, 0.0, w, h);
             let paint = |cx: &ContentPainterCx<'_>, rect: egui::Rect| crate::panels::symbols::paint_symbol_art(cx, rect, doc, &keys, &m.symbol, art);
             // Decorative: the Art box below is the surface's accessible control.
             Picture::painter("", ThumbAspect::SQUARE, paint).show_at(ui, at);
@@ -442,7 +442,7 @@ fn map_actions(flat: Flat, has_map: bool, any_map: bool) -> Param {
             clear_all = Button::new(tl!("Clear All")).enabled(any_map).show(ui).clicked();
         });
         if let (true, Some(m), Some(art)) = (fit, map.as_ref(), flat.art) {
-            let art = vectorcraft_geom::Rect::new(0.0, 0.0, art.0, art.1);
+            let art = add_vector_geom::Rect::new(0.0, 0.0, art.0, art.1);
             let (scale_x, scale_y) = m.fitting_scales(art, (flat.width, flat.height)).unwrap_or((m.scale_x, m.scale_y));
             store_map(fields, surface, Some(&SurfaceMap { x: 0.0, y: 0.0, scale_x, scale_y, ..m.clone() }));
         }
@@ -466,7 +466,7 @@ fn map_actions(flat: Flat, has_map: bool, any_map: bool) -> Param {
 /// ([`map_done_button`]) goes back to the effect's first page. The number rows list only while the shown surface has a
 /// map.
 pub(crate) fn map_art_params(data: &Data, fields: &DialogFields, effect: &str) -> Vec<Param> {
-    if !vectorcraft_effects::takes_map_art(effect) {
+    if !add_vector_effects::takes_map_art(effect) {
         return Vec::new();
     }
     let mut rows = Vec::new();
@@ -496,7 +496,7 @@ pub(crate) fn map_art_params(data: &Data, fields: &DialogFields, effect: &str) -
         rows.push(Param::read_only_text(MAP_SYMBOL, tl!("Symbol"), tl!("None")));
     }
     let art =
-        map.as_ref().and_then(|m| data.doc.as_ref().and_then(|d| vectorcraft_effects::graphic_bounds(d, &m.symbol))).map(|r| (r.width(), r.height()));
+        map.as_ref().and_then(|m| data.doc.as_ref().and_then(|d| add_vector_effects::graphic_bounds(d, &m.symbol))).map(|r| (r.width(), r.height()));
     let flat = Flat { width: surface.width, height: surface.height, visible: surface.visible, art, doc: data.doc.clone(), revision: data.revision };
     let flat_row = flat.clone();
     rows.push(Param::custom("__mapFlat", "", move |ui, fields, _| flat_view(ui, fields, &flat_row)).full_width());
@@ -529,7 +529,7 @@ pub(crate) fn map_art_params(data: &Data, fields: &DialogFields, effect: &str) -
 }
 
 /// While Map Art is shown with Preview on, the surface it shows, outlined in red on the artboard.
-pub(crate) fn show_outline(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace) {
+pub(crate) fn show_outline(app: &mut AddVectorApp, ui: &mut Ui, space: &CanvasSpace) {
     let Some(surfaces) = app.three_d_dialog.as_ref().and_then(|s| s.data.read().ok().and_then(|d| d.surfaces.clone())) else { return };
     let Some(current) = with_fields(app, |dialog| {
         let fields = dialog.fields();

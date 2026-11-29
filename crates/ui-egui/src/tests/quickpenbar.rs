@@ -2,14 +2,14 @@
 //! action and flip the last sharp-corner arc, it follows the drawing beside the path's last point,
 //! and its More options menu's commands hide it, pin it and reset its place.
 
+use add_vector_doc::NodeKind;
+use add_vector_geom::{Point, SubPath};
+use add_vector_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 use egui::{Event, PointerButton, Pos2, Rect, Vec2, vec2};
 use serde_json::json;
-use vectorcraft_doc::NodeKind;
-use vectorcraft_geom::{Point, SubPath};
-use vectorcraft_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
 use super::taskbar::{Rig, on_canvas};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The toolbar's access name.
 const BAR: &str = "Quick Pen";
@@ -17,8 +17,8 @@ const BAR: &str = "Quick Pen";
 /// The names of its members.
 const MEMBERS: [&str; 5] = ["Straight Line", "Continuous Arc", "Sharp Corner Arc", "Flip Arc", "More options"];
 
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.select_tool("quickPen");
     app
@@ -38,7 +38,7 @@ fn click_doc(rig: &Rig, x: f64, y: f64) {
     }
 }
 
-fn paths(app: &VectorcraftApp) -> Vec<SubPath> {
+fn paths(app: &AddVectorApp) -> Vec<SubPath> {
     let mut v = vec![];
     app.session.active().unwrap().doc.walk(|n| {
         if let NodeKind::Path { path, .. } = &n.kind {

@@ -4,12 +4,12 @@
 use std::io::Write as _;
 use std::sync::Arc;
 
+use add_vector_doc::{ColorProfiles, Composer, Document, ImageBlob, ImageObject, Node, NodeKind, OpacityMask, Symbol};
+use add_vector_format::{FormatError, SaveOptions, VERSION, is_compressed, load, preview, save, save_with, sniff};
+use add_vector_geom::Affine;
+use add_vector_testkit::fixtures;
+use add_vector_testkit::invariants::{check_native_roundtrip, doc_json, json_approx_eq};
 use serde_json::{Value, json};
-use vectorcraft_doc::{ColorProfiles, Composer, Document, ImageBlob, ImageObject, Node, NodeKind, OpacityMask, Symbol};
-use vectorcraft_format::{FormatError, SaveOptions, VERSION, is_compressed, load, preview, save, save_with, sniff};
-use vectorcraft_geom::Affine;
-use vectorcraft_testkit::fixtures;
-use vectorcraft_testkit::invariants::{check_native_roundtrip, doc_json, json_approx_eq};
 
 fn rich_doc() -> Document {
     (*fixtures::rich_session().doc().unwrap().doc).clone()
@@ -61,7 +61,7 @@ fn area_type_vertical_alignment_round_trips() {
         d.walk(|n| {
             // The fixture's centred area type, by its text (the fixture has other area type).
             if let NodeKind::Text(t) = &n.kind
-                && matches!(t.kind, vectorcraft_doc::TextKind::Area { .. })
+                && matches!(t.kind, add_vector_doc::TextKind::Area { .. })
                 && t.runs.iter().map(|r| r.text.as_str()).collect::<String>() == "Centred area type"
             {
                 found = Some(t.area.vertical_align);
@@ -69,7 +69,7 @@ fn area_type_vertical_alignment_round_trips() {
         });
         found.unwrap()
     };
-    assert_eq!(area(&back), vectorcraft_doc::VerticalAlign::Center);
+    assert_eq!(area(&back), add_vector_doc::VerticalAlign::Center);
     // Files from before the option open top-aligned.
     // (Every area type the fixture has writes its options, so the key goes from all of them.)
     fn strip(v: &mut Value) {
@@ -86,7 +86,7 @@ fn area_type_vertical_alignment_round_trips() {
     strip(&mut v);
     let old = serde_json::to_string(&v).unwrap();
     assert!(!old.contains("verticalAlign"));
-    assert_eq!(area(&load(old.as_bytes()).unwrap()), vectorcraft_doc::VerticalAlign::Top);
+    assert_eq!(area(&load(old.as_bytes()).unwrap()), add_vector_doc::VerticalAlign::Top);
 }
 
 #[test]
@@ -217,10 +217,10 @@ fn text_composer_round_trips() {
 /// `singleLine` keeps its spelling, so a document that never picks a Standard composer is unchanged.
 #[test]
 fn all_four_composers_round_trip() {
-    use vectorcraft_doc::{TextKind, TextObject};
+    use add_vector_doc::{TextKind, TextObject};
     let one = |c: Composer| {
         let mut d = Document::new(200.0, 200.0);
-        let mut t = TextObject::point(vectorcraft_geom::Point::ZERO, "ક\u{ACD}ક", Default::default());
+        let mut t = TextObject::point(add_vector_geom::Point::ZERO, "ક\u{ACD}ક", Default::default());
         t.para.composer = c;
         t.kind = TextKind::Point;
         let id = d.alloc_id();
@@ -328,7 +328,7 @@ fn pretty_files_are_indented_like_serde_json() {
 /// did, and a file without it (an older version's) opens with canvas guides.
 #[test]
 fn artboard_guides_round_trip_and_canvas_guides_save_as_before() {
-    use vectorcraft_doc::Guide;
+    use add_vector_doc::Guide;
     let mut d = Document::new(100.0, 100.0);
     let id = d.artboards[0].id;
     d.add_ruler_guide(&Guide::new(true, 10.0));

@@ -3,6 +3,7 @@
 //! rows ([Dynamic Text overview](https://helpx.adobe.com/photoshop/desktop/text-typography/work-with-dynamic-text/dynamic-text-overview.html)
 //! describes Block and its spacing between words and between lines).
 
+use add_vector_doc::{AreaOptions, NodeKind, TextKind};
 use craft::behavior::Mixed; // PLAN: assumed `Mixed` re-export
 use craft::ui::choice::Checkbox;
 use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
@@ -10,9 +11,8 @@ use craft::ui::form::Field;
 use craft::ui::text::{NumberField, StepArrows};
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_doc::{AreaOptions, NodeKind, TextKind};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// What the selected area type shows: whether Block is on in every frame (`None` when they
 /// differ), the gaps every frame shares (`None` when they differ), and whether every frame can
@@ -27,7 +27,7 @@ pub(crate) struct Shown {
 
 /// Dynamic Text of the selected area type (and area type in selected groups); `None` when the
 /// selection holds no area type, or holds other type too (the command refuses it).
-pub(crate) fn shown(app: &VectorcraftApp) -> Option<Shown> {
+pub(crate) fn shown(app: &AddVectorApp) -> Option<Shown> {
     let st = app.session.active()?;
     let threaded = |id| st.doc.text_threads.iter().any(|t| t.len() > 1 && t.contains(&id));
     let mut frames = vec![];
@@ -52,7 +52,7 @@ pub(crate) fn shown(app: &VectorcraftApp) -> Option<Shown> {
     })
 }
 
-fn run(app: &mut VectorcraftApp, p: Value) {
+fn run(app: &mut AddVectorApp, p: Value) {
     if let Err(e) = app.run("type.dynamicText", p) {
         app.status(e);
     }
@@ -60,7 +60,7 @@ fn run(app: &mut VectorcraftApp, p: Value) {
 
 /// The checkbox, and the gap rows while every selected frame has Block on. Nothing shows without
 /// area type. Returns whether anything was drawn.
-pub(crate) fn rows(app: &mut VectorcraftApp, ui: &mut Ui) -> bool {
+pub(crate) fn rows(app: &mut AddVectorApp, ui: &mut Ui) -> bool {
     let Some(s) = shown(app) else { return false };
     let on = s.on.map_or(Mixed::Mixed, Mixed::Same);
     let out = Checkbox::new(Bind::given(on)).label(tl!("Dynamic Text")).enabled(s.enabled).show(ui);

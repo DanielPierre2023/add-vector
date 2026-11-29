@@ -2,8 +2,8 @@
 //! document's own share (`fileio::document_path`): opening a document, Link Info, watching linked
 //! files, and the images an SVG file links to.
 
+use add_vector_doc::{NodeId, NodeKind};
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, NodeKind};
 
 use crate::cmd::fileio::touched;
 use crate::tests_links::{Folder, RED, place, png, session};
@@ -34,10 +34,10 @@ fn save_linked(dir: &Folder, paths: &[String]) -> String {
     let mut doc = (*s.doc().unwrap().doc).clone();
     for (id, path) in ids.iter().zip(paths) {
         let Some(NodeKind::Image(im)) = doc.node_mut(*id).map(|n| &mut n.kind) else { panic!("not an image") };
-        im.link = Some(vectorcraft_doc::LinkInfo::new(path.clone()));
+        im.link = Some(add_vector_doc::LinkInfo::new(path.clone()));
     }
     let path = dir.file("doc.vectorcraft");
-    std::fs::write(&path, vectorcraft_format::save(&doc, false)).unwrap();
+    std::fs::write(&path, add_vector_format::save(&doc, false)).unwrap();
     path
 }
 

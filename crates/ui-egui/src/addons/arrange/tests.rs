@@ -1,15 +1,15 @@
+use add_vector_doc::NodeId;
+use add_vector_engine::Session;
 use serde_json::json;
-use vectorcraft_doc::NodeId;
-use vectorcraft_engine::Session;
 
 use super::ZOOM;
 use crate::addons::dialogs::tests as host;
 use crate::tests::panel_harness::Panel as Harness;
-use crate::{VectorcraftApp, menus};
+use crate::{AddVectorApp, menus};
 
 /// An app with a window, where its dialogs open, and two rectangles without a stroke, both selected.
-fn app() -> (VectorcraftApp, NodeId, NodeId) {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+fn app() -> (AddVectorApp, NodeId, NodeId) {
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.run("paint.setStroke", json!({"none": true})).unwrap();
     let mut rect = |x, y, w, h| NodeId(app.run("shape.rectangle", json!({"x": x, "y": y, "width": w, "height": h})).unwrap()["id"].as_u64().unwrap());
@@ -18,12 +18,12 @@ fn app() -> (VectorcraftApp, NodeId, NodeId) {
     (app, a, b)
 }
 
-fn bounds(app: &VectorcraftApp, id: NodeId) -> vectorcraft_geom::Rect {
+fn bounds(app: &AddVectorApp, id: NodeId) -> add_vector_geom::Rect {
     app.session.doc().unwrap().doc.node(id).unwrap().geometric_bounds().unwrap()
 }
 
 /// Click the Arrange Tools item `label`.
-fn click(app: &mut VectorcraftApp, label: &str) {
+fn click(app: &mut AddVectorApp, label: &str) {
     let entries = menus::menu_entries(app);
     let item = entries.iter().find(|e| e.path == ["Object", "Plug-ins", "Arrange Tools"] && e.label == label).expect(label);
     let (id, p) = menus::click_target(&item.label, item.command.as_deref().unwrap(), &item.params);
@@ -138,7 +138,7 @@ fn replace_opens_with_the_scale_strokes_preference_and_swap_runs_directly() {
     assert!(!app.any_dialog_open());
     assert_eq!(
         (bounds(&app, a).center(), bounds(&app, b).center()),
-        (vectorcraft_geom::Point::new(120.0, 120.0), vectorcraft_geom::Point::new(10.0, 5.0))
+        (add_vector_geom::Point::new(120.0, 120.0), add_vector_geom::Point::new(10.0, 5.0))
     );
 }
 
@@ -153,8 +153,8 @@ fn zoom_to_selection_fits_the_selection_in_the_view() {
     let (canvas, view) = (app.view().unwrap().rect, app.canvas_view().unwrap());
     let selected = bounds(&app, b);
     let (min, max) = (
-        view.to_screen(vectorcraft_geom::Point::new(selected.x0, selected.y0)),
-        view.to_screen(vectorcraft_geom::Point::new(selected.x1, selected.y1)),
+        view.to_screen(add_vector_geom::Point::new(selected.x0, selected.y0)),
+        view.to_screen(add_vector_geom::Point::new(selected.x1, selected.y1)),
     );
     assert!(canvas.contains(min) && canvas.contains(max), "the selection lies in the canvas");
     assert!((view.to_screen(selected.center()) - canvas.center()).length() < 1.0, "and is centred");

@@ -6,8 +6,8 @@
 //! `ashow`, `widthshow` and `xshow` entries of chapter 8) is kept on live type as tracking. The
 //! fonts are written from scratch around the bundled Source Sans 3.
 
+use add_vector_doc::{NodeKind, TextObject};
 use skrifa::{FontRef, MetadataProvider};
-use vectorcraft_doc::{NodeKind, TextObject};
 
 use super::tests::{all, read};
 use super::tests_composite::{FONT, glyph, sfnts};
@@ -43,7 +43,7 @@ fn texts(r: &crate::Imported) -> Vec<TextObject> {
 
 /// Where each glyph of `t` starts along its baseline (text space).
 fn origins(t: &TextObject) -> Vec<f64> {
-    vectorcraft_text::layout(vectorcraft_text::FontDb::global(), t).glyphs.iter().map(|g| g.origin.x).collect()
+    add_vector_text::layout(add_vector_text::FontDb::global(), t).glyphs.iter().map(|g| g.origin.x).collect()
 }
 
 #[test]
@@ -121,8 +121,8 @@ fn type_in_a_carried_type42_font_draws_with_the_files_glyphs() {
     let r = read(&format!("{} /Plain42 findfont 50 scalefont setfont 10 20 moveto (\\001\\002) show", font(&[h, i])));
     let t = &texts(&r)[0];
     assert!(t.file_fonts.is_some(), "{:?}", r.warnings);
-    let db = vectorcraft_text::FontDb::global();
-    assert!(vectorcraft_text::layout(db, t).glyphs.iter().all(|g| db.is_file_font(g.font_id)));
+    let db = add_vector_text::FontDb::global();
+    assert!(add_vector_text::layout(db, t).glyphs.iter().all(|g| db.is_file_font(g.font_id)));
     let o = origins(t);
     assert!((o[1] - o[0] - 50.0 * wh).abs() < 0.05, "{o:?}");
 }

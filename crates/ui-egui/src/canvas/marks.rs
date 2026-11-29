@@ -9,6 +9,11 @@ use std::sync::Arc;
 
 use craft::behavior::{CanvasView, Input, Metrics, Sense};
 // PLAN: assumed ui-egui depends on the `craft` facade with the draw, pages and ui features (manifest owned by hub-w1).
+use add_vector_doc::{Node, NodeId, NodeKind};
+use add_vector_engine::DocState;
+use add_vector_geom::{BezPath, Point, Rect};
+use add_vector_pdf::TilingPage;
+use add_vector_tools::Overlay;
 use craft::draw::ui::slice::{SliceItem, SliceOrigin, SliceOverlay, SliceRules};
 use craft::pages::ui::marks::{HiddenMark, MarkAnchor, PlacedMark, TextFrameMarks};
 use craft::theme::Srgba;
@@ -21,17 +26,12 @@ use craft::ui::primitives::{DocRun, DocText, Draw, PaintShape, StrokeWidth};
 use craft::ui::runtime::env::Label;
 use craft::ui::style::{ComponentStyle, DataColor, StyleColor, StyleCx};
 use egui::{Color32, Pos2, Response, Vec2};
-use vectorcraft_doc::{Node, NodeId, NodeKind};
-use vectorcraft_engine::DocState;
-use vectorcraft_geom::{BezPath, Point, Rect};
-use vectorcraft_pdf::TilingPage;
-use vectorcraft_tools::Overlay;
 
 use super::BodyKind;
 use super::artboards;
 use super::grid::pref_color;
 use super::outline::OVERLAY_MAX_ANCHORS;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::doc_windows::Win;
 
 #[cfg(test)]
@@ -72,7 +72,7 @@ const MAX_UNDERLINED: usize = 1_000;
 /// hyphenation exceptions change.
 #[derive(Default)]
 pub struct HiddenChars {
-    /// The fonts' generation ([`vectorcraft_text::FontDb::generation`]) and the hyphenation
+    /// The fonts' generation ([`add_vector_text::FontDb::generation`]) and the hyphenation
     /// exceptions the marks were laid out with.
     pub(super) inputs: (u64, String),
     /// Each text object shown, by id: the node it was laid out from and its marks in document space.
@@ -83,11 +83,11 @@ pub struct HiddenChars {
 /// changes, all type is checked again.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct SpellingInputs {
-    /// The fonts' generation ([`vectorcraft_text::FontDb::generation`]).
+    /// The fonts' generation ([`add_vector_text::FontDb::generation`]).
     fonts: u64,
     /// The hyphenation exceptions, which move line breaks.
     hyphenation: String,
-    /// The custom dictionary's generation ([`vectorcraft_engine::cmd::spelling::dictionary_generation`]).
+    /// The custom dictionary's generation ([`add_vector_engine::cmd::spelling::dictionary_generation`]).
     dictionary: u64,
     /// The document the lines are of.
     doc: u64,
@@ -161,7 +161,7 @@ pub(crate) struct Marks {
 }
 
 /// Drops the hidden-character and spelling memos and the text nodes they hold.
-pub(crate) fn release_text_marks(app: &mut VectorcraftApp) {
+pub(crate) fn release_text_marks(app: &mut AddVectorApp) {
     app.canvas.hidden_chars.marks.clear();
     app.canvas.spelling = SpellingMarks::default();
     app.canvas.text_nodes = TextNodes::default();
@@ -169,13 +169,13 @@ pub(crate) fn release_text_marks(app: &mut VectorcraftApp) {
 
 /// The marks of one canvas pass over `view`. The memos of [`crate::CanvasCache`] are kept while their
 /// gate is on and dropped, with the text nodes they hold, when it is off.
-pub(crate) fn marks_of(app: &mut VectorcraftApp, view: &CanvasView) -> Marks {
+pub(crate) fn marks_of(app: &mut AddVectorApp, view: &CanvasView) -> Marks {
     let mut m = Marks { original: original_band(app), ..Marks::default() };
     let revolve_edit = super::revolve_editing(app);
     let edges = app.ui.view.edges && !revolve_edit;
     let hidden_gate = edges && app.ui.view.hidden_chars;
     let spelling_gate = app.ui.view.auto_spell_check && !revolve_edit;
-    let inside_gate = edges && app.session.draw_mode == vectorcraft_engine::DrawMode::Inside;
+    let inside_gate = edges && app.session.draw_mode == add_vector_engine::DrawMode::Inside;
     let tiling_gate = app.session.active().is_some_and(|d| d.print_tiling) || app.session.tool_id() == "printTiling";
     let slices_gate = !app.session.slices_hidden();
     if !hidden_gate {
@@ -221,7 +221,7 @@ pub(crate) fn marks_of(app: &mut VectorcraftApp, view: &CanvasView) -> Marks {
     }
     if tiling_gate {
         // Settings that can't print have no pages to show.
-        let pages = cached(&mut app.canvas.print_tiling, key, || vectorcraft_engine::cmd::printtiling::pages(&st.doc).unwrap_or_default());
+        let pages = cached(&mut app.canvas.print_tiling, key, || add_vector_engine::cmd::printtiling::pages(&st.doc).unwrap_or_default());
         m.tiles = tiles_of(&pages, view);
         for page in pages.iter() {
             let boxes = if page.printed { &mut m.tile_boxes } else { &mut m.tile_boxes_dim };
@@ -235,9 +235,9 @@ pub(crate) fn marks_of(app: &mut VectorcraftApp, view: &CanvasView) -> Marks {
         m.slice_numbers = prefs.show_slice_numbers;
         for a in layout.iter() {
             let origin = match a.source {
-                vectorcraft_doc::SliceSource::User => SliceOrigin::User,
-                vectorcraft_doc::SliceSource::Object => SliceOrigin::Layer,
-                vectorcraft_doc::SliceSource::Auto => SliceOrigin::Auto,
+                add_vector_doc::SliceSource::User => SliceOrigin::User,
+                add_vector_doc::SliceSource::Object => SliceOrigin::Layer,
+                add_vector_doc::SliceSource::Auto => SliceOrigin::Auto,
             };
             // PLAN: `SliceItem::id` is `Option<u32>`; a stored slice's node id is `NodeId(u64)`.
             m.slices.push(SliceItem::new(a.number, a.id.and_then(|id| u32::try_from(id.0).ok()), a.rect, origin));
@@ -251,7 +251,7 @@ pub(crate) fn marks_of(app: &mut VectorcraftApp, view: &CanvasView) -> Marks {
 
 /// Puts the marks of one pass on the canvas body of `space`, over the art and under the tool's
 /// widgets. Nothing shows in Presentation Mode. The marks follow the active document in every body.
-pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSpace, _win: Win, _kind: BodyKind) {
+pub(crate) fn show(app: &mut AddVectorApp, ui: &mut egui::Ui, space: &CanvasSpace, _win: Win, _kind: BodyKind) {
     if app.ui.screen_mode == 3 {
         return;
     }
@@ -323,7 +323,7 @@ fn collect_hidden(texts: &[Arc<Node>], view: &CanvasView, kept: &mut HiddenChars
     let mut last = std::mem::take(&mut kept.marks);
     // The inputs are read before any layout: when fonts load during this pass, the next pass lays
     // all type out again.
-    let inputs = (vectorcraft_text::FontDb::global().generation(), vectorcraft_text::hyphenation_exceptions());
+    let inputs = (add_vector_text::FontDb::global().generation(), add_vector_text::hyphenation_exceptions());
     if kept.inputs != inputs {
         last.clear();
         kept.inputs = inputs;
@@ -347,9 +347,9 @@ fn collect_hidden(texts: &[Arc<Node>], view: &CanvasView, kept: &mut HiddenChars
 fn collect_spelling(st: &DocState, texts: &[Arc<Node>], view: &CanvasView, kept: &mut SpellingMarks, out: &mut Vec<(Point, Point)>) {
     let mut last = std::mem::take(&mut kept.lines);
     let inputs = SpellingInputs {
-        fonts: vectorcraft_text::FontDb::global().generation(),
-        hyphenation: vectorcraft_text::hyphenation_exceptions(),
-        dictionary: vectorcraft_engine::cmd::spelling::dictionary_generation(),
+        fonts: add_vector_text::FontDb::global().generation(),
+        hyphenation: add_vector_text::hyphenation_exceptions(),
+        dictionary: add_vector_engine::cmd::spelling::dictionary_generation(),
         doc: st.uid,
         // Ignore All only adds words while the document is open.
         ignored: st.spelling_ignored.len(),
@@ -393,7 +393,7 @@ pub(crate) fn inside_arms(view: &CanvasView, bounds: Rect) -> Vec<[Pos2; 2]> {
 
 /// Simplify's Show Original Path: the paths its preview ran on, as they were before it, with their
 /// layers' colours. Nothing when they have more than [`OVERLAY_MAX_ANCHORS`] anchor points.
-fn original_band(app: &VectorcraftApp) -> Vec<(BezPath, [u8; 3])> {
+fn original_band(app: &AddVectorApp) -> Vec<(BezPath, [u8; 3])> {
     let paths = crate::dialogs::path_ops::original_paths(app);
     let Some(st) = app.session.active().filter(|_| paths.iter().map(|(_, path)| path.anchor_count()).sum::<usize>() <= OVERLAY_MAX_ANCHORS) else {
         return vec![];
@@ -441,13 +441,13 @@ impl HiddenMarks {
     /// after the lines that end a paragraph or the story. Type on a path has the marks over its
     /// characters, ¶ and the break mark at its breaks, and # after its last character when the path
     /// holds all of the text.
-    pub(crate) fn of(tx: &vectorcraft_doc::TextObject) -> Vec<PlacedMark> {
-        let lay = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), tx);
+    pub(crate) fn of(tx: &add_vector_doc::TextObject) -> Vec<PlacedMark> {
+        let lay = add_vector_text::layout(add_vector_text::FontDb::global(), tx);
         let text = tx.plain_text();
         // The ascent of the line holding `byte`, which sizes the mark.
         let ascent = |byte: usize| lay.lines.iter().find(|l| (l.start..l.end).contains(&byte)).or(lay.lines.first()).map_or(0.0, |l| l.ascent);
         let place = |mark: HiddenMark, at: Point, anchor: MarkAnchor, byte: usize| PlacedMark::new(mark, tx.xf * at, anchor, ascent(byte));
-        let along = |angle: f64| vectorcraft_geom::Vec2::new(angle.cos(), angle.sin());
+        let along = |angle: f64| add_vector_geom::Vec2::new(angle.cos(), angle.sin());
         let mut out = vec![];
         // A list marker's glyphs and a hyphen the layout adds at a break (length 0) stand for no
         // character. Glyphs before the start of an open path draw nothing. A character drawn with
@@ -674,7 +674,7 @@ pub(crate) fn wave(a: Pos2, b: Pos2) -> Vec<Pos2> {
 /// eye) on the type or on one of its fills or strokes, as the helpx page says "Auto spell check
 /// isn't available for text with effects applied".
 fn auto_spell_checks(n: &Node) -> bool {
-    let shown = |fx: &[vectorcraft_doc::Effect]| fx.iter().any(|e| e.visible);
+    let shown = |fx: &[add_vector_doc::Effect]| fx.iter().any(|e| e.visible);
     !shown(&n.appearance.effects) && !n.appearance.items.iter().any(|i| shown(i.effects()))
 }
 
@@ -682,14 +682,14 @@ fn auto_spell_checks(n: &Node) -> bool {
 /// object whose glyphs `p` is on, when that object isn't locked and Auto Spell Check marks it and
 /// its word at `p` is one it underlines, with what its language's dictionary suggests instead. For the context menu's suggestions, Ignore All and Add
 /// to Dictionary ([Check and correct spelling](https://helpx.adobe.com/illustrator/desktop/design-with-text/edit-format-text/check-and-correct-spelling.html)).
-pub(crate) fn misspelled_word_at(app: &mut VectorcraftApp, p: Point) -> Option<crate::state::ContextSpelling> {
+pub(crate) fn misspelled_word_at(app: &mut AddVectorApp, p: Point) -> Option<crate::state::ContextSpelling> {
     let st = app.session.active()?;
     // The topmost type whose glyphs `p` is on, and whether it or a layer or group holding it is
     // locked: a word under other type isn't the one right-clicked, whether that type's word there
     // is right or not.
     let mut top: Option<(NodeId, bool)> = None;
     // Back to front as drawn at `p`: an Intertwine group's members by their tier there, those of
-    // one tier in their stacking order ([`vectorcraft_doc::intertwine`]).
+    // one tier in their stacking order ([`add_vector_doc::intertwine`]).
     fn walk_at(nodes: &[Arc<Node>], p: Point, locked: bool, f: &mut impl FnMut(&Node, bool)) {
         for n in nodes.iter().filter(|n| n.visible) {
             let locked = locked || n.locked;
@@ -697,7 +697,7 @@ pub(crate) fn misspelled_word_at(app: &mut VectorcraftApp, p: Point) -> Option<c
             let Some(children) = n.children() else { continue };
             if matches!(n.kind, NodeKind::Intertwine { .. }) {
                 let mut drawn = children.to_vec();
-                drawn.sort_by_key(|c| vectorcraft_doc::intertwine::tier_at(c, p));
+                drawn.sort_by_key(|c| add_vector_doc::intertwine::tier_at(c, p));
                 walk_at(&drawn, p, locked, f);
             } else {
                 walk_at(children, p, locked, f);
@@ -710,8 +710,8 @@ pub(crate) fn misspelled_word_at(app: &mut VectorcraftApp, p: Point) -> Option<c
         if n.geometric_bounds().is_none_or(|b| !b.contains(p)) {
             return;
         }
-        let lay = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), tx);
-        let on = vectorcraft_text::selection_quads(&lay, 0, tx.plain_text().len()).iter().any(|q| in_quad(q.map(|c| tx.xf * c), p));
+        let lay = add_vector_text::layout(add_vector_text::FontDb::global(), tx);
+        let on = add_vector_text::selection_quads(&lay, 0, tx.plain_text().len()).iter().any(|q| in_quad(q.map(|c| tx.xf * c), p));
         if on {
             top = Some((n.id, locked));
         }
@@ -722,11 +722,11 @@ pub(crate) fn misspelled_word_at(app: &mut VectorcraftApp, p: Point) -> Option<c
     if locked || !auto_spell_checks(n) {
         return None;
     }
-    let (words, _) = vectorcraft_engine::cmd::spelling::misspellings(tx, &st.spelling_ignored, MAX_UNDERLINED);
-    let lay = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), tx);
+    let (words, _) = add_vector_engine::cmd::spelling::misspellings(tx, &st.spelling_ignored, MAX_UNDERLINED);
+    let lay = add_vector_text::layout(add_vector_text::FontDb::global(), tx);
     let w = words
         .into_iter()
-        .find(|w| vectorcraft_text::selection_quads(&lay, w.range.start, w.range.end).iter().any(|q| in_quad(q.map(|c| tx.xf * c), p)))?;
+        .find(|w| add_vector_text::selection_quads(&lay, w.range.start, w.range.end).iter().any(|q| in_quad(q.map(|c| tx.xf * c), p)))?;
     let word = tx.plain_text().get(w.range.clone())?.to_string();
     let uid = st.uid;
     let suggestions = app
@@ -751,15 +751,15 @@ fn in_quad(q: [Point; 4], p: Point) -> bool {
 
 /// The document-space segments under the unknown words of `tx`: for each word, the bottom edge of
 /// each piece of it on a line, from the start of the line to its end.
-fn underlines(tx: &vectorcraft_doc::TextObject, ignored: &std::collections::BTreeSet<String>) -> Vec<(Point, Point)> {
-    let (words, _) = vectorcraft_engine::cmd::spelling::misspellings(tx, ignored, MAX_UNDERLINED);
+fn underlines(tx: &add_vector_doc::TextObject, ignored: &std::collections::BTreeSet<String>) -> Vec<(Point, Point)> {
+    let (words, _) = add_vector_engine::cmd::spelling::misspellings(tx, ignored, MAX_UNDERLINED);
     if words.is_empty() {
         return vec![];
     }
-    let lay = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), tx);
+    let lay = add_vector_text::layout(add_vector_text::FontDb::global(), tx);
     words
         .iter()
-        .flat_map(|w| vectorcraft_text::selection_quads(&lay, w.range.start, w.range.end))
+        .flat_map(|w| add_vector_text::selection_quads(&lay, w.range.start, w.range.end))
         // Clockwise from the top left: q[3] and q[2] are the bottom left and right.
         .map(|q| (tx.xf * q[3], tx.xf * q[2]))
         .collect()
@@ -767,14 +767,14 @@ fn underlines(tx: &vectorcraft_doc::TextObject, ignored: &std::collections::BTre
 
 /// View › Show Text Threads: for each thread with a selected frame, a line in its first frame's
 /// layer colour from each frame's out port to the next frame's in port, both showing the arrow of a
-/// threaded port, where the tools draw the ports of selected type ([`vectorcraft_tools::text`]).
-/// Only frames with ports ([`vectorcraft_tools::text::ported`]) are joined: a link to or from a
+/// threaded port, where the tools draw the ports of selected type ([`add_vector_tools::text`]).
+/// Only frames with ports ([`add_vector_tools::text::ported`]) are joined: a link to or from a
 /// frame in perspective, which has none, gets no line. With more than
-/// [`vectorcraft_tools::text::PORTS_MAX`] such frames selected the tools draw no ports, and only
+/// [`add_vector_tools::text::PORTS_MAX`] such frames selected the tools draw no ports, and only
 /// the lines are drawn here. `zoom`: screen pixels to the document unit.
-pub(in crate::canvas) fn thread_overlays(app: &VectorcraftApp, zoom: f64) -> Vec<Overlay> {
+pub(in crate::canvas) fn thread_overlays(app: &AddVectorApp, zoom: f64) -> Vec<Overlay> {
+    use add_vector_tools::text::{Port, PortState, port_centre, ported, ports_shown, push_port};
     use std::collections::HashSet;
-    use vectorcraft_tools::text::{Port, PortState, port_centre, ported, ports_shown, push_port};
     let Some(st) = app.session.active() else { return vec![] };
     let px = 1.0 / zoom.max(1e-9);
     let boxes = ports_shown(&st.doc, &st.selection.objects);
@@ -822,7 +822,7 @@ pub(in crate::canvas) fn thread_overlays(app: &VectorcraftApp, zoom: f64) -> Vec
 
 /// View → Show Live Paint Gaps: the gaps of the selected Live Paint groups in each group's Gap
 /// Preview Color ([`crate::dialogs::live_paint_gaps::selected_gaps`]). Cached per revision.
-pub(in crate::canvas) fn live_paint_gap_overlays(app: &mut VectorcraftApp) -> Vec<Overlay> {
+pub(in crate::canvas) fn live_paint_gap_overlays(app: &mut AddVectorApp) -> Vec<Overlay> {
     let Some(st) = app.session.active() else { return vec![] };
     let key = (st.uid, st.revision);
     let gaps = match &app.canvas.live_paint_gaps {

@@ -1,5 +1,5 @@
 //! Installed faces that nothing has loaded yet, read for one search without adding them to the
-//! database (Retype's matching, `vectorcraft_text::retype`).
+//! database (Retype's matching, `add_vector_text::retype`).
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::build::make_face;

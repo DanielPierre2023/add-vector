@@ -1,9 +1,9 @@
+use add_vector_color::{Color, Paint};
+use add_vector_doc::color_mask::{ColorMask, MaskBackground};
+use add_vector_doc::{Document, ImageBlob, ImageObject, Node, NodeId, NodeKind};
+use add_vector_geom::Rect;
 use image::DynamicImage;
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::color_mask::{ColorMask, MaskBackground};
-use vectorcraft_doc::{Document, ImageBlob, ImageObject, Node, NodeId, NodeKind};
-use vectorcraft_geom::Rect;
 
 use super::{APPLY_COLOR_MASK, COLOR_MASK, REMOVE_COLOR_MASK};
 use crate::Session;
@@ -68,7 +68,7 @@ fn hide_white() -> Value {
 /// A session with `bytes` opened as a document, its image selected.
 fn open(bytes: &[u8]) -> (Session, NodeId) {
     let mut s = Session::new();
-    s.execute("document.open", &json!({"name": "art.png", "dataBase64": vectorcraft_format::base64_encode(bytes)})).unwrap();
+    s.execute("document.open", &json!({"name": "art.png", "dataBase64": add_vector_format::base64_encode(bytes)})).unwrap();
     s.execute("select.all", &json!({})).unwrap();
     let id = s.doc().unwrap().selection.objects[0];
     (s, id)
@@ -97,13 +97,13 @@ fn drawn(d: &Document, id: NodeId, x: u32, y: u32) -> [u8; 4] {
 }
 
 /// Where the center of pixel (`x`, `y`) of image `id` is in `d`.
-fn pixel_at(d: &Document, id: NodeId, x: u32, y: u32) -> vectorcraft_geom::Point {
-    image_of(d, id).xf * vectorcraft_geom::Point::new(f64::from(x) + 0.5, f64::from(y) + 0.5)
+fn pixel_at(d: &Document, id: NodeId, x: u32, y: u32) -> add_vector_geom::Point {
+    image_of(d, id).xf * add_vector_geom::Point::new(f64::from(x) + 0.5, f64::from(y) + 0.5)
 }
 
 /// The straight RGBA that `d` draws at `at`, on nothing.
-fn drawn_at(d: &Document, at: vectorcraft_geom::Point) -> [u8; 4] {
-    let r = vectorcraft_render::Renderer::new().render_region(d, Rect::new(at.x - 0.5, at.y - 0.5, at.x + 0.5, at.y + 0.5), 1.0, false);
+fn drawn_at(d: &Document, at: add_vector_geom::Point) -> [u8; 4] {
+    let r = add_vector_render::Renderer::new().render_region(d, Rect::new(at.x - 0.5, at.y - 0.5, at.x + 0.5, at.y + 0.5), 1.0, false);
     let px = r.to_straight();
     [px[0], px[1], px[2], px[3]]
 }
@@ -198,7 +198,7 @@ fn applying_the_mask_makes_it_part_of_the_pixels() {
 fn svg_image(svg: &str) -> DynamicImage {
     let at = svg.find("data:image/png;base64,").expect("an embedded PNG") + "data:image/png;base64,".len();
     let end = at + svg[at..].find('"').unwrap();
-    craft_image_codecs::decode(&vectorcraft_format::base64_decode(&svg[at..end]).unwrap())
+    craft_image_codecs::decode(&add_vector_format::base64_decode(&svg[at..end]).unwrap())
         .map(|__cimg| {
             let (__w, __h) = __cimg.dimensions();
             match (__cimg.layout(), __cimg.sample_type()) {
@@ -258,8 +258,8 @@ fn outputs_write_the_masked_pixels() {
 fn the_mask_saves_and_opens_again() {
     let (mut s, id) = open(&framed());
     s.execute(COLOR_MASK, &hide_white()).unwrap();
-    let saved = vectorcraft_format::save_file(doc(&s));
-    let back = vectorcraft_format::load(&saved).unwrap();
+    let saved = add_vector_format::save_file(doc(&s));
+    let back = add_vector_format::load(&saved).unwrap();
     assert_eq!(mask_of(&back, id), mask_of(doc(&s), id));
     let m = mask_of(&back, id).unwrap();
     assert_eq!(back.images[&m.key].bytes, doc(&s).images[&m.key].bytes, "the masked pixels are saved with it");
@@ -354,11 +354,11 @@ fn linked(key: &str, blob: ImageBlob) -> (Session, NodeId) {
                 width: 12,
                 height: 10,
                 xf: Default::default(),
-                link: Some(vectorcraft_doc::LinkInfo::new("/nowhere/art.png")),
+                link: Some(add_vector_doc::LinkInfo::new("/nowhere/art.png")),
                 placement: Default::default(),
                 pixels: None,
             };
-            d.insert(d.default_layer(), 0, vectorcraft_doc::Node::new(id, NodeKind::Image(Box::new(im))))?;
+            d.insert(d.default_layer(), 0, add_vector_doc::Node::new(id, NodeKind::Image(Box::new(im))))?;
             sel.set([id]);
             Ok(id)
         })
@@ -707,13 +707,13 @@ fn masks_outside_the_layers_are_made_again() {
     if let NodeKind::Image(im) = &mut moved.kind {
         im.key = key.clone();
     }
-    d.symbols.push(vectorcraft_doc::Symbol { name: "Logo".into(), art: std::sync::Arc::new(moved.clone()), dynamic: false });
+    d.symbols.push(add_vector_doc::Symbol { name: "Logo".into(), art: std::sync::Arc::new(moved.clone()), dynamic: false });
     let holder_id = d.alloc_id();
-    let mut holder = vectorcraft_doc::Node::new(holder_id, NodeKind::Group { children: vec![], clip: false });
-    holder.extras_mut().mask = Some(Box::new(vectorcraft_doc::OpacityMask::new(moved, false)));
+    let mut holder = add_vector_doc::Node::new(holder_id, NodeKind::Group { children: vec![], clip: false });
+    holder.extras_mut().mask = Some(Box::new(add_vector_doc::OpacityMask::new(moved, false)));
     d.insert(d.default_layer(), 0, holder).unwrap();
     super::refresh(None, &mut d);
-    let from = |n: &vectorcraft_doc::Node| Document::color_mask_of(n).unwrap().from.clone();
+    let from = |n: &add_vector_doc::Node| Document::color_mask_of(n).unwrap().from.clone();
     assert_eq!(from(&d.symbols.last().unwrap().art), key, "in the symbol's art");
     let art = &d.node(holder_id).unwrap().extras().mask.as_ref().unwrap().art;
     assert_eq!(from(art), key, "in the opacity mask's art");
@@ -765,7 +765,7 @@ fn what_cannot_be_masked_is_refused_and_nothing_changes() {
         .unwrap_err();
     assert!(e.to_string().contains("the mask would hide every pixel"), "{e}");
     assert_eq!((mask_of(doc(&s), id), undo_len(&s)), (None, steps));
-    let inks = vectorcraft_doc::cmyk::Inks::new(4, 2, [0, 0, 0, 0].repeat(8)).unwrap();
+    let inks = add_vector_doc::cmyk::Inks::new(4, 2, [0, 0, 0, 0].repeat(8)).unwrap();
     let (mut s, _) = open(&ImageBlob::cmyk_tiff(&inks).unwrap().bytes);
     let e = s.execute(COLOR_MASK, &hide_white()).unwrap_err();
     assert!(e.to_string().contains("a CMYK image can't take a color mask"), "{e}");
@@ -821,8 +821,8 @@ fn the_pattern_being_edited_takes_its_masks_again() {
     if let NodeKind::Image(im) = &mut art.kind {
         im.key = key.clone();
     }
-    let original = vectorcraft_doc::PatternDef::new("Tile", vec![std::sync::Arc::new(art)]);
-    d.pattern_edit = Some(vectorcraft_doc::PatternEdit { pattern: "Tile".into(), layer: NodeId(999_999), original: Some(original) });
+    let original = add_vector_doc::PatternDef::new("Tile", vec![std::sync::Arc::new(art)]);
+    d.pattern_edit = Some(add_vector_doc::PatternEdit { pattern: "Tile".into(), layer: NodeId(999_999), original: Some(original) });
     super::refresh(None, &mut d);
     let original = d.pattern_edit.as_ref().and_then(|e| e.original.as_ref()).unwrap();
     assert_eq!(Document::color_mask_of(&original.art[0]).unwrap().from, key);
@@ -909,8 +909,8 @@ fn legacy_ai_writes_the_masked_pixels() {
 
 #[test]
 fn ai_editing_data_writes_the_masked_pixels() {
-    let o = vectorcraft_eps::AiEditingOptions { title: "art".into(), created: Some(0) };
-    written_with_the_mask(|d| vectorcraft_eps::export_ai_editing(d, &o).unwrap().program);
+    let o = add_vector_eps::AiEditingOptions { title: "art".into(), created: Some(0) };
+    written_with_the_mask(|d| add_vector_eps::export_ai_editing(d, &o).unwrap().program);
 }
 
 /// PDF/X-1a and PDF/X-3 flatten a masked image, whose hidden pixels are transparency, and write no
@@ -921,7 +921,7 @@ fn pdf_x1a_and_x3_flatten_the_hidden_pixels() {
         let (mut s, _) = open(&framed());
         let export = |s: &mut Session| {
             let v = s.execute("document.exportPdf", &json!({"standard": standard, "compression": {"compressText": false}})).unwrap();
-            let bytes = vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap();
+            let bytes = add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap();
             (String::from_utf8_lossy(&bytes).into_owned(), v["warnings"].to_string())
         };
         let (_, warnings) = export(&mut s);
@@ -980,7 +980,7 @@ fn a_live_color_adjustment_recolors_the_image_when_its_masked_pixels_are_missing
     let block = drawn(&d, id, 4, 4);
     assert!(block[3] == 255 && block != RED, "the red block, recolored: {block:?}");
     let node = d.node(id).unwrap().clone();
-    let out = vectorcraft_render::effects::adjust_in_document(&mut d, &node, None).unwrap();
+    let out = add_vector_render::effects::adjust_in_document(&mut d, &node, None).unwrap();
     let NodeKind::Image(im) = &out.kind else { panic!("an image") };
     assert_ne!(im.key, image_of(&d, id).key, "the expanded image is recolored");
     assert_eq!(Document::color_mask_of(&out), None, "the expanded image has no mask to make again from the recolored pixels");
@@ -1022,7 +1022,7 @@ fn an_envelope_warp_draws_the_masked_pixels() {
 fn a_transform_effect_keeps_the_mask() {
     let (mut s, id) = open(&framed());
     s.execute(COLOR_MASK, &hide_white()).unwrap();
-    let moved = |p: vectorcraft_geom::Point| vectorcraft_geom::Point::new(p.x + 30.0, p.y);
+    let moved = |p: add_vector_geom::Point| add_vector_geom::Point::new(p.x + 30.0, p.y);
     let (white, red) = (moved(pixel_at(doc(&s), id, 1, 1)), moved(pixel_at(doc(&s), id, 4, 4)));
     s.execute("effect.apply", &json!({"ids": [id.0], "effect": "distort.transform", "params": {"moveH": 30}})).unwrap();
     assert_eq!(drawn_at(doc(&s), white)[3], 0, "the hidden white");
@@ -1037,19 +1037,19 @@ fn a_transform_effect_keeps_the_mask() {
 /// without transparency expand it before they flatten.
 #[test]
 fn a_pattern_tile_with_a_masked_image_counts_as_see_through() {
-    let href = format!("data:image/png;base64,{}", vectorcraft_format::base64_encode(&framed()));
+    let href = format!("data:image/png;base64,{}", add_vector_format::base64_encode(&framed()));
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="100" height="100" viewBox="0 0 100 100"><defs><pattern id="p" patternUnits="userSpaceOnUse" width="12" height="10"><image width="12" height="10" xlink:href="{href}"/></pattern></defs><rect width="100" height="100" fill="url(#p)"/></svg>"##
     );
     let mut s = Session::new();
-    s.execute("document.open", &json!({"name": "p.svg", "dataBase64": vectorcraft_format::base64_encode(svg.as_bytes())})).unwrap();
+    s.execute("document.open", &json!({"name": "p.svg", "dataBase64": add_vector_format::base64_encode(svg.as_bytes())})).unwrap();
     let mut d = doc(&s).clone();
     let see_through =
         |d: &Document| crate::cmd::expand::has_transparent_image_patterns(d, &crate::cmd::flatten::see_through_images(d), &|_, _| false);
     assert!(!see_through(&d), "an opaque tile");
     let hidden = png(DynamicImage::ImageRgba8(image::RgbaImage::from_fn(12, 10, |x, _| image::Rgba(if x == 0 { [0; 4] } else { RED }))));
     d.images.insert("masked".into(), ImageBlob::png(hidden));
-    fn image_in(n: &mut vectorcraft_doc::Node) -> Option<&mut vectorcraft_doc::Node> {
+    fn image_in(n: &mut add_vector_doc::Node) -> Option<&mut add_vector_doc::Node> {
         if matches!(n.kind, NodeKind::Image(_)) {
             return Some(n);
         }
@@ -1064,7 +1064,7 @@ fn a_pattern_tile_with_a_masked_image_counts_as_see_through() {
         background: MaskBackground::Colors,
         colors: vec![[255, 255, 255]],
         contiguous: false,
-        measure: vectorcraft_doc::color_mask::MaskMatch::Distance,
+        measure: add_vector_doc::color_mask::MaskMatch::Distance,
         tolerance: 0.0,
         softness: 0.0,
     }));
@@ -1087,7 +1087,7 @@ fn svg_writes_a_colorized_masked_image_as_it_shows() {
 
 /// The opened masked image moved into what `wrap` makes of it (given the document, to take ids
 /// from, and the image node).
-fn wrapped(wrap: impl FnOnce(&mut Document, vectorcraft_doc::Node) -> vectorcraft_doc::Node) -> (Session, NodeId) {
+fn wrapped(wrap: impl FnOnce(&mut Document, add_vector_doc::Node) -> add_vector_doc::Node) -> (Session, NodeId) {
     let (mut s, id) = open(&framed());
     s.execute(COLOR_MASK, &hide_white()).unwrap();
     s.edit("Wrap", |d, _| {
@@ -1102,9 +1102,9 @@ fn wrapped(wrap: impl FnOnce(&mut Document, vectorcraft_doc::Node) -> vectorcraf
 }
 
 /// The rectangle of the opened image's frame (12 × 10 at the origin) filled with `fill`.
-fn frame(d: &mut Document, fill: vectorcraft_color::Paint) -> vectorcraft_doc::Node {
-    let rect = vectorcraft_geom::shapes::rectangle(Rect::new(0.0, 0.0, 12.0, 10.0));
-    vectorcraft_doc::Node::path(d.alloc_id(), rect, vectorcraft_doc::Appearance::basic(fill, vectorcraft_color::Paint::None, 0.0))
+fn frame(d: &mut Document, fill: add_vector_color::Paint) -> add_vector_doc::Node {
+    let rect = add_vector_geom::shapes::rectangle(Rect::new(0.0, 0.0, 12.0, 10.0));
+    add_vector_doc::Node::path(d.alloc_id(), rect, add_vector_doc::Appearance::basic(fill, add_vector_color::Paint::None, 0.0))
 }
 
 /// An image in a clip group of its own frame, which the canvas draws straight into the clipping
@@ -1112,11 +1112,8 @@ fn frame(d: &mut Document, fill: vectorcraft_color::Paint) -> vectorcraft_doc::N
 #[test]
 fn a_clipped_image_draws_its_masked_pixels() {
     let (s, id) = wrapped(|d, image| {
-        let clip = frame(d, vectorcraft_color::Paint::None);
-        vectorcraft_doc::Node::new(
-            d.alloc_id(),
-            NodeKind::Group { children: vec![std::sync::Arc::new(clip), std::sync::Arc::new(image)], clip: true },
-        )
+        let clip = frame(d, add_vector_color::Paint::None);
+        add_vector_doc::Node::new(d.alloc_id(), NodeKind::Group { children: vec![std::sync::Arc::new(clip), std::sync::Arc::new(image)], clip: true })
     });
     assert_eq!((drawn(doc(&s), id, 0, 0)[3], drawn(doc(&s), id, 4, 4)), (0, RED));
 }
@@ -1126,8 +1123,8 @@ fn a_clipped_image_draws_its_masked_pixels() {
 #[test]
 fn an_image_masked_by_a_white_shape_draws_its_masked_pixels() {
     let (s, id) = wrapped(|d, image| {
-        let white = frame(d, vectorcraft_color::Paint::solid(vectorcraft_color::Color::WHITE));
-        image.with_mask(Some(Box::new(vectorcraft_doc::OpacityMask::new(white, true))))
+        let white = frame(d, add_vector_color::Paint::solid(add_vector_color::Color::WHITE));
+        image.with_mask(Some(Box::new(add_vector_doc::OpacityMask::new(white, true))))
     });
     assert_eq!((drawn(doc(&s), id, 0, 0)[3], drawn(doc(&s), id, 4, 4)), (0, RED));
 }
@@ -1168,7 +1165,7 @@ fn placing_a_document_brings_the_masked_pixels() {
     let (mut s, id) = open(&framed());
     s.execute(COLOR_MASK, &hide_white()).unwrap();
     let m = mask_of(doc(&s), id).unwrap();
-    let file = vectorcraft_format::save_file(doc(&s));
+    let file = add_vector_format::save_file(doc(&s));
     s.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
     let other = ImageBlob::png(png(DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(2, 2, image::Rgba(RED)))));
     s.edit("Taken names", |d, _| {
@@ -1178,7 +1175,7 @@ fn placing_a_document_brings_the_masked_pixels() {
     .unwrap();
     super::super::DECODES.with(|c| c.set(0));
     let r =
-        s.execute("file.place", &json!({"name": "art.vectorcraft", "dataBase64": vectorcraft_format::base64_encode(&file), "link": false})).unwrap();
+        s.execute("file.place", &json!({"name": "art.vectorcraft", "dataBase64": add_vector_format::base64_encode(&file), "link": false})).unwrap();
     assert_eq!(super::super::DECODES.with(|c| c.get()), 0, "nothing is decoded to make the mask again: {r}");
     let d = doc(&s);
     let mut found = vec![];

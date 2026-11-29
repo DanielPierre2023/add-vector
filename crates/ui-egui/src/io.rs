@@ -1,16 +1,16 @@
 //! File I/O through the injected services (read, write, download, reveal) and the file service's
 //! pickers; the engine's `fileio` decodes, encodes and saves every format.
 
+use add_vector_doc::SavedView;
+use add_vector_doc::cancel;
+use add_vector_engine::EngineError;
+use add_vector_engine::cmd::fileio::progress::{self, Progress};
+use add_vector_engine::cmd::fileio::{self, Format, SAVE_FORMATS, SaveMode, SavePlan, TEMPLATE_FORMATS};
 use serde_json::{Value, json};
-use vectorcraft_doc::SavedView;
-use vectorcraft_doc::cancel;
-use vectorcraft_engine::EngineError;
-use vectorcraft_engine::cmd::fileio::progress::{self, Progress};
-use vectorcraft_engine::cmd::fileio::{self, Format, SAVE_FORMATS, SaveMode, SavePlan, TEMPLATE_FORMATS};
 
 use crate::background::{self, Writer};
 use crate::dialogs::svg_options;
-use crate::{Services, VectorcraftApp, dialogs};
+use crate::{AddVectorApp, Services, dialogs};
 
 pub(crate) mod export;
 mod open;
@@ -52,18 +52,18 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
+    use add_vector_engine::Session;
     use serde_json::json;
-    use vectorcraft_engine::Session;
 
     use super::*;
     use crate::Services;
     use crate::tests::picks::{open_dialogs, poll, scripted};
-    use vectorcraft_doc::NodeKind;
+    use add_vector_doc::NodeKind;
 
     type Written = Rc<RefCell<Vec<(String, Vec<u8>)>>>;
 
     /// An app whose writer records what it is given.
-    fn app() -> (VectorcraftApp, Written) {
+    fn app() -> (AddVectorApp, Written) {
         let written = Written::default();
         let w = written.clone();
         let services = Services {
@@ -77,12 +77,12 @@ mod tests {
     }
 
     /// An app with `services` and a window context, where its dialogs open.
-    fn windowed(services: Services) -> VectorcraftApp {
-        crate::testing::windowed(VectorcraftApp::new(Session::new(), services))
+    fn windowed(services: Services) -> AddVectorApp {
+        crate::testing::windowed(AddVectorApp::new(Session::new(), services))
     }
 
     /// The message dialog open on the host, closed as its Close button closes it: its message and detail.
-    fn told(app: &mut VectorcraftApp) -> Option<(String, String)> {
+    fn told(app: &mut AddVectorApp) -> Option<(String, String)> {
         let m = dialogs::confirm::open_message(app)?;
         let ctx = app.ui_ctx.clone()?;
         let id = open_dialogs(app).into_iter().rfind(|d| d.key.as_deref() == Some(dialogs::confirm::MESSAGE))?.id;
@@ -111,7 +111,7 @@ mod tests {
     /// and an open without notes leaves the message and the notes an earlier open left.
     #[test]
     fn an_open_names_the_note_of_what_was_left_out_first() {
-        use vectorcraft_testkit::ai;
+        use add_vector_testkit::ai;
         let (mut app, _) = app();
         let damaged = b"%AI12_CompressedData not zlib";
         let notes = notes_of;
@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn an_open_with_modified_links_keeps_link_notice_and_import_notes_reachable() {
         let (mut app, _) = app();
-        let pdf = vectorcraft_testkit::ai::pdf(b"%AI12_CompressedData not zlib", "0 g 150 20 100 60 re f");
+        let pdf = add_vector_testkit::ai::pdf(b"%AI12_CompressedData not zlib", "0 g 150 20 100 60 re f");
         let r = open_bytes(&mut app, "damaged.pdf", &pdf, None).unwrap();
         let [page, layers] = &notes_of(&r)[..] else { panic!("two notes: {r}") };
         app.session.prefs.update_links = "manually".into();
@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn new_from_template_preserves_open_warnings() {
         let (mut app, _) = app();
-        let pdf = vectorcraft_testkit::ai::pdf(b"%AI12_CompressedData not zlib", "0 g 150 20 100 60 re f");
+        let pdf = add_vector_testkit::ai::pdf(b"%AI12_CompressedData not zlib", "0 g 150 20 100 60 re f");
         app.services.read = Some(Box::new(move |_: &str| Ok(pdf.clone())));
         let r = new_from_template(&mut app, Some("/templates/damaged.pdf".into())).unwrap();
         let [page, layers] = &notes_of(&r)[..] else { panic!("two notes: {r}") };
@@ -239,7 +239,7 @@ mod tests {
         let mut app = windowed(Services { write: Some(refuse), ..Default::default() });
         app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
-        let unsaved = |app: &VectorcraftApp| {
+        let unsaved = |app: &AddVectorApp| {
             let st = app.session.doc().unwrap();
             (st.is_dirty(), st.path.clone())
         };
@@ -291,7 +291,7 @@ mod tests {
         let mut app = windowed(Services { download: Some(download), ..Default::default() });
         app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
-        let unsaved = |app: &VectorcraftApp| {
+        let unsaved = |app: &AddVectorApp| {
             let st = app.session.doc().unwrap();
             (st.is_dirty(), st.path.clone())
         };
@@ -350,7 +350,7 @@ mod tests {
                 v.artboard = artboard;
             }
             let out = app.run("document.serialize", json!({"format": "ai"})).unwrap();
-            let bytes = vectorcraft_format::base64_decode(out["dataBase64"].as_str().unwrap()).unwrap();
+            let bytes = add_vector_format::base64_decode(out["dataBase64"].as_str().unwrap()).unwrap();
             let l = fileio::load_with("Art.ai", &bytes, &opts).unwrap();
             assert!(l.editing_data && !l.restored, "{:?}", l.warnings);
             assert_eq!(l.doc.opened_artboard.and_then(|id| l.doc.artboards.iter().position(|a| a.id == id)), Some(active), "{artboard}");
@@ -366,7 +366,7 @@ mod tests {
         app.sync_views();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
         let opts = fileio::LoadOptions { native: false, ..Default::default() };
-        let active = |app: &VectorcraftApp| {
+        let active = |app: &AddVectorApp| {
             let bytes = written.borrow_mut().pop().map(|(_, b)| b).unwrap();
             let l = fileio::load_with("Art.ai", &bytes, &opts).unwrap();
             assert!(l.editing_data && !l.restored, "{:?}", l.warnings);
@@ -384,12 +384,12 @@ mod tests {
         }
     }
 
-    fn bytes_of(app: &mut VectorcraftApp, cmd: &str, p: Value) -> Vec<u8> {
+    fn bytes_of(app: &mut AddVectorApp, cmd: &str, p: Value) -> Vec<u8> {
         let v = app.session.execute(cmd, &p).unwrap();
-        vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap()
+        add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap()
     }
 
-    fn image_size(app: &VectorcraftApp, id: vectorcraft_doc::NodeId) -> (u32, u32) {
+    fn image_size(app: &AddVectorApp, id: add_vector_doc::NodeId) -> (u32, u32) {
         match &app.session.doc().unwrap().doc.node(id).unwrap().kind {
             NodeKind::Image(im) => (im.width, im.height),
             other => panic!("{other:?}"),
@@ -434,7 +434,7 @@ mod tests {
         export(&mut app, None, Some("/tmp/copy.vectorcraft".into()), &Value::Null).unwrap();
         let w = written.borrow();
         assert_eq!(&w[0].1[16..20], 80u32.to_be_bytes(), "artboard 1 (40 pt) at scale 2");
-        assert!(vectorcraft_format::sniff(&w[1].1));
+        assert!(add_vector_format::sniff(&w[1].1));
         assert_eq!(app.session.active().unwrap().path.as_deref(), Some("/tmp/doc.vectorcraft"));
         drop(w);
         assert!(export(&mut app, None, Some("/tmp/x.dwg".into()), &Value::Null).is_err(), "DWG can't be written");
@@ -510,7 +510,7 @@ mod tests {
         let (req, _) = craft::automation::control::ControlRequest::new("app.export", json!({"format": "png", "scale": 2}));
         let craft::automation::Reply::Done(r) = crate::control::handle(&mut app, &crate::testing::ui_context(), &req) else { panic!("not done") };
         assert_eq!(r["ok"], true, "{r}");
-        let png = vectorcraft_format::base64_decode(r["result"]["dataBase64"].as_str().unwrap()).unwrap();
+        let png = add_vector_format::base64_decode(r["result"]["dataBase64"].as_str().unwrap()).unwrap();
         assert_eq!(&png[16..20], 60u32.to_be_bytes(), "30 pt at scale 2");
         assert!(written.borrow().is_empty(), "no file and no save dialog");
     }

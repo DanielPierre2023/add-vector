@@ -4,22 +4,22 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use add_vector_engine::Session;
+use add_vector_geom::Point;
 use serde_json::json;
-use vectorcraft_engine::Session;
-use vectorcraft_geom::Point;
 
 use super::picks::{self, answer_dialog, answer_replace, cancel_dialog, open_dialogs, scripted};
 use crate::dialogs::confirm;
-use crate::{Services, VectorcraftApp, io, menus};
+use crate::{AddVectorApp, Services, io, menus};
 
 /// An app that reads and writes real files.
-fn app() -> VectorcraftApp {
+fn app() -> AddVectorApp {
     let services = Services {
         read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))),
         write: Some(Box::new(|p: &str, b: &[u8]| std::fs::write(p, b).map_err(|e| e.to_string()))),
         ..Default::default()
     };
-    crate::testing::windowed(VectorcraftApp::new(Session::new(), services))
+    crate::testing::windowed(AddVectorApp::new(Session::new(), services))
 }
 
 /// A fresh folder for one test.
@@ -30,21 +30,21 @@ fn dir(tag: &str) -> std::path::PathBuf {
     d
 }
 
-fn rect(app: &mut VectorcraftApp) {
+fn rect(app: &mut AddVectorApp) {
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
 }
 
-fn objects(app: &VectorcraftApp) -> usize {
+fn objects(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().doc.node_count()
 }
 
 /// Press OK (or Cancel) on the dialog or question open on top.
-fn answer_top(app: &mut VectorcraftApp, ok: bool) {
+fn answer_top(app: &mut AddVectorApp, ok: bool) {
     let id = open_dialogs(app).pop().map(|d| d.id).expect("a dialog is open");
     if ok { answer_dialog(app, id, &[], true) } else { cancel_dialog(app, id) }
 }
 
-fn poll(app: &mut VectorcraftApp) {
+fn poll(app: &mut AddVectorApp) {
     let ctx = app.ui_ctx.clone().expect("a window context");
     picks::poll(app, &ctx);
 }
@@ -118,7 +118,7 @@ fn a_batch_that_reverts_with_the_artboard_tool_keeps_the_active_artboard() {
     let revert = json!({"command": "file.revert", "params": {"confirmed": true}});
     app.run("command.batch", json!({"commands": [revert]})).unwrap();
     assert_eq!(objects(&app), saved, "the batch reverted");
-    let active = |app: &VectorcraftApp| (app.view().unwrap().artboard, app.session.tool_options()["selected"].clone());
+    let active = |app: &AddVectorApp| (app.view().unwrap().artboard, app.session.tool_options()["selected"].clone());
     assert_eq!(active(&app), (2, json!([2])));
     app.run("edit.copy", json!({})).unwrap();
     rect(&mut app);
@@ -146,7 +146,7 @@ fn batch_with_the_artboard_tool_keeps_the_active_artboard() {
     let saved = objects(&app);
     app.select_tool("artboard");
     crate::panels::artboards::select(&mut app, 2);
-    let active = |app: &VectorcraftApp| (app.view().unwrap().artboard, app.session.tool_options()["selected"].clone());
+    let active = |app: &AddVectorApp| (app.view().unwrap().artboard, app.session.tool_options()["selected"].clone());
     let unlock = json!([{"command": "object.unlockAll", "params": {}}]);
     let r = app.run("action.batch", json!({"folder": src.to_string_lossy(), "destination": "saveAndClose", "commands": unlock})).unwrap();
     assert_eq!((r["count"].clone(), r["failed"].clone(), app.session.documents().len()), (json!(1), json!(0), 1), "{r}");
@@ -402,7 +402,7 @@ fn file_save_does_not_replace_the_file_read_from_through_a_file_written_beside_t
 }
 
 /// The app checks for files that are there, as the desktop app does.
-fn checks_files_there(app: &mut VectorcraftApp) {
+fn checks_files_there(app: &mut AddVectorApp) {
     app.services.exists = Some(std::sync::Arc::new(|p: &str| std::path::Path::new(p).exists()));
 }
 
@@ -423,7 +423,7 @@ fn an_eps_save_with_use_artboards_asks_before_replacing_an_artboard_file_that_is
     let d = dir("eps-artboards-there");
     let path = d.join("Art.eps").to_string_lossy().to_string();
     let options = json!({"useArtboards": true, "previewFormat": "none", "thumbnails": false});
-    let save_as = |app: &mut VectorcraftApp| {
+    let save_as = |app: &mut AddVectorApp| {
         let r = app.run("file.saveAs", json!({"path": path, "options": options}));
         crate::background::wait_all(app);
         r
@@ -484,8 +484,8 @@ fn a_background_save_asks_about_replacing_files_under_the_access_of_the_request_
     app.services.write_shared = Some(std::sync::Arc::new(|p: &str, b: &[u8]| std::fs::write(p, b).map_err(|e| e.to_string())));
     app.run("file.new", json!({"width": 200, "height": 100, "artboards": 2})).unwrap();
     rect(&mut app);
-    let roots = vectorcraft_engine::file_access::AutomationRoots::new(&[d.as_path()], &[d.as_path()]).unwrap();
-    let r = vectorcraft_engine::file_access::confine(roots.as_ref(), || {
+    let roots = add_vector_engine::file_access::AutomationRoots::new(&[d.as_path()], &[d.as_path()]).unwrap();
+    let r = add_vector_engine::file_access::confine(roots.as_ref(), || {
         crate::file_asks::as_automated(&mut app, true, |app| app.run("file.saveAs", json!({"path": path, "options": options})))
     })
     .unwrap();
@@ -514,8 +514,8 @@ fn native_saves_stream_into_the_file() {
     let r = app.run("file.saveAs", json!({"path": native, "compress": true})).unwrap();
     let bytes = std::fs::read(&native).unwrap();
     assert_eq!(r["bytes"], bytes.len(), "{r}");
-    assert!(vectorcraft_format::is_compressed(&bytes));
-    assert_eq!(vectorcraft_format::load(&bytes).unwrap().node_count(), objects(&app));
+    assert!(add_vector_format::is_compressed(&bytes));
+    assert_eq!(add_vector_format::load(&bytes).unwrap().node_count(), objects(&app));
     assert!(!app.session.doc().unwrap().is_dirty(), "the file is the document's own");
     assert_eq!(*streamed.lock().unwrap(), [native]);
     let _ = std::fs::remove_dir_all(&d);
@@ -533,8 +533,8 @@ fn file_save_writes_opened_eps_back_without_another_save_as_dialog() {
     crate::background::wait_all(&mut app);
     assert!(!app.any_dialog_open(), "ordinary EPS Save does not require another format dialog");
     let bytes = std::fs::read(&path).unwrap();
-    assert!(vectorcraft_eps::sections(&bytes).unwrap().0.starts_with(b"%!PS-Adobe-3.0 EPSF-3.0"));
-    assert!(vectorcraft_eps::native(&bytes).is_some());
+    assert!(add_vector_eps::sections(&bytes).unwrap().0.starts_with(b"%!PS-Adobe-3.0 EPSF-3.0"));
+    assert!(add_vector_eps::native(&bytes).is_some());
     assert_eq!(app.session.active().unwrap().format, "eps");
     assert_eq!(app.session.active().unwrap().path.as_deref(), Some(path.as_str()));
     std::fs::remove_dir_all(d).unwrap();

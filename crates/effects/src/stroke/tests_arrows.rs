@@ -2,9 +2,9 @@
 //! open arrow's square-cut arms reach a little further back, the line arrow's twice as far out),
 //! without self-intersections, and covering the end of the stroke under it.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{ArrowAlign, Arrowhead, StrokeLayer};
 use kurbo::{BezPath, PathEl, Point, Shape};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{ArrowAlign, Arrowhead, StrokeLayer};
 
 use super::stroke_pieces;
 
@@ -115,8 +115,8 @@ fn half_arrows_barb_on_their_own_side() {
 
 #[test]
 fn custom_heads_draw_their_own_art_at_the_tip() {
-    use vectorcraft_doc::CustomArrowhead;
-    use vectorcraft_geom::{PathData, SubPath};
+    use add_vector_doc::CustomArrowhead;
+    use add_vector_geom::{PathData, SubPath};
     // From the tip back 3 units, 2 to the right of the line and 1 to the left.
     let wedge = PathData::single(SubPath::polyline(&[Point::new(0.0, 0.0), Point::new(3.0, 2.0), Point::new(3.0, -1.0)], true));
     let kind = Arrowhead::Custom(std::sync::Arc::new(CustomArrowhead::new("Wedge".into(), wedge)));

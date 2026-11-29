@@ -15,8 +15,8 @@ use super::scan::{enumerate_faces, file_face_names, font_files};
 use super::traits::{Alias, FontMatch, FontTraits, regular_rank};
 use super::{Arc, BezPath, CANONICAL_CACHE_MAX, Color, ColourContent, FontDb, GlyphImage, NEXT_ID, OUTLINE_CACHE_MAX, Ordering};
 
-fn has_file_fonts(n: &vectorcraft_doc::Node) -> bool {
-    matches!(&n.kind, vectorcraft_doc::NodeKind::Text(t) if t.file_fonts.is_some())
+fn has_file_fonts(n: &add_vector_doc::Node) -> bool {
+    matches!(&n.kind, add_vector_doc::NodeKind::Text(t) if t.file_fonts.is_some())
         || n.extras().mask.as_ref().is_some_and(|mask| has_file_fonts(&mask.art))
         || n.children().is_some_and(|children| children.iter().any(|child| has_file_fonts(child)))
 }
@@ -421,7 +421,7 @@ impl FontDb {
 
     /// The face of character style `st`: [`Self::face_version`] of its font, instanced at its
     /// Variable Font settings ([`Self::instance`]).
-    pub fn style_face(&self, st: &vectorcraft_doc::CharStyle) -> Option<Arc<FontFace>> {
+    pub fn style_face(&self, st: &add_vector_doc::CharStyle) -> Option<Arc<FontFace>> {
         if let Some(id) = st.file_font_id
             && let Some(face) = self.read_file_faces().by_id.get(&id).and_then(std::sync::Weak::upgrade)
         {
@@ -432,12 +432,12 @@ impl FontDb {
     }
 
     /// The em size characters of style `st` are set at, in `vertical` type or not: its size, or
-    /// with a font height reference other than the em box ([`vectorcraft_doc::FontHeightReference`])
+    /// with a font height reference other than the em box ([`add_vector_doc::FontHeightReference`])
     /// the size at which its face ([`Self::style_face`]) has that height
     /// ([`FontFace::font_height`]). The size itself when the face has no such height.
-    pub fn em_size(&self, st: &vectorcraft_doc::CharStyle, vertical: bool) -> f64 {
+    pub fn em_size(&self, st: &add_vector_doc::CharStyle, vertical: bool) -> f64 {
         let reference = st.font_height_reference;
-        if reference == vectorcraft_doc::FontHeightReference::EmBox {
+        if reference == add_vector_doc::FontHeightReference::EmBox {
             return st.size;
         }
         self.style_face(st).and_then(|f| f.font_height(reference, vertical)).map_or(st.size, |h| st.size / h)
@@ -447,8 +447,8 @@ impl FontDb {
     /// height reference; an inline graphic keeps its size. Explicit leading and baseline shift
     /// stay in points; Auto leading, tracking and kerning follow the em size. `t` itself when every
     /// run measures the em box.
-    pub fn font_heights_resolved<'a>(&self, t: &'a vectorcraft_doc::TextObject) -> std::borrow::Cow<'a, vectorcraft_doc::TextObject> {
-        use vectorcraft_doc::FontHeightReference;
+    pub fn font_heights_resolved<'a>(&self, t: &'a add_vector_doc::TextObject) -> std::borrow::Cow<'a, add_vector_doc::TextObject> {
+        use add_vector_doc::FontHeightReference;
         if t.runs.iter().all(|r| r.style.font_height_reference == FontHeightReference::EmBox) {
             return std::borrow::Cow::Borrowed(t);
         }
@@ -784,15 +784,15 @@ impl FontDb {
 
     /// Admit a font resource, sharing its bytes. Its blob and returned face own the admission.
     /// Invalid fonts and the live-face cap return `None`; document keys are never identities.
-    pub fn keep_file_font(&self, blob: &vectorcraft_doc::ImageBlob) -> Option<Arc<FontFace>> {
+    pub fn keep_file_font(&self, blob: &add_vector_doc::ImageBlob) -> Option<Arc<FontFace>> {
         self.keep_file_font_up_to(blob, super::MAX_FILE_FACES)
     }
 
-    fn keep_file_font_up_to(&self, blob: &vectorcraft_doc::ImageBlob, limit: usize) -> Option<Arc<FontFace>> {
+    fn keep_file_font_up_to(&self, blob: &add_vector_doc::ImageBlob, limit: usize) -> Option<Arc<FontFace>> {
         // Drop this short-lived resource lock before touching registry locks.
         let cached = {
             let mut owner = blob.file_font.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-            if blob.mime != vectorcraft_doc::FILE_FONT_MIME {
+            if blob.mime != add_vector_doc::FILE_FONT_MIME {
                 *owner = None;
                 return None;
             }
@@ -803,7 +803,7 @@ impl FontDb {
         };
         if let Some(cached) = cached
             && let Some(face) = self.read_file_faces().by_id.get(&cached.id()).and_then(std::sync::Weak::upgrade)
-            && std::ptr::eq::<dyn vectorcraft_doc::FileFontFace>(face.as_ref(), cached.as_ref())
+            && std::ptr::eq::<dyn add_vector_doc::FileFontFace>(face.as_ref(), cached.as_ref())
         {
             return Some(face);
         }
@@ -813,7 +813,7 @@ impl FontDb {
         Some(face)
     }
 
-    fn admit_file_font(&self, blob: &vectorcraft_doc::ImageBlob, limit: usize) -> Option<Arc<FontFace>> {
+    fn admit_file_font(&self, blob: &add_vector_doc::ImageBlob, limit: usize) -> Option<Arc<FontFace>> {
         let allocation = Arc::as_ptr(&blob.bytes) as usize;
         if let Some(face) = self.read_file_faces().by_blob.get(&allocation).and_then(std::sync::Weak::upgrade) {
             return Some(face);
@@ -850,8 +850,8 @@ impl FontDb {
     /// reference without its blob cannot borrow a font another document loaded.
     /// Keep owned fallbacks bound even while an installed exact face wins, in case it is removed.
     /// The return value says whether every active reference was admitted.
-    pub fn bind_file_fonts<'a>(&self, t: &mut vectorcraft_doc::TextObject, image: impl Fn(&str) -> Option<&'a vectorcraft_doc::ImageBlob>) -> bool {
-        let mut resources: Vec<(String, Arc<dyn vectorcraft_doc::FileFontFace>)> = vec![];
+    pub fn bind_file_fonts<'a>(&self, t: &mut add_vector_doc::TextObject, image: impl Fn(&str) -> Option<&'a add_vector_doc::ImageBlob>) -> bool {
+        let mut resources: Vec<(String, Arc<dyn add_vector_doc::FileFontFace>)> = vec![];
         let mut complete = true;
         for font in t.file_fonts_in_use() {
             if !t.runs.iter().any(|r| r.style.font_family == font.family && r.style.font_style == font.style)
@@ -879,16 +879,16 @@ impl FontDb {
     /// Bind text throughout a resource tree, including opacity masks, reporting rejected fonts.
     pub fn bind_node_file_fonts<'a>(
         &self,
-        n: &mut vectorcraft_doc::Node,
-        image: &impl Fn(&str) -> Option<&'a vectorcraft_doc::ImageBlob>,
+        n: &mut add_vector_doc::Node,
+        image: &impl Fn(&str) -> Option<&'a add_vector_doc::ImageBlob>,
     ) -> Vec<String> {
         fn visit<'a>(
             db: &FontDb,
-            n: &mut vectorcraft_doc::Node,
-            image: &impl Fn(&str) -> Option<&'a vectorcraft_doc::ImageBlob>,
+            n: &mut add_vector_doc::Node,
+            image: &impl Fn(&str) -> Option<&'a add_vector_doc::ImageBlob>,
             warnings: &mut Vec<String>,
         ) {
-            if let vectorcraft_doc::NodeKind::Text(t) = &mut n.kind
+            if let add_vector_doc::NodeKind::Text(t) = &mut n.kind
                 && !db.bind_file_fonts(t, image)
             {
                 for font in t.file_fonts_in_use() {
@@ -921,8 +921,8 @@ impl FontDb {
     }
 
     /// Establish document ownership before layout; unrelated blobs never enter the font cache.
-    pub fn bind_document_file_fonts(&self, doc: &mut vectorcraft_doc::Document) -> Vec<String> {
-        let vectorcraft_doc::Document { layers, symbols, graph_designs, patterns, pattern_edit, images, .. } = doc;
+    pub fn bind_document_file_fonts(&self, doc: &mut add_vector_doc::Document) -> Vec<String> {
+        let add_vector_doc::Document { layers, symbols, graph_designs, patterns, pattern_edit, images, .. } = doc;
         let trees = layers.iter_mut().chain(symbols.iter_mut().map(|s| &mut s.art)).chain(graph_designs.iter_mut().map(|g| &mut g.art));
         let patterns = patterns.iter_mut().chain(pattern_edit.iter_mut().filter_map(|pe| pe.original.as_mut()));
         let mut warnings = vec![];
@@ -945,12 +945,12 @@ impl FontDb {
         self.file_faces.read().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// For each run of `t`, the font a file carried that draws it ([`vectorcraft_doc::FileFonts`]):
+    /// For each run of `t`, the font a file carried that draws it ([`add_vector_doc::FileFonts`]):
     /// while its text is the file's, the font the run names isn't available as named (missing, or
     /// another style of its family stands in) and the font kept for that family and style is
     /// bound to its owning blob. `None` for runs drawn in their named font or substitute;
     /// empty when none is drawn in such a font.
-    pub fn file_faces(&self, t: &vectorcraft_doc::TextObject) -> Vec<Option<Arc<FontFace>>> {
+    pub fn file_faces(&self, t: &add_vector_doc::TextObject) -> Vec<Option<Arc<FontFace>>> {
         if t.file_fonts.is_none() {
             return vec![];
         }

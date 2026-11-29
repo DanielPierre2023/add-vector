@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use serde_json::json;
-use vectorcraft_doc::objects_on_path::{CENTER, ObjectsOnPath, place};
-use vectorcraft_doc::pattern::RepeatSpec;
-use vectorcraft_doc::{
+use add_vector_doc::objects_on_path::{CENTER, ObjectsOnPath, place};
+use add_vector_doc::pattern::RepeatSpec;
+use add_vector_doc::{
     Appearance, Document, ImageObject, LiveShape, Node, NodeId, NodeKind, OrientedBox, Selection, TextKind, TextObject, locked_artboard_measures,
 };
-use vectorcraft_geom::{Affine, Point, Rect, shapes};
+use add_vector_geom::{Affine, Point, Rect, shapes};
+use serde_json::json;
 
 use crate::corners::CornerWidgets;
 use crate::mirror::MirrorAxis;
@@ -292,7 +292,7 @@ fn cpu_time(f: impl FnOnce()) -> std::time::Duration {
 /// with everything editable, as in [`the_widgets_are_the_same_as_when_editability_came_first`]),
 /// and as the widgets are now. 7 runs each, in turn. Ignored by default; it prints the median per
 /// call and sets no bound on it:
-/// `cargo test --release -p vectorcraft-tools --lib widget_order_perf -- --ignored --nocapture`.
+/// `cargo test --release -p add-vector-tools --lib widget_order_perf -- --ignored --nocapture`.
 #[test]
 #[ignore = "a benchmark: run with --ignored --nocapture"]
 fn widget_order_perf() {

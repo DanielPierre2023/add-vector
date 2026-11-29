@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use add_vector_engine::Session;
+use add_vector_geom::Shape as _;
 use serde_json::json;
-use vectorcraft_engine::Session;
-use vectorcraft_geom::Shape as _;
 
 use super::super::outline::OVERLAY_MAX_ANCHORS;
 use super::*;
@@ -11,14 +11,14 @@ fn id_of(made: &serde_json::Value) -> NodeId {
     NodeId(made["id"].as_u64().unwrap())
 }
 
-fn blank() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn blank() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app
 }
 
 /// A curve with handles, a live rectangle, a group, point type and a symbol instance, all selected.
-fn scene() -> (VectorcraftApp, NodeId) {
+fn scene() -> (AddVectorApp, NodeId) {
     let mut app = blank();
     let curve = id_of(&app.run("path.create", json!({"d": "M40 40 C60 10 90 10 110 40 S160 70 180 40 L180 90"})).unwrap());
     app.run("shape.rectangle", json!({"x": 200.5, "y": 30.25, "width": 60, "height": 40})).unwrap();
@@ -34,9 +34,9 @@ fn scene() -> (VectorcraftApp, NodeId) {
 }
 
 /// The outlines as (colour, path boxes, key box, revision), for comparing before and after a change.
-type Seen = Vec<(Color32, Vec<vectorcraft_geom::Rect>, Option<vectorcraft_geom::Rect>, u64)>;
+type Seen = Vec<(Color32, Vec<add_vector_geom::Rect>, Option<add_vector_geom::Rect>, u64)>;
 
-fn seen(app: &VectorcraftApp) -> Seen {
+fn seen(app: &AddVectorApp) -> Seen {
     let st = app.session.active().unwrap();
     let boxes = |paths: &[BezPath]| paths.iter().map(|p| p.bounding_box()).collect::<Vec<_>>();
     outlines(app, st).iter().map(|o| (o.color, boxes(&o.paths), o.key.as_ref().map(|k| k.bounding_box()), o.revision)).collect()
@@ -46,7 +46,7 @@ fn revisions(seen: &Seen) -> Vec<u64> {
     seen.iter().map(|o| o.3).collect()
 }
 
-fn marks(app: &VectorcraftApp) -> Anchors {
+fn marks(app: &AddVectorApp) -> Anchors {
     anchors(app, app.session.active().unwrap(), app.session.tool_id(), false)
 }
 
@@ -167,7 +167,7 @@ fn an_edit_of_a_symbol_outlines_its_instance_again() {
 }
 
 /// A clip group of a wide rectangle and a square: the group is `(group, wide, square)`.
-fn clip_group() -> (VectorcraftApp, NodeId, NodeId) {
+fn clip_group() -> (AddVectorApp, NodeId, NodeId) {
     let mut app = blank();
     let wide = id_of(&app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 300, "height": 300})).unwrap());
     let square = id_of(&app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap());
@@ -185,7 +185,7 @@ fn a_selected_clip_group_shows_its_clipping_path_not_its_hidden_art() {
         let shown = seen(&app);
         assert_eq!(
             shown.iter().map(|o| o.1.clone()).collect::<Vec<_>>(),
-            vec![vec![vectorcraft_geom::Rect::new(100.0, 100.0, 200.0, 200.0)]],
+            vec![vec![add_vector_geom::Rect::new(100.0, 100.0, 200.0, 200.0)]],
             "{tool}"
         );
     }
@@ -196,7 +196,7 @@ fn the_art_a_clip_group_clips_shows_whole_when_picked() {
     let (mut app, _, wide) = clip_group();
     app.select_tool("groupSelection");
     app.run("select.set", json!({"ids": [wide.0]})).unwrap();
-    assert_eq!(seen(&app)[0].1, vec![vectorcraft_geom::Rect::new(0.0, 0.0, 300.0, 300.0)]);
+    assert_eq!(seen(&app)[0].1, vec![add_vector_geom::Rect::new(0.0, 0.0, 300.0, 300.0)]);
 }
 
 #[test]
@@ -210,11 +210,7 @@ fn a_clip_group_over_a_huge_path_shows_its_clipping_path() {
     let group = id_of(&app.run("object.clippingMask.make", json!({})).unwrap());
     app.select_tool("selection");
     app.run("select.set", json!({"ids": [group.0]})).unwrap();
-    assert_eq!(
-        seen(&app)[0].1,
-        vec![vectorcraft_geom::Rect::new(100.0, 100.0, 200.0, 200.0)],
-        "the square's outline, not the bounds of the huge art"
-    );
+    assert_eq!(seen(&app)[0].1, vec![add_vector_geom::Rect::new(100.0, 100.0, 200.0, 200.0)], "the square's outline, not the bounds of the huge art");
     assert_eq!(marks(&app).paths.iter().map(|p| p.anchor_count()).sum::<usize>(), 4, "and its four anchors");
 }
 
@@ -255,7 +251,7 @@ fn the_key_object_has_its_own_outline() {
 /// A file with a 40 × 40 px red PNG in a new temporary folder named `name`.
 fn red_png(name: &str) -> std::path::PathBuf {
     use craft_image_codecs::{ChannelLayout, EncodeOptions, Format, Image, SampleType};
-    let png = vectorcraft_testkit::temp_dir(name).join("red.png");
+    let png = add_vector_testkit::temp_dir(name).join("red.png");
     let image = Image::from_raw(40, 40, ChannelLayout::Rgba, SampleType::U8, [200u8, 40, 40, 255].repeat(40 * 40)).unwrap();
     std::fs::write(&png, craft_image_codecs::encode(&image, Format::Png, &EncodeOptions::default()).unwrap()).unwrap();
     png
@@ -278,15 +274,15 @@ fn frame_of([tl, tr, br, bl]: [Point; 4]) -> Vec<PathEl> {
 fn a_selected_linked_image_is_crossed_and_an_embedded_one_is_not() {
     let png = red_png("selection-linked");
     let placed = png.with_file_name("art.vectorcraft");
-    std::fs::write(&placed, vectorcraft_format::save_file(&vectorcraft_doc::Document::new(60.0, 40.0))).unwrap();
+    std::fs::write(&placed, add_vector_format::save_file(&add_vector_doc::Document::new(60.0, 40.0))).unwrap();
     let mut app = blank();
-    let place = |app: &mut VectorcraftApp, path: &std::path::Path, link: bool, at: [f64; 2]| {
+    let place = |app: &mut AddVectorApp, path: &std::path::Path, link: bool, at: [f64; 2]| {
         NodeId(app.run("file.place", json!({"path": path, "link": link, "at": at})).unwrap()["ids"][0].as_u64().unwrap())
     };
     let linked = place(&mut app, &png, true, [100.0, 120.0]);
     let embedded = place(&mut app, &png, false, [300.0, 120.0]);
     let document = place(&mut app, &placed, true, [200.0, 230.0]);
-    let corners = |app: &VectorcraftApp, id: NodeId| {
+    let corners = |app: &AddVectorApp, id: NodeId| {
         let n = app.session.active().unwrap().doc.node(id).unwrap();
         match &n.kind {
             NodeKind::PlacedDocument(p) => p.corners(),
@@ -294,11 +290,10 @@ fn a_selected_linked_image_is_crossed_and_an_embedded_one_is_not() {
         }
     };
     // Whether the selection's outlines hold a path made of `els`.
-    let drawn = |app: &VectorcraftApp, els: &[PathEl]| {
-        outlines(app, app.session.active().unwrap()).iter().any(|o| o.paths.iter().any(|p| p.elements() == els))
-    };
+    let drawn =
+        |app: &AddVectorApp, els: &[PathEl]| outlines(app, app.session.active().unwrap()).iter().any(|o| o.paths.iter().any(|p| p.elements() == els));
     // Whether `id` is crossed, and whether it is outlined along its frame.
-    let marked = |app: &VectorcraftApp, id: NodeId| (drawn(app, &cross_of(corners(app, id))), drawn(app, &frame_of(corners(app, id))));
+    let marked = |app: &AddVectorApp, id: NodeId| (drawn(app, &cross_of(corners(app, id))), drawn(app, &frame_of(corners(app, id))));
     app.run("select.all", json!({})).unwrap();
     assert_eq!(marked(&app, linked), (true, true), "a linked image");
     assert!(drawn(&app, &cross_of(corners(&app, document))), "a placed document");
@@ -315,7 +310,7 @@ fn a_selected_linked_image_is_crossed_and_an_embedded_one_is_not() {
                 if let Some(n) = doc.node_mut(id)
                     && let Some([tl, tr, br, bl]) = n.image_corners()
                 {
-                    n.set_image_corners([tl, tr, br.lerp(tr, 0.4), bl]).map_err(|e| vectorcraft_engine::EngineError::Other(format!("{e:?}")))?;
+                    n.set_image_corners([tl, tr, br.lerp(tr, 0.4), bl]).map_err(|e| add_vector_engine::EngineError::Other(format!("{e:?}")))?;
                 }
             }
             Ok(())
@@ -344,21 +339,21 @@ fn a_selected_linked_image_is_crossed_and_an_embedded_one_is_not() {
 #[test]
 fn the_overlay_limit_counts_crossing_lines_only_where_they_are_drawn() {
     use super::super::outline::{too_many_anchors, too_many_marks};
-    let image = |link: Option<vectorcraft_doc::LinkInfo>| {
-        let im = vectorcraft_doc::ImageObject {
+    let image = |link: Option<add_vector_doc::LinkInfo>| {
+        let im = add_vector_doc::ImageObject {
             key: "k".into(),
             width: 10,
             height: 10,
-            xf: vectorcraft_geom::Affine::IDENTITY,
+            xf: add_vector_geom::Affine::IDENTITY,
             link,
             placement: Default::default(),
             pixels: None,
         };
-        vectorcraft_doc::Node::new(NodeId(1), NodeKind::Image(Box::new(im)))
+        add_vector_doc::Node::new(NodeId(1), NodeKind::Image(Box::new(im)))
     };
     // Four corners each fit; with the four ends of the crossing lines they do not.
     let count = OVERLAY_MAX_ANCHORS / 6;
-    let linked = vec![image(Some(vectorcraft_doc::LinkInfo { path: "/a.png".into(), ..Default::default() })); count];
+    let linked = vec![image(Some(add_vector_doc::LinkInfo { path: "/a.png".into(), ..Default::default() })); count];
     let embedded = vec![image(None); count];
     let all = ViewHides::default();
     assert!(!too_many_anchors(&linked, all) && too_many_marks(&linked, all), "linked images");
@@ -382,7 +377,7 @@ fn a_selected_group_leaves_its_hidden_members_unmarked() {
     let group = id_of(&app.run("object.group", json!({})).unwrap());
     // With the group selected after the commands `edit`: its outline paths, the paths that show anchors with their
     // anchor count, and its hover outline.
-    let shown = |app: &mut VectorcraftApp, edit: &[(&str, serde_json::Value)]| {
+    let shown = |app: &mut AddVectorApp, edit: &[(&str, serde_json::Value)]| {
         for (command, params) in edit {
             app.run(command, params.clone()).unwrap();
         }
@@ -418,10 +413,10 @@ fn a_selected_group_leaves_out_its_guides_while_guides_are_hidden() {
         "the group holds a guide"
     );
     // With the group selected: the boxes of its outline paths, the paths that show anchors, and its hover outline's box.
-    let shown = |app: &mut VectorcraftApp| {
+    let shown = |app: &mut AddVectorApp| {
         app.run("select.set", json!({"ids": [group.0]})).unwrap();
         let st = app.session.active().unwrap();
-        let outlined: Vec<vectorcraft_geom::Rect> = outlines(app, st).into_iter().flat_map(|o| o.paths).map(|p| p.bounding_box()).collect();
+        let outlined: Vec<add_vector_geom::Rect> = outlines(app, st).into_iter().flat_map(|o| o.paths).map(|p| p.bounding_box()).collect();
         let anchored = marks(app).paths.iter().map(|p| p.anchor_count()).collect::<Vec<_>>();
         let hovered = outline_of(st, group, ViewHides::of(app)).map(|h| h.path.bounding_box());
         (outlined, anchored, hovered)
@@ -444,11 +439,11 @@ fn a_selected_group_leaves_out_its_guides_while_guides_are_hidden() {
 #[test]
 fn the_marks_leave_out_template_layers_and_guides_the_view_hides() {
     use super::super::outline::{node_outline, too_many_anchors, too_many_marks};
+    use add_vector_doc::{Appearance, LayerColor, Node};
+    use add_vector_geom::SubPath;
     use std::sync::Arc;
-    use vectorcraft_doc::{Appearance, LayerColor, Node};
-    use vectorcraft_geom::SubPath;
-    let rect = |id: u64, r: vectorcraft_geom::Rect| Node::path(NodeId(id), vectorcraft_geom::shapes::rectangle(r), Appearance::default());
-    let path = Arc::new(rect(2, vectorcraft_geom::Rect::new(0.0, 0.0, 10.0, 10.0)));
+    let rect = |id: u64, r: add_vector_geom::Rect| Node::path(NodeId(id), add_vector_geom::shapes::rectangle(r), Appearance::default());
+    let path = Arc::new(rect(2, add_vector_geom::Rect::new(0.0, 0.0, 10.0, 10.0)));
     let points: Vec<Point> = (0..=OVERLAY_MAX_ANCHORS).map(|i| Point::new(i as f64, 0.0)).collect();
     let mut many = Node::path(NodeId(3), PathData::single(SubPath::polyline(&points, false)), Appearance::default());
     let mut template = Node::layer(NodeId(4), "Template", LayerColor::Preset(1));
@@ -464,7 +459,7 @@ fn the_marks_leave_out_template_layers_and_guides_the_view_hides() {
         *guide = true;
     }
     let group = Node::group(NodeId(6), vec![Arc::new(many), path.clone()]);
-    let doc = vectorcraft_doc::Document::new(300.0, 300.0);
+    let doc = add_vector_doc::Document::new(300.0, 300.0);
     let symbols = doc.symbol_boxes();
     let alone = node_outline(&path, &symbols, ViewHides::default()).bounding_box();
     let mut wrong = vec![];
@@ -481,7 +476,7 @@ fn the_marks_leave_out_template_layers_and_guides_the_view_hides() {
     }
     assert!(wrong.is_empty(), "the marks count only what the view draws: {wrong:?}");
     // A compound path made into a guide draws every path, so each stays outlined while the guides are hidden.
-    let guide_rect = |id: u64, r: vectorcraft_geom::Rect| {
+    let guide_rect = |id: u64, r: add_vector_geom::Rect| {
         let mut n = rect(id, r);
         if let NodeKind::Path { guide, .. } = &mut n.kind {
             *guide = true;
@@ -492,10 +487,10 @@ fn the_marks_leave_out_template_layers_and_guides_the_view_hides() {
         NodeId(7),
         NodeKind::Compound {
             children: vec![
-                guide_rect(8, vectorcraft_geom::Rect::new(0.0, 0.0, 100.0, 100.0)),
-                guide_rect(9, vectorcraft_geom::Rect::new(30.0, 30.0, 70.0, 70.0)),
+                guide_rect(8, add_vector_geom::Rect::new(0.0, 0.0, 100.0, 100.0)),
+                guide_rect(9, add_vector_geom::Rect::new(30.0, 30.0, 70.0, 70.0)),
             ],
-            rule: vectorcraft_geom::FillRule::EvenOdd,
+            rule: add_vector_geom::FillRule::EvenOdd,
         },
     );
     let contours = |hides| node_outline(&compound, &symbols, hides).elements().iter().filter(|e| matches!(e, PathEl::MoveTo(_))).count();
@@ -507,16 +502,13 @@ fn the_marks_leave_out_template_layers_and_guides_the_view_hides() {
 #[test]
 fn the_overlay_limit_leaves_out_hidden_members() {
     use super::super::outline::{too_many_anchors, too_many_marks};
+    use add_vector_doc::{Appearance, LayerColor, Node};
+    use add_vector_geom::SubPath;
     use std::sync::Arc;
-    use vectorcraft_doc::{Appearance, LayerColor, Node};
-    use vectorcraft_geom::SubPath;
     let points: Vec<Point> = (0..=OVERLAY_MAX_ANCHORS).map(|i| Point::new(i as f64, 0.0)).collect();
     let many = Arc::new(Node::path(NodeId(2), PathData::single(SubPath::polyline(&points, false)), Appearance::default()));
-    let few = Arc::new(Node::path(
-        NodeId(3),
-        vectorcraft_geom::shapes::rectangle(vectorcraft_geom::Rect::new(0.0, 0.0, 10.0, 10.0)),
-        Appearance::default(),
-    ));
+    let few =
+        Arc::new(Node::path(NodeId(3), add_vector_geom::shapes::rectangle(add_vector_geom::Rect::new(0.0, 0.0, 10.0, 10.0)), Appearance::default()));
     let mut wrong = vec![];
     for visible in [true, false] {
         let mut member = (*many).clone();
@@ -524,7 +516,7 @@ fn the_overlay_limit_leaves_out_hidden_members() {
         let members = || vec![Arc::new(member.clone()), few.clone()];
         let group = Node::group(NodeId(1), members());
         let blend = Node::new(NodeId(6), NodeKind::Blend { children: members(), spec: Default::default() });
-        let repeat = Node::new(NodeId(7), NodeKind::Repeat(vectorcraft_doc::RepeatSpec::grid(members(), 0.0, 0.0)));
+        let repeat = Node::new(NodeId(7), NodeKind::Repeat(add_vector_doc::RepeatSpec::grid(members(), 0.0, 0.0)));
         let intertwine = Node::new(NodeId(8), NodeKind::Intertwine { children: members() });
         let mut sublayer = Node::layer(NodeId(5), "Sublayer", LayerColor::Preset(1));
         sublayer.visible = visible;
@@ -591,7 +583,7 @@ fn point_type_hover_shows_baseline_only_and_selection_shows_both_box_and_baselin
     assert_eq!(outlines(&app, st)[0].paths.len(), 1, "the selection outlines the baseline; the box is the bounding box's");
 }
 
-fn hover_scene() -> VectorcraftApp {
+fn hover_scene() -> AddVectorApp {
     let mut app = blank();
     app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap();
     app.run("select.none", json!({})).unwrap();
@@ -599,7 +591,7 @@ fn hover_scene() -> VectorcraftApp {
     app
 }
 
-fn hovered(app: &VectorcraftApp, still: bool) -> bool {
+fn hovered(app: &AddVectorApp, still: bool) -> bool {
     hover(app, app.session.active().unwrap(), app.session.tool_id(), Point::new(150.0, 150.0), 1.0, still).is_some()
 }
 
@@ -631,23 +623,23 @@ const NO_KEYS: Mods = Mods { shift: false, alt: false, cmd: false, ctrl: false, 
 
 /// The box of the hover outline at `at` with `held` keys down, as the canvas finds it: the tool whose marks show
 /// (with Cmd, the selection tool a press there borrows), then that tool's outline.
-fn outline_box(app: &mut VectorcraftApp, at: Point, held: Mods) -> Option<vectorcraft_geom::Rect> {
+fn outline_box(app: &mut AddVectorApp, at: Point, held: Mods) -> Option<add_vector_geom::Rect> {
     let view = app.view_info();
     let tool = app.session.hover_tool_at(Some(at), &held, view);
     hover_target(app, tool, at, held, 1.0, true).map(|h| h.path.bounding_box())
 }
 
 /// Whether two boxes agree to within a point.
-fn same_box(a: Option<vectorcraft_geom::Rect>, b: vectorcraft_geom::Rect) -> bool {
+fn same_box(a: Option<add_vector_geom::Rect>, b: add_vector_geom::Rect) -> bool {
     a.is_some_and(|a| (a.x0 - b.x0).abs() < 1.0 && (a.y0 - b.y0).abs() < 1.0 && (a.x1 - b.x1).abs() < 1.0 && (a.y1 - b.y1).abs() < 1.0)
 }
 
-fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> vectorcraft_geom::Rect {
-    vectorcraft_geom::Rect::new(x0, y0, x1, y1)
+fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> add_vector_geom::Rect {
+    add_vector_geom::Rect::new(x0, y0, x1, y1)
 }
 
 /// A rectangle filled with `color`, its id.
-fn filled(app: &mut VectorcraftApp, x: f64, y: f64, w: f64, h: f64, color: &str) -> NodeId {
+fn filled(app: &mut AddVectorApp, x: f64, y: f64, w: f64, h: f64, color: &str) -> NodeId {
     let id = id_of(&app.run("shape.rectangle", json!({"x": x, "y": y, "width": w, "height": h})).unwrap());
     app.run("paint.setFill", json!({"ids": [id.0], "color": color})).unwrap();
     id
@@ -753,11 +745,11 @@ fn eyedropper_hover_outline_is_the_object_the_click_acts_on() {
     let target = filled(&mut app, 20.0, 20.0, 40.0, 40.0, "#00ff00");
     app.run("select.set", json!({"ids": [target.0]})).unwrap();
     app.select_tool("eyedropper");
-    let fill = |app: &VectorcraftApp, id: NodeId| app.session.active().unwrap().doc.node(id).unwrap().appearance.fill_paint();
-    let click = |app: &mut VectorcraftApp, at: Point, mods: Mods| {
+    let fill = |app: &AddVectorApp, id: NodeId| app.session.active().unwrap().doc.node(id).unwrap().appearance.fill_paint();
+    let click = |app: &mut AddVectorApp, at: Point, mods: Mods| {
         let view = app.view_info();
-        for kind in [vectorcraft_tools::PointerKind::Down, vectorcraft_tools::PointerKind::Up] {
-            let ev = vectorcraft_tools::PointerEvent { mods, ..vectorcraft_tools::PointerEvent::new(kind, at.x, at.y) };
+        for kind in [add_vector_tools::PointerKind::Down, add_vector_tools::PointerKind::Up] {
+            let ev = add_vector_tools::PointerEvent { mods, ..add_vector_tools::PointerEvent::new(kind, at.x, at.y) };
             crate::canvas::dispatch(app, &ev, view);
         }
     };

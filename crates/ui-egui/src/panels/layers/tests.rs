@@ -1,5 +1,5 @@
+use add_vector_engine::Session;
 use serde_json::json;
-use vectorcraft_engine::Session;
 
 use super::*;
 use crate::i18n::LangExt;
@@ -15,8 +15,8 @@ use craft::layers::ui::tree::LayerTree;
 #[test]
 fn only_generated_names_are_translated() {
     let zh = crate::i18n::Lang::from_code("zh-hant").unwrap();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
-    let run = |app: &mut VectorcraftApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
+    let run = |app: &mut AddVectorApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
     run(&mut app, "file.new", json!({"width": 100, "height": 100}));
     let rect = run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50}))["id"].as_u64().unwrap();
     let text = run(&mut app, "text.create", json!({"x": 10, "y": 40, "text": "<Path>"}))["id"].as_u64().unwrap();
@@ -38,8 +38,8 @@ fn layer_key(id: NodeId) -> LayerRowKey<RowId> {
 }
 
 /// Runs `events` through the panel's event mapping, as the panel does after a pass.
-// PLAN: assumed `rows::apply(app: &mut VectorcraftApp, events: Vec<LayersEvent<RowId>>)` (document-panels-w7).
-fn feed(app: &mut VectorcraftApp, events: Vec<LayersEvent<RowId>>) {
+// PLAN: assumed `rows::apply(app: &mut AddVectorApp, events: Vec<LayersEvent<RowId>>)` (document-panels-w7).
+fn feed(app: &mut AddVectorApp, events: Vec<LayersEvent<RowId>>) {
     rows::apply(app, events);
 }
 
@@ -53,14 +53,14 @@ fn mods(alt: bool, cmd: bool) -> Mods {
 }
 
 /// A press on `row`'s name that selects it with `mods` held.
-fn select_with(app: &mut VectorcraftApp, row: NodeId, mods: Mods) {
+fn select_with(app: &mut AddVectorApp, row: NodeId, mods: Mods) {
     let mut select = LayerSelect::new(SelectionChange::Set(vec![RowId::Node(row)]), None);
     select.mods = mods;
     feed(app, vec![LayersEvent::Select(select)]);
 }
 
 /// Answers the newest open dialog (OK when `ok`, Cancel otherwise) and runs what the answer asks for.
-fn answer(app: &mut VectorcraftApp, ctx: &egui::Context, ok: bool) {
+fn answer(app: &mut AddVectorApp, ctx: &egui::Context, ok: bool) {
     if let Some(dialogs) = app.dialogs() {
         dialogs.with(|host| {
             let Some(id) = host.open_dialogs().last().map(|d| d.id) else { return };
@@ -87,14 +87,14 @@ fn target_circle_marks_follow_targeted_and_styled() {
     let thin = std::rc::Rc::new(std::cell::Cell::new(f32::INFINITY));
     let seen = std::rc::Rc::clone(&thin);
     let mut fixture = craft::ui::testing::Fixture::new(move |ui| seen.set(craft::ui::runtime::env::Env::of(ui).tokens.stroke.thin));
-    fixture.root(crate::app::root_env(&vectorcraft_engine::Prefs::default(), 1.0, None)).frame(vec![]);
+    fixture.root(crate::app::root_env(&add_vector_engine::Prefs::default(), 1.0, None)).frame(vec![]);
     assert!(TARGET_DOT_IN_RING + 0.5 < TARGET_RING - thin.get() / 2.0, "the dot covers the ring");
 }
 
 /// A document with two rectangles on one layer → (app, layer, [bottom, top]).
-pub(super) fn two_rects() -> (VectorcraftApp, NodeId, [NodeId; 2]) {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
-    let run = |app: &mut VectorcraftApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+pub(super) fn two_rects() -> (AddVectorApp, NodeId, [NodeId; 2]) {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
+    let run = |app: &mut AddVectorApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     let a = run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50}))["id"].as_u64().unwrap();
     let b = run(&mut app, "shape.rectangle", json!({"x": 60, "y": 0, "width": 50, "height": 50}))["id"].as_u64().unwrap();
@@ -119,11 +119,11 @@ fn column_events_reach_their_commands() {
         (LayerColumn::Visibility, true, true, 0, [(true, false, true), (true, false, false), (true, false, false)], ALL),
     ];
     for (column, alt, cmd, clicked, once, twice) in cases {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
         app.session.execute("layer.new", &json!({})).unwrap();
         app.session.execute("layer.new", &json!({})).unwrap();
-        let state = |app: &VectorcraftApp| -> Vec<(bool, bool, bool)> {
+        let state = |app: &AddVectorApp| -> Vec<(bool, bool, bool)> {
             let doc = &app.session.active().unwrap().doc;
             doc.layers.iter().map(|l| (l.visible, l.locked, !matches!(l.kind, NodeKind::Layer { preview: false, .. }))).collect()
         };
@@ -133,7 +133,7 @@ fn column_events_reach_their_commands() {
             (LayerColumn::Visibility, true, false) => LayersEvent::ShowOnly(row),
             _ => LayersEvent::cell_click(row, column, mods(alt, cmd)),
         };
-        let click = |app: &mut VectorcraftApp| feed(app, vec![event(row.clone())]);
+        let click = |app: &mut AddVectorApp| feed(app, vec![event(row.clone())]);
         let before = undo_len(&app);
         click(&mut app);
         assert_eq!(state(&app), once, "{column:?} alt={alt} cmd={cmd}");
@@ -159,8 +159,8 @@ fn row_events_reach_their_commands() {
 }
 
 /// The message of the confirmation open now, if one is.
-fn asked(app: &VectorcraftApp) -> Option<String> {
-    // PLAN: assumed `confirm::open_question(&VectorcraftApp) -> Option<(String, String, String)>` (widgets-w10, files-w20).
+fn asked(app: &AddVectorApp) -> Option<String> {
+    // PLAN: assumed `confirm::open_question(&AddVectorApp) -> Option<(String, String, String)>` (widgets-w10, files-w20).
     crate::dialogs::confirm::open_question(app).map(|(message, _, _)| message)
 }
 
@@ -168,15 +168,15 @@ fn asked(app: &VectorcraftApp) -> Option<String> {
 /// one undo step; hidden and locked art counts.
 #[test]
 fn deleting_a_layer_that_holds_art_asks_first() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
-    let run = |app: &mut VectorcraftApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
+    let run = |app: &mut AddVectorApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     let rect = NodeId(run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20}))["id"].as_u64().unwrap());
     run(&mut app, "select.none", json!({}));
     run(&mut app, "layer.setProps", json!({"ids": [rect.0], "visible": false, "locked": true}));
     let art = app.session.active().unwrap().doc.layers[0].id;
     run(&mut app, "layer.new", json!({}));
-    let there = |app: &VectorcraftApp| app.session.active().unwrap().doc.node(art).is_some();
+    let there = |app: &AddVectorApp| app.session.active().unwrap().doc.node(art).is_some();
     let ctx = app.ui_ctx.clone().unwrap();
     let question = Some("Delete this layer and its artwork?".to_string());
     feed(&mut app, vec![LayersEvent::Delete(vec![layer_key(art)])]);
@@ -199,9 +199,9 @@ fn deleting_a_layer_that_holds_art_asks_first() {
 /// guide, and objects alone go at once, and `layer.delete` itself never asks.
 #[test]
 fn delete_selection_asks_only_for_layers_with_art() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     let ctx = app.ui_ctx.clone().unwrap();
-    let run = |app: &mut VectorcraftApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+    let run = |app: &mut AddVectorApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
     let id = |v: serde_json::Value| v["id"].as_u64().unwrap();
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     let bottom = app.session.active().unwrap().doc.layers[0].id.0;
@@ -214,7 +214,7 @@ fn delete_selection_asks_only_for_layers_with_art() {
     let guided = id(run(&mut app, "layer.new", json!({"top": true})));
     run(&mut app, "guide.add", json!({"vertical": true, "pos": 50, "layer": guided}));
     run(&mut app, "select.none", json!({}));
-    let exists = |app: &VectorcraftApp, id: u64| app.session.active().unwrap().doc.node(NodeId(id)).is_some();
+    let exists = |app: &AddVectorApp, id: u64| app.session.active().unwrap().doc.node(NodeId(id)).is_some();
     for (rows, what) in [(json!([empty]), "an empty layer"), (json!([guided]), "a layer with only a guide"), (json!([loose]), "an object")] {
         app.run("ui.layerDelete", json!({ "ids": rows })).unwrap();
         assert!(!app.any_dialog_open(), "{what} goes at once");
@@ -244,9 +244,9 @@ fn delete_selection_asks_only_for_layers_with_art() {
 /// document is active.
 #[test]
 fn delete_selection_refusals_and_a_document_change() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     let ctx = app.ui_ctx.clone().unwrap();
-    let run = |app: &mut VectorcraftApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+    let run = |app: &mut AddVectorApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20}));
     let only = app.session.active().unwrap().doc.layers[0].id.0;
@@ -279,7 +279,7 @@ fn mask_editing_lists_only_the_mask() {
 }
 
 /// The object rows the panel lists for the active document, top down, with their depths.
-pub(super) fn listed_ids(app: &VectorcraftApp) -> Vec<(NodeId, usize)> {
+pub(super) fn listed_ids(app: &AddVectorApp) -> Vec<(NodeId, usize)> {
     fn walk(tree: &DocLayers, parent: Option<&RowId>, depth: usize, out: &mut Vec<(NodeId, usize)>) {
         for id in tree.children(parent) {
             if let RowId::Node(n) = &id
@@ -301,9 +301,9 @@ pub(super) fn listed_ids(app: &VectorcraftApp) -> Vec<(NodeId, usize)> {
 /// Layer 1 holding rectangle `c` and a sublayer holding rectangle `a` and a group of
 /// rectangle `b`, every row open, nothing selected → (app, [layer, sub, g, b, a, c]): the rows
 /// top down.
-pub(super) fn nested() -> (VectorcraftApp, [NodeId; 6]) {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
-    let run = |app: &mut VectorcraftApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+pub(super) fn nested() -> (AddVectorApp, [NodeId; 6]) {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
+    let run = |app: &mut AddVectorApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
     let id = |v: serde_json::Value| NodeId(v["id"].as_u64().unwrap());
     run(&mut app, "file.new", json!({"width": 400, "height": 400}));
     let layer = app.session.active().unwrap().doc.layers[0].id;
@@ -318,7 +318,7 @@ pub(super) fn nested() -> (VectorcraftApp, [NodeId; 6]) {
     (app, [layer, sub, g, b, a, c])
 }
 
-pub(super) fn rows_of(app: &VectorcraftApp) -> Vec<NodeId> {
+pub(super) fn rows_of(app: &AddVectorApp) -> Vec<NodeId> {
     app.session.active().unwrap().highlighted_rows()
 }
 
@@ -328,7 +328,7 @@ fn rows_list_by_depth_and_ruler_guide_nodes_get_no_object_row() {
     let (app, [layer, sub, g, b, a, c]) = nested();
     assert_eq!(listed_ids(&app), [(layer, 0), (sub, 1), (g, 2), (b, 3), (a, 2), (c, 1)]);
 
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
     let rect = NodeId(app.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap());
     expand(&mut app, &json!({})).unwrap();
@@ -349,7 +349,7 @@ fn rows_list_by_depth_and_ruler_guide_nodes_get_no_object_row() {
 fn horizontal_and_vertical_guide_rows_show_their_own_drawn_glyphs() {
     use craft::ui::primitives::{has_icon, register_app_icons};
 
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
     app.session.execute("guide.add", &json!({"vertical": false, "pos": 40})).unwrap();
     app.session.execute("guide.add", &json!({"vertical": true, "pos": 60})).unwrap();
@@ -368,7 +368,7 @@ fn horizontal_and_vertical_guide_rows_show_their_own_drawn_glyphs() {
 }
 
 /// The undo steps of the active document.
-pub(super) fn undo_len(app: &VectorcraftApp) -> usize {
+pub(super) fn undo_len(app: &AddVectorApp) -> usize {
     app.session.active().unwrap().history.undo.len()
 }
 
@@ -377,18 +377,18 @@ pub(super) fn undo_len(app: &VectorcraftApp) -> usize {
 /// dialog.
 #[test]
 fn cmd_alt_l_opens_new_layer_options() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     app.session.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
     let ctx = app.ui_ctx.clone().unwrap();
-    let layers = |app: &VectorcraftApp| app.session.active().unwrap().doc.layers.len();
+    let layers = |app: &AddVectorApp| app.session.active().unwrap().doc.layers.len();
     // PLAN: assumed `Chord::parse(&str) -> Option<Chord>` and `Chord::to_egui_shortcut() -> egui::KeyboardShortcut`.
-    let press = |app: &mut VectorcraftApp, chord: &str| {
+    let press = |app: &mut AddVectorApp, chord: &str| {
         let shortcut = Chord::parse(chord).unwrap().to_egui_shortcut();
         let key = |pressed| egui::Event::Key { key: shortcut.logical_key, physical_key: None, pressed, repeat: false, modifiers: shortcut.modifiers };
         // A keyboard's tap: a second press with no release between is a repeat.
         crate::tests::synthetic::key_frame(app, &ctx, vec![key(true), key(false)]);
     };
-    let open = |app: &VectorcraftApp| app.dialogs().map(|d| d.with(|host| host.open_dialogs())).unwrap_or_default();
+    let open = |app: &AddVectorApp| app.dialogs().map(|d| d.with(|host| host.open_dialogs())).unwrap_or_default();
     // The window's first frame builds its keymap.
     crate::tests::synthetic::key_frame(&mut app, &ctx, vec![]);
     press(&mut app, "Cmd+Alt+L");
@@ -410,7 +410,7 @@ fn cmd_alt_l_opens_new_layer_options() {
 /// and changes nothing when a list holds anything else.
 #[test]
 fn the_filter_command_reads_its_lists_by_name() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     let r = app.run("ui.layersFilter", json!({"objects": ["guides", "paths", "paths"], "layers": ["hidden"]})).unwrap();
     assert_eq!(r, json!({"objects": ["paths", "guides"], "layers": ["hidden"]}));
     let r = app.run("ui.layersFilter", json!({"layers": []})).unwrap();
@@ -426,7 +426,7 @@ fn the_filter_command_reads_its_lists_by_name() {
 /// Others actions (Hide Others / Lock Others) retain all multiselected layers.
 #[test]
 fn context_menu_others_actions_preserve_multiselected_layers() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.session.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
     app.session.execute("layer.new", &json!({})).unwrap();
     app.session.execute("layer.new", &json!({})).unwrap();
@@ -451,7 +451,7 @@ fn context_menu_others_actions_preserve_multiselected_layers() {
 /// Context menu Others action resolves an object row to its holding top-level layer.
 #[test]
 fn context_menu_others_actions_object_row_resolves_to_holding_layer() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.session.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
     // Layer 1 (current) holding a rectangle.
     let rect = app.session.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
@@ -483,7 +483,7 @@ fn context_menu_others_actions_object_row_resolves_to_holding_layer() {
 /// Context menu Show/Unlock All Layers are enabled when sublayers are hidden or locked.
 #[test]
 fn context_menu_others_actions_sublayer_state_enables_all_commands() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.session.execute("file.new", &json!({"width": 200, "height": 200})).unwrap();
     let doc = &app.session.active().unwrap().doc;
     assert_eq!(doc.layers.len(), 1);
@@ -516,7 +516,7 @@ fn layer_row_footer_drops_after_next_document_leave_the_new_document_alone() {
     use egui::{Key, Modifiers};
 
     for (button, deletes) in [("Delete Selection", true), ("Create New Layer", false)] {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         let mut setup = |x| {
             app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
             let source = app.session.active().unwrap().doc.layers[0].id;
@@ -571,7 +571,7 @@ fn the_footer_counts_the_layers() {
 }
 
 /// Names object `id` `name`, so its target circle is "Target {name}".
-fn name_row(app: &mut VectorcraftApp, id: NodeId, name: &str) {
+fn name_row(app: &mut AddVectorApp, id: NodeId, name: &str) {
     app.session.execute("layer.setProps", &json!({"ids": [id.0], "name": name})).unwrap();
 }
 
@@ -582,7 +582,7 @@ fn a_selection_square_drop_after_next_document_leaves_the_new_artwork_in_place()
     use craft::ui::runtime::drag;
     use egui::{Key, Modifiers};
 
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     let mut setup = |x| {
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         let source = app.session.active().unwrap().doc.layers[0].id;
@@ -608,7 +608,7 @@ fn a_selection_square_drop_after_next_document_leaves_the_new_artwork_in_place()
     assert_eq!((carried.document, carried.ids.as_slice()), (first_doc, &[first][..]));
     assert!(drag::mark(panel.ctx()).is_none(), "the destination rejects the foreign artwork");
     panel.release();
-    let layer = |app: &VectorcraftApp| app.session.active().unwrap().doc.layer_of(second);
+    let layer = |app: &AddVectorApp| app.session.active().unwrap().doc.layer_of(second);
     assert_eq!(layer(&panel.app()), Some(source), "the same-ID rectangle in this document has not moved");
 
     panel.drag("Select art of Source", "Destination", Modifiers::NONE);
@@ -616,7 +616,7 @@ fn a_selection_square_drop_after_next_document_leaves_the_new_artwork_in_place()
 }
 
 /// The target and the selected objects, sorted.
-fn targeted(app: &VectorcraftApp) -> (Option<NodeId>, Vec<NodeId>) {
+fn targeted(app: &AddVectorApp) -> (Option<NodeId>, Vec<NodeId>) {
     let st = app.session.active().unwrap();
     let mut ids = st.selection.objects.clone();
     ids.sort();
@@ -631,7 +631,7 @@ fn shift_clicking_a_target_circle_selects_a_range_of_rows() {
     use crate::tests::panel_harness::Panel;
     use egui::Modifiers;
     let (mut app, _, [a, b]) = two_rects();
-    let rect = |app: &mut VectorcraftApp, x: i32, y: i32| {
+    let rect = |app: &mut AddVectorApp, x: i32, y: i32| {
         NodeId(app.session.execute("shape.rectangle", &json!({"x": x, "y": y, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap())
     };
     let (c, d) = (rect(&mut app, 120, 0), rect(&mut app, 0, 60));
@@ -675,7 +675,7 @@ fn the_target_circle_anchor_does_not_carry_over_to_another_document() {
     panel.click_with("Target A", egui::Modifiers::NONE);
     let (a2, b2) = {
         let mut app = panel.app();
-        let run = |app: &mut VectorcraftApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+        let run = |app: &mut AddVectorApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
         run(&mut app, "file.new", json!({"width": 200, "height": 200}));
         let a2 = NodeId(run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50}))["id"].as_u64().unwrap());
         let b2 = NodeId(run(&mut app, "shape.rectangle", json!({"x": 60, "y": 0, "width": 50, "height": 50}))["id"].as_u64().unwrap());
@@ -755,7 +755,7 @@ fn each_document_keeps_its_selection_square_anchor() {
     use crate::tests::panel_harness::Panel;
     use egui::Modifiers;
     let (mut app, _, [a, b]) = two_rects();
-    let run = |app: &mut VectorcraftApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+    let run = |app: &mut AddVectorApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
     let c = NodeId(run(&mut app, "shape.rectangle", json!({"x": 120, "y": 0, "width": 50, "height": 50}))["id"].as_u64().unwrap());
     for (id, name) in [(a, "A"), (b, "B"), (c, "C")] {
         name_row(&mut app, id, name);
@@ -782,7 +782,7 @@ fn each_document_keeps_its_selection_square_anchor() {
 
 /// The rows among `rows` whose selection square is full-sized, then those whose square is the
 /// small one, in the order given.
-fn squares(app: &VectorcraftApp, rows: &[NodeId]) -> (Vec<NodeId>, Vec<NodeId>) {
+fn squares(app: &AddVectorApp, rows: &[NodeId]) -> (Vec<NodeId>, Vec<NodeId>) {
     let st = app.session.active().unwrap();
     let tree = DocLayers::new(app, st);
     let (mut full, mut small) = (vec![], vec![]);
@@ -848,7 +848,7 @@ fn a_layer_without_art_shows_no_square() {
 #[test]
 fn full_layers_are_the_layers_with_all_their_art_selected() {
     let (mut app, [_, _, _, _, _, c]) = nested();
-    let run = |app: &mut VectorcraftApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
+    let run = |app: &mut AddVectorApp, id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap();
     let id = |v: serde_json::Value| NodeId(v["id"].as_u64().unwrap());
     let hidden = id(run(&mut app, "layer.newSublayer", json!({"name": "Hidden"})));
     run(&mut app, "shape.rectangle", json!({"x": 200, "y": 0, "width": 20, "height": 20}));

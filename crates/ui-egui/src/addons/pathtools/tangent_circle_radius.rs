@@ -6,15 +6,15 @@
 //! the circle with `shape.circleThroughPoints` in one undo step, and with Auto-Update Default on
 //! also sets the tool's `radius` to the one given when it is in the tool's range; Cancel draws nothing.
 
+use add_vector_doc::Document;
+use add_vector_tools::addons::tangent_circle;
 use craft::ui::contract::Bind;
 use craft::ui::dialog::DialogId;
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamResult};
 use craft::ui::runtime::env::Label;
 use serde_json::{Value, json};
-use vectorcraft_doc::Document;
-use vectorcraft_tools::addons::tangent_circle;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::canvas::rulers::general_lengths;
 use crate::dialogs::host::{HeldOptions, open_held_with};
 use crate::dialogs::preview::LivePreview;
@@ -43,7 +43,7 @@ pub(crate) struct Open {
 }
 
 /// Open the dialog on what the tool found (its [`tangent_circle::RADIUS_DIALOG`] parameters).
-pub(crate) fn open(app: &mut VectorcraftApp, p: &Value) {
+pub(crate) fn open(app: &mut AddVectorApp, p: &Value) {
     let radius = p.get("radius").and_then(Value::as_f64).unwrap_or(tangent_circle::RADIUS);
     let doc = app.session.doc().ok().map(|s| s.uid);
     let Some(ctx) = app.ui_ctx.clone() else {
@@ -68,7 +68,7 @@ pub(crate) fn open(app: &mut VectorcraftApp, p: &Value) {
         let rows = vec![Param::number("radius", tl!("Radius:"), radius, 1.0, 2).length(lengths)];
         ParamDialog::new(KIND, tl!("Tangent Circle"), rows).values(Bind::bound(fields)).previews(true)
     });
-    let cancel: Box<dyn FnOnce(&mut VectorcraftApp)> = Box::new(|app| {
+    let cancel: Box<dyn FnOnce(&mut AddVectorApp)> = Box::new(|app| {
         if let Some(mut open) = app.addon_dialogs.tangent_radius.take() {
             take_preview(app, &mut open).cancel(app);
         }
@@ -84,20 +84,20 @@ pub(crate) fn open(app: &mut VectorcraftApp, p: &Value) {
 
 /// The document the click was in, while it is the active one. A preview adds the circle to it and
 /// leaves the two segments as they are.
-fn doc<'a>(app: &'a VectorcraftApp, open: &Open) -> Option<&'a Document> {
+fn doc<'a>(app: &'a AddVectorApp, open: &Open) -> Option<&'a Document> {
     let clicked = open.doc?;
     app.session.doc().ok().filter(|s| s.uid == clicked).map(|s| &*s.doc)
 }
 
 /// The id of the active document (`DocState::uid`).
-fn active_uid(app: &VectorcraftApp) -> Option<u64> {
+fn active_uid(app: &AddVectorApp) -> Option<u64> {
     app.session.doc().ok().map(|s| s.uid)
 }
 
 /// The dialog's live preview, taken out of `open`. With another document active than the one it previewed in, the
 /// preview is forgotten instead: the switch already rolled it back there, and rolling back here would cancel an
 /// interaction of the document now active.
-fn take_preview(app: &VectorcraftApp, open: &mut Open) -> LivePreview {
+fn take_preview(app: &AddVectorApp, open: &mut Open) -> LivePreview {
     let preview = std::mem::take(&mut open.preview);
     if open.shown_in == active_uid(app) { preview } else { LivePreview::default() }
 }
@@ -119,7 +119,7 @@ fn radius(open: &Open, fields: &DialogFields) -> Result<f64, String> {
 /// a radius outside the tool's range, no document clicked in, either segment in it no longer the one clicked (a
 /// control request edited or removed its path), or no circle of that radius there. The circle is looked for again
 /// only when the radius changed.
-fn circle(app: &VectorcraftApp, open: &mut Open, fields: &DialogFields) -> Result<(f64, Value), String> {
+fn circle(app: &AddVectorApp, open: &mut Open, fields: &DialogFields) -> Result<(f64, Value), String> {
     let r = radius(open, fields)?;
     let no_circle = || tangent_circle::NO_CIRCLE.to_string();
     if !doc(app, open).is_some_and(|doc| tangent_circle::segments_unchanged(doc, &open.click)) {
@@ -138,7 +138,7 @@ fn circle(app: &VectorcraftApp, open: &mut Open, fields: &DialogFields) -> Resul
 
 /// Why the active document cannot take a new circle now: its target layer is locked or hidden. The draw would be
 /// refused, with or without a preview.
-fn target_refusal(app: &VectorcraftApp) -> Option<String> {
+fn target_refusal(app: &AddVectorApp) -> Option<String> {
     app.session.doc().ok()?.target_parent().err().map(|e| e.to_string())
 }
 
@@ -149,7 +149,7 @@ fn shown(why: &str) -> String {
 
 /// Once a frame: previews the circle of the radius the dialog holds, or rolls the preview back and shows why there
 /// is none, with OK off.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(mut open) = app.addon_dialogs.tangent_radius.take() else { return };
     let Some(host) = app.dialogs() else {
         app.addon_dialogs.tangent_radius = Some(open);
@@ -185,7 +185,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
 
 /// OK: draw the circle (keeping its preview) and close; with Auto-Update Default on, the radius
 /// becomes the tool's when it is in the tool's range. Without a circle the dialog stays open.
-fn ok(app: &mut VectorcraftApp, result: &ParamResult) -> Result<(), String> {
+fn ok(app: &mut AddVectorApp, result: &ParamResult) -> Result<(), String> {
     let Some(mut open) = app.addon_dialogs.tangent_radius.take() else { return Err(shown(tangent_circle::NO_CIRCLE)) };
     let (r, points) = match circle(app, &mut open, &result.fields) {
         Ok(found) => found,
@@ -208,26 +208,26 @@ fn ok(app: &mut VectorcraftApp, result: &ParamResult) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_engine::{Session, ViewInfo};
+    use add_vector_tools::addons::tangent_circle as tool;
+    use add_vector_tools::{PointerEvent, PointerKind};
     use serde_json::{Value, json};
-    use vectorcraft_engine::{Session, ViewInfo};
-    use vectorcraft_tools::addons::tangent_circle as tool;
-    use vectorcraft_tools::{PointerEvent, PointerKind};
 
-    use crate::VectorcraftApp;
+    use crate::AddVectorApp;
     use crate::addons::dialogs::tests::{cancel, confirm, dialog_id, frame, read, set};
 
-    fn count(app: &VectorcraftApp) -> usize {
+    fn count(app: &AddVectorApp) -> usize {
         app.session.doc().unwrap().doc.layers[0].children().unwrap().len()
     }
 
-    fn undo_steps(app: &VectorcraftApp) -> usize {
+    fn undo_steps(app: &AddVectorApp) -> usize {
         app.session.doc().unwrap().history.undo.len()
     }
 
     /// A test window with a 500 pt document, the lines `ys` from x 100 to 300, and the tool with Ask For Circle
     /// Radius on.
-    fn app_with_lines(ys: &[i64]) -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app_with_lines(ys: &[i64]) -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 500, "height": 500})).unwrap();
         for y in ys {
             app.run("path.create", json!({"anchors": [{"x": 100, "y": y}, {"x": 300, "y": y}]})).unwrap();
@@ -239,7 +239,7 @@ mod tests {
 
     /// A click with the active tool at (`x`, `y`), Shift held when `shift`, with what it asks the
     /// interface for done.
-    fn click(app: &mut VectorcraftApp, x: f64, y: f64, shift: bool) {
+    fn click(app: &mut AddVectorApp, x: f64, y: f64, shift: bool) {
         for kind in [PointerKind::Down, PointerKind::Up] {
             let mut ev = PointerEvent::new(kind, x, y);
             ev.mods.shift = shift;
@@ -248,17 +248,17 @@ mod tests {
         }
     }
 
-    fn is_open(app: &VectorcraftApp) -> bool {
+    fn is_open(app: &AddVectorApp) -> bool {
         app.addon_dialogs.tangent_radius.is_some()
     }
 
     /// Why the dialog shows no circle and leaves OK off, at the last frame.
-    fn note(app: &VectorcraftApp) -> Option<String> {
+    fn note(app: &AddVectorApp) -> Option<String> {
         app.addon_dialogs.tangent_radius.as_ref()?.note.clone()
     }
 
     /// Presses OK and lets the held answer through: whether the dialog closed.
-    fn press_ok(app: &mut VectorcraftApp) -> bool {
+    fn press_ok(app: &mut AddVectorApp) -> bool {
         let id = dialog_id(app);
         let enabled = confirm(app, id);
         frame(app);
@@ -267,7 +267,7 @@ mod tests {
     }
 
     /// Presses OK while it is off: it takes no press, and the dialog stays open.
-    fn press_ok_while_off(app: &mut VectorcraftApp) {
+    fn press_ok_while_off(app: &mut AddVectorApp) {
         let id = dialog_id(app);
         assert!(!confirm(app, id), "OK is off");
         frame(app);
@@ -355,7 +355,7 @@ mod tests {
         // active again.
         let clicked = app.addon_dialogs.tangent_radius.as_ref().and_then(|o| o.doc);
         assert_eq!(clicked, Some(app.session.doc().unwrap().uid));
-        let set_doc = |app: &mut VectorcraftApp, doc: Option<u64>| app.addon_dialogs.tangent_radius.as_mut().unwrap().doc = doc;
+        let set_doc = |app: &mut AddVectorApp, doc: Option<u64>| app.addon_dialogs.tangent_radius.as_mut().unwrap().doc = doc;
         set_doc(&mut app, clicked.map(|d| d + 1));
         frame(&mut app);
         assert_eq!(note(&app).as_deref(), Some(tool::NO_CIRCLE));
@@ -458,7 +458,7 @@ mod tests {
     fn a_second_click_replaces_the_open_dialog() {
         let mut app = app_with_lines(&[100, 140]);
         let (paths, steps) = (count(&app), undo_steps(&app));
-        let open_ids = |app: &VectorcraftApp| app.dialogs().unwrap().with(|h| h.open_dialogs().iter().map(|d| d.id).collect::<Vec<_>>());
+        let open_ids = |app: &AddVectorApp| app.dialogs().unwrap().with(|h| h.open_dialogs().iter().map(|d| d.id).collect::<Vec<_>>());
         click(&mut app, 150.0, 100.0, false);
         click(&mut app, 200.0, 140.0, false);
         frame(&mut app);

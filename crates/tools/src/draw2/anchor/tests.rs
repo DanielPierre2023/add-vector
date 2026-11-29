@@ -1,7 +1,7 @@
 use super::*;
 use crate::testutil::*;
-use vectorcraft_doc::Selection;
-use vectorcraft_geom::{Anchor, ParamCurve};
+use add_vector_doc::Selection;
+use add_vector_geom::{Anchor, ParamCurve};
 
 /// The Anchor Point tool has its own caret cursor, not the Pen's start-a-path one, and over a
 /// segment the Reshape Segment cursor, kept while the segment is dragged.
@@ -24,24 +24,22 @@ fn anchor_point_tool_shows_its_caret_and_reshape_over_segments() {
 
 /// Selected three-anchor blend spine; the end anchors stay pinned to the
 /// centres of the two key objects.
-fn blend_spine_doc(smooth: bool) -> (vectorcraft_doc::Document, NodeId, Selection) {
+fn blend_spine_doc(smooth: bool) -> (add_vector_doc::Document, NodeId, Selection) {
     let (mut d, _) = doc_with_rect();
     let layer = d.layers[0].id;
     let (id, first, last) = (d.alloc_id(), d.alloc_id(), d.alloc_id());
     let key = |id, x| {
-        let path = vectorcraft_geom::shapes::rectangle(vectorcraft_geom::Rect::new(x, 300.0, x + 20.0, 320.0));
-        std::sync::Arc::new(vectorcraft_doc::Node::path(id, path, vectorcraft_doc::Appearance::default_art()))
+        let path = add_vector_geom::shapes::rectangle(add_vector_geom::Rect::new(x, 300.0, x + 20.0, 320.0));
+        std::sync::Arc::new(add_vector_doc::Node::path(id, path, add_vector_doc::Appearance::default_art()))
     };
-    let mut path = vectorcraft_geom::SubPath::polyline(&[Point::new(110.0, 310.0), Point::new(160.0, 310.0), Point::new(210.0, 310.0)], false);
+    let mut path = add_vector_geom::SubPath::polyline(&[Point::new(110.0, 310.0), Point::new(160.0, 310.0), Point::new(210.0, 310.0)], false);
     if smooth {
         path.anchors[1] = Anchor::smooth(Point::new(160.0, 310.0), Point::new(190.0, 330.0));
     }
     let spec =
-        vectorcraft_doc::live::BlendSpec { spine: Some(vectorcraft_geom::PathData::single(path)), key_anchors: vec![0, 2], ..Default::default() };
-    let blend = vectorcraft_doc::Node::new(
-        id,
-        vectorcraft_doc::NodeKind::Blend { children: vec![key(first, 100.0), key(last, 200.0)], spec: Box::new(spec) },
-    );
+        add_vector_doc::live::BlendSpec { spine: Some(add_vector_geom::PathData::single(path)), key_anchors: vec![0, 2], ..Default::default() };
+    let blend =
+        add_vector_doc::Node::new(id, add_vector_doc::NodeKind::Blend { children: vec![key(first, 100.0), key(last, 200.0)], spec: Box::new(spec) });
     d.insert(Some(layer), 1, blend).unwrap();
     let mut selected = Selection::default();
     selected.set([id]);
@@ -52,8 +50,8 @@ fn blend_spine_doc(smooth: bool) -> (vectorcraft_doc::Document, NodeId, Selectio
 /// of selection insertion order; cursor and emitted command must agree.
 #[test]
 fn overlapping_path_and_blend_follow_selection_then_stacking() {
-    use vectorcraft_doc::{Appearance, Node};
-    use vectorcraft_geom::{PathData, SubPath};
+    use add_vector_doc::{Appearance, Node};
+    use add_vector_geom::{PathData, SubPath};
     for path_on_top in [false, true] {
         for path_selected in [false, true] {
             for blend_first in [false, true] {
@@ -73,9 +71,9 @@ fn overlapping_path_and_blend_follow_selection_then_stacking() {
                     let (mut d, mut sel) = (d.clone(), sel.clone());
                     let path = d.alloc_id();
                     let points = if path_is_segment {
-                        vec![at - vectorcraft_geom::Vec2::new(0.0, 30.0), at + vectorcraft_geom::Vec2::new(0.0, 30.0)]
+                        vec![at - add_vector_geom::Vec2::new(0.0, 30.0), at + add_vector_geom::Vec2::new(0.0, 30.0)]
                     } else {
-                        vec![at, at + vectorcraft_geom::Vec2::new(0.0, 60.0)]
+                        vec![at, at + add_vector_geom::Vec2::new(0.0, 60.0)]
                     };
                     let node = Node::path(path, PathData::single(SubPath::polyline(&points, false)), Appearance::default_art());
                     d.insert(Some(d.layers[0].id), if path_on_top { 2 } else { 1 }, node).unwrap();
@@ -175,17 +173,15 @@ fn anchor_point_prefers_a_blend_spine_anchor_over_its_short_handle() {
     let layer = d.layers[0].id;
     let (id, first, last) = (d.alloc_id(), d.alloc_id(), d.alloc_id());
     let key = |id, x| {
-        let path = vectorcraft_geom::shapes::rectangle(vectorcraft_geom::Rect::new(x, 300.0, x + 20.0, 320.0));
-        std::sync::Arc::new(vectorcraft_doc::Node::path(id, path, vectorcraft_doc::Appearance::default_art()))
+        let path = add_vector_geom::shapes::rectangle(add_vector_geom::Rect::new(x, 300.0, x + 20.0, 320.0));
+        std::sync::Arc::new(add_vector_doc::Node::path(id, path, add_vector_doc::Appearance::default_art()))
     };
-    let mut path = vectorcraft_geom::SubPath::polyline(&[Point::new(110.0, 310.0), Point::new(160.0, 310.0), Point::new(210.0, 310.0)], false);
+    let mut path = add_vector_geom::SubPath::polyline(&[Point::new(110.0, 310.0), Point::new(160.0, 310.0), Point::new(210.0, 310.0)], false);
     path.anchors[1] = Anchor::smooth(Point::new(160.0, 310.0), Point::new(162.0, 310.0));
     let spec =
-        vectorcraft_doc::live::BlendSpec { spine: Some(vectorcraft_geom::PathData::single(path)), key_anchors: vec![0, 2], ..Default::default() };
-    let blend = vectorcraft_doc::Node::new(
-        id,
-        vectorcraft_doc::NodeKind::Blend { children: vec![key(first, 100.0), key(last, 200.0)], spec: Box::new(spec) },
-    );
+        add_vector_doc::live::BlendSpec { spine: Some(add_vector_geom::PathData::single(path)), key_anchors: vec![0, 2], ..Default::default() };
+    let blend =
+        add_vector_doc::Node::new(id, add_vector_doc::NodeKind::Blend { children: vec![key(first, 100.0), key(last, 200.0)], spec: Box::new(spec) });
     d.insert(Some(layer), 1, blend).unwrap();
     let mut selected = Selection::default();
     selected.set([id]);
@@ -301,16 +297,16 @@ fn scissors_splits_at_segment() {
     );
 }
 
-fn scissors_crossing() -> (vectorcraft_doc::Document, NodeId, Selection) {
+fn scissors_crossing() -> (add_vector_doc::Document, NodeId, Selection) {
     let (mut d, rect) = doc_with_rect();
     let line = d.alloc_id();
     d.insert(
         Some(d.layers[0].id),
         1,
-        vectorcraft_doc::Node::path(
+        add_vector_doc::Node::path(
             line,
-            vectorcraft_geom::shapes::line(Point::new(145.0, 90.0), Point::new(165.0, 130.0)),
-            vectorcraft_doc::Appearance::default_art(),
+            add_vector_geom::shapes::line(Point::new(145.0, 90.0), Point::new(165.0, 130.0)),
+            add_vector_doc::Appearance::default_art(),
         ),
     )
     .unwrap();
@@ -320,7 +316,7 @@ fn scissors_crossing() -> (vectorcraft_doc::Document, NodeId, Selection) {
     (d, rect, selected)
 }
 
-fn scissors_cut_at(d: &vectorcraft_doc::Document, id: NodeId, actions: &[Action]) -> Point {
+fn scissors_cut_at(d: &add_vector_doc::Document, id: NodeId, actions: &[Action]) -> Point {
     let [Action::Exec(command, args)] = actions else { panic!("expected one split: {actions:?}") };
     assert_eq!(command, "path.split");
     assert_eq!(args["id"], id.0);
@@ -343,7 +339,7 @@ fn scissors_labels(tool: &AnchorTool, cx: &ToolContext) -> Vec<(String, Point)> 
 #[test]
 fn scissors_snaps_intersections_with_the_drawing_options() {
     let (mut d, rect, selected) = scissors_crossing();
-    d.grid = vectorcraft_doc::GridPrefs { spacing: 20.0, subdivisions: 1 };
+    d.grid = add_vector_doc::GridPrefs { spacing: 20.0, subdivisions: 1 };
     let paint = paint();
     for (smart, point, pixel, grid, x, label) in [
         (true, true, false, false, 150.0, Some("intersect")),
@@ -374,10 +370,10 @@ fn scissors_snapped_path_beats_nearby_selected_path() {
     d.insert(
         Some(d.layers[0].id),
         1,
-        vectorcraft_doc::Node::path(
+        add_vector_doc::Node::path(
             line,
-            vectorcraft_geom::shapes::line(Point::new(120.0, 102.0), Point::new(240.0, 102.0)),
-            vectorcraft_doc::Appearance::default_art(),
+            add_vector_geom::shapes::line(Point::new(120.0, 102.0), Point::new(240.0, 102.0)),
+            add_vector_doc::Appearance::default_art(),
         ),
     )
     .unwrap();
@@ -417,10 +413,10 @@ fn scissors_keeps_valid_isolated_cuts_when_outside_art_snaps() {
     d.insert(
         Some(d.layers[0].id),
         1,
-        vectorcraft_doc::Node::path(
+        add_vector_doc::Node::path(
             outside,
-            vectorcraft_geom::shapes::line(Point::new(150.0, 103.5), Point::new(350.0, 350.0)),
-            vectorcraft_doc::Appearance::default_art(),
+            add_vector_geom::shapes::line(Point::new(150.0, 103.5), Point::new(350.0, 350.0)),
+            add_vector_doc::Appearance::default_art(),
         ),
     )
     .unwrap();
@@ -464,8 +460,8 @@ fn scissors_keeps_valid_isolated_cuts_when_outside_art_snaps() {
 
     // A grid snap away from the path remains a miss even though the raw point is cuttable.
     let (mut d, rect) = doc_with_rect();
-    d.node_mut(rect).unwrap().transform(vectorcraft_geom::Affine::translate((0.0, 3.5)), true);
-    d.grid = vectorcraft_doc::GridPrefs { spacing: 20.0, subdivisions: 1 };
+    d.node_mut(rect).unwrap().transform(add_vector_geom::Affine::translate((0.0, 3.5)), true);
+    d.grid = add_vector_doc::GridPrefs { spacing: 20.0, subdivisions: 1 };
     let mut selected = Selection::default();
     selected.set([rect]);
     let c = ToolContext { isolation: Some(rect), snap_to_grid: true, ..cx(&d, &selected, &paint) };
@@ -720,10 +716,10 @@ fn anchor_point_picks_within_the_tolerance_and_drags_shown_handles() {
     let (mut d, _) = doc_with_rect();
     let l = d.layers[0].id;
     let id = d.alloc_id();
-    let mut sp = vectorcraft_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
-    sp.anchors[1] = vectorcraft_geom::Anchor::smooth(Point::new(200.0, 300.0), Point::new(240.0, 300.0));
-    let path = vectorcraft_geom::PathData::single(sp);
-    d.insert(Some(l), 1, vectorcraft_doc::Node::path(id, path, vectorcraft_doc::Appearance::default_art())).unwrap();
+    let mut sp = add_vector_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
+    sp.anchors[1] = add_vector_geom::Anchor::smooth(Point::new(200.0, 300.0), Point::new(240.0, 300.0));
+    let path = add_vector_geom::PathData::single(sp);
+    d.insert(Some(l), 1, add_vector_doc::Node::path(id, path, add_vector_doc::Appearance::default_art())).unwrap();
     let mut s = Selection::default();
     s.set([id]);
     let p = paint();
@@ -754,10 +750,10 @@ fn anchor_point_click_on_a_handle_retracts_only_that_handle() {
     let (mut d, _) = doc_with_rect();
     let l = d.layers[0].id;
     let id = d.alloc_id();
-    let mut sp = vectorcraft_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
-    sp.anchors[1] = vectorcraft_geom::Anchor::smooth(Point::new(200.0, 300.0), Point::new(240.0, 320.0));
-    let path = vectorcraft_geom::PathData::single(sp);
-    d.insert(Some(l), 1, vectorcraft_doc::Node::path(id, path, vectorcraft_doc::Appearance::default_art())).unwrap();
+    let mut sp = add_vector_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
+    sp.anchors[1] = add_vector_geom::Anchor::smooth(Point::new(200.0, 300.0), Point::new(240.0, 320.0));
+    let path = add_vector_geom::PathData::single(sp);
+    d.insert(Some(l), 1, add_vector_doc::Node::path(id, path, add_vector_doc::Appearance::default_art())).unwrap();
     let mut s = Selection::default();
     s.set([id]);
     let p = paint();
@@ -776,7 +772,7 @@ fn anchor_point_click_on_a_handle_retracts_only_that_handle() {
     assert!(t.pointer(&cx, &PointerEvent::new(PointerKind::Drag, 160.5, 280.5)).is_empty());
     assert_eq!(t.pointer(&cx, &PointerEvent::new(PointerKind::Up, 160.5, 280.5)), retract("in"));
     // The command leaves the other handle where it was.
-    let mut a = vectorcraft_geom::Anchor::smooth(Point::new(200.0, 300.0), Point::new(240.0, 320.0));
+    let mut a = add_vector_geom::Anchor::smooth(Point::new(200.0, 300.0), Point::new(240.0, 320.0));
     a.set_handle(true, a.p, true);
     assert!(!a.has_out());
     assert_eq!(a.h_in, Point::new(160.0, 280.0));
@@ -790,10 +786,10 @@ fn anchor_point_shift_drag_moves_the_anchor() {
     let (mut d, _) = doc_with_rect();
     let l = d.layers[0].id;
     let id = d.alloc_id();
-    let mut sp = vectorcraft_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
-    sp.anchors[1] = vectorcraft_geom::Anchor::smooth(Point::new(200.0, 300.0), Point::new(240.0, 320.0));
-    let path = vectorcraft_geom::PathData::single(sp);
-    d.insert(Some(l), 1, vectorcraft_doc::Node::path(id, path, vectorcraft_doc::Appearance::default_art())).unwrap();
+    let mut sp = add_vector_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
+    sp.anchors[1] = add_vector_geom::Anchor::smooth(Point::new(200.0, 300.0), Point::new(240.0, 320.0));
+    let path = add_vector_geom::PathData::single(sp);
+    d.insert(Some(l), 1, add_vector_doc::Node::path(id, path, add_vector_doc::Appearance::default_art())).unwrap();
     let s = Selection::default();
     let p = paint();
     let cx = cx(&d, &s, &p);
@@ -827,9 +823,8 @@ fn anchor_point_space_mid_drag_moves_the_anchor() {
     let (mut d, _) = doc_with_rect();
     let l = d.layers[0].id;
     let id = d.alloc_id();
-    let sp = vectorcraft_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
-    d.insert(Some(l), 1, vectorcraft_doc::Node::path(id, vectorcraft_geom::PathData::single(sp), vectorcraft_doc::Appearance::default_art()))
-        .unwrap();
+    let sp = add_vector_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
+    d.insert(Some(l), 1, add_vector_doc::Node::path(id, add_vector_geom::PathData::single(sp), add_vector_doc::Appearance::default_art())).unwrap();
     let s = Selection::default();
     let p = paint();
     let cx = cx(&d, &s, &p);
@@ -856,10 +851,10 @@ fn escape_cancels_an_anchor_point_drag() {
     let (mut d, _) = doc_with_rect();
     let l = d.layers[0].id;
     let id = d.alloc_id();
-    let mut sp = vectorcraft_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
-    sp.anchors[1] = vectorcraft_geom::Anchor::smooth(Point::new(200.0, 300.0), Point::new(240.0, 320.0));
-    let path = vectorcraft_geom::PathData::single(sp);
-    d.insert(Some(l), 1, vectorcraft_doc::Node::path(id, path, vectorcraft_doc::Appearance::default_art())).unwrap();
+    let mut sp = add_vector_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
+    sp.anchors[1] = add_vector_geom::Anchor::smooth(Point::new(200.0, 300.0), Point::new(240.0, 320.0));
+    let path = add_vector_geom::PathData::single(sp);
+    d.insert(Some(l), 1, add_vector_doc::Node::path(id, path, add_vector_doc::Appearance::default_art())).unwrap();
     let mut s = Selection::default();
     s.set([id]);
     let p = paint();
@@ -905,9 +900,8 @@ fn anchor_point_shift_drag_honors_measurement_labels() {
     let (mut d, _) = doc_with_rect();
     let l = d.layers[0].id;
     let id = d.alloc_id();
-    let sp = vectorcraft_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0)], false);
-    d.insert(Some(l), 1, vectorcraft_doc::Node::path(id, vectorcraft_geom::PathData::single(sp), vectorcraft_doc::Appearance::default_art()))
-        .unwrap();
+    let sp = add_vector_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0)], false);
+    d.insert(Some(l), 1, add_vector_doc::Node::path(id, add_vector_geom::PathData::single(sp), add_vector_doc::Appearance::default_art())).unwrap();
     let s = Selection::default();
     let p = paint();
     let base = cx(&d, &s, &p);
@@ -931,10 +925,10 @@ fn scissors_drawing_pixel_option_keeps_valid_isolated_cuts() {
     d.insert(
         Some(d.layers[0].id),
         1,
-        vectorcraft_doc::Node::path(
+        add_vector_doc::Node::path(
             outside,
-            vectorcraft_geom::shapes::line(Point::new(150.0, 103.5), Point::new(350.0, 350.0)),
-            vectorcraft_doc::Appearance::default_art(),
+            add_vector_geom::shapes::line(Point::new(150.0, 103.5), Point::new(350.0, 350.0)),
+            add_vector_doc::Appearance::default_art(),
         ),
     )
     .unwrap();
@@ -974,11 +968,11 @@ fn anchor_point_alt_drag_links_a_handle_with_the_opposite_one() {
     let (mut d, _) = doc_with_rect();
     let l = d.layers[0].id;
     let id = d.alloc_id();
-    let mut sp = vectorcraft_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
+    let mut sp = add_vector_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0), Point::new(300.0, 300.0)], false);
     // A corner: handles at (240, 320) and (170, 320), not in line.
     sp.anchors[1] = Anchor::with_handles(Point::new(200.0, 300.0), Point::new(170.0, 320.0), Point::new(240.0, 320.0));
-    let path = vectorcraft_geom::PathData::single(sp);
-    d.insert(Some(l), 1, vectorcraft_doc::Node::path(id, path, vectorcraft_doc::Appearance::default_art())).unwrap();
+    let path = add_vector_geom::PathData::single(sp);
+    d.insert(Some(l), 1, add_vector_doc::Node::path(id, path, add_vector_doc::Appearance::default_art())).unwrap();
     let mut s = Selection::default();
     s.set([id]);
     let p = paint();
@@ -1078,22 +1072,22 @@ fn review_8655_scissors_marker_matches_the_fresh_split_geometry() {
             d.insert(
                 Some(d.layers[0].id),
                 1,
-                vectorcraft_doc::Node::path(
+                add_vector_doc::Node::path(
                     outside,
-                    vectorcraft_geom::shapes::line(Point::new(150.0, 103.5), Point::new(350.0, 350.0)),
-                    vectorcraft_doc::Appearance::default_art(),
+                    add_vector_geom::shapes::line(Point::new(150.0, 103.5), Point::new(350.0, 350.0)),
+                    add_vector_doc::Appearance::default_art(),
                 ),
             )
             .unwrap();
         } else if scenario == 4 {
-            let mut curve = vectorcraft_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0)], false);
+            let mut curve = add_vector_geom::SubPath::polyline(&[Point::new(100.0, 300.0), Point::new(200.0, 300.0)], false);
             curve.anchors[0].h_out = Point::new(120.0, 340.0);
             curve.anchors[1].h_in = Point::new(180.0, 340.0);
             target = d.alloc_id();
             d.insert(
                 Some(d.layers[0].id),
                 1,
-                vectorcraft_doc::Node::path(target, vectorcraft_geom::PathData::single(curve), vectorcraft_doc::Appearance::default_art()),
+                add_vector_doc::Node::path(target, add_vector_geom::PathData::single(curve), add_vector_doc::Appearance::default_art()),
             )
             .unwrap();
         }
@@ -1150,10 +1144,10 @@ fn review_8655_scissors_selection_change_cannot_reuse_the_wrong_marker() {
     d.insert(
         Some(d.layers[0].id),
         1,
-        vectorcraft_doc::Node::path(
+        add_vector_doc::Node::path(
             line,
-            vectorcraft_geom::shapes::line(Point::new(120.0, 102.0), Point::new(240.0, 102.0)),
-            vectorcraft_doc::Appearance::default_art(),
+            add_vector_geom::shapes::line(Point::new(120.0, 102.0), Point::new(240.0, 102.0)),
+            add_vector_doc::Appearance::default_art(),
         ),
     )
     .unwrap();
@@ -1251,20 +1245,20 @@ fn review_8655_endpoint_action_controls() -> Vec<(usize, Vec<Point>, Point)> {
     let (mut d, other_rectangle) = doc_with_rect();
     // Keep the unrelated fixture rectangle away: its exact(100,100) anchor must not steal
     // the grid contact from the selected near-endpoint cubic.
-    d.node_mut(other_rectangle).unwrap().transform(vectorcraft_geom::Affine::translate((0.0, 250.0)), true);
-    d.grid = vectorcraft_doc::GridPrefs { spacing: 10.0, subdivisions: 1 };
+    d.node_mut(other_rectangle).unwrap().transform(add_vector_geom::Affine::translate((0.0, 250.0)), true);
+    d.grid = add_vector_doc::GridPrefs { spacing: 10.0, subdivisions: 1 };
     let start = Point::new(99.99995, 100.0);
     // Explicit collinear cubic handles make t linear; a handle-free rectangle's cubic t
     // would be about0.000408 here and would not exercise the consumer's1e-6 threshold.
-    let path = vectorcraft_geom::PathData::from_bezpath(&vectorcraft_geom::BezPath::from_vec(vec![
-        vectorcraft_geom::PathEl::MoveTo(start),
-        vectorcraft_geom::PathEl::CurveTo(Point::new(133.33328333333333, 100.0), Point::new(166.66661666666666, 100.0), Point::new(199.99995, 100.0)),
-        vectorcraft_geom::PathEl::LineTo(Point::new(199.99995, 200.0)),
-        vectorcraft_geom::PathEl::LineTo(Point::new(99.99995, 200.0)),
-        vectorcraft_geom::PathEl::ClosePath,
+    let path = add_vector_geom::PathData::from_bezpath(&add_vector_geom::BezPath::from_vec(vec![
+        add_vector_geom::PathEl::MoveTo(start),
+        add_vector_geom::PathEl::CurveTo(Point::new(133.33328333333333, 100.0), Point::new(166.66661666666666, 100.0), Point::new(199.99995, 100.0)),
+        add_vector_geom::PathEl::LineTo(Point::new(199.99995, 200.0)),
+        add_vector_geom::PathEl::LineTo(Point::new(99.99995, 200.0)),
+        add_vector_geom::PathEl::ClosePath,
     ]));
     let id = d.alloc_id();
-    d.insert(Some(d.layers[0].id), 1, vectorcraft_doc::Node::path(id, path, vectorcraft_doc::Appearance::default_art())).unwrap();
+    d.insert(Some(d.layers[0].id), 1, add_vector_doc::Node::path(id, path, add_vector_doc::Appearance::default_art())).unwrap();
     let mut selected = Selection::default();
     selected.set([id]);
     let context = ToolContext { snap_to_grid: true, smart_guides: false, snap_to_point: false, ..cx(&d, &selected, &paint) };

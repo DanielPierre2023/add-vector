@@ -5,8 +5,8 @@
 //! other glyphs in other places. A line of such type is therefore set again and compared with what
 //! the file drew; one that would look different keeps the file's glyphs as outlines.
 
+use add_vector_doc::TextObject;
 use kurbo::{Rect, Shape};
-use vectorcraft_doc::TextObject;
 
 /// Does `text` have a character of a script whose letters reorder and join into conjuncts: the
 /// Brahmic scripts of U+0900 to U+0DFF (Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil,
@@ -19,7 +19,7 @@ pub(super) fn reshapes(text: &str) -> bool {
 /// document space)? As many glyphs with ink, each within 3 % of the type's size of one of the
 /// file's.
 pub(super) fn draws_as(t: &TextObject, ink: &[Rect]) -> bool {
-    let laid = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), t);
+    let laid = add_vector_text::layout(add_vector_text::FontDb::global(), t);
     let mut set: Vec<Rect> =
         laid.glyphs.iter().filter(|g| !g.outline.elements().is_empty()).map(|g| (t.xf * g.outline.clone()).bounding_box()).collect();
     if set.len() != ink.len() {

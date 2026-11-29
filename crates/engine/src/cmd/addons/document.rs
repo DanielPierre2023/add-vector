@@ -11,8 +11,8 @@ mod tests;
 
 use std::sync::Arc;
 
+use add_vector_doc::{Node, NodeId, NodeKind, SymbolRegistration};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Node, NodeId, NodeKind, SymbolRegistration};
 
 use super::super::brushsym::{instance_in_place, normalize, place_xf, store_symbol};
 use super::super::fileio::{self, SaveMode};
@@ -66,7 +66,7 @@ pub fn specs() -> Vec<CommandSpec> {
 /// A document is open and the time can be told.
 fn has_clock(s: &Session) -> std::result::Result<(), String> {
     has_doc(s)?;
-    vectorcraft_doc::metadata::output_time().map(|_| ()).ok_or_else(|| "there is no clock here".into())
+    add_vector_doc::metadata::output_time().map(|_| ()).ok_or_else(|| "there is no clock here".into())
 }
 
 /// `<base>.<ext>`, then `<base>-2.<ext>`… in `folder`: the first that `taken` doesn't hold.
@@ -101,7 +101,7 @@ fn save_timestamped_copy(s: &mut Session, p: &Value) -> Result<Value> {
     let stem = fileio::file_stem(st.path.as_deref().unwrap_or(&st.doc.title));
     let given = date_param(p, "time", C)?;
     let t = clock_date(s, "time", given).ok_or_else(|| bad(C, "there is no clock here: give `time` (Unix seconds)"))?;
-    let [y, mo, d, h, mi, _] = vectorcraft_doc::metadata::civil(t);
+    let [y, mo, d, h, mi, _] = add_vector_doc::metadata::civil(t);
     let base = format!("{stem}_{y:04}-{mo:02}-{d:02}_{h:02}-{mi:02}");
     // Only whether something is there: the write itself goes through the automation roots.
     let path = free_name(&folder, &base, format.extensions[0], |p| std::path::Path::new(p).exists())

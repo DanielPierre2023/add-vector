@@ -6,14 +6,14 @@
 //! `name` only. The colour group the swatch goes into and the `swatch.new` paint of a gradient, pattern or
 //! tint are kept by the dialog's OK.
 
+use add_vector_color::Paint;
 use craft::ui::dialog::DialogId;
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, ParamResult};
 use serde_json::{Value, json};
-use vectorcraft_color::Paint;
 
 use super::host::{HeldOptions, open_held_with};
 use super::swatch_options::{NO_WINDOW, color_of, colour_fields, colour_params, colour_rows, hosted, name_row, with_dialog};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::color::gamut;
 
 /// The dialog kind of New Swatch.
@@ -32,7 +32,7 @@ pub(crate) struct Open {
 
 /// Open New Swatch for the active paint, going into color `group`. A color opens as a spot color
 /// with `spot`, and as a global process color with `global` alone.
-pub fn open(app: &mut VectorcraftApp, spot: bool, global: bool, group: Option<&str>) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, spot: bool, global: bool, group: Option<&str>) -> Result<Value, String> {
     let paint = crate::panels::active_paint(app);
     let source = app.session.active().ok_or("no document open")?;
     let document = (source.uid, source.reverts);
@@ -51,7 +51,7 @@ pub fn open(app: &mut VectorcraftApp, spot: bool, global: bool, group: Option<&s
     let ctx = app.ui_ctx.clone().ok_or(NO_WINDOW)?;
     let dialog = hosted(&ctx, KIND, tl!("New Swatch"), fields, rows, false);
     let group = group.unwrap_or_default().to_owned();
-    let ok = move |app: &mut VectorcraftApp, answer: &ParamResult| -> Result<(), String> {
+    let ok = move |app: &mut AddVectorApp, answer: &ParamResult| -> Result<(), String> {
         let active =
             app.session.active().filter(|st| st.uid == document.0).ok_or_else(|| tl!("Return to the original drawing to create this swatch"))?;
         if active.reverts != document.1 {
@@ -61,7 +61,7 @@ pub fn open(app: &mut VectorcraftApp, spot: bool, global: bool, group: Option<&s
         app.ui.new_swatch = None;
         Ok(())
     };
-    let options = HeldOptions { parent: None, cancel: Some(Box::new(|app: &mut VectorcraftApp| app.ui.new_swatch = None)) };
+    let options = HeldOptions { parent: None, cancel: Some(Box::new(|app: &mut AddVectorApp| app.ui.new_swatch = None)) };
     let id = open_held_with(app, dialog, ok, options).ok_or(NO_WINDOW)?;
     app.ui.new_swatch = Some(Open { id, auto: name, document });
     Ok(Value::Null)
@@ -69,7 +69,7 @@ pub fn open(app: &mut VectorcraftApp, spot: bool, global: bool, group: Option<&s
 
 /// Keeps the default name following the colour while the name has not been edited, and applies the corrections the
 /// colour row asked for.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(open) = app.ui.new_swatch.as_ref().filter(|o| app.session.active().is_some_and(|st| (st.uid, st.reverts) == o.document)) else { return };
     let (id, auto) = (open.id, open.auto.clone());
     super::swatch_options::correct(app, id);
@@ -99,17 +99,17 @@ fn params(paint: Option<&Value>, group: &str, fields: &DialogFields) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_engine::Session;
     use craft::ui::dialog::dialog_id;
-    use vectorcraft_engine::Session;
 
     use super::super::swatch_options::{Warning, corrected};
     use super::*;
     use craft::color_ui::ui::ColorPanelMode;
 
     /// An app with a window for its dialogs and one open document.
-    fn setup() -> (egui::Context, VectorcraftApp) {
+    fn setup() -> (egui::Context, AddVectorApp) {
         let ctx = crate::testing::ui_context();
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.ui_ctx = Some(ctx.clone());
         app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
         (ctx, app)
@@ -117,13 +117,13 @@ mod tests {
 
     #[test]
     fn a_new_swatch_stays_with_its_opening_drawing() {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         let ctx = app.ui_ctx.clone().unwrap();
         let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 500.0)));
-        let frame = |app: &mut VectorcraftApp| {
+        let frame = |app: &mut AddVectorApp| {
             crate::testing::app_frame(app, &ctx, egui::RawInput { screen_rect, ..Default::default() });
         };
-        let new_file = |app: &mut VectorcraftApp| {
+        let new_file = |app: &mut AddVectorApp| {
             app.run("file.new", json!({"width":100,"height":100,"colorMode":"rgb"})).unwrap();
             app.session.doc().unwrap().uid
         };
@@ -169,7 +169,7 @@ mod tests {
     #[test]
     fn a_new_swatch_is_not_made_in_the_restored_drawing() {
         let (ctx, mut app) = setup();
-        let dir = vectorcraft_testkit::TempDir::new("new-swatch-revert");
+        let dir = add_vector_testkit::TempDir::new("new-swatch-revert");
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
         app.run("swatch.new", json!({"name": "Ink", "color": "#cc0066", "spot": true})).unwrap();
@@ -181,7 +181,7 @@ mod tests {
 
         app.run("file.revert", json!({"confirmed": true})).unwrap();
         let undo = app.session.doc().unwrap().history.undo.len();
-        let count = |app: &VectorcraftApp| app.session.doc().unwrap().doc.swatches_iter().count();
+        let count = |app: &AddVectorApp| app.session.doc().unwrap().doc.swatches_iter().count();
         let before = count(&app);
         ok(&mut app, &ctx);
         let st = app.session.doc().unwrap();
@@ -195,17 +195,17 @@ mod tests {
     }
 
     /// Answers OK in the open dialog and lets the host run it.
-    fn ok(app: &mut VectorcraftApp, ctx: &egui::Context) {
+    fn ok(app: &mut AddVectorApp, ctx: &egui::Context) {
         app.dialogs().unwrap().with(|h| h.confirm_by_id(ctx, dialog_id(KIND)));
         crate::dialogs::host::pump(app, ctx);
     }
 
     #[test]
     fn an_untouched_name_uses_the_opening_drawings_swatches() {
-        use vectorcraft_color::Color;
+        use add_vector_color::Color;
 
         let (ctx, mut app) = setup();
-        let suggested = |app: &VectorcraftApp, c: Color| app.session.doc().unwrap().doc.new_swatch_name(&Paint::solid(c));
+        let suggested = |app: &AddVectorApp, c: Color| app.session.doc().unwrap().doc.new_swatch_name(&Paint::solid(c));
         let color = Color::from_hex("#336699").unwrap();
         let name = suggested(&app, color);
         app.run("file.new", json!({"width":100,"height":100})).unwrap();
@@ -216,7 +216,7 @@ mod tests {
         app.run("paint.setFill", json!({"color":"#336699"})).unwrap();
         app.run("ui.newSwatch", json!({})).unwrap();
         let id = app.ui.new_swatch.as_ref().unwrap().id;
-        let draft_name = |app: &VectorcraftApp| with_dialog(app, id, |d| d.fields().text("name").unwrap().to_owned()).unwrap();
+        let draft_name = |app: &AddVectorApp| with_dialog(app, id, |d| d.fields().text("name").unwrap().to_owned()).unwrap();
         assert_eq!(draft_name(&app), name);
 
         app.run("document.activate", json!({"index":1})).unwrap();
@@ -235,10 +235,10 @@ mod tests {
         let (ctx, mut app) = setup();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
         app.run("paint.setFill", json!({"color": "#0000fe"})).unwrap();
-        let count = |app: &VectorcraftApp| app.session.active().unwrap().doc.swatches_iter().count();
+        let count = |app: &AddVectorApp| app.session.active().unwrap().doc.swatches_iter().count();
         let before = count(&app);
         open(&mut app, false, false, None).unwrap();
-        let blue = vectorcraft_color::Color::from_hex("#0000fe").unwrap();
+        let blue = add_vector_color::Color::from_hex("#0000fe").unwrap();
         let (web, mode) = corrected(&mut app, Warning::Web, ColorPanelMode::RgbSliders, &blue).unwrap().unwrap();
         assert_eq!((web.to_hex(), mode), ("#0000ff".to_string(), ColorPanelMode::RgbSliders));
         let host = app.dialogs().unwrap();

@@ -19,6 +19,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use add_vector_color::cms::{self, Intent, ProfileKind, ProofTarget};
+use add_vector_engine::cmd::colormgmt::proof_file::{self, EXT};
+use add_vector_render::proof;
 use craft::host::queue::{JobQueue, Priority, QueueOptions};
 use craft::host::{PickRequest, Picked, Wake};
 use craft::ui::contract::Bind;
@@ -26,12 +29,9 @@ use craft::ui::dialog::DialogId;
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use craft::ui::sections::{DialogRole, FooterButton};
 use serde_json::{Value, json};
-use vectorcraft_color::cms::{self, Intent, ProfileKind, ProofTarget};
-use vectorcraft_engine::cmd::colormgmt::proof_file::{self, EXT};
-use vectorcraft_render::proof;
 
 use super::host::{HeldOptions, open_held_with};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::file_asks::{Owner, ask, ask_while};
 use crate::menus::Node;
 
@@ -66,7 +66,7 @@ pub(crate) struct Open {
 
 /// Open the dialog on the current proof setup. While it is open, it stays as it is, so Cancel
 /// still puts back the view it found first.
-pub fn open(app: &mut VectorcraftApp) {
+pub fn open(app: &mut AddVectorApp) {
     let held = app.ui.proof_setup.as_ref().is_some_and(|o| app.dialogs().is_some_and(|d| d.with(|host| host.stack().contains(o.id))));
     if held {
         return;
@@ -178,7 +178,7 @@ struct Seen {
 }
 
 /// The dialog `id` as the window's host holds it; `None` once it has closed.
-fn seen(app: &VectorcraftApp, id: DialogId) -> Option<Seen> {
+fn seen(app: &AddVectorApp, id: DialogId) -> Option<Seen> {
     app.dialogs()?.with(|host| {
         let top = host.stack().is_top(id);
         let dialog = host.get_mut_by_id::<HostedParamDialog>(id)?;
@@ -190,7 +190,7 @@ fn seen(app: &VectorcraftApp, id: DialogId) -> Option<Seen> {
 /// open dialog. A dialog on top that previews shows its values on the canvas, sent again whenever
 /// they change; covered by another dialog, or with Preview off, the earlier proof view comes back.
 /// Cancel is not read here: [`cancel`] runs when the host reports the dialog closed.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     list_saved(app, ctx);
     let Some(id) = app.ui.proof_setup.as_ref().map(|o| o.id) else { return };
     let Some(seen) = seen(app, id) else { return };
@@ -205,7 +205,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
 }
 
 /// Show the dialog's values on the canvas unless they are the ones already shown.
-fn preview(app: &mut VectorcraftApp, fields: &DialogFields) {
+fn preview(app: &mut AddVectorApp, fields: &DialogFields) {
     let p = params(fields);
     let Some(open) = app.ui.proof_setup.as_ref() else { return };
     if open.sent.as_ref() == Some(&p) {
@@ -227,7 +227,7 @@ fn preview(app: &mut VectorcraftApp, fields: &DialogFields) {
 
 /// Put back the proof view the dialog found before its preview, and forget the preview. A proof
 /// setup set since the preview (by `view.proofSetup`, for example) stays.
-fn restore(app: &mut VectorcraftApp) {
+fn restore(app: &mut AddVectorApp) {
     let Some(open) = app.ui.proof_setup.as_mut() else { return };
     open.sent = None;
     let Some(shown) = open.shown.take() else { return };
@@ -247,7 +247,7 @@ fn dialog_part(v: &proof::ProofView) -> (&ProofTarget, Intent, bool, bool, bool,
 /// Set the dialog's parts of the proof view to those of `before` and redraw the documents. The view
 /// is set directly, not through `view.proofSetup`, which refuses a device profile removed since it
 /// was set; Overprint Preview stays as the user set it.
-fn set_view(app: &mut VectorcraftApp, before: &proof::ProofView) {
+fn set_view(app: &mut AddVectorApp, before: &proof::ProofView) {
     let mut v = proof::view();
     let was = v.clone();
     v.setup.target = before.setup.target.clone();
@@ -269,20 +269,20 @@ fn set_view(app: &mut VectorcraftApp, before: &proof::ProofView) {
 }
 
 /// OK: set the proof setup and turn Proof Colors on. An `Err` keeps the dialog open.
-fn confirm(app: &mut VectorcraftApp, fields: &DialogFields) -> Result<(), String> {
+fn confirm(app: &mut AddVectorApp, fields: &DialogFields) -> Result<(), String> {
     app.run(CMD, params(fields))?;
     app.ui.proof_setup = None;
     Ok(())
 }
 
 /// Cancel: after a preview, the earlier proof view comes back.
-fn cancel(app: &mut VectorcraftApp) {
+fn cancel(app: &mut AddVectorApp) {
     restore(app);
     app.ui.proof_setup = None;
 }
 
 /// A footer button was pressed in the dialog `id` holding `fields`.
-fn act(app: &mut VectorcraftApp, id: DialogId, fields: &DialogFields, action: &str) {
+fn act(app: &mut AddVectorApp, id: DialogId, fields: &DialogFields, action: &str) {
     match action {
         SAVE => save(app, fields),
         LOAD_BUTTON => load(app, id),
@@ -291,7 +291,7 @@ fn act(app: &mut VectorcraftApp, id: DialogId, fields: &DialogFields, action: &s
 }
 
 /// Save…: the dialog's settings go to the picked file, and the menu lists the saved setups again.
-fn save(app: &mut VectorcraftApp, fields: &DialogFields) {
+fn save(app: &mut AddVectorApp, fields: &DialogFields) {
     let mut request =
         PickRequest::save("proof-setups").file_name(format!("{}.{EXT}", tl!("Proof Setup"))).filter("Proof setups", &[EXT]).suggested_extension(EXT);
     let mut p = params(fields);
@@ -320,7 +320,7 @@ fn save(app: &mut VectorcraftApp, fields: &DialogFields) {
     let dir = app.session.proof_setup_dir().map(Path::to_path_buf);
     let made = dir
         .clone()
-        .filter(|dir| !dir.is_dir() && vectorcraft_engine::file_access::check_write(&dir.to_string_lossy()).is_ok())
+        .filter(|dir| !dir.is_dir() && add_vector_engine::file_access::check_write(&dir.to_string_lossy()).is_ok())
         .filter(|dir| std::fs::create_dir_all(dir).is_ok());
     if made.is_some() {
         saved().made = made;
@@ -343,14 +343,14 @@ fn save(app: &mut VectorcraftApp, fields: &DialogFields) {
 }
 
 /// Load…: the picked file's settings fill the dialog `id` (Preview then shows them).
-fn load(app: &mut VectorcraftApp, id: DialogId) {
+fn load(app: &mut AddVectorApp, id: DialogId) {
     let Some(opening) = app.ui.proof_setup.as_ref().filter(|open| open.id == id).map(|open| Arc::clone(&open.opening)) else { return };
     let mut request = PickRequest::open("proof-setups").filter("Proof setups", &[EXT]);
     // Before a setup is saved there is no folder, and the picker starts in its own default folder.
     if let Some(dir) = app.session.proof_setup_dir().filter(|dir| dir.is_dir()) {
         request = request.directory(dir);
     }
-    let is_live = move |app: &VectorcraftApp| {
+    let is_live = move |app: &AddVectorApp| {
         app.ui.proof_setup.as_ref().is_some_and(|open| open.id == id && Arc::ptr_eq(&opening, &open.opening))
             && app.dialogs().is_some_and(|dialogs| dialogs.with(|host| host.get_by_id::<HostedParamDialog>(id).is_some()))
     };
@@ -433,7 +433,7 @@ fn saved() -> MutexGuard<'static, Saved> {
 /// engine's cap).
 fn listing(dir: &Path) -> Vec<(String, String)> {
     // The app's own folder, read for the person at the keyboard.
-    let listed = vectorcraft_engine::file_access::unconfined(|| proof_file::listed(dir));
+    let listed = add_vector_engine::file_access::unconfined(|| proof_file::listed(dir));
     listed
         .ok()
         .flatten()
@@ -447,12 +447,12 @@ fn listing(dir: &Path) -> Vec<(String, String)> {
 /// Read the Proof Setups folder's listing again on the host's jobs, unless the session has no
 /// folder. A listing asked for while one runs waits for it; one still waiting is replaced. The
 /// window is asked for a frame when a listing ends.
-pub fn refresh_saved(app: &VectorcraftApp) {
+pub fn refresh_saved(app: &AddVectorApp) {
     let Some(dir) = app.session.proof_setup_dir().map(Path::to_path_buf) else { return };
     let mut saved = saved();
     let queue = saved.queue.get_or_insert_with(|| {
         let wake = app.ui_ctx.clone().map_or_else(Wake::none, |ctx| Wake::new(move || ctx.request_repaint()));
-        JobQueue::new(app.host.jobs_shared().clone(), wake, QueueOptions { lanes: 1, name: "vectorcraft-proof-setups", ..QueueOptions::default() })
+        JobQueue::new(app.host.jobs_shared().clone(), wake, QueueOptions { lanes: 1, name: "add-vector-proof-setups", ..QueueOptions::default() })
     });
     queue.submit((), Priority::BACKGROUND, move |_| listing(&dir));
 }
@@ -482,7 +482,7 @@ pub(crate) fn wait() {
 /// a control client or the command palette), and when the window becomes the active one, so a setup
 /// copied into the folder is listed without a restart; take in the listings that ended. Once no
 /// picker is open and its answer was carried out, the folder Save… made is removed if it is still empty.
-fn list_saved(app: &mut VectorcraftApp, ctx: &egui::Context) {
+fn list_saved(app: &mut AddVectorApp, ctx: &egui::Context) {
     // A pass applies only its own input: the focus event is in the frame's first pass, so a second
     // pass of the frame does not list again.
     let focused = ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::WindowFocused(true))));
@@ -521,13 +521,13 @@ pub fn saved_items() -> Vec<Node> {
 mod tests {
     use super::*;
     use crate::testing::DefaultProofView;
+    use add_vector_engine::Session;
     use craft::host::ScriptedFiles;
     use craft::ui::dialog::DialogHost;
     use std::sync::Arc;
-    use vectorcraft_engine::Session;
 
-    fn app() -> (VectorcraftApp, egui::Context) {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    fn app() -> (AddVectorApp, egui::Context) {
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({})).unwrap();
         let ctx = crate::testing::ui_context();
         app.ui_ctx = Some(ctx.clone());
@@ -538,39 +538,39 @@ mod tests {
         format!("rgb:{}", cms::DISPLAY_P3)
     }
 
-    fn id(app: &VectorcraftApp) -> DialogId {
+    fn id(app: &AddVectorApp) -> DialogId {
         app.ui.proof_setup.as_ref().map(|o| o.id).unwrap()
     }
 
-    fn on_host<R>(app: &VectorcraftApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
+    fn on_host<R>(app: &AddVectorApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
         app.dialogs().unwrap().with(f)
     }
 
-    fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+    fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
         super::super::host::pump(app, ctx);
     }
 
     /// Sets a field of the open dialog as automation does, then runs the frame.
-    fn set(app: &mut VectorcraftApp, ctx: &egui::Context, field: &str, value: Value) {
+    fn set(app: &mut AddVectorApp, ctx: &egui::Context, field: &str, value: Value) {
         let id = id(app);
         on_host(app, |host| host.set_json_field(ctx, id, field, value)).unwrap();
         pump(app, ctx);
     }
 
     /// The open dialog's values.
-    fn values(app: &VectorcraftApp) -> Value {
+    fn values(app: &AddVectorApp) -> Value {
         let id = id(app);
         on_host(app, |host| host.open_dialogs().into_iter().find(|d| d.id == id).and_then(|d| d.fields)).unwrap()
     }
 
     /// OK: the held dialog files its answer, and the frame's pump runs `confirm` on it.
-    fn confirm_dialog(app: &mut VectorcraftApp, ctx: &egui::Context) {
+    fn confirm_dialog(app: &mut AddVectorApp, ctx: &egui::Context) {
         let id = id(app);
         on_host(app, |host| host.confirm_by_id(ctx, id));
         pump(app, ctx);
     }
 
-    fn cancel_dialog(app: &mut VectorcraftApp, ctx: &egui::Context) {
+    fn cancel_dialog(app: &mut AddVectorApp, ctx: &egui::Context) {
         let id = id(app);
         assert!(on_host(app, |host| host.cancel_by_id(ctx, id)));
         pump(app, ctx);
@@ -578,7 +578,7 @@ mod tests {
 
     /// Presses a footer button of the open dialog and runs the frame.
     // PLAN: the press goes straight to `act`; the button-to-id step is the framework's `ParamDialog::extra_buttons` contract.
-    fn press(app: &mut VectorcraftApp, ctx: &egui::Context, action: &str) {
+    fn press(app: &mut AddVectorApp, ctx: &egui::Context, action: &str) {
         let id = id(app);
         let fields = on_host(app, |host| host.get_mut_by_id::<HostedParamDialog>(id).map(|d| d.fields().clone())).unwrap();
         act(app, id, &fields, action);
@@ -586,13 +586,13 @@ mod tests {
     }
 
     /// `files` as the app's file service, on its host and on the window's context, where the picks find it.
-    fn scripted(app: &mut VectorcraftApp, files: ScriptedFiles) -> Arc<ScriptedFiles> {
+    fn scripted(app: &mut AddVectorApp, files: ScriptedFiles) -> Arc<ScriptedFiles> {
         let files = Arc::new(files);
         crate::tests_picks::install_files(app, files.clone());
         files
     }
 
-    fn rectangle(app: &mut VectorcraftApp) {
+    fn rectangle(app: &mut AddVectorApp) {
         app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50})).unwrap();
     }
 
@@ -790,7 +790,7 @@ mod tests {
     fn save_and_load_keep_a_custom_proof_setup() {
         let _v = DefaultProofView::new();
         let (mut app, ctx) = app();
-        let dir = vectorcraft_testkit::TempDir::new("proof-setup-dialog");
+        let dir = add_vector_testkit::TempDir::new("proof-setup-dialog");
         let folder = dir.join("Proof Setups");
         let file = folder.join(format!("Screen.{EXT}"));
         let files = scripted(&mut app, ScriptedFiles::answering([Picked::Saved { path: file.clone(), file_type: None }]));
@@ -813,8 +813,8 @@ mod tests {
         assert_eq!(items, [("Screen".to_string(), json!({ "path": file.to_string_lossy() }))]);
         // A control client that may not read the folder is not shown the saved setup.
         std::fs::create_dir_all(dir.join("out")).unwrap();
-        let write_only = vectorcraft_engine::file_access::AutomationRoots::new(&[], &[&dir.join("out")]).unwrap();
-        let listed = vectorcraft_engine::file_access::confine(write_only.as_ref(), || crate::menus::menu_entries(&app));
+        let write_only = add_vector_engine::file_access::AutomationRoots::new(&[], &[&dir.join("out")]).unwrap();
+        let listed = add_vector_engine::file_access::confine(write_only.as_ref(), || crate::menus::menu_entries(&app));
         assert!(!listed.iter().any(|e| e.command.as_deref() == Some(LOAD)), "a setup outside the read roots is left out");
         // A setup the command saves, outside the dialog, is listed at the next frame.
         app.run("view.proofSetup.save", json!({ "name": "Direct" })).unwrap();
@@ -877,7 +877,7 @@ mod tests {
             set(&mut app, &ctx, k, v);
         }
         let before = proof::view();
-        let dir = vectorcraft_testkit::TempDir::new("proof-setup-browser-save");
+        let dir = add_vector_testkit::TempDir::new("proof-setup-browser-save");
         let path = dir.join("draft.vcproof");
         press(&mut app, &ctx, SAVE);
         files.answer(Picked::Saved { path: path.clone(), file_type: None });
@@ -893,7 +893,7 @@ mod tests {
     fn a_delayed_load_only_changes_the_proof_setup_that_requested_it() {
         let _view = DefaultProofView::new();
         let (mut app, ctx) = app();
-        let dir = vectorcraft_testkit::TempDir::new("proof-setup-delayed-load");
+        let dir = add_vector_testkit::TempDir::new("proof-setup-delayed-load");
         let file = dir.join(format!("Pending.{EXT}"));
         app.run("view.proofSetup.save", json!({"path": file.to_string_lossy(), "target": WORKING, "intent": "saturation"})).unwrap();
         let files = scripted(&mut app, ScriptedFiles::held());
@@ -928,7 +928,7 @@ mod tests {
     fn a_canceled_save_leaves_no_folder() {
         let _v = DefaultProofView::new();
         let (mut app, ctx) = app();
-        let dir = vectorcraft_testkit::TempDir::new("proof-setup-dialog-cancel");
+        let dir = add_vector_testkit::TempDir::new("proof-setup-dialog-cancel");
         let folder = dir.join("Proof Setups");
         let files = scripted(&mut app, ScriptedFiles::held());
         app.session.attach_proof_setups(folder.clone());
@@ -964,7 +964,7 @@ mod tests {
     fn load_starts_in_the_folder_once_it_exists() {
         let _v = DefaultProofView::new();
         let (mut app, ctx) = app();
-        let dir = vectorcraft_testkit::TempDir::new("proof-setup-dialog-load-folder");
+        let dir = add_vector_testkit::TempDir::new("proof-setup-dialog-load-folder");
         let folder = dir.join("Proof Setups");
         let files = scripted(&mut app, ScriptedFiles::new());
         app.session.attach_proof_setups(folder.clone());

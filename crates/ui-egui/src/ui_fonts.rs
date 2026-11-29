@@ -10,7 +10,7 @@ use craft::ui::fonts::{Family, I18nScripts, SEMIBOLD, UiFonts};
 /// system fonts on native; the web build has the faces its server offers instead.
 pub fn ui_fonts() -> UiFonts<'static> {
     let fonts =
-        UiFonts::new(&I18nScripts).craft_faces(vectorcraft_text::CRAFT_FONTS).family(Family::monospace()).family(Family::named(SEMIBOLD).weight(600));
+        UiFonts::new(&I18nScripts).craft_faces(add_vector_text::CRAFT_FONTS).family(Family::monospace()).family(Family::named(SEMIBOLD).weight(600));
     #[cfg(not(target_arch = "wasm32"))]
     {
         fonts.on_demand(Arc::new(craft::ui::fonts::SystemCandidates))
@@ -18,7 +18,7 @@ pub fn ui_fonts() -> UiFonts<'static> {
     #[cfg(target_arch = "wasm32")]
     {
         // The fetcher (`BrowserFetcher`) lives in the web app and is added by the web shell's install.
-        fonts.on_demand(Arc::new(craft::ui::fonts::NoCandidates)).served_faces(vectorcraft_text::SERVED_FONTS)
+        fonts.on_demand(Arc::new(craft::ui::fonts::NoCandidates)).served_faces(add_vector_text::SERVED_FONTS)
     }
 }
 
@@ -32,7 +32,7 @@ mod tests {
     const JAPANESE: &str = "日本語の文字";
 
     fn embeds(script: &str) -> bool {
-        vectorcraft_text::CRAFT_FONTS.iter().any(|f| f.has_script(script))
+        add_vector_text::CRAFT_FONTS.iter().any(|f| f.has_script(script))
     }
 
     #[test]

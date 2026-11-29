@@ -3,9 +3,9 @@
 
 use std::path::PathBuf;
 
+use add_vector_doc::SavedView;
+use add_vector_geom::Point;
 use serde_json::{Value, json};
-use vectorcraft_doc::SavedView;
-use vectorcraft_geom::Point;
 
 use crate::cmd::fileio::{SaveMode, save_plan};
 use crate::*;
@@ -33,7 +33,7 @@ fn path(d: &std::path::Path, name: &str) -> String {
 }
 
 fn b64(v: &Value) -> Vec<u8> {
-    vectorcraft_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
+    add_vector_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
 }
 
 fn objects(s: &Session) -> usize {
@@ -192,7 +192,7 @@ fn save_as_takes_on_path_format_and_options() {
     let _ = std::fs::remove_dir_all(d);
 }
 
-/// #4523: a new document's VectorCraft Options start as the last native save used them (not its
+/// #4523: a new document's ADD Vector Options start as the last native save used them (not its
 /// artboard range, nor Use Compression, which its preference decides).
 #[test]
 fn a_new_document_offers_the_native_options_used_last() {
@@ -220,7 +220,7 @@ fn another_format_without_a_path_hands_the_bytes_back() {
     let r = s.execute("document.save", &json!({"format": "svg"})).unwrap();
     assert!(String::from_utf8(b64(&r)).unwrap().starts_with("<?xml"));
     assert_eq!(r["name"], "a.svg");
-    assert!(vectorcraft_format::sniff(&std::fs::read(&native).unwrap()), "the native file isn't overwritten with SVG");
+    assert!(add_vector_format::sniff(&std::fs::read(&native).unwrap()), "the native file isn't overwritten with SVG");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -304,18 +304,18 @@ fn templates_suggest_a_name_in_the_templates_folder_and_open_untitled() {
     // With no preference the folder is under the user's home (where there is one).
     s.prefs.templates_folder.clear();
     if let Some(f) = crate::cmd::fileio::templates_folder(&s.prefs) {
-        assert!(f.ends_with("VectorCraft Templates"), "{f}");
+        assert!(f.ends_with("ADD Vector Templates"), "{f}");
     }
     let _ = std::fs::remove_dir_all(d);
 }
 
 /// A native file as an older version wrote it: under the former name, or format version 1.
 fn old_file(legacy: bool) -> Vec<u8> {
-    let text = String::from_utf8(vectorcraft_format::save(&vectorcraft_doc::Document::new(50.0, 50.0), false)).unwrap();
+    let text = String::from_utf8(add_vector_format::save(&add_vector_doc::Document::new(50.0, 50.0), false)).unwrap();
     let text = if legacy {
         text.replacen("\"format\":\"vectorcraft\"", "\"format\":\"drawcraft\"", 1)
     } else {
-        text.replacen(&format!("\"version\":{}", vectorcraft_format::VERSION), "\"version\":1", 1)
+        text.replacen(&format!("\"version\":{}", add_vector_format::VERSION), "\"version\":1", 1)
     };
     text.into_bytes()
 }
@@ -363,7 +363,7 @@ fn the_saved_view_round_trips_without_dirtying() {
     s.execute("document.open", &json!({"path": native})).unwrap();
     assert_eq!(s.doc().unwrap().view.as_ref(), Some(&view));
     // Files without a view (older ones) open with none; SVG doesn't carry it.
-    let doc = vectorcraft_format::load(&vectorcraft_format::save(&vectorcraft_doc::Document::new(5.0, 5.0), false)).unwrap();
+    let doc = add_vector_format::load(&add_vector_format::save(&add_vector_doc::Document::new(5.0, 5.0), false)).unwrap();
     assert_eq!(doc.last_view, None);
     let svg = path(&d, "v.svg");
     s.execute("document.save", &json!({"path": svg})).unwrap();
@@ -385,7 +385,7 @@ fn open_layers_rows_round_trip_without_dirtying() {
     let native = path(&d, "rows.vectorcraft");
     s.execute("document.save", &json!({"path": native})).unwrap();
     let bytes = std::fs::read(&native).unwrap();
-    assert_eq!(vectorcraft_format::load(&bytes).unwrap().layers_open, None);
+    assert_eq!(add_vector_format::load(&bytes).unwrap().layers_open, None);
     // Opening the group and closing the layer is view state: not an edit, kept by the file.
     let st = s.doc_mut().unwrap();
     st.layers_open.set(g, true);
@@ -398,7 +398,7 @@ fn open_layers_rows_round_trip_without_dirtying() {
     let open = &again.doc().unwrap().layers_open;
     assert!(open.contains(g) && !open.contains(layer));
     // Older files (none saved) open with the top-level layers open.
-    let doc = vectorcraft_format::load(&vectorcraft_format::save(&vectorcraft_doc::Document::new(5.0, 5.0), false)).unwrap();
+    let doc = add_vector_format::load(&add_vector_format::save(&add_vector_doc::Document::new(5.0, 5.0), false)).unwrap();
     assert_eq!(doc.layers_open, None);
     let _ = std::fs::remove_dir_all(d);
 }
@@ -433,7 +433,7 @@ fn document_color_mode_is_one_command_with_a_hidden_alias() {
     let before = s.doc().unwrap().doc.clone();
     let r = s.execute("file.documentColorMode", &json!({"mode": "rgb", "convert": false})).unwrap();
     assert_eq!(r["changed"], 0);
-    assert_eq!(s.doc().unwrap().doc.color_mode, vectorcraft_doc::ColorMode::Rgb);
+    assert_eq!(s.doc().unwrap().doc.color_mode, add_vector_doc::ColorMode::Rgb);
     assert_eq!(s.doc().unwrap().doc.layers, before.layers, "colours untouched");
     let e = s.execute("file.documentColorMode", &json!({"mode": "lab"})).unwrap_err().to_string();
     assert!(e.contains("file.documentColorMode"), "{e}");
@@ -510,7 +510,7 @@ fn transparency_grid_round_trips_without_dirtying() {
     }
     // A native file written before this setting existed still opens with the grid hidden.
     let old = path(&d, "old.vectorcraft");
-    let bytes = vectorcraft_format::save(&Document::new(5.0, 5.0), false);
+    let bytes = add_vector_format::save(&Document::new(5.0, 5.0), false);
     assert!(!String::from_utf8_lossy(&bytes).contains("transparency_grid"));
     std::fs::write(&old, bytes).unwrap();
     s.execute("document.open", &json!({"path": old})).unwrap();
@@ -520,7 +520,7 @@ fn transparency_grid_round_trips_without_dirtying() {
 
 /// The `%%BoundingBox` of an EPS file's PostScript.
 fn bounding_box(eps: &[u8]) -> [i64; 4] {
-    let ps = std::str::from_utf8(vectorcraft_eps::sections(eps).unwrap().0).unwrap();
+    let ps = std::str::from_utf8(add_vector_eps::sections(eps).unwrap().0).unwrap();
     let line = ps.lines().find_map(|l| l.strip_prefix("%%BoundingBox:")).expect("a bounding box");
     let v: Vec<i64> = line.split_whitespace().map(|n| n.parse().unwrap()).collect();
     [v[0], v[1], v[2], v[3]]
@@ -551,7 +551,7 @@ fn opened_eps_saves_to_its_own_file_around_its_art_or_on_its_page() {
     let exported = b64(&s.execute("document.export", &json!({"format": "eps", "previewFormat": "none", "thumbnails": false})).unwrap());
     assert_eq!(bounding_box(&bytes), bounding_box(&exported));
     assert_ne!(bounding_box(&bytes), [0, 0, 200, 100], "the art does not fill the page");
-    let editing = vectorcraft_format::load(&vectorcraft_eps::native(&bytes).unwrap()).unwrap();
+    let editing = add_vector_format::load(&add_vector_eps::native(&bytes).unwrap()).unwrap();
     assert_eq!(editing.artboards[0].rect, board);
     assert_eq!(editing.layers, edited_layers);
     assert!(!s.doc().unwrap().is_dirty());
@@ -597,7 +597,7 @@ fn eps_save_keeps_all_editing_artboards_in_the_file_of_one_page() {
     let board = s.doc().unwrap().doc.artboards[1].rect;
     let [x0, y0, x1, y1] = bounding_box(&bytes);
     assert_eq!(((x1 - x0) as f64, (y1 - y0) as f64), (board.width(), board.height()));
-    let native = vectorcraft_format::load(&vectorcraft_eps::native(&bytes).unwrap()).unwrap();
+    let native = add_vector_format::load(&add_vector_eps::native(&bytes).unwrap()).unwrap();
     assert_eq!(native.artboards.len(), 2);
     assert_eq!(native.layers, s.doc().unwrap().doc.layers);
     assert!(s.execute("document.save", &json!({"format": "eps", "options": {"selectedOnly": true}})).is_err(), "selected-only is Export's job");
@@ -659,14 +659,14 @@ fn eps_save_with_use_artboards_writes_the_central_file_and_one_per_artboard() {
     let central = std::fs::read(&eps_path).unwrap();
     let exported = b64(&s.execute("document.export", &json!({"format": "eps", "previewFormat": "none", "thumbnails": false})).unwrap());
     assert_eq!(bounding_box(&central), bounding_box(&exported));
-    assert_eq!(vectorcraft_format::load(&vectorcraft_eps::native(&central).unwrap()).unwrap().artboards.len(), 2);
+    assert_eq!(add_vector_format::load(&add_vector_eps::native(&central).unwrap()).unwrap().artboards.len(), 2);
     // Each artboard's file: its artboard as the page, holding that artboard.
     let boards = s.doc().unwrap().doc.artboards.clone();
     for (f, board) in files[1..].iter().zip(&boards) {
         let bytes = std::fs::read(f).unwrap();
         let [x0, y0, x1, y1] = bounding_box(&bytes);
         assert_eq!(((x1 - x0) as f64, (y1 - y0) as f64), (board.rect.width(), board.rect.height()), "{f}");
-        let native = vectorcraft_format::load(&vectorcraft_eps::native(&bytes).unwrap()).unwrap();
+        let native = add_vector_format::load(&add_vector_eps::native(&bytes).unwrap()).unwrap();
         assert_eq!(native.artboards.iter().map(|a| a.rect).collect::<Vec<_>>(), [board.rect], "{f}");
     }
     let st = s.doc().unwrap();
@@ -706,10 +706,10 @@ fn eps_save_supports_an_empty_artboard_without_cropping_its_page() {
     let mut s = session();
     let r = s.execute("document.save", &json!({"format": "eps", "previewFormat": "none", "thumbnails": false})).unwrap();
     let bytes = b64(&r);
-    let native = vectorcraft_format::load(&vectorcraft_eps::native(&bytes).unwrap()).unwrap();
+    let native = add_vector_format::load(&add_vector_eps::native(&bytes).unwrap()).unwrap();
     assert_eq!(native.artboards[0].rect, s.doc().unwrap().doc.artboards[0].rect);
     assert_eq!(native.node_count(), s.doc().unwrap().doc.node_count());
-    assert!(std::str::from_utf8(vectorcraft_eps::sections(&bytes).unwrap().0).unwrap().contains("%%BoundingBox: 0 0 200 100"));
+    assert!(std::str::from_utf8(add_vector_eps::sections(&bytes).unwrap().0).unwrap().contains("%%BoundingBox: 0 0 200 100"));
 }
 
 #[test]
@@ -725,7 +725,7 @@ fn partially_read_eps_requires_confirmation_before_save_back() {
     assert!(s.execute("document.save", &json!({})).unwrap_err().to_string().contains("acknowledgeLoss"));
     assert_eq!(std::fs::read(&eps_path).unwrap(), original);
     s.execute("document.save", &json!({"acknowledgeLoss": true})).unwrap();
-    assert!(vectorcraft_eps::native(&std::fs::read(&eps_path).unwrap()).is_some());
+    assert!(add_vector_eps::native(&std::fs::read(&eps_path).unwrap()).is_some());
     std::fs::remove_dir_all(d).unwrap();
 }
 
@@ -757,7 +757,7 @@ fn eps_save_bounds_large_page_preview_without_cropping_vector_or_editing_data() 
     // Explicit colour preview remains a colour preview; Save bounds its resolution, not the art.
     let r = s.execute("document.save", &json!({"format": "eps", "useArtboards": true, "previewFormat": "tiffColor"})).unwrap();
     let bytes = b64(&r);
-    let (ps, tiff) = vectorcraft_eps::sections(&bytes).unwrap();
+    let (ps, tiff) = add_vector_eps::sections(&bytes).unwrap();
     let tiff = tiff.unwrap();
     assert!(tiff.len() < 4 * 1024 * 1024 + 64 * 1024, "compatibility preview grew to {} bytes", tiff.len());
     let preview = craft_image_codecs::decode_as(craft_image_codecs::Format::Tiff, tiff)
@@ -779,7 +779,7 @@ fn eps_save_bounds_large_page_preview_without_cropping_vector_or_editing_data() 
         .unwrap();
     assert_eq!((preview.width(), preview.height()), (1024, 1024));
     assert!(std::str::from_utf8(ps).unwrap().contains("%%BoundingBox: 0 0 4000 4000"));
-    let native = vectorcraft_format::load(&vectorcraft_eps::native(&bytes).unwrap()).unwrap();
+    let native = add_vector_format::load(&add_vector_eps::native(&bytes).unwrap()).unwrap();
     assert_eq!(native.artboards, s.doc().unwrap().doc.artboards);
     assert_eq!(native.layers, s.doc().unwrap().doc.layers);
 }
@@ -801,7 +801,7 @@ fn units_and_ruler_guides_survive_save_and_reopen() {
         s.execute("document.open", &json!({"path": p})).unwrap();
         let doc = &s.doc().unwrap().doc;
         let guides: Vec<_> = doc.ruler_guides().iter().map(|g| (g.vertical, g.pos)).collect();
-        assert_eq!((doc.units, guides), (vectorcraft_doc::Unit::Millimeters, vec![(true, 50.0), (false, 30.0)]), "{ext}");
+        assert_eq!((doc.units, guides), (add_vector_doc::Unit::Millimeters, vec![(true, 50.0), (false, 30.0)]), "{ext}");
     }
     let _ = std::fs::remove_dir_all(d);
 }

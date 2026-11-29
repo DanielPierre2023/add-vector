@@ -5,7 +5,7 @@
 use crate::PdfError;
 
 // Listed by name: a glob would bring `ColorMode` and `ProfileKind`, which `output.rs` and
-// `vectorcraft_color::cms` already name for their own types.
+// `add_vector_color::cms` already name for their own types.
 pub use craft::pdf::settings::{
     AdvancedSettings, BleedSettings, Changes, Choice, ColorConversion, Compatibility, CompressionSettings, DOCUMENT_CMYK, Downsample, Encryption,
     ImageCodec, ImageCompression, JpegQuality, MarkKind, MarkSettings, MonoCodec, MonoCompression, OutputSettings, Overprint, PdfPreset, PdfSettings,

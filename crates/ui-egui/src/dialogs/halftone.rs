@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use super::form::{fields_of, json_of};
 use super::host::{HeldOptions, open_held_with};
 use super::preview::LivePreview;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The command Vector Halftone runs, and the key of its dialog.
 pub(crate) const CMD: &str = "object.vectorHalftone";
@@ -70,7 +70,7 @@ pub(crate) fn screen_params(live: bool, fields: &DialogFields) -> Vec<Param> {
 }
 
 /// Opens Object › Vector Halftone, previewing from its first frame.
-pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let ctx = app.ui_ctx.clone().ok_or("no window")?;
     let document = app.session.active().ok_or("no document")?.uid;
     let defaults = fields();
@@ -80,7 +80,7 @@ pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
         let rows = screen_params(false, fields);
         ParamDialog::command(CMD, tl!("Vector Halftone"), rows).previews(true).values(Bind::bound(fields))
     });
-    let ok = |app: &mut VectorcraftApp, result: &ParamResult| {
+    let ok = |app: &mut AddVectorApp, result: &ParamResult| {
         let open = app.effect_dialogs.halftone.as_ref().ok_or("the dialog is closed")?;
         if !open.in_source(app) {
             return Err(tl!("Return to the original drawing to apply Vector Halftone").into());
@@ -93,7 +93,7 @@ pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
         }
         done.map(|_| ())
     };
-    let cancel: Box<dyn FnOnce(&mut VectorcraftApp)> = Box::new(|app| {
+    let cancel: Box<dyn FnOnce(&mut AddVectorApp)> = Box::new(|app| {
         if let Some(open) = app.effect_dialogs.halftone.take()
             && open.in_source(app)
             && owns_preview(app)
@@ -107,7 +107,7 @@ pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
 }
 
 /// Runs or ends the open dialog's preview for this frame.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(mut open) = app.effect_dialogs.halftone.take() else { return };
     if !open.in_source(app) {
         open.preview = LivePreview::default();
@@ -130,7 +130,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
 }
 
 /// Whether the open Object → Vector Halftone dialog is showing its temporary dot group.
-pub(crate) fn previewing(app: &VectorcraftApp) -> bool {
+pub(crate) fn previewing(app: &AddVectorApp) -> bool {
     let Some(open) = app.effect_dialogs.halftone.as_ref() else { return false };
     open.in_source(app)
         && owns_preview(app)
@@ -138,11 +138,11 @@ pub(crate) fn previewing(app: &VectorcraftApp) -> bool {
 }
 
 impl Open {
-    fn in_source(&self, app: &VectorcraftApp) -> bool {
+    fn in_source(&self, app: &AddVectorApp) -> bool {
         app.session.active().is_some_and(|doc| doc.uid == self.document)
     }
 }
 
-fn owns_preview(app: &VectorcraftApp) -> bool {
+fn owns_preview(app: &AddVectorApp) -> bool {
     app.session.active().and_then(|st| st.interaction.as_ref()?.preview.as_ref()).is_some_and(|(cmd, _)| cmd == CMD)
 }

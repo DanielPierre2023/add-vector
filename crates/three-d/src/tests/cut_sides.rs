@@ -1,5 +1,5 @@
 use crate::*;
-use vectorcraft_geom::Shape;
+use add_vector_geom::Shape;
 
 /// Swept with Cap on, unshaded and seen from the front.
 fn options() -> Revolve {

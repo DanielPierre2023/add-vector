@@ -22,7 +22,7 @@ use super::actions::{
     ActionDialog, ActionOptions, Form, OPTION_KEYS, automatic_align_options, key_and_color, key_and_color_params, key_reason, label, merged,
     open_or_say, set_index,
 };
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::actions::{ACTION_OPTIONS, edits, model};
 
 /// The key the dialog answers for.
@@ -79,7 +79,7 @@ impl SetOptionsDialog {
 }
 
 /// Open New Set, named "Set N" with the first number no set uses.
-pub fn open_new(app: &mut VectorcraftApp) {
+pub fn open_new(app: &mut AddVectorApp) {
     let sets = app.ui.actions.sets();
     let n = (1..).find(|n| !sets.contains(&format!("Set {n}").as_str())).unwrap_or(1);
     let fields = SetOptionsFields { name: format!("Set {n}"), ..SetOptionsFields::default() };
@@ -87,7 +87,7 @@ pub fn open_new(app: &mut VectorcraftApp) {
 }
 
 /// Open Set Options for the set at `set`, if there is one.
-pub fn open(app: &mut VectorcraftApp, set: usize) {
+pub fn open(app: &mut AddVectorApp, set: usize) {
     if let Some(name) = model::set_name(&app.ui.actions, set) {
         let fields = SetOptionsFields { name: name.to_owned(), ..SetOptionsFields::default() };
         let revision = app.ui.actions.revision();
@@ -97,7 +97,7 @@ pub fn open(app: &mut VectorcraftApp, set: usize) {
 
 /// Open Action Options for the action at `action` in set `set`, if there is one, with its name,
 /// function key and color.
-pub fn open_action(app: &mut VectorcraftApp, set: usize, action: usize) {
+pub fn open_action(app: &mut AddVectorApp, set: usize, action: usize) {
     let Some(a) = model::flat(&app.ui.actions, set, action).and_then(|flat| app.ui.actions.action(flat)) else { return };
     let key = model::function_key(a);
     let options = ActionOptions {
@@ -124,7 +124,7 @@ impl ActionDialog for SetOptionsDialog {
         self.form.answer(answer);
     }
 
-    fn run(app: &mut VectorcraftApp, (kind, set, action, revision, fields): Self::Answer) -> Result<(), String> {
+    fn run(app: &mut AddVectorApp, (kind, set, action, revision, fields): Self::Answer) -> Result<(), String> {
         if revision.is_some_and(|revision| app.ui.actions.revision() != revision) {
             return Err("The action library changed. Reopen Options to edit it.".into());
         }

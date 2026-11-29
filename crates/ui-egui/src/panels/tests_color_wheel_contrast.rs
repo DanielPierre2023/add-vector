@@ -2,19 +2,19 @@
 //! the AA and AAA results, the color behind the selection, a pinned background, a drag on the
 //! wheel, the panel menu and `ui.colorWheel`.
 
+use add_vector_color::wcag;
+use add_vector_engine::Session;
 use craft::ui::runtime::access::Role;
 use serde_json::{Value, json};
-use vectorcraft_color::wcag;
-use vectorcraft_engine::Session;
 
 use super::color_wheel::{BehindKey, RatioKey};
 use super::tests_color_wheel::Panel;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::i18n::LangExt as _;
 
 /// An app with a selected rectangle filled with `fill` and the contrast row shown.
-fn app(fill: &str) -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app(fill: &str) -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 40, "y": 40, "width": 50, "height": 50})).unwrap();
     app.run("paint.setFill", json!({"color": fill})).unwrap();
@@ -37,7 +37,7 @@ fn the_row_cuts_the_ratio_off_and_fails_aa_just_under_it() {
 
 #[test]
 fn the_contrast_for_menu_shows_the_categories_in_the_interface_language() {
-    use vectorcraft_color::wcag::Category;
+    use add_vector_color::wcag::Category;
     crate::i18n::set_current(crate::i18n::Lang::from_code("de").expect("de registered"));
     let names: Vec<&str> = Category::ALL.iter().map(|c| super::color_wheel::category_name(*c)).collect();
     crate::i18n::set_current(crate::i18n::Lang::EN);
@@ -51,7 +51,7 @@ fn the_contrast_for_menu_shows_the_categories_in_the_interface_language() {
 fn the_panel_menu_sets_the_contrast_settings() {
     let mut app = app("#336699");
     app.run("ui.colorWheel", json!({"contrast": false})).unwrap();
-    let run = |app: &mut VectorcraftApp, row: &str| super::color_wheel::run(app, &format!("ui.colorWheel.{row}"), &json!({})).unwrap().unwrap();
+    let run = |app: &mut AddVectorApp, row: &str| super::color_wheel::run(app, &format!("ui.colorWheel.{row}"), &json!({})).unwrap().unwrap();
     assert_eq!(run(&mut app, "contrast")["contrast"], true);
     assert_eq!(run(&mut app, "contrastFor.graphics")["contrastFor"], "graphics");
     run(&mut app, "contrastBackground.current");
@@ -115,7 +115,7 @@ fn the_category_changes_the_results_and_graphics_have_no_aaa() {
 
 #[test]
 fn the_background_is_the_art_behind_the_selection() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 180, "height": 180})).unwrap();
     app.run("paint.setFill", json!({"color": "#ffff00"})).unwrap();
@@ -192,7 +192,7 @@ fn a_drag_on_the_wheel_reads_the_background_only_with_the_ratio() {
 /// its own, and read again for another selection during an interaction.
 #[test]
 fn a_paint_with_no_color_still_shows_the_background() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 100, "height": 200})).unwrap();
     app.run("paint.setFill", json!({"color": "#ffff00"})).unwrap();
@@ -218,7 +218,7 @@ fn a_paint_with_no_color_still_shows_the_background() {
 /// selection's new place.
 #[test]
 fn a_move_during_an_interaction_reads_the_background_again() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 100, "height": 200})).unwrap();
     app.run("paint.setFill", json!({"color": "#ffff00"})).unwrap();
@@ -241,7 +241,7 @@ fn a_move_during_an_interaction_reads_the_background_again() {
 /// the other selection's background.
 #[test]
 fn an_interaction_reads_the_background_again_for_another_selection() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 100, "height": 200})).unwrap();
     app.run("paint.setFill", json!({"color": "#ffff00"})).unwrap();
@@ -264,7 +264,7 @@ fn an_interaction_reads_the_background_again_for_another_selection() {
 /// other art behind the object counts as `color.contrast {}` counts it.
 #[test]
 fn the_row_answers_as_color_contrast_does_inside_a_translucent_group() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 200, "height": 200})).unwrap();
     app.run("paint.setFill", json!({"color": "#ffff00"})).unwrap();
@@ -291,8 +291,8 @@ fn the_row_answers_as_color_contrast_does_inside_a_translucent_group() {
 /// Clicks the point of the selected gradient mesh at (`x`, `y`) with the Mesh tool, which picks it
 /// alone.
 fn pick_point(s: &mut Session, x: f64, y: f64) {
-    use vectorcraft_tools::{PointerEvent, PointerKind};
-    let v = vectorcraft_engine::ViewInfo::default();
+    use add_vector_tools::{PointerEvent, PointerKind};
+    let v = add_vector_engine::ViewInfo::default();
     s.select_tool("mesh", v).unwrap();
     for kind in [PointerKind::Down, PointerKind::Up] {
         s.pointer(&PointerEvent::new(kind, x, y), v).unwrap();
@@ -363,9 +363,9 @@ fn the_settings_are_saved_and_each_key_reads_on_its_own() {
 fn ui_color_wheel_answers_junk_params_without_a_panic() {
     let doc = crate::menus::UI_COMMANDS.iter().find(|c| c.0 == "ui.colorWheel").expect("registered").3;
     let mut app = app("#336699");
-    for p in vectorcraft_testkit::strategies::junk_params(doc, "/nonexistent").into_iter().chain(vectorcraft_testkit::strategies::junk_values()) {
+    for p in add_vector_testkit::strategies::junk_params(doc, "/nonexistent").into_iter().chain(add_vector_testkit::strategies::junk_values()) {
         let _ = app.run("ui.colorWheel", p);
     }
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     assert_eq!(app.run("ui.colorWheel", json!({"contrast": true})).unwrap()["contrast"], true);
 }

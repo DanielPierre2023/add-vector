@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
+use add_vector_doc::{NodeId, NodeKind};
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, NodeKind};
 
 use crate::cmd::findfiles::{self, Limits, Rules, Visitor};
 use crate::cmd::linkfiles::{self, LinkSearch, Sought};
@@ -16,8 +16,8 @@ use crate::{EngineError, Session};
 
 /// A fresh temporary folder, removed when the first part is dropped, and its path (canonical, as a
 /// search reports it).
-fn folder(tag: &str) -> (vectorcraft_testkit::TempDir, PathBuf) {
-    let dir = vectorcraft_testkit::TempDir::new(&format!("linkfiles-{tag}"));
+fn folder(tag: &str) -> (add_vector_testkit::TempDir, PathBuf) {
+    let dir = add_vector_testkit::TempDir::new(&format!("linkfiles-{tag}"));
     let path = findfiles::plain(std::fs::canonicalize(&*dir).unwrap());
     (dir, path)
 }
@@ -411,7 +411,7 @@ fn relinking_with_copy_puts_the_file_in_the_documents_folder() {
         NodeKind::Image(im) => im.link.clone().unwrap(),
         k => panic!("not an image: {k:?}"),
     };
-    assert_eq!((link(&s).path, link(&s).hash), (copy.to_string_lossy().into_owned(), Some(vectorcraft_doc::links::hash_bytes(&blue))));
+    assert_eq!((link(&s).path, link(&s).hash), (copy.to_string_lossy().into_owned(), Some(add_vector_doc::links::hash_bytes(&blue))));
     assert_eq!(s.doc().unwrap().history.undo.last().unwrap().label, "Relink");
     // The same file again: the copy is used.
     let r = relink(&mut s, &found).unwrap();
@@ -519,7 +519,7 @@ fn junk_search_params_never_fail_internally() {
     std::fs::remove_file(root.join("orig/a.png")).unwrap();
     let internal = |r: &crate::Result<Value>| matches!(r, Err(EngineError::Internal { .. }));
     let mut cases = vec![];
-    for v in vectorcraft_testkit::strategies::junk_values() {
+    for v in add_vector_testkit::strategies::junk_values() {
         cases.extend([
             json!({"folder": root, "maxSeconds": v}),
             json!({"folder": root, "ids": v}),

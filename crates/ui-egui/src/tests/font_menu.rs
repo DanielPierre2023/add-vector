@@ -1,12 +1,12 @@
 //! The font picker's glue: previews, picks, recents and the saved preferences.
 
+use add_vector_doc::NodeKind;
+use add_vector_engine::Session;
+use add_vector_text::FontDb;
 use craft::behavior::{EditEvent, GestureId, Mixed, Preview};
 use serde_json::json;
-use vectorcraft_doc::NodeKind;
-use vectorcraft_engine::Session;
-use vectorcraft_text::FontDb;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::font_menu::{PickerHold, apply_family, apply_preview, end_previews, family_picker, family_sets, hold, picker_settings, sample_text};
 
 /// The owner every test preview is made by.
@@ -20,14 +20,14 @@ fn set(before: &str, after: &str) -> EditEvent<String> {
 }
 
 /// The family of the first run of the type `id`.
-fn font_of(app: &VectorcraftApp, id: u64) -> String {
+fn font_of(app: &AddVectorApp, id: u64) -> String {
     first_style(app, id).font_family
 }
 
 /// Recently used means applied, including an edited character range, never just hovered.
 #[test]
 fn recent_fonts_follow_committed_choices_and_the_count_preference() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({})).unwrap();
     let id = app.run("text.create", json!({"x": 20, "y": 50, "text": "Recent fonts", "font": "Inter"})).unwrap()["id"].clone();
     apply_preview(&mut app, owner(), Preview::Shows("Source Serif 4".into()));
@@ -77,11 +77,11 @@ fn samples_show_the_text_in_the_family_or_a_generic_sample() {
 
 #[test]
 fn preview_changes_the_text_live_and_only_a_choice_is_a_step() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     let id = app.session.execute("text.create", &json!({"x": 20, "y": 50, "text": "Gagaku", "font": "Inter"})).unwrap()["id"].as_u64().unwrap();
     app.session.execute("select.set", &json!({"ids": [id]})).unwrap();
-    let steps = |app: &VectorcraftApp| app.session.active().unwrap().history.undo.len();
+    let steps = |app: &AddVectorApp| app.session.active().unwrap().history.undo.len();
     assert_eq!(sample_text(&app).as_deref(), Some("Gagaku"));
     let before = steps(&app);
     apply_preview(&mut app, owner(), Preview::Shows("Source Serif 4".into()));
@@ -100,7 +100,7 @@ fn preview_changes_the_text_live_and_only_a_choice_is_a_step() {
 /// A preview whose picker isn't shown any more (the text was deselected, the panel closed) is undone.
 #[test]
 fn a_preview_left_open_by_a_menu_that_is_gone_is_undone() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     let id = app.session.execute("text.create", &json!({"x": 20, "y": 50, "text": "Gagaku", "font": "Inter"})).unwrap()["id"].as_u64().unwrap();
     app.session.execute("select.set", &json!({"ids": [id]})).unwrap();
@@ -117,7 +117,7 @@ fn a_preview_left_open_by_a_menu_that_is_gone_is_undone() {
 }
 
 /// A document with point type in Inter, selected; its id.
-fn selected_inter(app: &mut VectorcraftApp) -> u64 {
+fn selected_inter(app: &mut AddVectorApp) -> u64 {
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     // These tests exercise font picking, including system fonts without Latin glyphs. Missing
     // glyph protection would intentionally keep the sample text in its previous font.
@@ -130,8 +130,8 @@ fn selected_inter(app: &mut VectorcraftApp) -> u64 {
     id
 }
 
-fn first_style(app: &VectorcraftApp, id: u64) -> vectorcraft_doc::CharStyle {
-    match &app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().kind {
+fn first_style(app: &AddVectorApp, id: u64) -> add_vector_doc::CharStyle {
+    match &app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().kind {
         NodeKind::Text(t) => t.first_style(),
         _ => panic!("not type"),
     }
@@ -141,9 +141,9 @@ fn first_style(app: &VectorcraftApp, id: u64) -> vectorcraft_doc::CharStyle {
 /// menu's order, and the whole run is one undo step.
 #[test]
 fn the_wheel_over_the_family_field_steps_the_selected_type_through_the_families() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     let id = selected_inter(&mut app);
-    let steps = |app: &VectorcraftApp| app.session.active().unwrap().history.undo.len();
+    let steps = |app: &AddVectorApp| app.session.active().unwrap().history.undo.len();
     // Other tests add fonts to the process-wide database meanwhile: the two families below Inter as listed now.
     let list = FontDb::global().menu_family_list();
     let at = list.iter().position(|f| f == "Inter").expect("Inter is listed");
@@ -166,7 +166,7 @@ fn the_wheel_over_the_family_field_steps_the_selected_type_through_the_families(
 /// #5253: a family stepped to keeps the type's style when it has that style, else takes the closest it has.
 #[test]
 fn a_family_stepped_to_keeps_the_style_it_has() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     let id = selected_inter(&mut app);
     let db = FontDb::global();
     let bold: Vec<String> = db.menu_family_list().iter().filter(|f| db.styles(f).iter().any(|s| s == "Bold")).take(2).cloned().collect();
@@ -183,7 +183,7 @@ fn picked_id() -> egui::Id {
 }
 
 /// A picker that only picks, as Composite Fonts uses it: over the app's picker settings, which it writes back.
-fn pick_only(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+fn pick_only(app: &mut AddVectorApp, ui: &mut egui::Ui) {
     use craft::ui::contract::{Bind, Show as _};
     let mut held = hold(app);
     let before = held.settings.clone();
@@ -203,11 +203,11 @@ fn pick_only(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
 #[test]
 fn menus_that_only_pick_a_font_leave_the_document_alone() {
     use super::panel_harness::Panel;
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     let id = app.session.execute("text.create", &json!({"x": 20, "y": 50, "text": "Gagaku", "font": "Inter"})).unwrap()["id"].as_u64().unwrap();
     app.session.execute("select.set", &json!({"ids": [id]})).unwrap();
-    let steps = |app: &VectorcraftApp| app.session.active().unwrap().history.undo.len();
+    let steps = |app: &AddVectorApp| app.session.active().unwrap().history.undo.len();
     let before = steps(&app);
     let mut panel = Panel::new(app, pick_only);
     panel.type_into("Font", "Source Serif 4");
@@ -228,14 +228,14 @@ fn menus_that_only_pick_a_font_leave_the_document_alone() {
 /// and passed to the font menus.
 #[test]
 fn show_samples_on_white_is_a_saved_preference_the_menus_follow() {
-    let mut app = VectorcraftApp::new(Session::new(), crate::Services::default());
+    let mut app = AddVectorApp::new(Session::new(), crate::Services::default());
     assert!(!picker_settings(&app).samples_on_white, "off by default");
     assert!(app.run("prefs.set", json!({"key": "fontSamplesOnWhite", "value": 1})).is_err(), "a value that is not a boolean is refused");
     assert!(!app.session.prefs.font_samples_on_white);
     app.run("prefs.set", json!({"key": "fontSamplesOnWhite", "value": true})).unwrap();
     assert!(picker_settings(&app).samples_on_white);
-    let saved: vectorcraft_engine::Prefs = serde_json::from_str(&serde_json::to_string(&app.session.prefs).unwrap()).unwrap();
+    let saved: add_vector_engine::Prefs = serde_json::from_str(&serde_json::to_string(&app.session.prefs).unwrap()).unwrap();
     assert!(saved.font_samples_on_white, "saved and read back");
-    let older: vectorcraft_engine::Prefs = serde_json::from_str("{}").unwrap();
+    let older: add_vector_engine::Prefs = serde_json::from_str("{}").unwrap();
     assert!(!older.font_samples_on_white, "preferences saved before it read as off");
 }

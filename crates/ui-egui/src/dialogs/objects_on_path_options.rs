@@ -8,15 +8,15 @@
 //!
 //! Behavior: <https://helpx.adobe.com/illustrator/using/objects-on-path.html>.
 
+use add_vector_doc::objects_on_path::CENTER;
 use craft::ui::buttons::Button;
 use craft::ui::contract::{Bind, Outcome as _, Show as _, clicked};
 use craft::ui::patterns::form_dialogs::{HostedParamDialog, Param, ParamDialog, ParamResult};
 use craft::ui::runtime::env::UnitKind;
 use serde_json::{Value, json};
-use vectorcraft_doc::objects_on_path::CENTER;
 
 use super::{form, host, tool_options};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kind of Objects on Path Tool Options.
 pub const KIND: &str = "objectsOnPathOptions";
@@ -41,12 +41,12 @@ fn params() -> Vec<Param> {
 }
 
 /// Open the tool's options with their current values.
-pub fn open(app: &mut VectorcraftApp) -> Value {
+pub fn open(app: &mut AddVectorApp) -> Value {
     let params = params();
     let options = app.session.tool_options_of(TOOL);
     let fields = options.as_object().map(|m| form::fields_of(&params, m)).unwrap_or_default();
     let (title, shown) = (tool_options::title(TOOL), params.clone());
-    let ok = move |app: &mut VectorcraftApp, result: &ParamResult| tool_options::set_options(app, TOOL, form::json_of(&params, &result.fields));
+    let ok = move |app: &mut AddVectorApp, result: &ParamResult| tool_options::set_options(app, TOOL, form::json_of(&params, &result.fields));
     let opened = app.ui_ctx.clone().and_then(|ctx| {
         let dialog = HostedParamDialog::new(&ctx, KIND, fields, move |f| {
             ParamDialog::new(KIND, title.clone(), shown.clone()).ok_label(tl!("Save").into()).values(Bind::bound(f))
@@ -63,9 +63,9 @@ pub fn open(app: &mut VectorcraftApp) -> Value {
 #[cfg(test)]
 #[test]
 fn compact_objects_on_path_options_pivot_rotate_reset_and_save() {
+    use add_vector_engine::Session;
     use egui::accesskit::{Node, Role, TreeUpdate};
     use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, pos2, vec2};
-    use vectorcraft_engine::Session;
 
     fn bounds(node: &Node) -> Option<Rect> {
         let b = node.bounds()?;
@@ -80,41 +80,41 @@ fn compact_objects_on_path_options_pivot_rotate_reset_and_save() {
     let screen = Rect::from_min_size(Pos2::ZERO, vec2(800.0, 500.0));
     let mut untranslated = Vec::new();
     for lang in ["en", "de", "fr", "ja"] {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.session.prefs.interface_language = lang.into();
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         app.run("tool.setOption", json!({"tool": TOOL, "values": {"pivot": 1,"rotate": 17}})).unwrap();
         let ctx = app.ui_ctx.clone().unwrap();
         let mut time = 0.0;
-        let mut frame = |app: &mut VectorcraftApp, events: Vec<Event>| {
+        let mut frame = |app: &mut AddVectorApp, events: Vec<Event>| {
             time += 0.1;
             let raw = RawInput { events, time: Some(time), screen_rect: Some(screen), focused: true, ..Default::default() };
             crate::testing::app_frame(app, &ctx, raw).platform_output.accesskit_update.unwrap()
         };
-        let settle = |app: &mut VectorcraftApp, frame: &mut dyn FnMut(&mut VectorcraftApp, Vec<Event>) -> TreeUpdate| {
+        let settle = |app: &mut AddVectorApp, frame: &mut dyn FnMut(&mut AddVectorApp, Vec<Event>) -> TreeUpdate| {
             for _ in 0..5 {
                 frame(app, vec![]);
             }
             frame(app, vec![])
         };
-        let click = |app: &mut VectorcraftApp, frame: &mut dyn FnMut(&mut VectorcraftApp, Vec<Event>) -> TreeUpdate, pos| {
+        let click = |app: &mut AddVectorApp, frame: &mut dyn FnMut(&mut AddVectorApp, Vec<Event>) -> TreeUpdate, pos| {
             frame(app, vec![Event::PointerMoved(pos)]);
             for pressed in [true, false] {
                 frame(app, vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
             }
             frame(app, vec![]);
         };
-        let press = |app: &mut VectorcraftApp, frame: &mut dyn FnMut(&mut VectorcraftApp, Vec<Event>) -> TreeUpdate, key, modifiers| {
+        let press = |app: &mut AddVectorApp, frame: &mut dyn FnMut(&mut AddVectorApp, Vec<Event>) -> TreeUpdate, key, modifiers| {
             for pressed in [true, false] {
                 frame(app, vec![Event::ModifiersChanged(modifiers), Event::Key { key, physical_key: None, pressed, repeat: false, modifiers }]);
             }
         };
-        let draft = |app: &VectorcraftApp| {
+        let draft = |app: &AddVectorApp| {
             app.dialogs()
                 .unwrap()
                 .with(|host| host.get::<HostedParamDialog>().map(|d| (d.fields().int("pivot").unwrap(), d.fields().number("rotate").unwrap())))
         };
-        let actual = |app: &VectorcraftApp| {
+        let actual = |app: &AddVectorApp| {
             let options = app.session.tool_options_of(TOOL);
             (options["pivot"].as_i64().unwrap(), options["rotate"].as_f64().unwrap())
         };

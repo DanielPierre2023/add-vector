@@ -2,24 +2,24 @@
 //! applies it, the Window menu and the Graphic Styles panel open libraries, and Save Graphic Style
 //! Library writes `.vcstyles` files that open as libraries.
 
+use add_vector_doc::style_libs::STYLE_LIBRARIES;
+use add_vector_engine::Session;
 use egui::{Event, Modifiers, Pos2, Rect, vec2};
 use serde_json::{Value, json};
-use vectorcraft_doc::style_libs::STYLE_LIBRARIES;
-use vectorcraft_engine::Session;
 
 use super::graphic_styles::GraphicStyleLibraries;
 use super::library_panel::tests::{click, confirm_save, context, menu_library_ids, save_to_tmp};
 use super::library_panel::{self, LibraryKind, last_open};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::i18n::LangExt as _;
 
-fn app_with(services: crate::Services) -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), services);
+fn app_with(services: crate::Services) -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), services);
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app
 }
 
-fn app() -> VectorcraftApp {
+fn app() -> AddVectorApp {
     app_with(Default::default())
 }
 
@@ -42,7 +42,7 @@ fn frame(ctx: &egui::Context, events: Vec<Event>, modifiers: Modifiers, time: f6
     v
 }
 
-fn undo_len(app: &VectorcraftApp) -> usize {
+fn undo_len(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().history.undo.len()
 }
 
@@ -61,7 +61,7 @@ fn clicking_a_library_style_adds_and_applies_it_in_one_step() {
     assert_eq!(undo_len(&app), undo + 1, "added and applied as one undo step");
 
     // Alt-click adds the style's appearance on top, unlinked.
-    let fills = |app: &VectorcraftApp| app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(rect)).unwrap().appearance.items.len();
+    let fills = |app: &AddVectorApp| app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(rect)).unwrap().appearance.items.len();
     let before = fills(&app);
     click(&mut app, &ctx, "Ember", Modifiers::ALT, 2.0);
     assert!(app.session.doc().unwrap().doc.graphic_style("Ember").is_some());
@@ -97,7 +97,7 @@ fn paper_cutouts_opens_from_the_window_menu_and_applies_a_layered_style() {
     let undo = undo_len(&app);
     click(&mut app, &context(), "Coral Layers", Modifiers::NONE, 0.0);
     assert_eq!(undo_len(&app), undo + 1);
-    let appearance = &app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(rect)).unwrap().appearance;
+    let appearance = &app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(rect)).unwrap().appearance;
     assert_eq!(appearance.items.len(), 3);
     assert_eq!(appearance.effects[0].id, "stylize.dropShadow");
 }
@@ -152,7 +152,7 @@ fn save_dialog_writes_user_libraries_that_the_window_menu_lists() {
     let _ = std::fs::remove_dir_all(&dir);
     let mut app = crate::testing::windowed(app());
     app.session.style_libraries.set_user_dir(Some(dir.to_string_lossy().to_string()));
-    let user_items = |app: &VectorcraftApp| -> Vec<(String, String)> {
+    let user_items = |app: &AddVectorApp| -> Vec<(String, String)> {
         crate::menus::menu_entries(app)
             .into_iter()
             .filter(|e| e.path == ["Window", "Graphic Style Libraries", "User Defined"])

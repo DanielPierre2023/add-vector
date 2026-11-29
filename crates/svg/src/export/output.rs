@@ -1,6 +1,6 @@
 use super::*;
 
-/// Escape a double-quoted attribute, retaining VectorCraft's apostrophe entity spelling.
+/// Escape a double-quoted attribute, retaining ADD Vector's apostrophe entity spelling.
 pub(super) fn xml_attr_escape(s: &str) -> String {
     let escaped = craft_xml::esc_attr(s);
     if escaped.contains('\'') { escaped.replace('\'', "&apos;") } else { escaped }
@@ -82,7 +82,7 @@ pub(super) fn entity_value(decl: &str) -> String {
 fn dublin_core(doc: &Document) -> Vec<(&'static str, String)> {
     let info = &doc.metadata;
     let mut terms = vec![("format", "image/svg+xml".to_string())];
-    let created = info.created.map(vectorcraft_doc::metadata::iso8601).unwrap_or_default();
+    let created = info.created.map(add_vector_doc::metadata::iso8601).unwrap_or_default();
     let fields = [("title", doc.info_title()), ("creator", info.author.as_str()), ("description", info.description.as_str())];
     let rights = [("rights", info.copyright_notice.as_str()), ("rights", info.copyright_url.as_str()), ("date", created.as_str())];
     let keywords = info.keywords.iter().map(|k| ("subject", k.as_str()));

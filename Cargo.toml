@@ -1,86 +1,86 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
-default-members = ["crates/*", "apps/vectorcraft", "apps/vectorcraft-cli", "xtask"]
+default-members = ["crates/*", "apps/add-vector", "apps/add-vector-cli", "xtask"]
 
 [workspace.package]
 version = "0.24.1"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
-repository = "https://github.com/storytold/vectorcraft"
+repository = "https://github.com/DanielPierre2023/add-vector"
 
 [workspace.dependencies]
-craft-cms = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703", default-features = false, features = ["interpret", "write"] }
-craft-docpath = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-proof = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+craft-cms = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-pdf = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e", default-features = false, features = ["interpret", "write"] }
+craft-docpath = { version = "0.1.0", git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-proof = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 # The `.vectorcraft` envelope: its members, version, embedded images and the data after the JSON.
-craft-vectorcraft-format = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-gzip = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+craft-vectorcraft-format = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-gzip = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 # Native Affinity documents (craft-libs#914).
-craft-affinity = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+craft-affinity = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 # Bounded CDR (v1-v27) and CMX (32-bit) reader (craft-libs#778).
-craft-cdr = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+craft-cdr = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 # SVG parsing, limits, SVGZ and writer (craft-libs#778).
-craft-svg = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703", features = ["tree"] }
-craft-mime = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+craft-svg = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e", features = ["tree"] }
+craft-mime = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 # EPS container, previews, ASCII85 and DSC comments (craft-libs#778).
-craft-eps = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+craft-eps = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 # DXF tags, reader and writer (craft-libs#778, #926, #927).
-craft-plotter = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-dxf = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+craft-plotter = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-dxf = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 # WMF, EMF and EMF+ reader (craft-libs#778).
-craft-metafile = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-image-codecs = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-gif = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-tiff = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-ps = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703", default-features = false, features = ["read", "write"] }
-craft-psd = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-stream-codecs = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-jxl = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-codepage = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+craft-metafile = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-xml = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-image-codecs = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-gif = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-tiff = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-ps = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e", default-features = false, features = ["read", "write"] }
+craft-psd = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-stream-codecs = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-jxl = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-codepage = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 # The framework facade (`craft::ui`, `craft::settings`, `craft::platform`, ...). No default features: each crate names
 # the members it imports.
-craft = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+craft = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 # Below the egui layer, so not through the facade: the colour harmony rules and their settings (craft-color-ui
 # without its `ui` feature), the colour type they work in, and the craft-fonts tables the text crate's build writes.
-craft-color-ui = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-theme = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-craft-fonts-build = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+craft-color-ui = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-theme = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+craft-fonts-build = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 # internal
-vectorcraft-geom = { path = "crates/geom" }
-vectorcraft-color = { path = "crates/color" }
-vectorcraft-doc = { path = "crates/doc" }
-vectorcraft-pathops = { path = "crates/pathops" }
-vectorcraft-brush = { path = "crates/brush" }
-vectorcraft-trace = { path = "crates/trace" }
+add-vector-geom = { path = "crates/geom" }
+add-vector-color = { path = "crates/color" }
+add-vector-doc = { path = "crates/doc" }
+add-vector-pathops = { path = "crates/pathops" }
+add-vector-brush = { path = "crates/brush" }
+add-vector-trace = { path = "crates/trace" }
 # Without its default `bundled-fonts`: a crate that wants the fonts asks for them (the apps and
-# vectorcraft-testkit through the engine's `bundled-fonts`), so a library crate never forces them on
+# add-vector-testkit through the engine's `bundled-fonts`), so a library crate never forces them on
 # an embedder that supplies its fonts at run time.
-vectorcraft-text = { path = "crates/text", default-features = false }
-vectorcraft-effects = { path = "crates/effects" }
-vectorcraft-three-d = { path = "crates/three-d" }
-vectorcraft-render = { path = "crates/render" }
-vectorcraft-svg = { path = "crates/svg" }
-vectorcraft-pdf = { path = "crates/pdf" }
-vectorcraft-format = { path = "crates/format" }
-vectorcraft-tools = { path = "crates/tools" }
-# Without its default `bundled-fonts`, as vectorcraft-text: each crate that wants the fonts asks for
+add-vector-text = { path = "crates/text", default-features = false }
+add-vector-effects = { path = "crates/effects" }
+add-vector-three-d = { path = "crates/three-d" }
+add-vector-render = { path = "crates/render" }
+add-vector-svg = { path = "crates/svg" }
+add-vector-pdf = { path = "crates/pdf" }
+add-vector-format = { path = "crates/format" }
+add-vector-tools = { path = "crates/tools" }
+# Without its default `bundled-fonts`, as add-vector-text: each crate that wants the fonts asks for
 # them, so an embedder can build without them (docs/development.md › Leaving out the bundled fonts).
-vectorcraft-engine = { path = "crates/engine", default-features = false }
-vectorcraft-ui-egui = { path = "crates/ui-egui" }
-vectorcraft-mcp = { path = "crates/mcp" }
-vectorcraft-testkit = { path = "crates/testkit" }
-vectorcraft-cad = { path = "crates/cad" }
-vectorcraft-eps = { path = "crates/eps" }
-vectorcraft-metafile = { path = "crates/metafile" }
-vectorcraft-plugins = { path = "crates/plugins" }
-vectorcraft-affinity = { path = "crates/affinity" }
-vectorcraft-scriptcheck = { path = "crates/scriptcheck" }
-vectorcraft-js = { path = "crates/js" }
-vectorcraft-apischema = { path = "crates/apischema" }
+add-vector-engine = { path = "crates/engine", default-features = false }
+add-vector-ui-egui = { path = "crates/ui-egui" }
+add-vector-mcp = { path = "crates/mcp" }
+add-vector-testkit = { path = "crates/testkit" }
+add-vector-cad = { path = "crates/cad" }
+add-vector-eps = { path = "crates/eps" }
+add-vector-metafile = { path = "crates/metafile" }
+add-vector-plugins = { path = "crates/plugins" }
+add-vector-affinity = { path = "crates/affinity" }
+add-vector-scriptcheck = { path = "crates/scriptcheck" }
+add-vector-js = { path = "crates/js" }
+add-vector-apischema = { path = "crates/apischema" }
 
 # foundation
 kurbo = { version = "0.13", features = ["serde"] }
@@ -107,7 +107,7 @@ wat = "1.228"
 
 # rendering / formats
 # Without `text` (glyph runs, through glifo and a second skrifa): the renderer draws the outlines
-# vectorcraft-text gives it. The other default features stay.
+# add-vector-text gives it. The other default features stay.
 vello_cpu = { version = "0.2", default-features = false, features = ["std", "png", "u8_pipeline", "f32_pipeline"] }
 # The image crate still decodes and encodes for the readers not yet moved to craft-image-codecs
 # (File › Open's raster path, PDF and SVG images, the renderer's image paint, DIBs). Its format
@@ -126,9 +126,9 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 rustix = { version = "1.1", default-features = false }
 # Zstandard decoder (pure Rust, builds for wasm32 too): the editing copy an EPS carries of its art.
 ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
-# vectorcraft-doc's CMYK TIFF reader and writer (src/cmyk.rs) still use `tiff`. `zune-jpeg` and
+# add-vector-doc's CMYK TIFF reader and writer (src/cmyk.rs) still use `tiff`. `zune-jpeg` and
 # `hayro-ccitt` are only the references tests compare craft-image-codecs' CMYK JPEG inks and
-# craft-stream-codecs' Group 3 rows with (vectorcraft-doc's and vectorcraft-engine's dev-dependencies).
+# craft-stream-codecs' Group 3 rows with (add-vector-doc's and add-vector-engine's dev-dependencies).
 tiff = "0.11"
 zune-jpeg = "0.5"
 # JPEG XL decoder (pure Rust, MIT OR Apache-2.0): File › Open and Place read `.jxl` images. It is
@@ -167,7 +167,7 @@ cognitive_complexity = "deny"
 too_many_arguments = "deny"
 wildcard_imports = "deny"
 dbg_macro = "warn"
-# VectorCraft never crashes: shipped code returns `Result`/`Option` instead of panicking (see
+# ADD Vector never crashes: shipped code returns `Result`/`Option` instead of panicking (see
 # AGENTS.md › Robustness). Tests may unwrap (clippy.toml).
 unwrap_used = "deny"
 expect_used = "deny"
@@ -191,13 +191,13 @@ lto = "thin"
 codegen-units = 1
 
 [patch.crates-io]
-hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
-linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "51fcc3b0413af193db952df28dffae2321745703" }
+hayro-syntax = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+hayro-interpret = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+hayro-jbig2 = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+hayro-cmap = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+hayro-postscript = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+krilla = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
+linesweeper = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e" }
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
 emath = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
 epaint = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }

@@ -1,7 +1,7 @@
 //! Shared conversion and vector paint shading for the 3D effects' directional lights.
+use add_vector_doc::color::{Color, Paint};
+use add_vector_doc::{AppearanceItem, FillLayer};
 use serde_json::Value;
-use vectorcraft_doc::color::{Color, Paint};
-use vectorcraft_doc::{AppearanceItem, FillLayer};
 
 fn parse(v: &Value) -> Option<Color> {
     let s = v.as_str()?;
@@ -23,12 +23,12 @@ pub(crate) fn validate(p: &Value) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn lights(p: &Value) -> Option<vectorcraft_three_d::Lights> {
+pub(crate) fn lights(p: &Value) -> Option<add_vector_three_d::Lights> {
     p.get("lights").filter(|v| !v.is_null()).and_then(|v| parse_lights(v).ok())
 }
 
-fn parse_lights(v: &Value) -> Result<vectorcraft_three_d::Lights, String> {
-    use vectorcraft_three_d::{Light, Lights, MAX_LIGHTS};
+fn parse_lights(v: &Value) -> Result<add_vector_three_d::Lights, String> {
+    use add_vector_three_d::{Light, Lights, MAX_LIGHTS};
     let list = v.as_array().filter(|v| !v.is_empty() && v.len() <= MAX_LIGHTS).ok_or("lights must contain one to ten lights")?;
     let mut out = Vec::with_capacity(list.len());
     for item in list {
@@ -68,8 +68,8 @@ pub(crate) fn shade(c: Color, rgb: [f64; 3]) -> Color {
     Color::rgb(r * rgb[0] as f32, g * rgb[1] as f32, b * rgb[2] as f32)
 }
 
-pub(crate) fn smooth_paint(g: vectorcraft_three_d::LightGradient, color: Color) -> Paint {
-    use vectorcraft_doc::color::{Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop};
+pub(crate) fn smooth_paint(g: add_vector_three_d::LightGradient, color: Color) -> Paint {
+    use add_vector_doc::color::{Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop};
     let stops = g.stops().into_iter().map(|(at, rgb)| GradientStop::new(at, shade(color, rgb))).collect();
     let mut p = GradientPaint::new(Gradient::new(GradientKind::Linear, stops));
     p.geom = Some(GradientGeom { start: g.diffuse.start, end: g.diffuse.end, aspect: 1.0, focal: None });
@@ -79,20 +79,20 @@ pub(crate) fn smooth_paint(g: vectorcraft_three_d::LightGradient, color: Color) 
 /// Multiply two independently placed vector gradients before applying the face's coverage
 /// once. Separately antialiasing the source and light along each triangle edge leaves seams.
 pub(crate) fn gradient_art(
-    id: vectorcraft_doc::NodeId,
-    path: &vectorcraft_geom::PathData,
+    id: add_vector_doc::NodeId,
+    path: &add_vector_geom::PathData,
     paint: &Paint,
-    light: vectorcraft_three_d::LightGradient,
-) -> vectorcraft_doc::Node {
+    light: add_vector_three_d::LightGradient,
+) -> add_vector_doc::Node {
     composed_art(id, path, paint, Ramp::Single(light), 0.75)
 }
 
 pub(crate) fn rgb_gradient_art(
-    id: vectorcraft_doc::NodeId,
-    path: &vectorcraft_geom::PathData,
+    id: add_vector_doc::NodeId,
+    path: &add_vector_geom::PathData,
     paint: &Paint,
-    light: vectorcraft_three_d::RgbGradient,
-) -> vectorcraft_doc::Node {
+    light: add_vector_three_d::RgbGradient,
+) -> add_vector_doc::Node {
     composed_art(id, path, paint, Ramp::Rgb(light), 0.75)
 }
 
@@ -102,30 +102,30 @@ pub(crate) fn rgb_gradient_art(
 /// round one reaches no more than half its width past the facet. Revolve's meets() counts on a
 /// stroked seam reaching no more than half its width; faces drawn as clipped groups (whose clip,
 /// in `composed_art`, already outlines the seam with round joins) are measured by their box.
-pub(crate) fn seam_stroke(paint: Paint, width: f64) -> vectorcraft_doc::StrokeLayer {
-    let mut edge = vectorcraft_doc::StrokeLayer::new(paint, width);
-    edge.join = vectorcraft_doc::LineJoin::Round;
+pub(crate) fn seam_stroke(paint: Paint, width: f64) -> add_vector_doc::StrokeLayer {
+    let mut edge = add_vector_doc::StrokeLayer::new(paint, width);
+    edge.join = add_vector_doc::LineJoin::Round;
     edge
 }
 
 /// Smooth Inflate triangles keep the seam within their narrow projected footprint.
 pub(crate) fn facet_art(
-    id: vectorcraft_doc::NodeId,
-    path: &vectorcraft_geom::PathData,
+    id: add_vector_doc::NodeId,
+    path: &add_vector_geom::PathData,
     paint: &Paint,
-    light: vectorcraft_three_d::RgbGradient,
+    light: add_vector_three_d::RgbGradient,
     seam: f64,
-) -> vectorcraft_doc::Node {
+) -> add_vector_doc::Node {
     let [r, g, b] = light.channels;
     if r == g && g == b {
-        let light = vectorcraft_three_d::LightGradient { diffuse: r, ambient: 0.0, color: [1.0; 3] };
+        let light = add_vector_three_d::LightGradient { diffuse: r, ambient: 0.0, color: [1.0; 3] };
         if let Some(color) = paint.color() {
             let paint = smooth_paint(light, color);
             let edge = seam_stroke(paint.clone(), seam);
-            return vectorcraft_doc::Node::path(
+            return add_vector_doc::Node::path(
                 id,
                 path.clone(),
-                vectorcraft_doc::Appearance {
+                add_vector_doc::Appearance {
                     items: vec![AppearanceItem::Fill(FillLayer::new(paint)), AppearanceItem::Stroke(edge)],
                     ..Default::default()
                 },
@@ -145,18 +145,18 @@ pub(crate) const UNDERLAY_SEAM: f64 = 2.0;
 /// contours and the facet, all wound one way with a positive area. The stroke's inner contours,
 /// wound the other way, are left out: the facet covers them, and contours that cancel each other
 /// leave partial coverage where a union of footprints meets at a pixel.
-pub(crate) fn footprint(path: &vectorcraft_geom::BezPath, seam: f64) -> vectorcraft_geom::BezPath {
+pub(crate) fn footprint(path: &add_vector_geom::BezPath, seam: f64) -> add_vector_geom::BezPath {
     use kurbo::{PathEl, Shape};
     let stroke = kurbo::stroke(path.iter(), &kurbo::Stroke::new(seam).with_join(kurbo::Join::Round), &kurbo::StrokeOpts::default(), 0.05);
     let sign = if stroke.area() < 0.0 { -1.0 } else { 1.0 };
-    let mut footprint = vectorcraft_geom::BezPath::new();
-    let mut contour = vectorcraft_geom::BezPath::new();
+    let mut footprint = add_vector_geom::BezPath::new();
+    let mut contour = add_vector_geom::BezPath::new();
     for el in stroke.elements().iter().chain(std::iter::once(&PathEl::MoveTo(kurbo::Point::ZERO))) {
         if matches!(el, PathEl::MoveTo(_)) && !contour.elements().is_empty() {
             if contour.area() * sign >= 0.0 {
                 footprint.extend(contour.iter());
             }
-            contour = vectorcraft_geom::BezPath::new();
+            contour = add_vector_geom::BezPath::new();
         }
         contour.push(*el);
     }
@@ -178,7 +178,7 @@ const SEAMED_FILL_EDGES: usize = 256;
 /// does the footprint's nonzero fill cover the facet and its seam and nothing more. `None` too for
 /// a seam that is not a positive finite width, or a footprint with no finite bounds or less area
 /// than the facet.
-pub(crate) fn seamed_fill(path: &vectorcraft_geom::PathData, seam: f64) -> Option<vectorcraft_geom::PathData> {
+pub(crate) fn seamed_fill(path: &add_vector_geom::PathData, seam: f64) -> Option<add_vector_geom::PathData> {
     use kurbo::{PathEl, Point, Shape};
     if !(seam.is_finite() && seam > 0.0) {
         return None;
@@ -221,7 +221,7 @@ pub(crate) fn seamed_fill(path: &vectorcraft_geom::PathData, seam: f64) -> Optio
         }
     }
     let fill = footprint(&bez, seam);
-    (fill.bounding_box().is_finite() && fill.area().abs() >= area).then(|| vectorcraft_geom::PathData::from_bezpath(&fill))
+    (fill.bounding_box().is_finite() && fill.area().abs() >= area).then(|| add_vector_geom::PathData::from_bezpath(&fill))
 }
 
 /// Colored-light facets `faces` (in drawing order) drawn over an underlay of themselves, the same
@@ -232,9 +232,9 @@ pub(crate) fn seamed_fill(path: &vectorcraft_geom::PathData, seam: f64) -> Optio
 /// in a clip of its footprint, neither with an opacity mask. A face drawn with the parts of Inflate's
 /// graphics on it, a group of the facet and those parts, takes its facet's underlay and stays in the
 /// order with its parts, which are cut to the facet's outline, so the clip keeps them.
-pub(crate) fn sealed(id: vectorcraft_doc::NodeId, faces: &[std::sync::Arc<vectorcraft_doc::Node>]) -> Option<vectorcraft_doc::Node> {
+pub(crate) fn sealed(id: add_vector_doc::NodeId, faces: &[std::sync::Arc<add_vector_doc::Node>]) -> Option<add_vector_doc::Node> {
+    use add_vector_doc::{Node, NodeKind};
     use std::sync::Arc;
-    use vectorcraft_doc::{Node, NodeKind};
     let facets: Vec<Arc<Node>> = faces
         .iter()
         .map(|face| match &face.kind {
@@ -251,12 +251,12 @@ pub(crate) fn sealed(id: vectorcraft_doc::NodeId, faces: &[std::sync::Arc<vector
 /// and the facets grown to seams [`UNDERLAY_SEAM`] wide, in the same order. `None` under the same
 /// conditions as [`sealed`].
 pub(crate) fn underlay(
-    id: vectorcraft_doc::NodeId,
-    faces: &[std::sync::Arc<vectorcraft_doc::Node>],
-) -> Option<(vectorcraft_doc::Node, Vec<std::sync::Arc<vectorcraft_doc::Node>>)> {
+    id: add_vector_doc::NodeId,
+    faces: &[std::sync::Arc<add_vector_doc::Node>],
+) -> Option<(add_vector_doc::Node, Vec<std::sync::Arc<add_vector_doc::Node>>)> {
+    use add_vector_doc::{Appearance, Node, NodeKind};
     use std::sync::Arc;
-    use vectorcraft_doc::{Appearance, Node, NodeKind};
-    let mut outline = vectorcraft_geom::BezPath::new();
+    let mut outline = add_vector_geom::BezPath::new();
     let mut underlay = Vec::with_capacity(faces.len());
     for face in faces {
         if face.extras().mask.is_some() {
@@ -278,7 +278,7 @@ pub(crate) fn underlay(
             }
             NodeKind::Group { children, clip: true } if children.len() == 2 => {
                 let clip = children.first()?.path_data()?.to_bezpath();
-                let wider = Node::path(id, vectorcraft_geom::PathData::from_bezpath(&footprint(&clip, UNDERLAY_SEAM)), Appearance::default());
+                let wider = Node::path(id, add_vector_geom::PathData::from_bezpath(&footprint(&clip, UNDERLAY_SEAM)), Appearance::default());
                 let colors = children.get(1)?.clone();
                 outline.extend(clip.iter());
                 underlay.push(Arc::new(Node::new(id, NodeKind::Group { children: vec![Arc::new(wider), colors], clip: true })));
@@ -286,7 +286,7 @@ pub(crate) fn underlay(
             _ => return None,
         }
     }
-    Some((Node::path(id, vectorcraft_geom::PathData::from_bezpath(&outline), Appearance::default()), underlay))
+    Some((Node::path(id, add_vector_geom::PathData::from_bezpath(&outline), Appearance::default()), underlay))
 }
 
 /// Composite smooth solid-fill facets with one clip and three channel groups per surface. In each
@@ -295,12 +295,12 @@ pub(crate) fn underlay(
 /// the black backdrop shows only outside the surface, which the clip removes. Each facet over the
 /// underlay is one fill of the facet and its seam together ([`seamed_fill`]), or a fill and a seam
 /// stroke where that is `None`.
-pub(crate) fn solid_surface(id: vectorcraft_doc::NodeId, facets: &[vectorcraft_three_d::Facet], paint: &Paint) -> vectorcraft_doc::Node {
+pub(crate) fn solid_surface(id: add_vector_doc::NodeId, facets: &[add_vector_three_d::Facet], paint: &Paint) -> add_vector_doc::Node {
+    use add_vector_doc::color::BlendMode;
+    use add_vector_doc::{Appearance, Node, NodeKind};
+    use add_vector_geom::{BezPath, PathData, Rect, shapes};
     use kurbo::Shape;
     use std::sync::Arc;
-    use vectorcraft_doc::color::BlendMode;
-    use vectorcraft_doc::{Appearance, Node, NodeKind};
-    use vectorcraft_geom::{BezPath, PathData, Rect, shapes};
 
     let mut boundary = BezPath::new();
     let mut bounds = None;
@@ -318,7 +318,7 @@ pub(crate) fn solid_surface(id: vectorcraft_doc::NodeId, facets: &[vectorcraft_t
     let clip = Node::path(id, PathData::from_bezpath(&boundary), Appearance::default());
     let bounds = bounds.unwrap_or(Rect::ZERO).inflate(1.0, 1.0);
     let cover = |paint| Node::path(id, shapes::rectangle(bounds), Appearance::basic(paint, Paint::None, 0.0));
-    let seam = |face: &vectorcraft_three_d::Facet| (face.thickness() / 2.0).clamp(0.05, 0.75);
+    let seam = |face: &add_vector_three_d::Facet| (face.thickness() / 2.0).clamp(0.05, 0.75);
     let exact: Vec<Option<PathData>> = facets.iter().map(|face| seamed_fill(&face.path(), seam(face))).collect();
     let channels = (0..3)
         .map(|channel| {
@@ -330,13 +330,13 @@ pub(crate) fn solid_surface(id: vectorcraft_doc::NodeId, facets: &[vectorcraft_t
                 .iter()
                 .map(|face| {
                     if let Some(ramp) = face.rgb_gradient {
-                        smooth_paint(vectorcraft_three_d::LightGradient { diffuse: ramp.channels[channel], ambient: 0.0, color }, Color::WHITE)
+                        smooth_paint(add_vector_three_d::LightGradient { diffuse: ramp.channels[channel], ambient: 0.0, color }, Color::WHITE)
                     } else {
                         Paint::solid(shade(Color::WHITE, color.map(|c| c * face.illumination[channel])))
                     }
                 })
                 .collect();
-            let draw = |seam: fn(&vectorcraft_three_d::Facet) -> f64| -> Vec<Arc<Node>> {
+            let draw = |seam: fn(&add_vector_three_d::Facet) -> f64| -> Vec<Arc<Node>> {
                 facets
                     .iter()
                     .zip(&paints)
@@ -381,8 +381,8 @@ pub(crate) fn solid_surface(id: vectorcraft_doc::NodeId, facets: &[vectorcraft_t
 }
 
 enum Ramp {
-    Single(vectorcraft_three_d::LightGradient),
-    Rgb(vectorcraft_three_d::RgbGradient),
+    Single(add_vector_three_d::LightGradient),
+    Rgb(add_vector_three_d::RgbGradient),
 }
 
 /// Separate a gradient's color and coverage so a tessellated surface can apply its opacity
@@ -416,7 +416,7 @@ pub(crate) fn opaque_paint(paint: &Paint) -> (Paint, Option<Paint>) {
 /// without a placement (or a freeform gradient without points) is first pinned to `bounds`, the
 /// faces' bounds together grown by 1 pt, so every face's color and the mask share one placement.
 /// An opaque gradient is returned as [`opaque_paint`] returns it.
-pub(crate) fn opaque_surface_paint(paint: &Paint, bounds: impl FnOnce() -> vectorcraft_geom::Rect) -> (Paint, Option<Paint>) {
+pub(crate) fn opaque_surface_paint(paint: &Paint, bounds: impl FnOnce() -> add_vector_geom::Rect) -> (Paint, Option<Paint>) {
     let (base, mask) = opaque_paint(paint);
     if mask.is_none() || !matches!(paint, Paint::Gradient(_)) {
         return (base, mask);
@@ -428,11 +428,11 @@ pub(crate) fn opaque_surface_paint(paint: &Paint, bounds: impl FnOnce() -> vecto
     opaque_paint(&pinned)
 }
 
-fn composed_art(id: vectorcraft_doc::NodeId, path: &vectorcraft_geom::PathData, paint: &Paint, light: Ramp, seam: f64) -> vectorcraft_doc::Node {
+fn composed_art(id: add_vector_doc::NodeId, path: &add_vector_geom::PathData, paint: &Paint, light: Ramp, seam: f64) -> add_vector_doc::Node {
+    use add_vector_doc::color::BlendMode;
+    use add_vector_doc::{Appearance, Node, NodeKind, OpacityMask};
+    use add_vector_geom::{Rect, shapes};
     use std::sync::Arc;
-    use vectorcraft_doc::color::BlendMode;
-    use vectorcraft_doc::{Appearance, Node, NodeKind, OpacityMask};
-    use vectorcraft_geom::{Rect, shapes};
     // An unplaced gradient (and a freeform gradient without points) stays fitted to the face's
     // bounds grown by 1 pt, not to the larger cover below.
     let mut paint = paint.clone();
@@ -441,7 +441,7 @@ fn composed_art(id: vectorcraft_doc::NodeId, path: &vectorcraft_geom::PathData, 
     }
     let (base, mask) = opaque_paint(&paint);
     // Clip once to the union of this single-contour face and its round seam stroke.
-    let clip = Node::path(id, vectorcraft_geom::PathData::from_bezpath(&footprint(&path.to_bezpath(), seam)), Appearance::default());
+    let clip = Node::path(id, add_vector_geom::PathData::from_bezpath(&footprint(&path.to_bezpath(), seam)), Appearance::default());
     // Opaque rectangles cover the complete seam stroke, without separately antialiasing
     // either ramp. Opaque sources need only vector clipping, not full-frame opacity masks. They
     // reach at least half a point past the seam stroke grown for an underlay ([`sealed`]), so
@@ -461,7 +461,7 @@ fn composed_art(id: vectorcraft_doc::NodeId, path: &vectorcraft_geom::PathData, 
                     if let Some(value) = color.get_mut(channel) {
                         *value = 1.0;
                     }
-                    let mut layer = cover(smooth_paint(vectorcraft_three_d::LightGradient { diffuse: *gradient, ambient: 0.0, color }, Color::WHITE));
+                    let mut layer = cover(smooth_paint(add_vector_three_d::LightGradient { diffuse: *gradient, ambient: 0.0, color }, Color::WHITE));
                     // Screen adds disjoint R, G and B channels exactly; no light is clamped
                     // separately. Each ramp already holds the sum of all directional lights.
                     layer.blend = BlendMode::Screen;
@@ -494,7 +494,7 @@ pub(crate) fn fills(paint: &Paint, rgb: [f64; 3], brightness: f64, colored: bool
     // shades the ramp itself, keeping placement, stops, midpoint and opacity as vector data.
     if matches!(paint, Paint::Gradient(_)) && colored {
         let mut shaded = paint.clone();
-        vectorcraft_doc::recolor::map_paint(&mut shaded, &shade);
+        add_vector_doc::recolor::map_paint(&mut shaded, &shade);
         if let Paint::Gradient(g) = &mut shaded {
             g.swatch = None;
         }
@@ -510,9 +510,9 @@ pub(crate) fn fills(paint: &Paint, rgb: [f64; 3], brightness: f64, colored: bool
 #[cfg(test)]
 mod tests {
     use super::*;
+    use add_vector_doc::color::{Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop};
+    use add_vector_geom::Point;
     use serde_json::json;
-    use vectorcraft_doc::color::{Gradient, GradientGeom, GradientKind, GradientPaint, GradientStop};
-    use vectorcraft_geom::Point;
 
     #[test]
     fn command_contract_is_strict_and_loaded_invalid_colors_fall_back_to_white() {
@@ -536,7 +536,7 @@ mod tests {
         let p = json!({"lights":[{}, {"color":"#0000ff","intensity":40}], "lightColor":"#ff0000"});
         let list = lights(&p).unwrap();
         assert_eq!(list.iter().count(), 2);
-        assert_eq!(*list.iter().next().unwrap(), vectorcraft_three_d::Light::default());
+        assert_eq!(*list.iter().next().unwrap(), add_vector_three_d::Light::default());
         assert_eq!(list.iter().nth(1).unwrap().color, [0.0, 0.0, 1.0]);
     }
 
@@ -570,8 +570,8 @@ mod tests {
         freeform.gradient.kind = GradientKind::Freeform;
         freeform.gradient.stops = vec![GradientStop::new(0.0, Color::BLACK)];
         freeform.swatch = Some("Original ramp".into());
-        freeform.freeform = Some(vectorcraft_doc::color::Freeform {
-            points: vec![vectorcraft_doc::color::FreeformPoint::new(Point::new(12.0, 18.0), Color::WHITE)],
+        freeform.freeform = Some(add_vector_doc::color::Freeform {
+            points: vec![add_vector_doc::color::FreeformPoint::new(Point::new(12.0, 18.0), Color::WHITE)],
             ..Default::default()
         });
         let original = Paint::Gradient(freeform);
@@ -587,9 +587,9 @@ mod tests {
     /// 1 pt, whatever the size of the cover rectangle that draws it; a placed one keeps its placement.
     #[test]
     fn composed_faces_fit_unplaced_gradients_to_the_face_not_the_cover() {
-        use vectorcraft_doc::NodeKind;
-        use vectorcraft_geom::{Rect, shapes};
-        use vectorcraft_three_d::{RgbGradient, ShadeGradient};
+        use add_vector_doc::NodeKind;
+        use add_vector_geom::{Rect, shapes};
+        use add_vector_three_d::{RgbGradient, ShadeGradient};
         let face = shapes::rectangle(Rect::new(10.0, 20.0, 50.0, 40.0));
         let ramp = |b| ShadeGradient { start: Point::new(10.0, 20.0), end: Point::new(50.0, 20.0), brightness: [b, 1.0] };
         let light = RgbGradient { channels: [ramp(0.2), ramp(0.5), ramp(0.8)] };
@@ -600,7 +600,7 @@ mod tests {
         for (geom, expected) in [(None, fitted), (Some(placed), placed)] {
             let paint = Paint::Gradient(Box::new(GradientPaint { geom, ..unplaced.clone() }));
             for seam in [0.05, 0.75] {
-                let art = facet_art(vectorcraft_doc::NodeId(1), &face, &paint, light, seam);
+                let art = facet_art(add_vector_doc::NodeId(1), &face, &paint, light, seam);
                 let NodeKind::Group { children, clip: true } = &art.kind else { panic!("a clipped composite") };
                 let base = &children[1].children().unwrap()[0];
                 let Paint::Gradient(g) = base.appearance.items[0].paint() else { panic!("the source gradient") };
@@ -615,8 +615,8 @@ mod tests {
     /// nonzero fill (no area, crossing edges, a hole, curves) or a seam with no width has none.
     #[test]
     fn seamed_fill_covers_a_polygon_and_its_seam_once() {
+        use add_vector_geom::BezPath;
         use kurbo::Shape;
-        use vectorcraft_geom::BezPath;
         let polygon = |points: &[(f64, f64)]| {
             let mut bp = BezPath::new();
             bp.move_to(points[0]);
@@ -626,12 +626,12 @@ mod tests {
             bp.close_path();
             bp
         };
-        let covers = |fill: &vectorcraft_geom::PathData, x: f64, y: f64| fill.to_bezpath().winding(Point::new(x, y)) != 0;
+        let covers = |fill: &add_vector_geom::PathData, x: f64, y: f64| fill.to_bezpath().winding(Point::new(x, y)) != 0;
         let notched = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (6.0, 10.0), (6.0, 4.0), (4.0, 4.0), (4.0, 10.0), (0.0, 10.0)];
         let mut reversed = notched;
         reversed.reverse();
         for points in [&notched[..], &reversed[..], &[(0.0, 0.0), (10.0, 0.0), (0.0, 10.0)][..]] {
-            let fill = seamed_fill(&vectorcraft_geom::PathData::from_bezpath(&polygon(points)), 0.75).expect("a simple polygon");
+            let fill = seamed_fill(&add_vector_geom::PathData::from_bezpath(&polygon(points)), 0.75).expect("a simple polygon");
             let contours = fill.to_bezpath().elements().iter().filter(|el| matches!(el, kurbo::PathEl::MoveTo(_))).count();
             assert!(contours >= 2, "{points:?}: the seam's outline and the facet, {contours} contours");
             for (x, y) in [(1.0, 1.0), (2.0, 0.5), (5.0, -0.3), (-0.3, 5.0), (-0.2, -0.2)] {
@@ -641,7 +641,7 @@ mod tests {
                 assert!(!covers(&fill, x, y), "{points:?} leaves ({x},{y})");
             }
         }
-        let fill = seamed_fill(&vectorcraft_geom::PathData::from_bezpath(&polygon(&notched)), 0.75).unwrap();
+        let fill = seamed_fill(&add_vector_geom::PathData::from_bezpath(&polygon(&notched)), 0.75).unwrap();
         assert!(covers(&fill, 4.3, 8.0) && covers(&fill, 5.0, 4.3), "the notch's edges carry the seam");
         assert!(!covers(&fill, 5.0, 8.0), "the notch stays open");
         let square = polygon(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]);
@@ -666,7 +666,7 @@ mod tests {
             ("no seam", square.clone(), 0.0),
             ("endless seam", square, f64::INFINITY),
         ] {
-            assert!(seamed_fill(&vectorcraft_geom::PathData::from_bezpath(&path), seam).is_none(), "{name}");
+            assert!(seamed_fill(&add_vector_geom::PathData::from_bezpath(&path), seam).is_none(), "{name}");
         }
     }
 }

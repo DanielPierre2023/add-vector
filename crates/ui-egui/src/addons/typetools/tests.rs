@@ -1,16 +1,16 @@
+use add_vector_engine::Session;
 use serde_json::json;
-use vectorcraft_engine::Session;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::addons::dialogs::tests::{dialog_id, frame, open_item, read, set};
 
 /// A window's app with one type object, selected.
-fn app() -> VectorcraftApp {
+fn app() -> AddVectorApp {
     app_with_text("abc")
 }
 
-fn app_with_text(text: &str) -> VectorcraftApp {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+fn app_with_text(text: &str) -> AddVectorApp {
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     let id = app.run("text.create", json!({"x": 40, "y": 100, "text": text, "size": 20})).unwrap()["id"].as_u64().unwrap();
     app.run("select.set", json!({"ids": [id]})).unwrap();
@@ -25,11 +25,11 @@ fn keyboard_and_choice_edits_reach_text_tweaker_preview_and_approval() {
     use craft::ui::contract::Role;
     use craft::ui::patterns::form_dialogs::HostedParamDialog;
 
-    fn text(app: &VectorcraftApp) -> vectorcraft_doc::TextObject {
+    fn text(app: &AddVectorApp) -> add_vector_doc::TextObject {
         let state = app.session.active().unwrap();
         let node = state.doc.node(state.selection.objects[0]).unwrap();
         match &node.kind {
-            vectorcraft_doc::NodeKind::Text(text) => (**text).clone(),
+            add_vector_doc::NodeKind::Text(text) => (**text).clone(),
             _ => panic!("selected object is not text"),
         }
     }

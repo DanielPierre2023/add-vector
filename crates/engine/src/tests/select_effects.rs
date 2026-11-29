@@ -2,10 +2,10 @@
 //! (drop shadows, glows, blurs) paint beyond an object: there they reach the object under the
 //! effect, or nothing. Clicks and marquees take art where its geometry effects draw it.
 
+use add_vector_doc::NodeId;
+use add_vector_geom::{Point, Rect};
+use add_vector_tools::{Cursor, Mods, PointerEvent, PointerKind};
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeId;
-use vectorcraft_geom::{Point, Rect};
-use vectorcraft_tools::{Cursor, Mods, PointerEvent, PointerKind};
 
 use crate::*;
 
@@ -38,8 +38,8 @@ fn shadow(s: &mut Session, id: NodeId, dx: f64) {
 
 fn pixel(s: &Session, x: u32, y: u32) -> [u8; 4] {
     let doc = s.doc().unwrap().doc.clone();
-    let opts = vectorcraft_render::RenderOptions { background: Some([255, 255, 255, 255]), ..Default::default() };
-    vectorcraft_render::Renderer::new().render(&doc, 200, 200, vectorcraft_geom::Affine::IDENTITY, &opts).pixel(x, y)
+    let opts = add_vector_render::RenderOptions { background: Some([255, 255, 255, 255]), ..Default::default() };
+    add_vector_render::Renderer::new().render(&doc, 200, 200, add_vector_geom::Affine::IDENTITY, &opts).pixel(x, y)
 }
 
 fn press(s: &mut Session, tool: &str, from: (f64, f64), to: (f64, f64), mods: Mods) -> Vec<NodeId> {
@@ -120,8 +120,8 @@ fn a_click_on_an_outer_glow_or_a_gaussian_blur_outside_the_path_selects_what_is_
 /// The first point of `area` (x0, y0, x1, y1) that the canvas paints, scanning rows.
 fn painted_in(s: &Session, (x0, y0, x1, y1): (u32, u32, u32, u32)) -> Option<(f64, f64)> {
     let doc = s.doc().unwrap().doc.clone();
-    let opts = vectorcraft_render::RenderOptions { background: Some([255, 255, 255, 255]), ..Default::default() };
-    let img = vectorcraft_render::Renderer::new().render(&doc, 200, 200, vectorcraft_geom::Affine::IDENTITY, &opts);
+    let opts = add_vector_render::RenderOptions { background: Some([255, 255, 255, 255]), ..Default::default() };
+    let img = add_vector_render::Renderer::new().render(&doc, 200, 200, add_vector_geom::Affine::IDENTITY, &opts);
     (y0..y1)
         .flat_map(|y| (x0..x1).map(move |x| (x, y)))
         .find(|&(x, y)| img.pixel(x, y) != WHITE)
@@ -203,7 +203,7 @@ fn a_click_on_the_drop_shadow_of_an_image_outside_its_frame_does_not_select_it()
             .map(|__b| png.extend_from_slice(&__b))
     }
     .unwrap();
-    let r = run(&mut s, "file.place", json!({"name": "red.png", "dataBase64": vectorcraft_format::base64_encode(&png), "at": [65, 65]}));
+    let r = run(&mut s, "file.place", json!({"name": "red.png", "dataBase64": add_vector_format::base64_encode(&png), "at": [65, 65]}));
     let im = NodeId(r["ids"][0].as_u64().unwrap());
     // The frame lies from x 50 to 80 and the shadow from 90 to 120.
     shadow(&mut s, im, 40.0);
@@ -268,13 +268,13 @@ fn a_marquee_that_touches_only_a_drop_shadow_does_not_select_its_object() {
 }
 
 /// The selection after a drag with `tool` from `from` to `to`.
-fn marquee(s: &mut Session, tool: &str, from: (f64, f64), to: (f64, f64)) -> vectorcraft_doc::Selection {
+fn marquee(s: &mut Session, tool: &str, from: (f64, f64), to: (f64, f64)) -> add_vector_doc::Selection {
     press(s, tool, from, to, Mods::default());
     s.doc().unwrap().selection.clone()
 }
 
 /// The point of anchor `(si, ai)` of path `id`.
-fn anchor_point(s: &Session, id: NodeId, (si, ai): vectorcraft_doc::AnchorRef) -> Point {
+fn anchor_point(s: &Session, id: NodeId, (si, ai): add_vector_doc::AnchorRef) -> Point {
     let path = s.doc().unwrap().doc.node(id).and_then(|n| n.path_data()).unwrap();
     path.anchors().find(|(s, i, _)| (*s, *i) == (si, ai)).map(|(.., a)| a.p).unwrap()
 }
@@ -289,7 +289,7 @@ fn picked_points(s: &Session, id: NodeId) -> Vec<Point> {
 fn anchor_marks(s: &mut Session) -> Vec<Point> {
     s.overlays(ViewInfo::default())
         .into_iter()
-        .filter_map(|o| if let vectorcraft_tools::Overlay::Anchor { p, .. } = o { Some(p) } else { None })
+        .filter_map(|o| if let add_vector_tools::Overlay::Anchor { p, .. } = o { Some(p) } else { None })
         .collect()
 }
 
@@ -403,7 +403,7 @@ fn a_group_selection_marquee_leaves_out_a_drop_shadow() {
     s.select_tool("groupSelection", v).unwrap();
     s.pointer(&PointerEvent::new(PointerKind::Down, 95.0, 10.0), v).unwrap();
     s.pointer(&PointerEvent::new(PointerKind::Drag, 130.0, 50.0), v).unwrap();
-    s.tool_key(vectorcraft_tools::ToolKey::Letter('e'), Mods::default(), v).unwrap();
+    s.tool_key(add_vector_tools::ToolKey::Letter('e'), Mods::default(), v).unwrap();
     s.pointer(&PointerEvent::new(PointerKind::Drag, 165.0, 90.0), v).unwrap();
     s.pointer(&PointerEvent::new(PointerKind::Up, 165.0, 90.0), v).unwrap();
     let sel = s.doc().unwrap().selection.clone();
@@ -477,8 +477,8 @@ fn a_click_selects_a_group_where_its_own_fill_paints_a_moved_member() {
     // A marquee across the edge of the group's fill takes the group, and one across the moved
     // member's edge takes the member.
     let doc = &s.doc().unwrap().doc;
-    assert_eq!(vectorcraft_doc::hit::marquee(doc, Rect::new(10.0, 130.0, 30.0, 150.0), None, true), [g]);
-    assert_eq!(vectorcraft_doc::hit::marquee(doc, Rect::new(110.0, 130.0, 130.0, 150.0), None, true), [b]);
+    assert_eq!(add_vector_doc::hit::marquee(doc, Rect::new(10.0, 130.0, 30.0, 150.0), None, true), [g]);
+    assert_eq!(add_vector_doc::hit::marquee(doc, Rect::new(110.0, 130.0, 130.0, 150.0), None, true), [b]);
 }
 
 /// An inner group's own fill paints its member's shape before the member's own Transform effect
@@ -502,8 +502,8 @@ fn a_marquee_takes_an_inner_groups_own_fill_inside_a_painted_group() {
     assert_eq!(pixel(&s, 40, 140), [0, 255, 0, 255], "the outer group's fill at the member's own place");
     assert_eq!(pixel(&s, 40, 40), BLUE, "the member where it moved");
     let doc = &s.doc().unwrap().doc;
-    assert_eq!(vectorcraft_doc::hit::marquee(doc, Rect::new(10.0, 130.0, 30.0, 150.0), None, true), [o, g]);
-    assert_eq!(vectorcraft_doc::hit::marquee(doc, Rect::new(10.0, 30.0, 30.0, 50.0), None, true), [b]);
+    assert_eq!(add_vector_doc::hit::marquee(doc, Rect::new(10.0, 130.0, 30.0, 150.0), None, true), [o, g]);
+    assert_eq!(add_vector_doc::hit::marquee(doc, Rect::new(10.0, 30.0, 30.0, 50.0), None, true), [b]);
 }
 
 /// A group's own fill paints its member's shape before the member's own Transform effect moves
@@ -524,6 +524,6 @@ fn a_marquee_takes_a_groups_own_fill_inside_a_painted_layer() {
     assert!(!s.doc().unwrap().doc.layers[0].appearance.items.is_empty(), "the layer has a fill of its own");
     assert_eq!(pixel(&s, 40, 40), BLUE, "the member where it moved");
     let doc = &s.doc().unwrap().doc;
-    assert_eq!(vectorcraft_doc::hit::marquee(doc, Rect::new(10.0, 130.0, 30.0, 150.0), None, true), [g]);
-    assert_eq!(vectorcraft_doc::hit::marquee(doc, Rect::new(10.0, 30.0, 30.0, 50.0), None, true), [b]);
+    assert_eq!(add_vector_doc::hit::marquee(doc, Rect::new(10.0, 130.0, 30.0, 150.0), None, true), [g]);
+    assert_eq!(add_vector_doc::hit::marquee(doc, Rect::new(10.0, 30.0, 30.0, 50.0), None, true), [b]);
 }

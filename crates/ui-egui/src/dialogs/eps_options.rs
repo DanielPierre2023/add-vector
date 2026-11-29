@@ -14,6 +14,8 @@
 
 use std::sync::Arc;
 
+use add_vector_engine::cmd::{FlattenOptions, FlattenerPreset, fileio};
+use add_vector_eps::{Level, Overprint, Preview};
 use craft::ui::buttons::Button;
 use craft::ui::contract::{Bind, Show as _, ShowContainer as _, TooltipSpec};
 use craft::ui::dialog::DialogId;
@@ -22,13 +24,11 @@ use craft::ui::layout_components::Row;
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
 use craft::ui::style::TypeRole;
 use serde_json::{Map, Value, json};
-use vectorcraft_engine::cmd::{FlattenOptions, FlattenerPreset, fileio};
-use vectorcraft_eps::{Level, Overprint, Preview};
 
 use super::dxf_options::{check_param, choice_param};
 use super::export_host::{self, After, Export, Open};
 use super::{flatten, form};
-use crate::{VectorcraftApp, io};
+use crate::{AddVectorApp, io};
 
 pub(super) const KIND: &str = "epsOptions";
 
@@ -116,12 +116,12 @@ fn kinds() -> Vec<Param> {
 
 /// Open EPS Options for an export whose params (path, artboard choice, any EPS option) are
 /// `params`, over the options used last.
-pub fn open(app: &mut VectorcraftApp, params: &Value) {
+pub fn open(app: &mut AddVectorApp, params: &Value) {
     open_with(app, params, false);
 }
 
 /// [`open`] for Export Selection when `selection` is set: the options then write the selected art alone.
-pub fn open_with(app: &mut VectorcraftApp, params: &Value, selection: bool) {
+pub fn open_with(app: &mut AddVectorApp, params: &Value, selection: bool) {
     let mut fields = defaults();
     for given in [&app.ui.eps_options, params] {
         if let Some(o) = given.as_object() {
@@ -194,7 +194,7 @@ fn custom_options(fields: &DialogFields) -> Result<FlattenOptions, String> {
 
 /// Custom Transparency Flattener Options over EPS Options `parent` (whose values are `fields`), on the options it
 /// exports with (the default preset's while those are not valid), without alpha: EPS has none.
-pub(super) fn custom_dialog(app: &VectorcraftApp, parent: DialogId, fields: &DialogFields) -> HostedParamDialog {
+pub(super) fn custom_dialog(app: &AddVectorApp, parent: DialogId, fields: &DialogFields) -> HostedParamDialog {
     let _ = parent; // the host keeps the parent; `Export::EpsCustom` names it
     let mut o = flattener(fields, &app.session.prefs.flattener_presets).unwrap_or_default();
     o.preserve_alpha = false;
@@ -213,7 +213,7 @@ pub(super) fn custom_dialog(app: &VectorcraftApp, parent: DialogId, fields: &Dia
 
 /// OK of the custom options: EPS Options `parent` again, exporting with these options (a built-in preset under them,
 /// so that deleting a saved preset leaves them whole); bad options keep the dialog open.
-pub(super) fn custom_ok(_app: &VectorcraftApp, parent: &mut DialogFields, fields: &DialogFields) -> Result<(), String> {
+pub(super) fn custom_ok(_app: &AddVectorApp, parent: &mut DialogFields, fields: &DialogFields) -> Result<(), String> {
     let mut o = custom_options(fields)?;
     o.preserve_alpha = false;
     if FlattenOptions::preset(parent.text("flattenerPreset").unwrap_or_default()).is_none() {
@@ -225,7 +225,7 @@ pub(super) fn custom_ok(_app: &VectorcraftApp, parent: &mut DialogFields, fields
 }
 
 /// Check the options, remember them, and write the file(s).
-pub(super) fn confirm(app: &mut VectorcraftApp, open: &Open, fields: &DialogFields) -> Result<After, String> {
+pub(super) fn confirm(app: &mut AddVectorApp, open: &Open, fields: &DialogFields) -> Result<After, String> {
     let map = form::json_of(&kinds(), fields);
     let params = fileio::eps::resolve(&Value::Object(map.clone()), &app.session.prefs.flattener_presets)?;
     // Nothing selected keeps the dialog open too.

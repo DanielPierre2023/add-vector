@@ -3,7 +3,7 @@
 //! <https://ai-scripting.docsforadobe.dev/jsobjref/Tag/> describe them: name and value pairs on a
 //! page item, which the native file keeps. Each change runs one of the `object.tag.*` commands.
 //!
-//! VectorCraft's own rules, which the help pages do not state:
+//! ADD Vector's own rules, which the help pages do not state:
 //! - A `Tags` collection is live: it lists the tags in their order on the object, counted from 0.
 //!   `Document.tags` lists the tags of every page item, in the order `pageItems` lists the items,
 //!   and cannot add a tag, since a tag belongs to a page item.
@@ -14,15 +14,15 @@
 
 use std::ops::ControlFlow;
 
-use vectorcraft_doc::{MAX_TAG_TEXT, ObjectTag};
+use add_vector_doc::{MAX_TAG_TEXT, ObjectTag};
 
 use super::{
     Answer, Doc, Host, Item, Link, NOT_FOUND, STALE_DOCUMENT, STALE_ITEM, arg, class, command, doc_of, doc_ref, edit_item, find_doc, float, get,
     handle_of, id_of, id_parts, item_of, item_ref, method, named, num, on_doc, page_items, property, returns, text, typed, typename, whole, with_doc,
 };
 use crate::NodeId;
+use add_vector_js::{Data, HostClass, HostError, host_ref};
 use serde_json::json;
-use vectorcraft_js::{Data, HostClass, HostError, host_ref};
 
 /// The error for a tag that was deleted, or that came from an earlier run.
 pub const STALE_TAG: &str = "Stale tag";

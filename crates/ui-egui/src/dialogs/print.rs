@@ -18,6 +18,13 @@
 // `set_presets`, `set_message`, `set_sheet(Option<_>)`, `set_field`, `sheet_index`); export-w7 writes them.
 use std::sync::{Arc, LazyLock, mpsc};
 
+use add_vector_color::cms::Intent;
+use add_vector_engine::cmd::printpresets::DEFAULT_PRESET;
+use add_vector_geom::Rect as DRect;
+use add_vector_pdf::{
+    Choice, Emulsion, FontDownload, Media, Orientation, Origin, OutputMode, PrintArtboards, PrintImage, PrintLayers, PrintOverprints, PrintScaling,
+    PrintSettings,
+};
 use craft::behavior::{ColumnWidth, EditEvent, EditEvents, IconId, Mixed};
 use craft::print::ui::{
     Destination, DriverControls, HostedPrint, PrintAnswer, PrintFinish, PrintLayout, PrintMode, PrintSection, PrintSheet, Printer, State,
@@ -37,16 +44,9 @@ use craft::ui::runtime::env::{LengthUnits, UnitKind};
 use craft::ui::shell::WindowDialogs;
 use craft::ui::text::{LinkMode, LinkedFields, NumberField, SelectableText};
 use serde_json::{Map, Value, json};
-use vectorcraft_color::cms::Intent;
-use vectorcraft_engine::cmd::printpresets::DEFAULT_PRESET;
-use vectorcraft_geom::Rect as DRect;
-use vectorcraft_pdf::{
-    Choice, Emulsion, FontDownload, Media, Orientation, Origin, OutputMode, PrintArtboards, PrintImage, PrintLayers, PrintOverprints, PrintScaling,
-    PrintSettings,
-};
 
 use super::form;
-use crate::{VectorcraftApp, graphics};
+use crate::{AddVectorApp, graphics};
 
 pub(crate) const SECTIONS: [&str; 7] = ["General", "Marks and Bleed", "Output", "Graphics", "Color Management", "Advanced", "Summary"];
 
@@ -142,16 +142,16 @@ struct Lists {
 }
 
 impl Lists {
-    fn of(app: &VectorcraftApp) -> Self {
+    fn of(app: &AddVectorApp) -> Self {
         Self {
-            profiles: vectorcraft_color::cms::profiles().iter().map(|p| p.name.clone()).collect(),
+            profiles: add_vector_color::cms::profiles().iter().map(|p| p.name.clone()).collect(),
             flatteners: app.session.flattener_presets().iter().map(|p| p.name.clone()).collect(),
         }
     }
 }
 
 /// Open the Print dialog on the document's print settings and the system's default printer.
-pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document")?;
     // The settings saved with the document, every field filled in (defaults if never set up).
     let saved: PrintSettings = st.doc.print_setup.clone().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
@@ -164,7 +164,7 @@ pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
 
 /// Open the preset editor on the saved preset `name`, or on a new preset starting from `preset`
 /// (default: [Default]).
-pub fn open_preset(app: &mut VectorcraftApp, params: &Value) -> Result<Value, String> {
+pub fn open_preset(app: &mut AddVectorApp, params: &Value) -> Result<Value, String> {
     let s = |k: &str| params.get(k).and_then(Value::as_str);
     let (base, name, editing) = match s("name") {
         Some(name) => {
@@ -181,7 +181,7 @@ pub fn open_preset(app: &mut VectorcraftApp, params: &Value) -> Result<Value, St
 /// Host the dialog over the settings `fields`; the preset editor edits the saved preset `editing` (empty: a new one)
 /// and starts on the name `name`.
 fn start(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     mode: PrintMode,
     document: Option<u64>,
     fields: DialogFields,
@@ -281,7 +281,7 @@ fn insert_at(map: &mut Map<String, Value>, path: &[&str], v: Value) {
 
 /// The Printer list: the system's printers, the system's default printer by itself when the service names none,
 /// and PDF File last; and whether there is a print service.
-fn destinations(app: &mut VectorcraftApp) -> (Vec<Printer>, bool) {
+fn destinations(app: &mut AddVectorApp) -> (Vec<Printer>, bool) {
     let service = app.services.print.is_some();
     let mut list: Vec<Printer> = app.services.print.as_mut().map(|s| s.printers()).unwrap_or_default();
     if service && list.is_empty() {
@@ -292,7 +292,7 @@ fn destinations(app: &mut VectorcraftApp) -> (Vec<Printer>, bool) {
 }
 
 /// Whether the print service can open a printer's settings (`print.printerSetup`).
-fn has_setup(app: &VectorcraftApp) -> bool {
+fn has_setup(app: &AddVectorApp) -> bool {
     app.services.print.as_ref().is_some_and(|s| s.has_setup())
 }
 
@@ -304,7 +304,7 @@ fn driver(setup: bool, destination: &Destination) -> DriverControls {
 }
 
 /// The names a new preset may not take: [Default] and the saved presets.
-fn taken_names(app: &VectorcraftApp) -> Vec<String> {
+fn taken_names(app: &AddVectorApp) -> Vec<String> {
     std::iter::once(DEFAULT_PRESET.to_string()).chain(app.session.prefs.print_presets.iter().map(|p| p.name.clone())).collect()
 }
 
@@ -325,7 +325,7 @@ pub(super) fn settings(fields: &DialogFields) -> Value {
 
 /// The work of the open dialog, once per frame: the printer list, Setup…, the preview, the placement the preview was
 /// dragged to, the presets and OK.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     let Some(mut open) = app.print_dialog.open.take() else { return };
     let Some(dialogs) = app.dialogs() else {
         app.print_dialog.open = Some(open);
@@ -342,7 +342,7 @@ fn on<R>(dialogs: &WindowDialogs, f: impl FnOnce(&mut HostedPrint) -> R) -> Opti
 }
 
 /// One pass of the pump over the open dialog; false once it has closed.
-fn serve(app: &mut VectorcraftApp, ctx: &egui::Context, dialogs: &WindowDialogs, open: &mut Open) -> bool {
+fn serve(app: &mut AddVectorApp, ctx: &egui::Context, dialogs: &WindowDialogs, open: &mut Open) -> bool {
     let setup = has_setup(app);
     let Some(mut d) = on(dialogs, |p| {
         // The printer row shows Setup… for the printer chosen, and none for PDF File.
@@ -457,7 +457,7 @@ fn serve(app: &mut VectorcraftApp, ctx: &egui::Context, dialogs: &WindowDialogs,
 }
 
 /// A preset the Print Preset row picked or named.
-fn apply_preset_event(app: &mut VectorcraftApp, dialogs: &WindowDialogs, open: &mut Open, settings: &mut Value, event: NamedPresetEvent<String>) {
+fn apply_preset_event(app: &mut AddVectorApp, dialogs: &WindowDialogs, open: &mut Open, settings: &mut Value, event: NamedPresetEvent<String>) {
     match event {
         NamedPresetEvent::Apply(key) => {
             let loaded =
@@ -507,7 +507,7 @@ fn drags(moves: EditEvents<egui::Pos2>) -> Vec<(f64, f64)> {
 
 /// Print, or Done: keep the settings with the document (one undo step when they changed), then print them; settings
 /// that can't print are refused, and the dialog stays open. The preset editor saves the preset under `name` instead.
-fn accept(app: &mut VectorcraftApp, open: &Open, answer: &PrintAnswer, name: &str) -> Result<(), String> {
+fn accept(app: &mut AddVectorApp, open: &Open, answer: &PrintAnswer, name: &str) -> Result<(), String> {
     let settings = settings(&answer.fields);
     if open.mode == PrintMode::PresetEditor {
         return save_preset(app, open, name, settings);
@@ -530,7 +530,7 @@ fn accept(app: &mut VectorcraftApp, open: &Open, answer: &PrintAnswer, name: &st
 }
 
 /// Save Preset (the preset editor's OK): `print.presets.save`, then back to Edit → Print Presets on it.
-fn save_preset(app: &mut VectorcraftApp, open: &Open, name: &str, settings: Value) -> Result<(), String> {
+fn save_preset(app: &mut AddVectorApp, open: &Open, name: &str, settings: Value) -> Result<(), String> {
     if let Some(why) = refusal(&taken_names(app), &open.editing, name) {
         return Err(why);
     }
@@ -555,7 +555,7 @@ fn egui_rect(r: &DRect) -> egui::Rect {
 }
 
 /// The sheet the preview shows: sheet `index` (clamped to the pages there are) of the `print.preview` reply `pv`.
-fn print_sheet(app: &mut VectorcraftApp, open: &mut Open, pv: &Value, index: usize, settings: &Value) -> Option<PrintSheet> {
+fn print_sheet(app: &mut AddVectorApp, open: &mut Open, pv: &Value, index: usize, settings: &Value) -> Option<PrintSheet> {
     let sheets = pv["sheets"].as_array()?;
     let sheet = sheets.get(index.min(sheets.len().checked_sub(1)?))?;
     let paper = egui::vec2(sheet["width"].as_f64().unwrap_or(0.0) as f32, sheet["height"].as_f64().unwrap_or(0.0) as f32);
@@ -638,7 +638,7 @@ fn round2(v: f64) -> f64 {
 }
 
 /// The art of `area` as it prints (only the layers that print); kept until the document, the layers or the area change.
-fn art_texture(app: &mut VectorcraftApp, open: &mut Open, layers: PrintLayers, area: DRect) -> Option<egui::TextureHandle> {
+fn art_texture(app: &mut AddVectorApp, open: &mut Open, layers: PrintLayers, area: DRect) -> Option<egui::TextureHandle> {
     let st = app.session.active()?;
     let key: ArtKey = (st.uid, st.revision, layers, [area.x0, area.y0, area.x1, area.y1].map(f64::to_bits), ART_PX as u32);
     if let Some((k, tex)) = &open.art
@@ -648,7 +648,7 @@ fn art_texture(app: &mut VectorcraftApp, open: &mut Open, layers: PrintLayers, a
     }
     // The artboards' background colors print behind the art.
     let mut doc = st.doc.with_artboard_fills(0..st.doc.artboards.len()).unwrap_or_else(|| (*st.doc).clone());
-    vectorcraft_pdf::keep_layers(&mut doc.layers, layers);
+    add_vector_pdf::keep_layers(&mut doc.layers, layers);
     let image = graphics::region_image(&doc, area, ART_PX as u32);
     let ctx = app.ui_ctx.clone()?;
     let tex = ctx.load_texture("print-preview-art", image, egui::TextureOptions::LINEAR);
@@ -695,14 +695,14 @@ fn sections(lists: &Lists) -> Vec<PrintSection> {
     let separations = OutputMode::Separations.id();
     let composite: Vec<&str> = OutputMode::IDS.iter().copied().filter(|i| *i != separations).collect();
     let scaling_on: Vec<&str> = tiles.iter().copied().chain([PrintScaling::Custom.id()]).collect();
-    let counts: Vec<i64> = (2..=i64::from(vectorcraft_pdf::MAX_COPIES)).collect();
+    let counts: Vec<i64> = (2..=i64::from(add_vector_pdf::MAX_COPIES)).collect();
     let artboards = vec![
         (PrintArtboards::All.id().to_string(), tl!("All").into()),
         (PrintArtboards::Range.id().to_string(), tl!("Range:").into()),
         (PrintArtboards::Ignore.id().to_string(), tl!("Ignore Artboards (all the art as one page)").into()),
     ];
     let general = vec![
-        Param::new("copies", tl!("Copies:"), ParamKind::int(Some(1), Some(i64::from(vectorcraft_pdf::MAX_COPIES)), 1)),
+        Param::new("copies", tl!("Copies:"), ParamKind::int(Some(1), Some(i64::from(add_vector_pdf::MAX_COPIES)), 1)),
         flag("collate", tl!("Collate")).enabled_when_in("copies", counts),
         flag("reverse", tl!("Reverse Order")),
         Param::new("artboards", tl!("Artboards"), ParamKind::radio(artboards, None)),
@@ -864,7 +864,7 @@ fn marks_and_bleed() -> Vec<Param> {
         flag("marks.registration", tl!("Registration Marks")),
         flag("marks.colorBars", tl!("Color Bars")),
         flag("marks.pageInfo", tl!("Page Information")),
-        pick::<vectorcraft_pdf::MarkKind>("marks.kind", tl!("Printer's Marks Type:")),
+        pick::<add_vector_pdf::MarkKind>("marks.kind", tl!("Printer's Marks Type:")),
         Param::new("marks.weight", tl!("Trim Mark Weight:"), ParamKind::choice(weights, None)),
         length("marks.offset", tl!("Offset:")),
         Param::section(tl!("Bleeds")),
@@ -1039,7 +1039,7 @@ pub(super) fn labelled(changed: &mut [Value]) {
             "printLayers" => label::<PrintLayers>(id),
             "placement.origin" => label::<Origin>(id),
             "scaling" => label::<PrintScaling>(id),
-            "marks.kind" => label::<vectorcraft_pdf::MarkKind>(id),
+            "marks.kind" => label::<add_vector_pdf::MarkKind>(id),
             "output.mode" => label::<OutputMode>(id),
             "output.emulsion" => label::<Emulsion>(id),
             "output.image" => label::<PrintImage>(id),
@@ -1083,7 +1083,7 @@ fn summary_texts(pv: &Result<Value, String>, settings: &Value, has_doc: bool) ->
         Err(e) => warn(e),
     };
     let mut changed = vec![];
-    vectorcraft_engine::cmd::fileio::pdf::changed("", settings, &DEFAULTS, &mut changed);
+    add_vector_engine::cmd::fileio::pdf::changed("", settings, &DEFAULTS, &mut changed);
     changed.sort_by_key(|c| section_of(c["option"].as_str().unwrap_or_default()).0);
     labelled(&mut changed);
     let options = if changed.is_empty() { tl!("Every option is at its default.").to_string() } else { changed_lines(&changed).join("\n") };

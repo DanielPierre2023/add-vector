@@ -13,7 +13,7 @@ use craft::ui::runtime::env::Label;
 use serde_json::Value;
 
 use super::{brush_options, host};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog key of New Brush.
 pub const KIND: &str = "newBrush";
@@ -23,7 +23,7 @@ const TYPES: [&str; 5] = ["calligraphic", "scatter", "art", "bristle", "pattern"
 
 /// Open New Brush for the art of `ids` (art dropped on the Brushes panel), else for the selection.
 /// It starts on Art when there is art, and it starts on Calligraphic otherwise.
-pub fn open(app: &mut VectorcraftApp, ids: Option<Value>) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, ids: Option<Value>) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let (document, reverts) = (st.uid, st.reverts);
     let art = match &ids {
@@ -77,7 +77,7 @@ fn params(art: bool) -> Vec<Param> {
 
 /// OK: the chosen type's Brush Options for the new brush. A type that needs art, without art,
 /// keeps the dialog open (automation can set such a type without art).
-fn confirm(app: &mut VectorcraftApp, d: &DialogFields, ids: Option<Value>) -> Result<(), String> {
+fn confirm(app: &mut AddVectorApp, d: &DialogFields, ids: Option<Value>) -> Result<(), String> {
     let ty = chosen(d);
     if needs_art(ty) && !d.bool("__art").unwrap_or(false) {
         return Err("nothing selected".into());
@@ -87,38 +87,38 @@ fn confirm(app: &mut VectorcraftApp, d: &DialogFields, ids: Option<Value>) -> Re
 
 #[cfg(test)]
 mod tests {
+    use add_vector_engine::Session;
     use craft::ui::dialog::StackDialog;
     use serde_json::json;
-    use vectorcraft_engine::Session;
 
     use super::*;
 
-    fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         app
     }
 
-    fn library(app: &mut VectorcraftApp) -> Vec<(String, String)> {
+    fn library(app: &mut AddVectorApp) -> Vec<(String, String)> {
         crate::panels::brushes::brushes(app).0
     }
 
-    fn undo_steps(app: &VectorcraftApp) -> usize {
+    fn undo_steps(app: &AddVectorApp) -> usize {
         app.session.active().unwrap().history.undo.len()
     }
 
     /// The values of the open hosted dialog.
-    fn open_fields(app: &VectorcraftApp) -> DialogFields {
+    fn open_fields(app: &AddVectorApp) -> DialogFields {
         app.dialogs().unwrap().with(|h| h.get::<HostedParamDialog>().expect("a hosted dialog is open").fields().clone())
     }
 
-    fn is_open(app: &VectorcraftApp) -> bool {
+    fn is_open(app: &AddVectorApp) -> bool {
         app.dialogs().unwrap().with(|h| h.get::<HostedParamDialog>().is_some())
     }
 
     /// Sets `values` on the open hosted dialog, presses OK, then runs the held-dialog pump and a frame,
     /// which closes the dialog the answer was for.
-    fn press_ok(app: &mut VectorcraftApp, values: Value) {
+    fn press_ok(app: &mut AddVectorApp, values: Value) {
         let ctx = app.ui_ctx.clone().unwrap();
         let host = app.dialogs().unwrap();
         let id = host.with(|h| {
@@ -188,7 +188,7 @@ mod tests {
     #[test]
     fn the_type_chooser_and_brush_options_require_a_new_opening_after_revert() {
         for in_options in [false, true] {
-            let dir = vectorcraft_testkit::TempDir::new("new-brush-revert");
+            let dir = add_vector_testkit::TempDir::new("new-brush-revert");
             let mut app = app();
             app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
             app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));

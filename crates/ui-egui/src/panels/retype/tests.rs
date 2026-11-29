@@ -1,34 +1,34 @@
+use add_vector_doc::{NodeId, NodeKind};
+use add_vector_engine::Session;
 use egui::accesskit::Node;
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, NodeKind};
-use vectorcraft_engine::Session;
 
 use super::{ID, Size, show};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::tests::panel_harness::Panel;
 
 const SCREEN: egui::Rect = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(600.0, 900.0));
 
-fn app() -> VectorcraftApp {
+fn app() -> AddVectorApp {
     crate::i18n::set_current(crate::i18n::Lang::EN);
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.session.execute("file.new", &json!({"width": 600, "height": 400})).unwrap();
     app
 }
 
 /// Point text, outlined: the id of the outlines' group.
-fn outlined(app: &mut VectorcraftApp, p: Value) -> u64 {
+fn outlined(app: &mut AddVectorApp, p: Value) -> u64 {
     let id = app.session.execute("text.create", &p).unwrap()["id"].as_u64().unwrap();
     app.session.execute("select.set", &json!({"ids": [id]})).unwrap();
     app.session.execute("type.createOutlines", &json!({})).unwrap()["ids"][0].as_u64().unwrap()
 }
 
-fn select(app: &mut VectorcraftApp, ids: &[u64]) {
+fn select(app: &mut AddVectorApp, ids: &[u64]) {
     app.session.execute("select.set", &json!({ "ids": ids })).unwrap();
 }
 
 /// One frame of `draw` with screen-reader nodes on → the nodes.
-fn frame(app: &mut VectorcraftApp, ctx: &egui::Context, events: Vec<egui::Event>, draw: fn(&mut VectorcraftApp, &mut egui::Ui)) -> Vec<Node> {
+fn frame(app: &mut AddVectorApp, ctx: &egui::Context, events: Vec<egui::Event>, draw: fn(&mut AddVectorApp, &mut egui::Ui)) -> Vec<Node> {
     let mut out = ctx.run_ui(egui::RawInput { events, screen_rect: Some(SCREEN), ..Default::default() }, |ui| draw(app, ui));
     out.textures_delta.clear();
     out.platform_output.accesskit_update.map(|u| u.nodes.into_iter().map(|(_, n)| n).collect()).unwrap_or_default()
@@ -40,7 +40,7 @@ fn center(nodes: &[Node], name: &str) -> Option<egui::Pos2> {
 }
 
 /// Click the node labeled `name` in the panel.
-fn click(app: &mut VectorcraftApp, ctx: &egui::Context, name: &str) {
+fn click(app: &mut AddVectorApp, ctx: &egui::Context, name: &str) {
     frame(app, ctx, vec![], show);
     let at = center(&frame(app, ctx, vec![], show), name).unwrap_or_else(|| panic!("{name} is drawn"));
     let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };

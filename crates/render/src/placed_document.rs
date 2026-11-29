@@ -1,6 +1,6 @@
 //! Drawing placed documents ([`PlacedDocument`]).
 //!
-//! Exactly: the art read from the file ([`vectorcraft_doc::placed_document::read`]) drawn with its
+//! Exactly: the art read from the file ([`add_vector_doc::placed_document::read`]) drawn with its
 //! own resources, through a view that maps its artboard into the object's box (nothing is copied
 //! into the document).
 //!
@@ -21,7 +21,7 @@
 //!
 //! A document opened with only its placed documents' previews ([`ImageBlob::is_proxy`]) shows them
 //! up to their resolution; past it the file is read again in the background
-//! ([`vectorcraft_doc::placed_document::full_bytes`]), the preview standing in until then (and for
+//! ([`add_vector_doc::placed_document::full_bytes`]), the preview standing in until then (and for
 //! good when the file can't be found). Placed documents inside a placed document are drawn the
 //! same way, up to [`MAX_DEPTH`] deep; deeper ones show their previews.
 
@@ -30,9 +30,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex, MutexGuard, PoisonError};
 
-use vectorcraft_doc::placed_document::MAX_DEPTH;
-use vectorcraft_doc::{ImageBlob, Node, PlacedDocument};
-use vectorcraft_geom::{Affine, Rect};
+use add_vector_doc::placed_document::MAX_DEPTH;
+use add_vector_doc::{ImageBlob, Node, PlacedDocument};
+use add_vector_geom::{Affine, Rect};
 use vello_cpu::{Pixmap, RenderContext, kurbo, peniko};
 
 use crate::ink::Ink;
@@ -249,7 +249,7 @@ struct Job {
 
 /// Device pixels per point of `object`'s box its preview `bytes` have.
 fn preview_density(object: &PlacedDocument, bytes: &[u8]) -> f64 {
-    vectorcraft_doc::placed_document::image_size(bytes).map_or(0.0, |(w, _)| w as f64 / object.width.max(1e-9))
+    add_vector_doc::placed_document::image_size(bytes).map_or(0.0, |(w, _)| w as f64 / object.width.max(1e-9))
 }
 
 thread_local! {
@@ -301,7 +301,7 @@ fn depth() -> usize {
 /// exports and thumbnails ignore them), whether the art draws in Outline mode, and whether Show
 /// Images in Outline Mode is on for it ([`Renderer::shows_outline_images`]). Layers are measured
 /// in the mode they draw in, and placed documents are their crossed box in Outline mode without
-/// Show Images in Outline Mode ([`vectorcraft_doc::placed_document::Crossed`]).
+/// Show Images in Outline Mode ([`add_vector_doc::placed_document::Crossed`]).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct LayerMode {
     pub(crate) options: bool,
@@ -319,7 +319,7 @@ impl LayerMode {
     /// in Preview in Outline mode (#1486), and a layer whose Preview is off draws in outline.
     /// `None` for other objects and for a layer that draws in this mode.
     pub(crate) fn inside(self, n: &Node) -> Option<Self> {
-        let vectorcraft_doc::NodeKind::Layer { preview, template, .. } = &n.kind else { return None };
+        let add_vector_doc::NodeKind::Layer { preview, template, .. } = &n.kind else { return None };
         if !self.options {
             return None;
         }
@@ -340,7 +340,7 @@ impl LayerMode {
 
     /// Draw and measure in this mode on this thread until the guard returned is dropped.
     pub(crate) fn enter(self) -> InMode {
-        let crossed = vectorcraft_doc::placed_document::Crossed::set(self.outline && !self.images);
+        let crossed = add_vector_doc::placed_document::Crossed::set(self.outline && !self.images);
         InMode { was: MODE.with(|m| m.replace(Some(self))), _crossed: crossed }
     }
 }
@@ -350,7 +350,7 @@ impl LayerMode {
 #[must_use]
 pub(crate) struct InMode {
     was: Option<LayerMode>,
-    _crossed: vectorcraft_doc::placed_document::Crossed,
+    _crossed: add_vector_doc::placed_document::Crossed,
 }
 
 impl Drop for InMode {
@@ -367,7 +367,7 @@ pub(crate) fn enter_layer(n: &Node) -> Option<InMode> {
 
 /// Render `art` of a placed document's file (`doc`, its resources) into `w`×`h` transparent
 /// pixels through `view`, the placed documents inside it one level deeper.
-pub fn render_inside(r: &mut Renderer, doc: &vectorcraft_doc::Document, art: &Arc<Node>, w: u16, h: u16, view: Affine) -> Option<crate::Rendered> {
+pub fn render_inside(r: &mut Renderer, doc: &add_vector_doc::Document, art: &Arc<Node>, w: u16, h: u16, view: Affine) -> Option<crate::Rendered> {
     render_inside_marked(r, doc, art, w, h, view, false)
 }
 
@@ -375,7 +375,7 @@ pub fn render_inside(r: &mut Renderer, doc: &vectorcraft_doc::Document, art: &Ar
 /// `mark_undecoded_images` is set ([`crate::RenderOptions::mark_undecoded_images`]).
 fn render_inside_marked(
     r: &mut Renderer,
-    doc: &vectorcraft_doc::Document,
+    doc: &add_vector_doc::Document,
     art: &Arc<Node>,
     w: u16,
     h: u16,
@@ -396,10 +396,10 @@ fn make(r: &mut Renderer, object: &PlacedDocument, blob: &ImageBlob, step: f64, 
     let preview = if blob.is_proxy() { Some(blob.bytes.clone()) } else { blob.proxy.clone() };
     let full = match blob.is_proxy() {
         true if step <= preview_density(object, &blob.bytes) * 1.01 => None,
-        true => vectorcraft_doc::placed_document::full_bytes(object, blob),
+        true => add_vector_doc::placed_document::full_bytes(object, blob),
         false => Some(blob.bytes.clone()),
     };
-    let read = full.and_then(|bytes| vectorcraft_doc::placed_document::read(object, &bytes));
+    let read = full.and_then(|bytes| add_vector_doc::placed_document::read(object, &bytes));
     let Some(e) = read else { return crate::paint::decode_pixmap_fit(&preview?, w, h) };
     let f = e.frame;
     let (sx, sy) = (w as f64 / f.width(), h as f64 / f.height());
@@ -454,7 +454,7 @@ mod workers {
         let mut started = 0;
         for i in 0..n {
             let rx = rx.clone();
-            let spawned = std::thread::Builder::new().name(format!("vectorcraft-placed-{i}")).spawn(move || {
+            let spawned = std::thread::Builder::new().name(format!("add-vector-placed-{i}")).spawn(move || {
                 let mut r = crate::Renderer::new();
                 r.threads = 0;
                 loop {
@@ -500,15 +500,15 @@ fn schedule(job: Job) {
 }
 
 /// The file `p` shows (its bytes `blob`) read as art, and kept for
-/// [`vectorcraft_doc::placed_document::read_cached`]: from its bytes stored, read again already,
+/// [`add_vector_doc::placed_document::read_cached`]: from its bytes stored, read again already,
 /// or (inside another placed document, while not too deep) read again now.
-fn read_placed(p: &PlacedDocument, blob: &ImageBlob) -> Option<Arc<vectorcraft_doc::placed_document::ReadDocument>> {
+fn read_placed(p: &PlacedDocument, blob: &ImageBlob) -> Option<Arc<add_vector_doc::placed_document::ReadDocument>> {
     let full = match depth() {
-        0 => vectorcraft_doc::placed_document::full_bytes_cached(p, blob),
-        d if d < MAX_DEPTH => vectorcraft_doc::placed_document::full_bytes(p, blob),
+        0 => add_vector_doc::placed_document::full_bytes_cached(p, blob),
+        d if d < MAX_DEPTH => add_vector_doc::placed_document::full_bytes(p, blob),
         _ => None,
     };
-    full.and_then(|bytes| vectorcraft_doc::placed_document::read(p, &bytes))
+    full.and_then(|bytes| add_vector_doc::placed_document::read(p, &bytes))
 }
 
 /// The mean scale of `a`.
@@ -545,7 +545,7 @@ impl Renderer {
         }
         // The art in its own coordinates, with its own resources (its composite fonts included, and
         // none of the host document's).
-        let _lent = vectorcraft_text::FontDb::global().lend_document_composite_fonts(&e.doc.composite_fonts);
+        let _lent = add_vector_text::FontDb::global().lend_document_composite_fonts(&e.doc.composite_fonts);
         let symbols = e.doc.symbol_boxes().quick();
         let visible = m.inverse().transform_rect_bbox(f.visible);
         let inner = Frame { doc: &e.doc, symbols: &symbols, view: f.view * m, visible, px: f.px / k, output: f.output * m, ..*f };

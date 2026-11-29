@@ -2,10 +2,10 @@
 //! Editability, hidden layers, profile), after the raster export rows it shares with PNG Options ([`super::png_options`]): the
 //! `psdOptions` dialog.
 
+use add_vector_render::encode::jpeg::ColorModel;
+use add_vector_render::encode::psd::PsdOptions;
 use craft::ui::patterns::form_dialogs::{Param, ParamKind};
 use serde_json::{Map, Value, json};
-use vectorcraft_render::encode::jpeg::ColorModel;
-use vectorcraft_render::encode::psd::PsdOptions;
 
 use super::png_options::{check, choice};
 

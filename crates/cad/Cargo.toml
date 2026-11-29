@@ -1,9 +1,9 @@
 [package]
-name = "vectorcraft-cad"
+name = "add-vector-cad"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft CAD interchange: DXF export through craft-dxf and an HP-GL/2 plot file reader and writer"
+description = "ADD Vector CAD interchange: DXF export through craft-dxf and an HP-GL/2 plot file reader and writer"
 
 [lints]
 workspace = true
@@ -11,13 +11,13 @@ workspace = true
 [dependencies]
 craft-dxf = { workspace = true }
 craft-plotter = { workspace = true }
-vectorcraft-geom = { workspace = true }
-vectorcraft-color = { workspace = true }
-vectorcraft-doc = { workspace = true }
-vectorcraft-effects = { workspace = true }
-vectorcraft-brush = { workspace = true }
-vectorcraft-pathops = { workspace = true }
-vectorcraft-text = { workspace = true }
+add-vector-geom = { workspace = true }
+add-vector-color = { workspace = true }
+add-vector-doc = { workspace = true }
+add-vector-effects = { workspace = true }
+add-vector-brush = { workspace = true }
+add-vector-pathops = { workspace = true }
+add-vector-text = { workspace = true }
 kurbo = { workspace = true }
 image = { workspace = true }
 craft-image-codecs = { workspace = true }
@@ -25,5 +25,5 @@ craft-image-codecs = { workspace = true }
 [dev-dependencies]
 serde_json = { workspace = true }
 # The tests lay type out in the bundled fonts (the workspace leaves turning them on to the engine)
-# and in fonts built in code (`vectorcraft_text::test_fonts`).
-vectorcraft-text = { workspace = true, features = ["bundled-fonts", "test-fonts"] }
+# and in fonts built in code (`add_vector_text::test_fonts`).
+add-vector-text = { workspace = true, features = ["bundled-fonts", "test-fonts"] }

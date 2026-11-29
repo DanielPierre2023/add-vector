@@ -1,9 +1,15 @@
-//! PDF → Document (hayro-interpret device that builds a VectorCraft node tree).
+//! PDF → Document (hayro-interpret device that builds an ADD Vector node tree).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use add_vector_color::{BlendMode, Color, Paint, Swatch};
+use add_vector_doc::{
+    Appearance, AppearanceItem, Artboard, ColorMode, Dash, Document, FillLayer, ImageBlob, ImageObject, Knockout, LayerColor, LineCap, LineJoin,
+    Node, NodeId, NodeKind, OpacityMask, PatternDef, StrokeLayer,
+};
+use add_vector_geom::{FillRule, PathData};
 use craft::pdf::interpret::font::Glyph;
 use craft::pdf::interpret::hayro_cmap::BfString;
 use craft::pdf::interpret::pattern::{Pattern, TilingPattern};
@@ -14,12 +20,6 @@ use craft::pdf::interpret::{
 use craft::pdf::syntax::object::Name;
 use craft::pdf::syntax::page::Page;
 use kurbo::{Affine, BezPath, PathEl, Rect, Shape};
-use vectorcraft_color::{BlendMode, Color, Paint, Swatch};
-use vectorcraft_doc::{
-    Appearance, AppearanceItem, Artboard, ColorMode, Dash, Document, FillLayer, ImageBlob, ImageObject, Knockout, LayerColor, LineCap, LineJoin,
-    Node, NodeId, NodeKind, OpacityMask, PatternDef, StrokeLayer,
-};
-use vectorcraft_geom::{FillRule, PathData};
 
 use crate::import_color::{Colors, Native};
 use crate::import_mask::{MaskSpec, contains, is_rectangle, luminance, mask_spec, white_cover};

@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
+use add_vector_doc::{Document, Node, NodeKind};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, Node, NodeKind};
 
 use crate::{Brush, BrushKind, DOC_KEY};
 
@@ -53,7 +53,7 @@ fn tiles(b: &Brush) -> Vec<Option<&'static str>> {
 /// Whether `n` or its subtree, opacity-mask art included, holds an image or a placed document.
 pub(crate) fn holds_files(n: &Node) -> bool {
     let mut found = false;
-    vectorcraft_doc::swatches::walk_with_masks(n, &mut |c| found |= matches!(c.kind, NodeKind::Image(_) | NodeKind::PlacedDocument(_)));
+    add_vector_doc::swatches::walk_with_masks(n, &mut |c| found |= matches!(c.kind, NodeKind::Image(_) | NodeKind::PlacedDocument(_)));
     found
 }
 

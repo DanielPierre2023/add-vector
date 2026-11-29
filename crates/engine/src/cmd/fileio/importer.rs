@@ -1,5 +1,5 @@
 //! `document.open` and `file.place` of the files importer plug-ins read
-//! ([`vectorcraft_plugins::import`]).
+//! ([`add_vector_plugins::import`]).
 //!
 //! A file opens with an importer when `importer` names one (its format id, `plugin.<id>`), which
 //! must list the file's extension, or when no built-in format reads the file, by its content or by
@@ -16,11 +16,11 @@
 
 use std::sync::Arc;
 
+use add_vector_doc::{Document, MAX_COORD, NodeId};
+use add_vector_geom::Rect;
+use add_vector_plugins::import::Mode;
+use add_vector_plugins::{Manifest, Plugin, export, import, objects};
 use serde_json::Value;
-use vectorcraft_doc::{Document, MAX_COORD, NodeId};
-use vectorcraft_geom::Rect;
-use vectorcraft_plugins::import::Mode;
-use vectorcraft_plugins::{Manifest, Plugin, export, import, objects};
 
 use super::super::{Result, bad, str_param};
 use super::load::{Loaded, Source, detect, file_name};
@@ -44,7 +44,7 @@ fn check_extension(cmd: &str, m: &Manifest, name: &str) -> Result<()> {
     if m.extensions.contains(&extension(name)) {
         return Ok(());
     }
-    let shown = vectorcraft_plugins::permissions::display_text(&m.name, vectorcraft_plugins::permissions::MAX_SHOWN_NAME);
+    let shown = add_vector_plugins::permissions::display_text(&m.name, add_vector_plugins::permissions::MAX_SHOWN_NAME);
     let exts: Vec<String> = m.extensions.iter().map(|e| format!(".{e}")).collect();
     Err(bad(cmd, format!("“{shown}” opens {} files, not `{}`", exts.join(", "), file_name(name))))
 }
@@ -73,7 +73,7 @@ pub(crate) fn named_for_place(name: &str, p: &Value, cmd: &str) -> Result<Option
     let m = plugin.manifest();
     if !m.place {
         return Err(match import::not_placing(m) {
-            vectorcraft_plugins::Error::Params(why) => bad(cmd, why),
+            add_vector_plugins::Error::Params(why) => bad(cmd, why),
             e => bad(cmd, e.to_string()),
         });
     }
@@ -131,12 +131,12 @@ fn check_data_for(p: &Value, mode: Mode, cmd: &str) -> Result<()> {
     };
     let name = str_param(p, "name").unwrap_or("Untitled");
     let explicit = named(p, cmd)?.is_some();
-    if (!explicit && !importer_reads(&extension(name), mode)) || vectorcraft_format::base64_decoded_len(b64) <= import::MAX_INPUT_BYTES as u64 {
+    if (!explicit && !importer_reads(&extension(name), mode)) || add_vector_format::base64_decoded_len(b64) <= import::MAX_INPUT_BYTES as u64 {
         return Ok(());
     }
     if !explicit {
         let start: Vec<u8> = b64.bytes().filter(|b| !b.is_ascii_whitespace()).take(SNIFF_BYTES / 3 * 4).collect();
-        let head = std::str::from_utf8(&start).ok().and_then(vectorcraft_format::base64_decode);
+        let head = std::str::from_utf8(&start).ok().and_then(add_vector_format::base64_decode);
         if head.is_some_and(|head| detect(name, &head).is_some()) {
             return Ok(());
         }
@@ -222,18 +222,18 @@ fn read(
     mode: Mode,
 ) -> Result<(&'static Format, Document, Vec<NodeId>, Vec<String>)> {
     let m = plugin.manifest();
-    let format = format(&export::format_id(&m.id)).filter(|f| f.read).ok_or_else(|| err(vectorcraft_plugins::Error::NotFound(m.id.clone())))?;
+    let format = format(&export::format_id(&m.id)).filter(|f| f.read).ok_or_else(|| err(add_vector_plugins::Error::NotFound(m.id.clone())))?;
     let (ext, stem) = (extension(name), file_stem(name));
     let source = import::Source { extension: &ext, name: &stem };
     let params = p.get("params").cloned().unwrap_or(Value::Null);
     let imported = import::run_as(plugin, bytes, &params, source, mode).map_err(|e| match e {
-        vectorcraft_plugins::Error::Cancelled => EngineError::Cancelled,
-        vectorcraft_plugins::Error::Params(why) => bad(cmd, why),
+        add_vector_plugins::Error::Cancelled => EngineError::Cancelled,
+        add_vector_plugins::Error::Params(why) => bad(cmd, why),
         e => failed(mode, name, e),
     })?;
     let mut doc = Document::new(1.0, 1.0);
     let layer = doc.layers.first().map(|l| l.id);
-    let admit = |fx: &[vectorcraft_doc::Effect], n: &vectorcraft_doc::Node| crate::cmd::plugin::admit_effects_for(cmd, fx, n);
+    let admit = |fx: &[add_vector_doc::Effect], n: &add_vector_doc::Node| crate::cmd::plugin::admit_effects_for(cmd, fx, n);
     let ids = objects::apply_output(&mut doc, &[], imported.objects, layer, &admit).map_err(|e| failed(mode, name, e))?;
     Ok((format, doc, ids, imported.warnings))
 }

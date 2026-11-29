@@ -26,7 +26,7 @@ use craft::ui::runtime::env::Label;
 use craft::ui::runtime::overlay::CloseReason;
 use serde_json::{Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 const KEY: &str = "relink";
 const CMD: &str = "links.relink";
@@ -45,7 +45,7 @@ fn scope_label(scope: &str) -> Label {
 }
 
 /// Open the dialog on the images and placed documents `ids` (default: the selected ones).
-pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let document = app.session.active().ok_or("no document open")?.uid;
     let ids = match p.get("ids").filter(|v| !v.is_null()) {
         Some(v) => v.as_array().cloned().ok_or_else(|| format!("`ids` must be an array of object ids, not {v}"))?,
@@ -87,7 +87,7 @@ pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 }
 
 /// The relink rule: one `links.relink` call with the answer's parameters, and the status it earns.
-fn relink(app: &mut VectorcraftApp, (document, params): &(u64, Value)) -> Result<(), String> {
+fn relink(app: &mut AddVectorApp, (document, params): &(u64, Value)) -> Result<(), String> {
     if app.session.active().is_none_or(|st| st.uid != *document) {
         let reason = tl!("Relink can only change links in the document where it was opened.");
         app.status(reason);
@@ -166,7 +166,7 @@ impl RelinkDialog {
         }
         let Some(host) = Host::try_of_ctx(ctx) else { return };
         let mut request = PickRequest::open("relink");
-        for (name, extensions) in vectorcraft_engine::cmd::fileio::place_filters() {
+        for (name, extensions) in add_vector_engine::cmd::fileio::place_filters() {
             request = request.filter(name, extensions);
         }
         self.pick = Some(host.files().pick(request));
@@ -327,7 +327,7 @@ impl StackDialog for RelinkDialog {
 mod tests {
     use super::*;
     use crate::tests::picks::{answer_dialog, open_dialogs, scripted};
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
     fn png(rgb: [u8; 3]) -> Vec<u8> {
         let [r, g, b] = rgb;
@@ -343,27 +343,27 @@ mod tests {
     }
 
     /// A fresh folder with the PNG files `names` → (app with a document, folder).
-    fn setup(name: &str, names: &[&str]) -> (VectorcraftApp, std::path::PathBuf) {
-        let dir = std::env::temp_dir().join(format!("vectorcraft-relink-{name}-{}", std::process::id()));
+    fn setup(name: &str, names: &[&str]) -> (AddVectorApp, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("add-vector-relink-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("new")).unwrap();
         for n in names {
             std::fs::write(dir.join(n), png([200, 0, 0])).unwrap();
         }
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         (app, dir)
     }
 
-    fn place(app: &mut VectorcraftApp, path: &std::path::Path) -> u64 {
+    fn place(app: &mut AddVectorApp, path: &std::path::Path) -> u64 {
         app.run("file.place", json!({"path": path.to_string_lossy()})).unwrap()["ids"][0].as_u64().unwrap()
     }
 
-    fn link_path(app: &VectorcraftApp, id: u64) -> String {
+    fn link_path(app: &AddVectorApp, id: u64) -> String {
         let st = app.session.active().unwrap();
-        match st.doc.node(vectorcraft_doc::NodeId(id)).map(|n| &n.kind) {
-            Some(vectorcraft_doc::NodeKind::Image(im)) => im.link.as_ref().map(|l| l.path.clone()).unwrap_or_default(),
+        match st.doc.node(add_vector_doc::NodeId(id)).map(|n| &n.kind) {
+            Some(add_vector_doc::NodeKind::Image(im)) => im.link.as_ref().map(|l| l.path.clone()).unwrap_or_default(),
             _ => String::new(),
         }
     }
@@ -374,12 +374,12 @@ mod tests {
         p.to_string_lossy().into_owned()
     }
 
-    fn ctx(app: &VectorcraftApp) -> egui::Context {
+    fn ctx(app: &AddVectorApp) -> egui::Context {
         app.ui_ctx.clone().expect("a window")
     }
 
     /// One frame of the dialogs, the held-OK pump, and the frame that closes an accepted dialog.
-    fn pass(app: &mut VectorcraftApp) {
+    fn pass(app: &mut AddVectorApp) {
         let ctx = ctx(app);
         let dialogs = app.dialogs().expect("a window");
         for _ in 0..2 {
@@ -389,16 +389,16 @@ mod tests {
         }
     }
 
-    fn relink_dialog(app: &VectorcraftApp) -> craft::ui::dialog::OpenDialog {
+    fn relink_dialog(app: &AddVectorApp) -> craft::ui::dialog::OpenDialog {
         open_dialogs(app).into_iter().find(|d| d.key.as_deref() == Some(KEY)).expect("the relink dialog")
     }
 
-    fn fields(app: &VectorcraftApp) -> Value {
+    fn fields(app: &AddVectorApp) -> Value {
         relink_dialog(app).fields.expect("fields")
     }
 
     /// Sets `set` and presses OK of the open Relink dialog.
-    fn ok(app: &mut VectorcraftApp, set: &[(&str, Value)]) {
+    fn ok(app: &mut AddVectorApp, set: &[(&str, Value)]) {
         let id = relink_dialog(app).id;
         answer_dialog(app, id, set, true);
         pass(app);

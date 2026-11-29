@@ -1,4 +1,4 @@
-//! VectorCraft Options after Save As: each artboard to a separate file (All or a range), Include
+//! ADD Vector Options after Save As: each artboard to a separate file (All or a range), Include
 //! Linked Files, Embed ICC Profiles, Create PDF-Compatible File, Use Compression and Preview; the
 //! web's Save As dialog shows them too.
 
@@ -7,17 +7,17 @@ use serde_json::{Value, json};
 
 use crate::dialogs::confirm::REPLACE_FILES;
 use crate::tests_svg::app;
-use crate::{VectorcraftApp, dialogs};
+use crate::{AddVectorApp, dialogs};
 
 /// Gives `app` a window to host dialogs in.
-pub(super) fn host(app: &mut VectorcraftApp) {
+pub(super) fn host(app: &mut AddVectorApp) {
     let ctx = app.ui_ctx.get_or_insert_with(egui::Context::default).clone();
     crate::testing::install(&ctx);
 }
 
 /// One frame of the host (which opens a queued question), then the pump; first the answers of the save panels, as a
 /// frame's tick takes them.
-pub(super) fn pass(app: &mut VectorcraftApp) {
+pub(super) fn pass(app: &mut AddVectorApp) {
     let Some(ctx) = app.ui_ctx.clone() else { return };
     crate::tests_svg::picked(app);
     let Some(dialogs) = app.dialogs() else { return };
@@ -27,12 +27,12 @@ pub(super) fn pass(app: &mut VectorcraftApp) {
 }
 
 /// The open dialogs, the top one last.
-fn open_dialogs(app: &VectorcraftApp) -> Vec<OpenDialog> {
+fn open_dialogs(app: &AddVectorApp) -> Vec<OpenDialog> {
     app.dialogs().map(|d| d.with(|host| host.open_dialogs())).unwrap_or_default()
 }
 
 /// Sets `fields` on the top dialog and answers it: OK when `ok`, else Cancel.
-pub(super) fn answer(app: &mut VectorcraftApp, fields: &[(&str, Value)], ok: bool) {
+pub(super) fn answer(app: &mut AddVectorApp, fields: &[(&str, Value)], ok: bool) {
     pass(app);
     let ctx = app.ui_ctx.clone().unwrap();
     for (field, value) in fields {
@@ -57,12 +57,12 @@ pub(super) fn answer(app: &mut VectorcraftApp, fields: &[(&str, Value)], ok: boo
 }
 
 /// The files the replace question open now names.
-pub(super) fn replace_files(app: &VectorcraftApp) -> Option<Vec<String>> {
+pub(super) fn replace_files(app: &AddVectorApp) -> Option<Vec<String>> {
     dialogs::confirm::open_replace_files(app)
 }
 
 /// Add artboards B and C, a rectangle on each.
-fn three_boards(app: &mut VectorcraftApp) {
+fn three_boards(app: &mut AddVectorApp) {
     for (x, name) in [(200, "B"), (400, "C")] {
         app.run("artboard.new", json!({"x": x, "y": 0, "width": 100, "height": 80, "name": name})).unwrap();
         app.run("shape.rectangle", json!({"x": x + 10, "y": 10, "width": 20, "height": 20})).unwrap();
@@ -120,7 +120,7 @@ fn save_as_asks_before_replacing_an_artboard_file_that_is_there() {
     three_boards(&mut app);
     let there = ["/tmp/doc-B.vectorcraft", "/tmp/doc-D.vectorcraft", "/tmp/doc-E.vectorcraft"];
     app.services.exists = Some(std::sync::Arc::new(move |p: &str| there.contains(&p)));
-    let pick = |app: &mut VectorcraftApp| {
+    let pick = |app: &mut AddVectorApp| {
         app.run("file.saveAs", Value::Null).unwrap();
         answer(app, &[("separateArtboards", json!(true)), ("all", json!("true"))], true);
     };
@@ -205,8 +205,8 @@ fn save_a_copy_and_save_dont_ask_and_options_reach_the_file() {
     app.run("file.saveAs", Value::Null).unwrap();
     answer(&mut app, &[("pdfCompatible", json!(true)), ("compress", json!(false))], true);
     let bytes = written.borrow()[1].1.clone();
-    assert!(vectorcraft_format::pdf_content(&bytes).is_some_and(|p| p.starts_with(b"%PDF")));
-    assert!(!vectorcraft_format::is_compressed(&bytes));
+    assert!(add_vector_format::pdf_content(&bytes).is_some_and(|p| p.starts_with(b"%PDF")));
+    assert!(!add_vector_format::is_compressed(&bytes));
 }
 
 #[test]
@@ -220,7 +220,7 @@ fn the_web_save_as_dialog_shows_the_native_options() {
         })),
         ..Default::default()
     };
-    let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), services);
+    let mut app = AddVectorApp::new(add_vector_engine::Session::new(), services);
     host(&mut app);
     app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
     three_boards(&mut app);

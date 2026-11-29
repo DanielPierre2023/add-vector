@@ -7,9 +7,9 @@
 #[cfg(test)]
 mod tests;
 
+use add_vector_doc::NodeKind;
+use add_vector_render::effects;
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeKind;
-use vectorcraft_render::effects;
 
 use super::super::edit::{copy_above, selected_roots};
 use super::super::pathops::{length_given, number_given};

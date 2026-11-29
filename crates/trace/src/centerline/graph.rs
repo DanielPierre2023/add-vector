@@ -11,8 +11,8 @@
 
 use std::collections::BTreeSet;
 
+use add_vector_geom::Point;
 use kurbo::Vec2;
-use vectorcraft_geom::Point;
 
 use super::Grid;
 

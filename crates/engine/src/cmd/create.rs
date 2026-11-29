@@ -1,9 +1,9 @@
 //! Creating art: shapes, paths, text.
 
+use add_vector_doc::{Appearance, CharStyle, LiveShape, MAX_COORD, Node, NodeKind, TextObject};
+use add_vector_geom::curvature::{self, NoCircle};
+use add_vector_geom::{Affine, Anchor, AnchorKind, FillRule, PathData, Point, Rect, SubPath, shapes};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Appearance, CharStyle, LiveShape, MAX_COORD, Node, NodeKind, TextObject};
-use vectorcraft_geom::curvature::{self, NoCircle};
-use vectorcraft_geom::{Affine, Anchor, AnchorKind, FillRule, PathData, Point, Rect, SubPath, shapes};
 
 use super::newart::NewArt;
 use super::{
@@ -195,7 +195,7 @@ fn bbox_turn(rotation: f64) -> f64 {
     if !rotation.is_finite() {
         return 0.0;
     }
-    let a = vectorcraft_geom::normalize_deg(-rotation);
+    let a = add_vector_geom::normalize_deg(-rotation);
     if a == 0.0 { 0.0 } else { a }
 }
 
@@ -203,8 +203,8 @@ fn bbox_turn(rotation: f64) -> f64 {
 /// Angle (a Shift-drawn or click-made one), so its bounding box turns with it; else 0: a polygon
 /// turned by the drag's direction keeps its box on the page's axes, as before.
 fn constrained_turn(s: &Session, rotation: f64) -> f64 {
-    match vectorcraft_geom::constrain_rotation(s.prefs.constrain_angle) {
-        Some(r) if rotation.is_finite() && vectorcraft_geom::normalize_deg(r - rotation).abs() < 1e-9 => rotation,
+    match add_vector_geom::constrain_rotation(s.prefs.constrain_angle) {
+        Some(r) if rotation.is_finite() && add_vector_geom::normalize_deg(r - rotation).abs() < 1e-9 => rotation,
         _ => 0.0,
     }
 }
@@ -270,7 +270,7 @@ fn insert_look_turned(
 /// [mask copy, target, …] `target` already is the clipped object of, else one made where `target`
 /// was, holding an unpainted clipping copy of it and then `target`. New art and pastes go on top
 /// of its children.
-pub(crate) fn draw_inside_group(d: &mut vectorcraft_doc::Document, target: NodeId) -> Result<NodeId> {
+pub(crate) fn draw_inside_group(d: &mut add_vector_doc::Document, target: NodeId) -> Result<NodeId> {
     if let Some(p) = d.parent_of(target)
         && d.node(p).is_some_and(|pn| matches!(&pn.kind, NodeKind::Group { clip: true, children } if children.get(1).is_some_and(|c| c.id == target)))
     {
@@ -280,7 +280,7 @@ pub(crate) fn draw_inside_group(d: &mut vectorcraft_doc::Document, target: NodeI
     // The mask is a copy with ids of its own, its subpaths' too (a compound path's).
     let original = d.node(target).cloned().ok_or(crate::EngineError::NoNode(target))?;
     let mut mask = d.reid(&original);
-    mask.appearance = Appearance::basic(vectorcraft_color::Paint::None, vectorcraft_color::Paint::None, 0.0).into();
+    mask.appearance = Appearance::basic(add_vector_color::Paint::None, add_vector_color::Paint::None, 0.0).into();
     if let NodeKind::Path { clipping, .. } = &mut mask.kind {
         *clipping = true;
     }
@@ -356,7 +356,7 @@ fn path_kind(path: PathData, live: Option<LiveShape>) -> NodeKind {
 /// 0° or a whole turn, for other commands and when they already carry a `rotation`.
 pub fn constrain_click(s: &Session, cmd: &str, mut params: Value, pivot: Point) -> Value {
     let base = s.prefs.constrain_angle;
-    let (Some(rotation), Some(axes)) = (vectorcraft_geom::constrain_rotation(base), vectorcraft_geom::constrain_axes(base)) else { return params };
+    let (Some(rotation), Some(axes)) = (add_vector_geom::constrain_rotation(base), add_vector_geom::constrain_axes(base)) else { return params };
     let Some(o) = params.as_object_mut().filter(|o| !o.contains_key("rotation")) else { return params };
     match cmd {
         "shape.rectangle" | "shape.ellipse" | "shape.rectangularGrid" | "shape.polarGrid" => {
@@ -399,7 +399,7 @@ fn rect_transform(r: Rect, p: &Value, cmd: &str) -> Result<Affine> {
         return Ok(Affine::translate(r.origin().to_vec2()));
     }
     // Exact at quarter turns (a Constrain Angle of 90°).
-    Ok(Affine::translate(r.center().to_vec2()) * vectorcraft_geom::rotate_deg(rotation) * Affine::translate((-r.width() / 2.0, -r.height() / 2.0)))
+    Ok(Affine::translate(r.center().to_vec2()) * add_vector_geom::rotate_deg(rotation) * Affine::translate((-r.width() / 2.0, -r.height() / 2.0)))
 }
 
 fn rectangle(s: &mut Session, p: &Value) -> Result<Value> {
@@ -624,7 +624,7 @@ fn polygon(s: &mut Session, p: &Value) -> Result<Value> {
     check_numbers(p, &["rotation"], "shape.polygon")?;
     let sides = count_or(p, "sides", 6, "shape.polygon")?.clamp(3, 1000) as u32;
     let rot = f64_or(p, "rotation", 0.0);
-    let xf = Affine::translate(c.to_vec2()) * vectorcraft_geom::rotate_deg(rot);
+    let xf = Affine::translate(c.to_vec2()) * add_vector_geom::rotate_deg(rot);
     let live = LiveShape::Polygon { radius: r, sides, xf, radii: vec![], kinds: vec![], radii_relative: false };
     add_art_turned(s, "Polygon", path_kind(live.to_path(), Some(live)), constrained_turn(s, rot))
 }
@@ -636,7 +636,7 @@ fn star(s: &mut Session, p: &Value) -> Result<Value> {
     let r2 = f64_or(p, "radius2", r1 / 2.0).abs();
     let n = count_or(p, "points", 5, "shape.star")?.clamp(2, 1000) as u32;
     let rot = f64_or(p, "rotation", 0.0);
-    let turn = vectorcraft_geom::rotate_deg(rot);
+    let turn = add_vector_geom::rotate_deg(rot);
     // A quarter or whole turn (a Constrain Angle of 90°, say) turns the upright star exactly.
     let path = if rot != 0.0 && turn.as_coeffs()[..4].iter().all(|c| c.fract() == 0.0) {
         shapes::star(Point::ZERO, r1, r2, n, 0.0).transformed(Affine::translate(c.to_vec2()) * turn)
@@ -651,10 +651,10 @@ fn line(s: &mut Session, p: &Value) -> Result<Value> {
     let b = Point::new(f64_req(p, "x2", "shape.line")?, f64_req(p, "y2", "shape.line")?);
     let live = LiveShape::Line { a, b };
     // Lines are stroked and, unless Fill Line asks for the current fill, not filled.
-    let fill = if switch_or(p, "fill", false, "shape.line")? { s.paint.fill.clone() } else { vectorcraft_color::Paint::None };
+    let fill = if switch_or(p, "fill", false, "shape.line")? { s.paint.fill.clone() } else { add_vector_color::Paint::None };
     let look = s.new_art_look(
         fill,
-        if s.paint.stroke.is_none() { vectorcraft_color::Paint::solid(vectorcraft_color::Color::BLACK) } else { s.paint.stroke.clone() },
+        if s.paint.stroke.is_none() { add_vector_color::Paint::solid(add_vector_color::Color::BLACK) } else { s.paint.stroke.clone() },
         s.paint.stroke_width.max(0.1),
     );
     add_look(s, "Line", path_kind(live.to_path(), Some(live)), look, None)
@@ -680,7 +680,7 @@ fn spiral(s: &mut Session, p: &Value) -> Result<Value> {
         path
     } else {
         let c = c.to_vec2();
-        path.transformed(Affine::translate(c) * vectorcraft_geom::rotate_deg(rotation) * Affine::translate(-c))
+        path.transformed(Affine::translate(c) * add_vector_geom::rotate_deg(rotation) * Affine::translate(-c))
     };
     add_art_turned(s, "Spiral", path_kind(path, None), constrained_turn(s, rotation))
 }
@@ -735,12 +735,12 @@ fn arc(s: &mut Session, p: &Value) -> Result<Value> {
         path
     } else {
         let c = pivot.to_vec2();
-        path.transformed(Affine::translate(c) * vectorcraft_geom::rotate_deg(rotation) * Affine::translate(-c))
+        path.transformed(Affine::translate(c) * add_vector_geom::rotate_deg(rotation) * Affine::translate(-c))
     };
-    let fill = if fill_arc { s.paint.fill.clone() } else { vectorcraft_color::Paint::None };
+    let fill = if fill_arc { s.paint.fill.clone() } else { add_vector_color::Paint::None };
     let look = s.new_art_look(
         fill,
-        if s.paint.stroke.is_none() { vectorcraft_color::Paint::solid(vectorcraft_color::Color::BLACK) } else { s.paint.stroke.clone() },
+        if s.paint.stroke.is_none() { add_vector_color::Paint::solid(add_vector_color::Color::BLACK) } else { s.paint.stroke.clone() },
         s.paint.stroke_width.max(0.1),
     );
     insert_look_turned(s, "Arc", path_kind(path, None), look, None, true, bbox_angle, true)
@@ -777,8 +777,8 @@ fn three_point_arc(s: &mut Session, p: &Value) -> Result<Value> {
     let arc = arc.ok_or_else(|| bad(C, "no arc fits these points: two are the same or all three lie on one line"))?;
     let path = via.map_or_else(|| arc.to_path(), |v| arc.to_path_via(v));
     let look = s.new_art_look(
-        vectorcraft_color::Paint::None,
-        if s.paint.stroke.is_none() { vectorcraft_color::Paint::solid(vectorcraft_color::Color::BLACK) } else { s.paint.stroke.clone() },
+        add_vector_color::Paint::None,
+        if s.paint.stroke.is_none() { add_vector_color::Paint::solid(add_vector_color::Color::BLACK) } else { s.paint.stroke.clone() },
         s.paint.stroke_width.max(0.1),
     );
     // Not pixel-aligned: the ends stay on the given points.
@@ -795,7 +795,7 @@ fn three_point_arc(s: &mut Session, p: &Value) -> Result<Value> {
 /// and its members get the bounding-box angle `bbox_angle` (a grid drawn along a Constrain Angle).
 fn grid_group(s: &mut Session, label: &str, (paths, bbox_angle): (Vec<PathData>, f64), fill: bool) -> Result<Value> {
     let parent = s.doc()?.target_parent()?;
-    let fill = if fill { s.paint.fill.clone() } else { vectorcraft_color::Paint::None };
+    let fill = if fill { s.paint.fill.clone() } else { add_vector_color::Paint::None };
     let look = s.new_art_look(fill, s.paint.stroke.clone(), s.paint.stroke_width);
     let id = s.edit(label, |d, sel| {
         let children = paths
@@ -874,7 +874,7 @@ fn turned_grid(p: &Value, r: Rect, mut paths: Vec<PathData>, cmd: &str) -> Resul
     }
     if rotation != 0.0 {
         let c = r.center().to_vec2();
-        let m = Affine::translate(c) * vectorcraft_geom::rotate_deg(rotation) * Affine::translate(-c);
+        let m = Affine::translate(c) * add_vector_geom::rotate_deg(rotation) * Affine::translate(-c);
         for path in &mut paths {
             path.transform(m);
         }
@@ -906,7 +906,7 @@ fn path_create(s: &mut Session, p: &Value) -> Result<Value> {
     // Checked with `d` too, where the path data alone decides whether the path is closed.
     let closed = switch_or(p, "closed", false, "path.create")?;
     let path = if let Some(d) = str_param(p, "d") {
-        let bp = vectorcraft_geom::BezPath::from_svg(d).map_err(|e| bad("path.create", format!("bad path data: {e}")))?;
+        let bp = add_vector_geom::BezPath::from_svg(d).map_err(|e| bad("path.create", format!("bad path data: {e}")))?;
         PathData::from_bezpath(&bp)
     } else {
         let anchors: Vec<Anchor> = p
@@ -925,7 +925,7 @@ fn path_create(s: &mut Session, p: &Value) -> Result<Value> {
     // Open paths drawn with a stroke of None would be invisible: mimic Illustrator and keep what the user set.
     let ap = &mut look.appearance;
     if !path.is_closed() && ap.stroke_paint().is_none() && ap.fill_paint().is_none() {
-        ap.set_stroke(vectorcraft_color::Paint::solid(vectorcraft_color::Color::BLACK));
+        ap.set_stroke(add_vector_color::Paint::solid(add_vector_color::Color::BLACK));
     }
     add_look(s, "Pen", path_kind(path, None), look, None)
 }
@@ -949,7 +949,7 @@ fn text_create(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad("text.create", "rotation must be finite"));
     }
     if rotation != 0.0 {
-        t.xf *= vectorcraft_geom::rotate_deg(rotation);
+        t.xf *= add_vector_geom::rotate_deg(rotation);
     }
     t.vertical = switch_or(p, "vertical", false, "text.create")?;
     t.para = new_type_para();
@@ -957,7 +957,7 @@ fn text_create(s: &mut Session, p: &Value) -> Result<Value> {
     if let Some(a) = p.get("area") {
         let w = f64_or(a, "width", 200.0);
         let h = f64_or(a, "height", 100.0);
-        t.kind = vectorcraft_doc::TextKind::Area { frame: shapes::rectangle(Rect::new(0.0, 0.0, w, h)) };
+        t.kind = add_vector_doc::TextKind::Area { frame: shapes::rectangle(Rect::new(0.0, 0.0, w, h)) };
         new_area_fit(s, a, "text.create", &mut t)?;
     }
     t.system_layout = s.doc()?.doc.setup.system_layout;
@@ -994,11 +994,11 @@ fn text_create(s: &mut Session, p: &Value) -> Result<Value> {
 /// each paragraph's direction (left, right for Hebrew and Arabic), Japanese punctuation composed
 /// with Line-end Punctuation Half Width and Standard burasagari, and Korean words kept whole
 /// (Korean Line Break Anywhere off). Imported text keeps its own.
-pub(crate) fn new_type_para() -> vectorcraft_doc::ParaStyle {
-    vectorcraft_doc::ParaStyle {
-        justify: vectorcraft_doc::Justify::Auto,
-        mojikumi: vectorcraft_doc::Mojikumi::LineEndHalf,
-        burasagari: vectorcraft_doc::Burasagari::Standard,
+pub(crate) fn new_type_para() -> add_vector_doc::ParaStyle {
+    add_vector_doc::ParaStyle {
+        justify: add_vector_doc::Justify::Auto,
+        mojikumi: add_vector_doc::Mojikumi::LineEndHalf,
+        burasagari: add_vector_doc::Burasagari::Standard,
         korean_line_break_anywhere: false,
         ..Default::default()
     }
@@ -1011,7 +1011,7 @@ pub(crate) fn new_type_para() -> vectorcraft_doc::ParaStyle {
 /// else the Roman baseline for both. Noted in the journal, so a
 /// replay sets the same whatever the interface.
 pub(crate) fn new_type_alignment(s: &mut Session, p: &Value, cmd: &str, t: &mut TextObject) -> Result<()> {
-    use vectorcraft_doc::{CharAlign, LeadingModel};
+    use add_vector_doc::{CharAlign, LeadingModel};
     if let Some(j) = str_param(p, "justify") {
         t.para.justify = super::typecmd::justify_param(j).ok_or_else(|| bad(cmd, "justify must be auto|left|center|right|justifyAll"))?;
     }
@@ -1054,7 +1054,7 @@ pub(crate) fn new_type_alignment(s: &mut Session, p: &Value, cmd: &str, t: &mut 
 /// them, `block` turning Dynamic Text on), else Auto Size when the "Auto Size New Area Type"
 /// preference is on; and Block's `wordGap` and `lineGap`.
 pub(crate) fn new_area_fit(s: &Session, p: &Value, c: &str, t: &mut TextObject) -> Result<()> {
-    let default = if s.prefs.auto_size_area_type { vectorcraft_doc::AreaFit::AutoHeight } else { vectorcraft_doc::AreaFit::None };
+    let default = if s.prefs.auto_size_area_type { add_vector_doc::AreaFit::AutoHeight } else { add_vector_doc::AreaFit::None };
     let (word_gap, line_gap) = super::typecmd::block_gaps(p, c)?;
     (t.area.fit, t.dynamic_text) = super::typecmd::fit_param(p, default, false, c)?.unwrap_or((default, false));
     t.area.word_gap = word_gap.unwrap_or(t.area.word_gap);
@@ -1090,14 +1090,14 @@ pub(crate) fn new_type_style(s: &Session, p: &Value, cmd: &str) -> Result<CharSt
         super::textedit::fit_font_style(&mut style);
     }
     style.fill = match p.get("color").and_then(color_value) {
-        Some(c) => vectorcraft_color::Paint::solid(super::paint::new_color(s, p, c)),
+        Some(c) => add_vector_color::Paint::solid(super::paint::new_color(s, p, c)),
         None => style.fill,
     };
     // In the language a redefined [Normal Character Style] gives, else the one Document Setup chose,
     // else Preferences › Hyphenation › Default Language; none for the default. Type already in a
     // document keeps its own.
     if style.language.is_none() {
-        let chosen = |name: &str| vectorcraft_doc::setup::char_language(name).ok().flatten();
+        let chosen = |name: &str| add_vector_doc::setup::char_language(name).ok().flatten();
         let document = s.doc().ok().and_then(|d| chosen(&d.doc.setup.language));
         style.language = document.or_else(|| chosen(&s.prefs.hyphenation_language)).map(str::to_string);
     }

@@ -5,6 +5,8 @@
 use std::cell::{Cell, RefCell};
 use std::sync::Arc;
 
+use add_vector_doc::NodeId;
+use add_vector_geom::Point;
 use craft::behavior::{CanvasView, CursorIcon, CursorPriority, DropOperation, Input, Metrics, Sense};
 use craft::ui::canvas::{ToolContext, ToolPointer};
 use craft::ui::contract::{
@@ -13,12 +15,10 @@ use craft::ui::contract::{
 use craft::ui::style::{ComponentStyle, StyleCx};
 use egui::{Pos2, Rect, Response, Ui, Vec2};
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeId;
-use vectorcraft_geom::Point;
 
 use super::BodyKind;
 use super::outline::{hit_at, hit_with};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::doc_windows::Win;
 use crate::panel_drag::PanelDrag;
 use crate::panels::brushes::BrushKey;
@@ -43,7 +43,7 @@ pub(crate) struct CarriedArt {
     /// `DocState::revision` of the source when the carry began.
     pub(crate) revision: u64,
     /// The source's document before the move began.
-    pub(crate) before: Arc<vectorcraft_doc::Document>,
+    pub(crate) before: Arc<add_vector_doc::Document>,
 }
 
 /// What a drop carries to `apply_drop`.
@@ -201,7 +201,7 @@ impl Component for CanvasDrops<'_> {
 /// Shows the drop catcher over the body of window `win` and applies the drop released on it. While the tiled panes
 /// draw before the current window's body ([`super::panes`]), a pane's catcher waits for that body, whose tool starts
 /// the carry it catches: the pane's area is noted instead.
-pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut Ui, win: Win, kind: BodyKind) {
+pub(crate) fn show(app: &mut AddVectorApp, ui: &mut Ui, win: Win, kind: BodyKind) {
     let rect = ui.max_rect();
     if kind == BodyKind::Pane {
         if let Some(later) = &mut app.canvas.panes.drops {
@@ -249,13 +249,13 @@ pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut Ui, win: Win, kind: BodyKi
 }
 
 /// Window `win`'s view over its pane's art area `rect`.
-fn pane_view(app: &VectorcraftApp, win: Win, rect: Rect) -> Option<CanvasView> {
+fn pane_view(app: &AddVectorApp, win: Win, rect: Rect) -> Option<CanvasView> {
     crate::doc_windows::view(app, win).map(|v| v.canvas(app.ui_scaling(), rect))
 }
 
 /// Applies `drop`, released on window `win`'s pane, which becomes the current window first; when the drop fails, the
 /// window that was current comes back and the status bar shows the error.
-pub(crate) fn drop_on_pane(app: &mut VectorcraftApp, win: Win, drop: &Dropped) {
+pub(crate) fn drop_on_pane(app: &mut AddVectorApp, win: Win, drop: &Dropped) {
     let before = crate::doc_windows::current(app);
     app.ui.home = None;
     crate::doc_windows::show_window(app, win);
@@ -271,7 +271,7 @@ pub(crate) fn drop_on_pane(app: &mut VectorcraftApp, win: Win, drop: &Dropped) {
 /// Art carried off the canvas and released at `at` (screen) over a pane this pass noted, or a pane outside Tile the
 /// last frame drew (the front one first), in the frame the pointer reached it, before the pane could take it as a drop:
 /// the pane's window and the drop there.
-pub(crate) fn released_on_pane(app: &VectorcraftApp, art: CarriedArt, at: Pos2, op: DropOperation) -> Option<(Win, Dropped)> {
+pub(crate) fn released_on_pane(app: &AddVectorApp, art: CarriedArt, at: Pos2, op: DropOperation) -> Option<(Win, Dropped)> {
     let outside = app.canvas.windows.last_noted.iter().rev();
     let waiting = app.canvas.panes.drops.iter().flatten().rev().map(|(win, rect, _)| (*win, *rect));
     let (win, rect) = outside.copied().chain(waiting).find(|(_, rect)| rect.contains(at))?;
@@ -282,7 +282,7 @@ pub(crate) fn released_on_pane(app: &VectorcraftApp, art: CarriedArt, at: Pos2, 
 /// Starts carrying the art of a Selection, Direct Selection or Group Selection move that left the canvas, handing it
 /// to the drag session. Moves of anchors or segments stay reshapes. `covered`: another window is over the canvas at the
 /// pointer. → whether a carry runs.
-pub(crate) fn carry_out(app: &mut VectorcraftApp, cx: &mut ToolContext<'_>, pointer: &ToolPointer, covered: bool) -> bool {
+pub(crate) fn carry_out(app: &mut AddVectorApp, cx: &mut ToolContext<'_>, pointer: &ToolPointer, covered: bool) -> bool {
     let Some(reverts) = app.session.active().map(|st| st.reverts) else { return false };
     let Some(art) = carried(app, cx, pointer, covered) else { return false };
     let panel = PanelDrag::Art { document: art.document, reverts, ids: art.ids.clone() };
@@ -292,7 +292,7 @@ pub(crate) fn carry_out(app: &mut VectorcraftApp, cx: &mut ToolContext<'_>, poin
 
 /// The art a Selection, Direct Selection or Group Selection move carries with the pointer at `pointer`, off the
 /// canvas or where another window (`covered`) is over it; `None` on the canvas or for any other gesture.
-pub(crate) fn carried(app: &VectorcraftApp, cx: &ToolContext<'_>, pointer: &ToolPointer, covered: bool) -> Option<CarriedArt> {
+pub(crate) fn carried(app: &AddVectorApp, cx: &ToolContext<'_>, pointer: &ToolPointer, covered: bool) -> Option<CarriedArt> {
     let tool = app.session.tool_id();
     if !matches!(tool, "selection" | "directSelection" | "groupSelection") || (cx.rect.contains(pointer.pos) && !covered) {
         return None;
@@ -310,9 +310,9 @@ pub(crate) fn carried(app: &VectorcraftApp, cx: &ToolContext<'_>, pointer: &Tool
 /// Runs the effect of `drop`, at the point it landed. Art of the canvas's own document resumes its move instead (a
 /// drop in the source document moves, Alt copies); art of another document is copied and the source stays.
 // PLAN: cv.S11 gives `apply_drop(app, drop, op)`; the operation is `drop.op`, the one `accept` received.
-pub(crate) fn apply_drop(app: &mut VectorcraftApp, drop: &Dropped) -> Result<(), String> {
+pub(crate) fn apply_drop(app: &mut AddVectorApp, drop: &Dropped) -> Result<(), String> {
     let (at, zoom) = (drop.at, drop.zoom);
-    let run = |app: &mut VectorcraftApp, id: &str, params: Value| app.run(id, params).map(drop_value).map_err(|e| e.to_string());
+    let run = |app: &mut AddVectorApp, id: &str, params: Value| app.run(id, params).map(drop_value).map_err(|e| e.to_string());
     let hit = || hit_at(app, at, zoom);
     match &drop.payload {
         Payload::Art(art) => {
@@ -361,7 +361,7 @@ pub(crate) fn apply_drop(app: &mut VectorcraftApp, drop: &Dropped) -> Result<(),
         }
         Payload::Style(_) => Ok(()),
         // A pattern swatch from the Swatches panel dropped where there is no art: a copy of its tile art with its tile.
-        Payload::Panel(PanelDrag::Paint { paint: vectorcraft_color::Paint::Pattern { pattern, .. }, rows: Some(_), .. })
+        Payload::Panel(PanelDrag::Paint { paint: add_vector_color::Paint::Pattern { pattern, .. }, rows: Some(_), .. })
             if hit().is_none() && no_art_at(app, at, zoom) =>
         {
             run(app, "pattern.placeArt", json!({"name": pattern, "x": at.x, "y": at.y}))
@@ -410,24 +410,24 @@ pub(crate) fn apply_drop(app: &mut VectorcraftApp, drop: &Dropped) -> Result<(),
 fn drop_value(_: Value) {}
 
 /// The id a paint or brush lands on: the path hit, a compound path as a whole.
-fn owner(app: &VectorcraftApp, hit: &vectorcraft_doc::hit::Hit) -> Result<u64, String> {
+fn owner(app: &AddVectorApp, hit: &add_vector_doc::hit::Hit) -> Result<u64, String> {
     let st = app.session.active().ok_or("no document")?;
-    Ok(vectorcraft_tools::xform::paint_owner(&st.doc, hit.leaf).0)
+    Ok(add_vector_tools::xform::paint_owner(&st.doc, hit.leaf).0)
 }
 
 /// The topmost object a hit belongs to, in the current isolation.
-fn top_object(app: &VectorcraftApp, hit: &vectorcraft_doc::hit::Hit) -> Result<u64, String> {
+fn top_object(app: &AddVectorApp, hit: &add_vector_doc::hit::Hit) -> Result<u64, String> {
     let st = app.session.active().ok_or("no document")?;
     Ok(hit.top_object(st.isolation).0)
 }
 
 /// Whether the brush `key` names has art to place: a scatter, art or pattern brush of its source document.
-fn brush_has_art(app: &VectorcraftApp, key: &BrushKey) -> bool {
+fn brush_has_art(app: &AddVectorApp, key: &BrushKey) -> bool {
     app.session
         .documents()
         .iter()
         .find(|d| d.uid == key.doc)
-        .and_then(|d| vectorcraft_brush::find(&d.doc, &key.name))
+        .and_then(|d| add_vector_brush::find(&d.doc, &key.name))
         .and_then(|b| serde_json::to_value(b).ok()) // PLAN: assumed `Brush: Serialize` with a "type" tag, as the panel's `def`
         .is_some_and(|v| matches!(v["type"].as_str(), Some("scatter" | "art" | "pattern")))
 }
@@ -435,9 +435,9 @@ fn brush_has_art(app: &VectorcraftApp, key: &BrushKey) -> bool {
 /// Whether no art is under document point `p` at `zoom`, with fills counted even with Object Selection by Path Only and
 /// type objects by their area even with Type Object Selection by Path Only: a brush's or a pattern swatch's art is
 /// placed only there.
-fn no_art_at(app: &VectorcraftApp, p: Point, zoom: f64) -> bool {
+fn no_art_at(app: &AddVectorApp, p: Point, zoom: f64) -> bool {
     hit_with(app, p, zoom, |doc, p, opt| {
-        vectorcraft_doc::hit::hit_test(doc, p, vectorcraft_doc::hit::HitOptions { path_only: false, type_path_only: false, ..opt })
+        add_vector_doc::hit::hit_test(doc, p, add_vector_doc::hit::HitOptions { path_only: false, type_path_only: false, ..opt })
     })
     .is_none()
 }
@@ -446,18 +446,18 @@ fn no_art_at(app: &VectorcraftApp, p: Point, zoom: f64) -> bool {
 /// point `p` at `zoom` recolors: the topmost object within 5 screen pixels of `p` must be that mesh
 /// (fills count even with Object Selection by Path Only, and clipping applies), and the points are
 /// its point within 5 screen pixels, else the four points around its patch under `p`.
-fn selected_mesh_drop(app: &VectorcraftApp, p: Point, zoom: f64) -> Option<(NodeId, Vec<usize>)> {
+fn selected_mesh_drop(app: &AddVectorApp, p: Point, zoom: f64) -> Option<(NodeId, Vec<usize>)> {
     let tol = 5.0 / zoom.max(1e-9);
     let leaf = hit_with(app, p, zoom, |doc, p, opt| {
-        vectorcraft_doc::hit::hit_test(doc, p, vectorcraft_doc::hit::HitOptions { path_only: false, tol: opt.tol.max(tol), ..opt })
+        add_vector_doc::hit::hit_test(doc, p, add_vector_doc::hit::HitOptions { path_only: false, tol: opt.tol.max(tol), ..opt })
     })?
     .leaf;
     let st = app.session.active()?;
     if !st.selection.contains(leaf) || !st.doc.editable()(leaf) {
         return None;
     }
-    let Some(vectorcraft_doc::NodeKind::Mesh(m)) = st.doc.node(leaf).map(|n| &n.kind) else { return None };
-    Some((leaf, vectorcraft_tools::meshedit::color_points(m, p, tol)?))
+    let Some(add_vector_doc::NodeKind::Mesh(m)) = st.doc.node(leaf).map(|n| &n.kind) else { return None };
+    Some((leaf, add_vector_tools::meshedit::color_points(m, p, tol)?))
 }
 
 #[cfg(test)]

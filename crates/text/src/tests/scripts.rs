@@ -1,7 +1,7 @@
 //! Superscript, subscript and synthesized small caps (Character panel, Document Setup → Type).
 
+use add_vector_doc::{CharPosition, CharStyle, ScriptMetrics, TextObject};
 use kurbo::Shape;
-use vectorcraft_doc::{CharPosition, CharStyle, ScriptMetrics, TextObject};
 
 use crate::*;
 

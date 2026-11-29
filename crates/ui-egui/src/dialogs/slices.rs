@@ -8,15 +8,15 @@
 //! Divide Slices (`divideSlices`): `rows` and `columns` (a count or, with `rowsBy` or `columnsBy`
 //! `"size"`, a length in points; `null` while the axis is off). OK runs `object.slice.divide`.
 
+use add_vector_doc::NodeId;
 use craft::draw::ui::slice::{
     DivideBy, DivideSlices, DivideSlicesDialog, SliceBackground, SliceCellAlign, SliceCellVAlign, SliceKind, SliceOptions, SliceOptionsDialog,
 };
 use craft::theme::Srgba;
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::NodeId;
 
-use crate::VectorcraftApp;
-// PLAN: assumed `crate::canvas::general_lengths(app: &VectorcraftApp) -> LengthUnits` (cv.B5b)
+use crate::AddVectorApp;
+// PLAN: assumed `crate::canvas::general_lengths(app: &AddVectorApp) -> LengthUnits` (cv.B5b)
 use crate::canvas::general_lengths;
 
 /// The dialog kind of Slice Options.
@@ -43,7 +43,7 @@ impl Target {
         Self { document, slices }
     }
 
-    fn current(app: &VectorcraftApp) -> Option<Self> {
+    fn current(app: &AddVectorApp) -> Option<Self> {
         let document = app.session.active()?.uid;
         Some(Self::new(document, app.session.selected_slice_ids()))
     }
@@ -119,7 +119,7 @@ fn divide_json(d: &DivideSlices) -> Value {
 }
 
 /// Open Slice Options on the selected slices' options (those of the first one).
-pub fn open_options(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open_options(app: &mut AddVectorApp) -> Result<Value, String> {
     let source = Target::current(app).ok_or("no document open")?;
     let v = app.session.execute("object.slice.options", &json!({})).map_err(|e| e.to_string())?;
     let map = v.as_object().cloned().unwrap_or_default();
@@ -138,7 +138,7 @@ pub fn open_options(app: &mut VectorcraftApp) -> Result<Value, String> {
 }
 
 /// Open Divide Slices: two rows and two columns, the sizes halving the first selected slice.
-pub fn open_divide(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open_divide(app: &mut AddVectorApp) -> Result<Value, String> {
     let lengths = general_lengths(app);
     let st = app.session.active().ok_or("no document open")?;
     let selected = app.session.selected_slice_ids();
@@ -156,7 +156,7 @@ pub fn open_divide(app: &mut VectorcraftApp) -> Result<Value, String> {
 
 /// Run the answer of whichever slice dialog closed with OK. The framework dialogs hold no answer, so a
 /// refusal goes to the status line and the dialog is already closed.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(host) = app.dialogs() else { return };
     let (options, divide) = host.with(|h| (h.take::<SliceOptionsDialog>(), h.take::<DivideSlicesDialog>()));
     let answers = [
@@ -181,49 +181,49 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use add_vector_doc::NodeId;
+    use add_vector_engine::Session;
     use craft::ui::dialog::{DialogHost, DialogId};
-    use vectorcraft_doc::NodeId;
-    use vectorcraft_engine::Session;
 
-    fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
-        app.session.paint.stroke = vectorcraft_color::Paint::None;
+        app.session.paint.stroke = add_vector_color::Paint::None;
         let id = app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 60, "height": 40})).unwrap()["id"].as_u64().unwrap();
         app.run("object.slice.make", json!({"ids": [id]})).unwrap();
         app
     }
 
-    fn host<R>(app: &VectorcraftApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
+    fn host<R>(app: &AddVectorApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
         app.dialogs().expect("a window").with(f)
     }
 
     /// The one open dialog: its id and its fields.
-    fn the_dialog(app: &VectorcraftApp) -> (DialogId, Value) {
+    fn the_dialog(app: &AddVectorApp) -> (DialogId, Value) {
         let d = host(app, |h| h.open_dialogs().into_iter().next()).expect("a dialog is open");
         (d.id, d.fields.unwrap_or(Value::Null))
     }
 
-    fn set(app: &VectorcraftApp, field: &str, value: Value) {
+    fn set(app: &AddVectorApp, field: &str, value: Value) {
         let (ctx, (id, _)) = (app.ui_ctx.clone().unwrap(), the_dialog(app));
         host(app, |h| h.set_json_field(&ctx, id, field, value)).unwrap();
     }
 
     /// OK on the open dialog, then the frame's pump runs its answer; whether OK was enabled.
-    fn ok(app: &mut VectorcraftApp) -> bool {
+    fn ok(app: &mut AddVectorApp) -> bool {
         let (ctx, (id, _)) = (app.ui_ctx.clone().unwrap(), the_dialog(app));
         let enabled = host(app, |h| h.confirm_by_id(&ctx, id));
         crate::dialogs::host::pump(app, &ctx);
         enabled
     }
 
-    fn add_slice(app: &mut VectorcraftApp, x: f64) -> NodeId {
+    fn add_slice(app: &mut AddVectorApp, x: f64) -> NodeId {
         let id = app.run("shape.rectangle", json!({"x": x, "y": 0, "width": 60, "height": 40})).unwrap()["id"].as_u64().unwrap();
         app.run("object.slice.make", json!({"ids": [id]})).unwrap();
         NodeId(id)
     }
 
-    fn select_slice(app: &mut VectorcraftApp, id: NodeId) {
+    fn select_slice(app: &mut AddVectorApp, id: NodeId) {
         app.run("object.slice.select", json!({"slices": [id.0]})).unwrap();
     }
 

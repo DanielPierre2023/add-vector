@@ -1,10 +1,10 @@
 //! Common Tangents: the lines for circles, turned ellipses and convex paths, the centerline,
 //! the paint, one undo step, the cases with no tangent, and refused selections and params.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{AppearanceItem, NodeId, NodeKind};
+use add_vector_geom::{Point, Vec2};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{AppearanceItem, NodeId, NodeKind};
-use vectorcraft_geom::{Point, Vec2};
 
 use crate::Session;
 
@@ -105,7 +105,7 @@ fn turned_ellipses_are_measured_exactly() {
     // Each end lies on its ellipse, where the ellipse runs along the line: turned back about the
     // center, (x/rx)² + (y/ry)² = 1 and the gradient is square to the line.
     let on = |p: Point, center: Point, rx: f64, ry: f64, deg: f64, dir: Vec2| {
-        let turn = vectorcraft_geom::kurbo::Affine::rotate(-deg.to_radians());
+        let turn = add_vector_geom::kurbo::Affine::rotate(-deg.to_radians());
         // `object.rotate` turns counter-clockwise on the page (y down): undo it in page terms.
         let page = |v: Vec2| Vec2::new(v.x, -v.y);
         let q = page((turn * page(p - center).to_point()).to_vec2());
@@ -147,7 +147,7 @@ fn a_convex_bezier_path_and_the_centerline() {
     let points = |id: NodeId| {
         let sp = d.node(id).unwrap().path_data().unwrap().subpaths[0].clone();
         let segments: Vec<_> = (0..sp.segment_count()).map(|k| sp.segment(k)).collect();
-        segments.iter().flat_map(|seg| (0..200).map(|j| vectorcraft_geom::kurbo::ParamCurve::eval(seg, j as f64 / 200.0))).collect::<Vec<_>>()
+        segments.iter().flat_map(|seg| (0..200).map(|j| add_vector_geom::kurbo::ParamCurve::eval(seg, j as f64 / 200.0))).collect::<Vec<_>>()
     };
     let (pa, pb) = (points(blob), points(round));
     for (p, q) in &found[..4] {
@@ -192,7 +192,7 @@ fn the_lines_take_the_current_stroke_and_no_fill() {
         assert!(!st.paint.is_none(), "black when the stroke is None");
     }
     // A new-art appearance with two fills and a stroke: the lines keep the stroke and neither fill.
-    let mut look = vectorcraft_doc::Appearance::basic(Paint::solid(Color::BLACK), Paint::solid(Color::BLACK), 2.0);
+    let mut look = add_vector_doc::Appearance::basic(Paint::solid(Color::BLACK), Paint::solid(Color::BLACK), 2.0);
     let fill = look.items.iter().find(|i| matches!(i, AppearanceItem::Fill(_))).cloned().unwrap();
     look.items.push(fill);
     s.paint.appearance = Some(look);

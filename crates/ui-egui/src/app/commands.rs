@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use super::fonts::MAX_RECENT_FONTS;
-use super::{VectorcraftApp, canvas, dialogs, fileio, io, menus, panels};
+use super::{AddVectorApp, canvas, dialogs, fileio, io, menus, panels};
 use crate::placing;
 use crate::state::ReplaceFontWarning;
 
@@ -72,13 +72,13 @@ fn substitute_warnings_follow_current_font_inventory() {
     assert_eq!(substitute_warnings(removed_family.as_array().unwrap(), &styles), (vec!["Source Sans 3".to_string()], Vec::<String>::new()));
 }
 
-impl VectorcraftApp {
+impl AddVectorApp {
     /// Run a UI or engine command by id. The single entry point for every frontend path.
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
         // A plug-in run that holds the documents (the web's worker runs of a filter that calls
         // commands) lets only its Cancel through, and the `plugin.run` that applies its output.
         if crate::plugin_runs::holds_documents(self) && id != "plugin.cancelRuns" && !self.session.plugin_calls_end_with(id) {
-            return Err(vectorcraft_engine::EngineError::PluginBusy.to_string());
+            return Err(add_vector_engine::EngineError::PluginBusy.to_string());
         }
         // On the web a plug-in command runs in a worker ([`crate::plugin_runs`]).
         if crate::plugin_runs::routes(self, id) {
@@ -101,7 +101,7 @@ impl VectorcraftApp {
     }
 
     /// [`Self::run`] for saved steps (an action's): keys their commands no longer read are taken,
-    /// as [`vectorcraft_engine::Session::replay`] takes them, so an action recorded by an older
+    /// as [`add_vector_engine::Session::replay`] takes them, so an action recorded by an older
     /// version still plays.
     pub fn replay(&mut self, id: &str, params: Value) -> Result<Value, String> {
         let outer = self.session.set_replaying(true);
@@ -114,8 +114,8 @@ impl VectorcraftApp {
     /// for it waits before the app adds the view's active artboard to its params: a held press
     /// may change it. The app's own commands (its dialogs, panels and view) wait too.
     fn wait_for_tool_edit(&mut self, id: &str) {
-        let ui_command = vectorcraft_engine::find_command(id).is_none();
-        if (ui_command || vectorcraft_engine::waits_for_tool_edit(id)) && self.session.tool_waiting() {
+        let ui_command = add_vector_engine::find_command(id).is_none();
+        if (ui_command || add_vector_engine::waits_for_tool_edit(id)) && self.session.tool_waiting() {
             let r = self.session.finish_tool_edit();
             canvas::apply_requests(self, r);
         }
@@ -129,7 +129,7 @@ impl VectorcraftApp {
     /// document without artboards they get neither.
     fn add_active_artboard(&self, id: &str, params: &mut Value) {
         let paste = matches!(id, "edit.pasteInPlace" | "edit.pasteInFront" | "edit.pasteInBack");
-        if (vectorcraft_engine::ON_ACTIVE_ARTBOARD.contains(&id) || id == "command.batch")
+        if (add_vector_engine::ON_ACTIVE_ARTBOARD.contains(&id) || id == "command.batch")
             && params.get("artboard").is_none()
             && !(paste && params.get("artboards").is_some())
             && self.view().is_some()
@@ -192,7 +192,7 @@ impl VectorcraftApp {
         // Object › Artboards › Fit to Artwork Bounds resizes the selected artboards (the Artboard
         // tool's, else the active one), which the app passes as its `indices`, and Fit to Selected
         // Art resizes the active artboard, which the app passes as its `index`.
-        if vectorcraft_engine::FIT_ACTIVE_ARTBOARD.contains(&id)
+        if add_vector_engine::FIT_ACTIVE_ARTBOARD.contains(&id)
             && params.get("index").is_none()
             && params.get("indices").is_none()
             && self.view().is_some()
@@ -295,7 +295,7 @@ impl VectorcraftApp {
                         let to = &params["to"];
                         to["family"].as_str().and_then(|family| {
                             let style = to["style"].as_str().unwrap_or("Regular");
-                            vectorcraft_text::FontDb::global().stored_family(family, style)
+                            add_vector_text::FontDb::global().stored_family(family, style)
                         })
                     }
                     _ => None,
@@ -409,7 +409,7 @@ impl VectorcraftApp {
         if !had_skipped && !had_style {
             return;
         }
-        let scoped_selection = previous.selection.as_ref().map(|selected| selected.iter().copied().map(vectorcraft_doc::NodeId).collect::<Vec<_>>());
+        let scoped_selection = previous.selection.as_ref().map(|selected| selected.iter().copied().map(add_vector_doc::NodeId).collect::<Vec<_>>());
         let skipped_remains = if had_skipped {
             self.session.skipped_font_ids(&previous.request, scoped_selection.as_deref()).is_ok_and(|ids| !ids.is_empty())
         } else {
@@ -430,7 +430,7 @@ impl VectorcraftApp {
         if !missing.is_empty() {
             parts.push(format!(
                 "fonts that aren't available are drawn in the fallback font, {}: {} (install them, or replace them with Find Font)",
-                vectorcraft_text::FALLBACK_FAMILY,
+                add_vector_text::FALLBACK_FAMILY,
                 missing.join(", ")
             ));
         }
@@ -475,7 +475,7 @@ impl VectorcraftApp {
             self.ui.touch_drawing_tool = Some(now.to_string());
         }
         // Selecting the Quick Pen tool shows its toolbar, even after Hide Toolbar.
-        if now == vectorcraft_tools::quickpen::ID {
+        if now == add_vector_tools::quickpen::ID {
             self.ui.quick_pen_bar = true;
         }
         Ok(())
@@ -490,8 +490,8 @@ impl VectorcraftApp {
         }
     }
 
-    /// Make tool `id` active: chosen afresh (`fresh`, [`vectorcraft_engine::Session::select_tool`]),
-    /// or back from a tool that stood in for it ([`vectorcraft_engine::Session::switch_tool`]).
+    /// Make tool `id` active: chosen afresh (`fresh`, [`add_vector_engine::Session::select_tool`]),
+    /// or back from a tool that stood in for it ([`add_vector_engine::Session::switch_tool`]).
     /// The toolbar group remembers `id` only when the switch succeeds.
     fn activate_tool(&mut self, id: &str, fresh: bool) -> Result<(), String> {
         let v = self.view_info();
@@ -518,7 +518,7 @@ impl VectorcraftApp {
         }
         switched?;
         crate::panels::image_trace::cancel_ignore_sampler(self, false);
-        if let Some(g) = vectorcraft_tools::catalog::group_of(id)
+        if let Some(g) = add_vector_tools::catalog::group_of(id)
             && let Some(slot) = self.ui.group_tool.get_mut(g)
         {
             *slot = id.to_string();
