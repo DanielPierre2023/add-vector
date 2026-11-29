@@ -317,7 +317,7 @@ fn pretty_files_are_indented_like_serde_json() {
     let d = rich_doc();
     let bytes = save(&d, true);
     let text = String::from_utf8(bytes.clone()).unwrap();
-    assert!(text.starts_with("{\n  \"format\": \"add-vector\",\n  \"version\": "));
+    assert!(text.starts_with("{\n  \"format\": \"vectorcraft\",\n  \"version\": "));
     assert!(text.contains("\n  \"document\": {\n    \""));
     assert!(text.ends_with("\n}"));
     // The same JSON as the compact file.

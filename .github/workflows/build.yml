@@ -108,8 +108,8 @@ jobs:
     env:
       GATE_SHARD: ${{ matrix.shard }}
       GATE_SHARDS: "5"
-      # Run every test of the shard even after one fails, so one run reports all failures.
-      NEXTEST_NO_FAIL_FAST: "1"
+      # Run every test of the shard even after one fails (.config/nextest.toml), so one run reports all failures.
+      NEXTEST_PROFILE: add-ci
       CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
       # No debug info and no symbols in the builds: linking ~100 test binaries with line tables runs
       # a hosted runner out of resources. A panic still names its file and line.
