@@ -1132,8 +1132,13 @@ mod tests {
     #[test]
     fn files_read_through_the_crates_contents_as_before() {
         let message = |json: &str| load(json.as_bytes()).err().map(|e| e.to_string());
-        assert_eq!(message(r#""x""#).as_deref(), Some(r#"not an ADD Vector file: invalid type: string "x", expected struct File at line 1 column 3"#));
-        assert!(message(r#"{"format":"vectorcraft","version":4}"#).is_some_and(|m| m.starts_with("not an ADD Vector file: missing field `document`")));
+        assert_eq!(
+            message(r#""x""#).as_deref(),
+            Some(r#"not an ADD Vector file: invalid type: string "x", expected struct File at line 1 column 3"#)
+        );
+        assert!(
+            message(r#"{"format":"vectorcraft","version":4}"#).is_some_and(|m| m.starts_with("not an ADD Vector file: missing field `document`"))
+        );
         let v: serde_json::Value = serde_json::from_slice(&save(&Document::new(10.0, 10.0), false)).unwrap();
         let doc = v["document"].to_string();
         let file = |format: &str, version: u32| format!(r#"{{"format":"{format}","version":{version},"document":{doc}}}"#);
