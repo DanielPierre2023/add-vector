@@ -2083,7 +2083,7 @@ font-technology	Variable	Променливи
 	Keyboard Shortcuts…	Клавишни комбинации…
 	Import Shortcut Set	Импортиране на набор от клавишни комбинации
 	Import Shortcut Set…	Импортиране на набор от клавишни комбинации…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Всеки запис във файла се съпоставя с инструмент, команда или панел на ADD Vector. Проверете съответствията и отговорете на останалите.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Всеки запис във файла се съпоставя с инструмент, команда или панел на ADD Vector. Проверете съответствията и отговорете на останалите.
 	Keys	Клавиши
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	Файлът записва клавишите и модификаторите като кодове. Проверете предложения смисъл и отговорете на все още неизвестните кодове.
 	Click, then press the key this code stands for (Esc cancels)	Кликнете, след което натиснете клавиша, съответстващ на този код (Esc отменя)
@@ -3441,7 +3441,7 @@ digits	Malayalam	Малаялам
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Когато е включено, задържането на Cmd/Ctrl в началото на плъзгане от линийка създава водач само в активната работна област, а с инструмента „Работна област“ създава водач за цялото платно.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	Цветът на мрежата; линиите между основните линии на мрежата се рисуват в по-блед нюанс на този цвят.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Рисува мрежата като линии или като точки по основните линии на мрежата при всяко подразделение.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	Разстоянието между основните линии на мрежата във всеки отворен документ и в новите; документ на ADD Vector се отваря с мрежата, с която е записан.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	Разстоянието между основните линии на мрежата във всеки отворен документ и в новите; документ на ADD Vector се отваря с мрежата, с която е записан.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	На колко части се дели всеки основен квадрат на мрежата; „Прилепване към мрежа“ прилепва към тези части, дори когато мащабът скрива линиите им.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Рисува мрежата зад графиката; когато е изключено, мрежата се рисува върху нея.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	В „Пикселен преглед“ при увеличение 600% или повече активният изглед показва линия по ръба на всеки пиксел на документа върху графиката.
@@ -5242,7 +5242,7 @@ axis	Both	И двете
 @msg	no bounds	няма граници
 @msg	no brush named `{name}`	няма четка с име `{name}`
 @msg	a bristle brush name can have at most {max} characters: `{name}` has {count}	най-голяма дължина на името на четка с косъм (знаци): {max}; в `{name}` знаците са {count}
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` не е документ на ADD Vector, PDF или PDF-съвместим файл .ai
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` не е документ на ADD Vector, PDF или PDF-съвместим файл .ai
 @msg	no saved preset named `{name}`	няма запазена предварителна настройка с име `{name}`
 @msg	no saved preset named `{name}` to rename	няма запазена предварителна настройка с име `{name}` за преименуване
 @msg	`{ID}`: the reference would be larger than {MAX_BYTES} bytes	`{ID}`: препратката би била по-голяма от {MAX_BYTES} байта
@@ -5347,8 +5347,8 @@ axis	Both	И двете
 @msg	no user workspace `{from}`	няма потребителско работно пространство `{from}`
 @msg	node {_1} is not text	възелът {_1} не е текст
 @msg	not a DXF drawing	не е DXF чертеж
-@msg	not a ADD Vector file: {0}	не е файл на ADD Vector: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	не е набор от клавишни комбинации на ADD Vector (липсват `overrides`)
+@msg	not an ADD Vector file: {0}	не е файл на ADD Vector: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	не е набор от клавишни комбинации на ADD Vector (липсват `overrides`)
 @msg	not a blend	не е преливане
 @msg	not a PICT file	не е файл PICT
 @msg	thumbnail: no page {n} (the file has 1)	миниатюра: няма страница {n} (файлът има 1)

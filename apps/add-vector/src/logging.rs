@@ -126,7 +126,7 @@ fn utc_parts(secs: i64, nanos: u32) -> (i64, chrono::NaiveDateTime) {
 }
 
 fn numbered(dir: &Path, n: usize) -> PathBuf {
-    if n == 0 { dir.join(LOG_FILE) } else { dir.join(format!("add_vector.{n}.log")) }
+    if n == 0 { dir.join(LOG_FILE) } else { dir.join(format!("add-vector.{n}.log")) }
 }
 
 /// Shift the previous logs up one (`.log` → `.1.log` → … → `.<KEEP>.log`, the oldest dropped)

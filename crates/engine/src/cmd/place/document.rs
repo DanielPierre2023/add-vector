@@ -1,4 +1,4 @@
-//! Placed documents (`file.place` of a ADD Vector document, a PDF, a `.ai` file or an EPS file
+//! Placed documents (`file.place` of an ADD Vector document, a PDF, a `.ai` file or an EPS file
 //! from a file, with `link`): one locked object showing an artboard of the document, a page of the
 //! PDF or the EPS file's art, a [`PlacedDocument`].
 //!
@@ -44,7 +44,7 @@ pub(crate) fn is_postscript_ai_key(key: &str) -> bool {
     key.contains(&format!("{AI_MARK}-"))
 }
 
-/// Is `name` with `bytes` a ADD Vector document?
+/// Is `name` with `bytes` an ADD Vector document?
 pub(crate) fn is_native(name: &str, bytes: &[u8]) -> bool {
     fileio::detect(name, bytes).is_some_and(|f| NATIVE.contains(&f.id))
 }
@@ -108,7 +108,7 @@ fn crop_to(b: PageBox) -> CropTo {
     }
 }
 
-/// An artboard of a ADD Vector document, or a page of a PDF or `.ai` file, read as art to place.
+/// An artboard of an ADD Vector document, or a page of a PDF or `.ai` file, read as art to place.
 pub(crate) struct DocumentArt {
     /// The document, its layers taken: the art's resources.
     pub doc: Document,
@@ -157,7 +157,7 @@ fn opened_document_art(
     let file = fileio::file_name(name);
     let pdf = is_pdf(name, bytes);
     if !pdf && !is_native(name, bytes) && !is_postscript(bytes) {
-        return Err(bad(cmd, format!("`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file")));
+        return Err(bad(cmd, format!("`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file")));
     }
     if bytes.len() > MAX_FILE {
         return Err(bad(cmd, format!("`{file}` is over {} MB", MAX_FILE >> 20)));
@@ -166,7 +166,7 @@ fn opened_document_art(
         let o = fileio::LoadOptions { crop: crop_to(page_box), ..Default::default() };
         return super::pdf_art(name, (bytes, opened), path, page as usize, o, bounding, cmd);
     }
-    // A ADD Vector document, or an EPS or PostScript file: the document our EPS files carry, else
+    // An ADD Vector document, or an EPS or PostScript file: the document our EPS files carry, else
     // what its PostScript draws.
     let mut l = fileio::load(name, bytes)?;
     // Its linked images show their files; its placed documents stay as they are, unless their
@@ -257,7 +257,7 @@ pub(crate) fn read_file_again(p: &PlacedDocument) -> Option<Vec<u8>> {
     Some(bytes)
 }
 
-/// A ADD Vector document, or a PDF or `.ai` file, read for placing linked.
+/// An ADD Vector document, or a PDF or `.ai` file, read for placing linked.
 #[derive(Clone)]
 pub(crate) struct Source {
     /// The file's bytes, with their preview.

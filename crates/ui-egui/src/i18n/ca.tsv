@@ -1532,7 +1532,7 @@ arrowhead	Target	Diana
 	Draw Inner Paths First	Dibuixa primer els traçats interiors
 	e.g. 1-3, 5	p. ex. 1-3, 5
 	Each Design Represents:	Cada disseny representa:
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Cada entrada del fitxer s’associa a una eina, una ordre o un panell del ADD Vector. Comprova les coincidències i respon a les que quedin.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Cada entrada del fitxer s’associa a una eina, una ordre o un panell del ADD Vector. Comprova les coincidències i respon a les que quedin.
 	Each page prints as one image, at the document's raster effects resolution.	Cada pàgina s’imprimeix com una imatge, amb la resolució dels efectes de ràster del document.
 	Each run may take up to {minutes} minutes and do {times} times the work other plug-ins may. It runs in the background, and you can cancel it.	Cada execució pot trigar fins a {minutes} minuts i fer {times} vegades la feina que poden fer altres complements. S’executa en segon pla i la pots cancel·lar.
 	Earth Tones	Tons terrosos
@@ -4158,7 +4158,7 @@ digits	Malayalam	Malaiàlam
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Amb aquesta opció activada, mantenir premuda Cmd/Ctrl en començar a arrossegar des d’un regle crea una guia només al tauler actiu, o una guia de tot el llenç amb l’eina de tauler.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	El color de la quadrícula; les línies entre les línies principals es dibuixen amb un to més suau d’aquest color.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Dibuixa la quadrícula com a línies, o com a punts al llarg de les línies principals a cada subdivisió.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	La distància entre les línies principals de la quadrícula, a tots els documents oberts i als nous; un document de ADD Vector s’obre amb la quadrícula amb què es va desar.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	La distància entre les línies principals de la quadrícula, a tots els documents oberts i als nous; un document de ADD Vector s’obre amb la quadrícula amb què es va desar.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	En quantes parts es divideix cada quadrat principal de la quadrícula; Ajusta a la quadrícula s’ajusta a aquestes parts, fins i tot quan el zoom n’amaga les línies.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Dibuixa la quadrícula darrere de l’obra; desactivat, la quadrícula es dibuixa a sobre.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	A la previsualització de píxels, amb un zoom del 600% o més, la vista activa mostra una línia a la vora de cada píxel del document sobre l’obra.
@@ -6225,7 +6225,7 @@ digits	Malayalam	Malaiàlam
 @msg	`{_1}` is no save command	`{_1}` no és una ordre de desar
 @msg	`{area}` is no recovery area name	`{area}` no és un nom d’àrea de recuperació
 @msg	`{color}` is not a colour (#rrggbb or a preset name)	`{color}` no és un color (#rrggbb o un nom de preajust)
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` no és un document ADD Vector, un PDF ni un fitxer .ai compatible amb PDF
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` no és un document ADD Vector, un PDF ni un fitxer .ai compatible amb PDF
 @msg	`{given}` isn't a library panel (see window.swatchLibrary)	`{given}` no és un panell de biblioteca (vegeu window.swatchLibrary)
 @msg	`{id}` has no envelope dialog	`{id}` no té cap diàleg d’embolcall
 @msg	`{keep}` is not a side of this axis	`{keep}` no és un costat d’aquest eix
@@ -7039,8 +7039,8 @@ liquify-list-end	{0}, {1}	{0} i {1}
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	no és un conjunt de dreceres: el text no comença amb un nom precedit de barra i una clau d’obertura
 @msg	not a stored central record	no és un registre central emmagatzemat
 @msg	not a valid plug-in module: {0}	no és un mòdul de complement vàlid: {0}
-@msg	not a ADD Vector file: {0}	no és un fitxer de ADD Vector: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	no és un conjunt de dreceres de ADD Vector (falta `overrides`)
+@msg	not an ADD Vector file: {0}	no és un fitxer de ADD Vector: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	no és un conjunt de dreceres de ADD Vector (falta `overrides`)
 @msg	not an EMF or WMF file	no és un fitxer EMF o WMF
 @msg	not an HP-GL file	no és un fitxer HP-GL
 @msg	not a PICT file	no és un fitxer PICT

@@ -2359,7 +2359,7 @@ antiAlias	Sharp	シャープ
 # Import Shortcut Set (Keyboard Shortcuts › Import…, File › Open of a .kys file) and its commands.
 	Import Shortcut Set	ショートカットセットを読み込み
 	Import Shortcut Set…	ショートカットセットを読み込み…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	ファイルの各項目を ADD Vector のツール、コマンド、パネルに対応付けます。対応を確認して、残りの項目を指定してください。
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	ファイルの各項目を ADD Vector のツール、コマンド、パネルに対応付けます。対応を確認して、残りの項目を指定してください。
 	Keys	キー
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	このファイルはキーと修飾キーをコードで記録しています。提案された意味を確認して、まだ分からないコードを指定してください。
 	Click, then press the key this code stands for (Esc cancels)	クリックしてから、このコードが表すキーを押します (Esc でキャンセル)
@@ -3412,7 +3412,7 @@ mark-style	Japanese	日本式
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	オンにすると、定規からドラッグを始めるときに Cmd/Ctrl を押していると、アクティブなアートボードだけのガイドを作成し、アートボードツールではカンバス全体のガイドを作成します。
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	グリッドの色です。主グリッド線の間の線は、この色の薄い色合いで描かれます。
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	グリッドを線で描くか、主グリッド線に沿って各分割位置に点で描きます。
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	開いているすべてのドキュメントと新規ドキュメントでの主グリッド線の間隔です。ADD Vector ドキュメントは保存時のグリッドで開きます。
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	開いているすべてのドキュメントと新規ドキュメントでの主グリッド線の間隔です。ADD Vector ドキュメントは保存時のグリッドで開きます。
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	主グリッドの各マスを分割する数です。ズームで線が隠れていても、「グリッドにスナップ」はこの分割位置にスナップします。
 	Draws the grid behind the artwork; off, the grid is drawn over it.	グリッドをアートワークの背面に描きます。オフのときは前面に描きます。
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	ピクセルプレビューで 600% 以上にズームすると、アクティブな表示でアートワークの上に、ドキュメントの各ピクセルの境界に線が表示されます。
@@ -5491,7 +5491,7 @@ variable-list-end	{0}, {1}	{0}、{1}
 @msg	can't save version {0}: ADD Vector writes versions {MIN_VERSION} to {VERSION}	バージョン {0} では保存できません: ADD Vector で保存できるのはバージョン {MIN_VERSION} から {VERSION} までです
 @msg	file version {0} is newer than this ADD Vector supports ({VERSION})	ファイルのバージョン {0} は、この ADD Vector が対応するバージョン ({VERSION}) より新しいものです
 @msg	invalid image data for `{0}`	`{0}` の画像データが正しくありません
-@msg	not a ADD Vector file: {0}	ADD Vector ファイルではありません: {0}
+@msg	not an ADD Vector file: {0}	ADD Vector ファイルではありません: {0}
 @msg	the compressed file unpacks to more than {_1} MB	圧縮ファイルを展開すると {_1} MB を超えます
 @msg	`{key}: {top}` and `options.{key}: {inner}` disagree: give the option once	`{key}: {top}` と `options.{key}: {inner}` が一致しません: オプションは 1 回だけ指定してください
 @msg	version {0} files can't be compressed: only version {COMPRESSED_SINCE} and later open compressed files	バージョン {0} のファイルは圧縮できません: 圧縮ファイルを開けるのはバージョン {COMPRESSED_SINCE} 以降のみです
@@ -6032,7 +6032,7 @@ liquify-list-end	{0}, {1}	{0}、{1}
 @msg	Couldn't place {name}: the document it was placed in was reverted	{name} を配置できませんでした: 配置先のドキュメントは保存済みの状態に戻されました
 @msg	Couldn't paste: the document it was pasted in was reverted	貼り付けられませんでした: 貼り付け先のドキュメントは保存済みの状態に戻されました
 @msg	no files to place	配置するファイルがありません
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` は ADD Vector ドキュメント、PDF、PDF 互換の .ai ファイルのいずれでもありません
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` は ADD Vector ドキュメント、PDF、PDF 互換の .ai ファイルのいずれでもありません
 @msg	paths: give at least one file	paths: ファイルを 1 つ以上指定してください
 @msg	replace: the object to replace was changed or deleted	replace: 置き換えるオブジェクトは変更または削除されています
 @msg	the document it was prepared for is no longer active	準備したときのドキュメントがもうアクティブではありません
@@ -6063,7 +6063,7 @@ liquify-list-end	{0}, {1}	{0}、{1}
 @msg	the open dialog has no Reset	開いているダイアログにはリセットボタンがありません
 @msg	no file reader	ファイルの読み込み機能がありません
 @msg	no file writer	ファイルの書き込み機能がありません
-@msg	not a ADD Vector shortcut set (missing `overrides`)	ADD Vector のショートカットセットではありません (`overrides` がありません)
+@msg	not an ADD Vector shortcut set (missing `overrides`)	ADD Vector のショートカットセットではありません (`overrides` がありません)
 @msg	not a blend	ブレンドではありません
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	ショートカットセットではありません: テキストの先頭にスラッシュ付きの名前と開き波かっこがありません
 @msg	shortcut for `{k}` must be a string	`{k}` のショートカットは文字列で指定してください
@@ -7992,7 +7992,7 @@ axis	Y Axis	Y 軸
 @msg	`{_1}` would be overwritten by the package: choose a different folder or name	`{_1}` がパッケージで上書きされます: 別のフォルダーまたは名前を選択してください
 @msg	`{file}` has no art to place	`{file}` に配置できるアートがありません
 @msg	`{file}` is over {_1} MB	`{file}` が {_1} MB を超えています
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` は実行中の ADD Vector が使用しています
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` は実行中の ADD Vector が使用しています
 @msg	`{f}` is the copy of a document open now	`{f}` は現在開いているドキュメントのコピーです
 @msg	`{id}` is no writable format (see document.formats)	`{id}` は書き出せる形式ではありません (document.formats を参照)
 @msg	`{id}` isn't a loaded library	`{id}` は読み込まれているライブラリではありません

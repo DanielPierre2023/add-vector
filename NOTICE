@@ -6,7 +6,9 @@ VectorCraft: Copyright (c) 2026 ArtCraft Team and the VectorCraft contributors.
 Changes by ADD Individual Solutions Ltd: renamed the product and its programs, folders and
 identifiers to ADD Vector (its documents keep the VectorCraft file format, .vectorcraft); replaced
 the app icon with the ADD mark; removed the ArtCraft brand assets and community links; installs
-under an ADD folder and keeps version choices in ADD's own file; uses ADD's fork of craft-libs;
+under an ADD folder and keeps version choices in ADD's own file; uses ADD's fork of craft-libs
+(https://github.com/DanielPierre2023/craft-libs, which carries storytold/craft-libs unchanged
+apart from that version-choice file, so the craft-libs packages named below come from there);
 replaced the build workflows. ADD Vector is not made or endorsed by the ArtCraft Team.
 
 Licensed under the MIT License or the Apache License, Version 2.0, at your option

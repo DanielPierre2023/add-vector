@@ -2305,7 +2305,7 @@ antiAlias	Sharp	날카롭게
 # Import Shortcut Set (Keyboard Shortcuts › Import…, File › Open of a .kys file) and its commands.
 	Import Shortcut Set	단축키 세트 가져오기
 	Import Shortcut Set…	단축키 세트 가져오기…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	파일의 각 항목은 ADD Vector의 도구, 명령 또는 패널에 대응됩니다. 대응을 확인하고 남은 항목을 정하세요.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	파일의 각 항목은 ADD Vector의 도구, 명령 또는 패널에 대응됩니다. 대응을 확인하고 남은 항목을 정하세요.
 	Keys	키
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	파일은 키와 보조 키를 코드로 기록합니다. 제안된 의미를 확인하고 아직 알 수 없는 코드의 의미를 정하세요.
 	Click, then press the key this code stands for (Esc cancels)	클릭한 다음 이 코드에 해당하는 키를 누르세요(Esc로 취소)
@@ -3401,7 +3401,7 @@ mark-style	Japanese	일본식
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	켜면 눈금자에서 드래그를 시작할 때 Cmd/Ctrl을 누르고 있으면 활성 아트보드에만 안내선을 만들고, 아트보드 도구에서는 캔버스 전체의 안내선을 만듭니다.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	격자의 색상입니다. 주 격자선 사이의 선은 이 색상의 더 옅은 색조로 그려집니다.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	격자를 선으로, 또는 주 격자선을 따라 각 세분 위치에 점으로 그립니다.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	열려 있는 모든 문서와 새 문서의 주 격자선 간격입니다. ADD Vector 문서는 저장할 때의 격자로 열립니다.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	열려 있는 모든 문서와 새 문서의 주 격자선 간격입니다. ADD Vector 문서는 저장할 때의 격자로 열립니다.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	각 주 격자 칸을 나누는 수입니다. 확대/축소로 선이 숨겨져도 격자에 스냅은 이 위치에 스냅합니다.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	격자를 아트워크 뒤에 그립니다. 끄면 격자를 아트워크 위에 그립니다.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	픽셀 미리 보기에서 600% 이상으로 확대하면 활성 보기에서 아트워크 위에 문서의 각 픽셀 경계마다 선이 표시됩니다.
@@ -5420,7 +5420,7 @@ variable-list-end	{0}, {1}	{0} 및 {1}
 @msg	can't save version {0}: ADD Vector writes versions {MIN_VERSION} to {VERSION}	버전 {0}(으)로 저장할 수 없습니다: ADD Vector는 버전 {MIN_VERSION}~{VERSION}을(를) 기록합니다
 @msg	file version {0} is newer than this ADD Vector supports ({VERSION})	파일 버전 {0}은(는) 이 ADD Vector가 지원하는 버전({VERSION})보다 높습니다
 @msg	invalid image data for `{0}`	`{0}`의 이미지 데이터가 올바르지 않습니다
-@msg	not a ADD Vector file: {0}	ADD Vector 파일이 아닙니다: {0}
+@msg	not an ADD Vector file: {0}	ADD Vector 파일이 아닙니다: {0}
 @msg	the compressed file unpacks to more than {_1} MB	압축된 파일의 압축을 풀면 {_1}MB를 넘습니다
 @msg	`{key}: {top}` and `options.{key}: {inner}` disagree: give the option once	`{key}: {top}`와(과) `options.{key}: {inner}`이(가) 일치하지 않습니다: 옵션을 한 번만 지정하세요
 @msg	version {0} files can't be compressed: only version {COMPRESSED_SINCE} and later open compressed files	버전 {0} 파일은 압축할 수 없습니다: 버전 {COMPRESSED_SINCE} 이상만 압축 파일을 엽니다
@@ -5961,7 +5961,7 @@ liquify-list-end	{0}, {1}	{0} 및 {1}
 @msg	Couldn't place {name}: the document it was placed in was reverted	{name}을(를) 가져올 수 없습니다: 가져오던 문서가 되돌려졌습니다
 @msg	Couldn't paste: the document it was pasted in was reverted	붙여넣을 수 없습니다: 붙여넣던 문서가 되돌려졌습니다
 @msg	no files to place	가져올 파일이 없습니다
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}`은(는) ADD Vector 문서, PDF 또는 PDF 호환 .ai 파일이 아닙니다
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}`은(는) ADD Vector 문서, PDF 또는 PDF 호환 .ai 파일이 아닙니다
 @msg	paths: give at least one file	paths: 파일을 하나 이상 지정하세요
 @msg	replace: the object to replace was changed or deleted	replace: 바꿀 개체가 변경되었거나 삭제되었습니다
 @msg	the document it was prepared for is no longer active	준비한 문서가 더 이상 활성 상태가 아닙니다
@@ -5991,7 +5991,7 @@ liquify-list-end	{0}, {1}	{0} 및 {1}
 @msg	the open dialog has no Reset	열린 대화상자에 재설정 단추가 없습니다
 @msg	no file reader	파일 판독기가 없습니다
 @msg	no file writer	파일 기록기가 없습니다
-@msg	not a ADD Vector shortcut set (missing `overrides`)	ADD Vector 단축키 세트가 아닙니다(`overrides`가 없음)
+@msg	not an ADD Vector shortcut set (missing `overrides`)	ADD Vector 단축키 세트가 아닙니다(`overrides`가 없음)
 @msg	not a blend	블렌드가 아닙니다
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	단축키 세트가 아닙니다: 텍스트가 슬래시 이름과 여는 중괄호로 시작하지 않습니다
 @msg	This shortcut file is in a form ADD Vector can't read.	이 단축키 파일은 ADD Vector가 읽을 수 없는 형식입니다.
@@ -8976,7 +8976,7 @@ breakText	Glyphs	글리프
 @msg	`{base}` is not in the DCS file's folder	`{base}`이(가) DCS 파일의 폴더에 없습니다
 @msg	`{file}` has no art to place	`{file}`에 가져올 아트웍이 없습니다
 @msg	`{file}` is over {_1} MB	`{file}`이(가) {_1} MB를 넘습니다
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}`은(는) 실행 중인 ADD Vector가 사용하고 있습니다
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}`은(는) 실행 중인 ADD Vector가 사용하고 있습니다
 @msg	`{f}` is the copy of a document open now	`{f}`은(는) 지금 열려 있는 문서의 복사본입니다
 @msg	`{id}` is no writable format (see document.formats)	`{id}`은(는) 기록할 수 있는 형식이 아닙니다(document.formats 참조)
 @msg	`{id}` isn't a loaded library	`{id}`은(는) 불러온 라이브러리가 아닙니다

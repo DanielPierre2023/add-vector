@@ -3299,7 +3299,7 @@ digits	Malayalam	马拉雅拉姆数字
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	开启后，从标尺开始拖动时按住 Cmd/Ctrl，会只在当前画板上创建参考线；使用画板工具时则创建贯穿整个画布的参考线。
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	网格的颜色；主网格线之间的线条以该颜色较淡的色调绘制。
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	将网格绘制为线条，或在每个细分处沿主网格线绘制为点。
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	所有已打开文档和新文档中主网格线之间的距离；ADD Vector 文档打开时使用保存时的网格。
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	所有已打开文档和新文档中主网格线之间的距离；ADD Vector 文档打开时使用保存时的网格。
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	每个主网格方格分成多少份；即使缩放使这些线条不显示，“对齐网格”仍对齐到这些分格。
 	Draws the grid behind the artwork; off, the grid is drawn over it.	将网格绘制在图稿后面；关闭时网格绘制在图稿上面。
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	在像素预览中缩放到 600% 或以上时，当前视图会在图稿上方沿文档每个像素的边缘显示线条。
@@ -5162,7 +5162,7 @@ imageTrace	Outline	轮廓
 @msg	can't save version {0}: ADD Vector writes versions {MIN_VERSION} to {VERSION}	无法保存版本 {0}：ADD Vector 写入的版本为 {MIN_VERSION} 到 {VERSION}
 @msg	file version {0} is newer than this ADD Vector supports ({VERSION})	文件版本 {0} 比此 ADD Vector 支持的版本 ({VERSION}) 更新
 @msg	invalid image data for `{0}`	`{0}` 的图像数据无效
-@msg	not a ADD Vector file: {0}	不是 ADD Vector 文件：{0}
+@msg	not an ADD Vector file: {0}	不是 ADD Vector 文件：{0}
 @msg	the compressed file unpacks to more than {_1} MB	压缩文件解压后超过 {_1} MB
 @msg	`{key}: {top}` and `options.{key}: {inner}` disagree: give the option once	`{key}: {top}` 与 `options.{key}: {inner}` 不一致：该选项只能给出一次
 @msg	version {0} files can't be compressed: only version {COMPRESSED_SINCE} and later open compressed files	版本 {0} 的文件不能压缩：只有版本 {COMPRESSED_SINCE} 及更高版本能打开压缩文件
@@ -5688,7 +5688,7 @@ liquify-list-end	{0}, {1}	{0}和{1}
 @msg	Couldn't place {name}: the document it was placed in was reverted	无法置入 {name}：要置入的文档已恢复
 @msg	Couldn't paste: the document it was pasted in was reverted	无法粘贴：要粘贴到的文档已恢复
 @msg	no files to place	没有要置入的文件
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` 不是 ADD Vector 文档、PDF 或 PDF 兼容的 .ai 文件
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` 不是 ADD Vector 文档、PDF 或 PDF 兼容的 .ai 文件
 @msg	paths: give at least one file	paths：请至少给出一个文件
 @msg	replace: the object to replace was changed or deleted	replace：要替换的对象已被更改或删除
 @msg	the document it was prepared for is no longer active	为其准备的文档已不再处于活动状态
@@ -5719,7 +5719,7 @@ liquify-list-end	{0}, {1}	{0}和{1}
 @msg	the open dialog has no Reset	打开的对话框没有重置按钮
 @msg	no file reader	没有文件读取器
 @msg	no file writer	没有文件写入器
-@msg	not a ADD Vector shortcut set (missing `overrides`)	不是 ADD Vector 快捷键组 (缺少 `overrides`)
+@msg	not an ADD Vector shortcut set (missing `overrides`)	不是 ADD Vector 快捷键组 (缺少 `overrides`)
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	不是快捷键组：文本不是以斜杠名称和左花括号开头
 @msg	shortcut for `{k}` must be a string	`{k}` 的快捷键必须是字符串
 @msg	tool shortcuts must be a single key (optionally with Shift)	工具快捷键必须是单个键 (可带 Shift)
@@ -5968,7 +5968,7 @@ liquify-list-end	{0}, {1}	{0}和{1}
 # Import Shortcut Set (Keyboard Shortcuts › Import…, File › Open of a .kys file) and its commands.
 	Import Shortcut Set	导入快捷键组
 	Import Shortcut Set…	导入快捷键组…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	文件中的每个条目都会对应到 ADD Vector 的工具、命令或面板。请检查对应结果，并回答剩余的条目。
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	文件中的每个条目都会对应到 ADD Vector 的工具、命令或面板。请检查对应结果，并回答剩余的条目。
 	Keys	按键
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	文件以代码记录按键和修饰键。请检查建议的含义，并回答尚未确定的代码。
 	Click, then press the key this code stands for (Esc cancels)	单击后按下此代码代表的键 (Esc 取消)
@@ -9399,7 +9399,7 @@ breakText	Glyphs	字形
 @msg	`{_1}` would be overwritten by the package: choose a different folder or name	打包会覆盖 `{_1}`：请选择其他文件夹或名称
 @msg	`{file}` has no art to place	`{file}` 中没有可置入的图稿
 @msg	`{file}` is over {_1} MB	`{file}` 超过 {_1} MB
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` 属于正在运行的 ADD Vector
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` 属于正在运行的 ADD Vector
 @msg	`{f}` is the copy of a document open now	`{f}` 是当前已打开文档的副本
 @msg	`{id}` is no writable format (see document.formats)	`{id}` 不是可写入的格式 (参见 document.formats)
 @msg	`{id}` isn't a loaded library	`{id}` 不是已载入的库

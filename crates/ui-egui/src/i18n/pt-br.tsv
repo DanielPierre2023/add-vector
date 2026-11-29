@@ -2851,7 +2851,7 @@ digits	Malayalam	Malaiala
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Com esta opção ativada, manter Cmd/Ctrl pressionado ao começar a arrastar de uma régua cria uma guia só na prancheta ativa, ou uma guia de toda a tela de pintura com a ferramenta Mesa de Trabalho.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	A cor da grade; as linhas entre as linhas principais são desenhadas em um tom mais claro dessa cor.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Desenha a grade como linhas, ou como pontos ao longo das linhas principais em cada subdivisão.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	A distância entre as linhas principais da grade, em todos os documentos abertos e nos novos; um documento do ADD Vector abre com a grade com que foi salvo.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	A distância entre as linhas principais da grade, em todos os documentos abertos e nos novos; um documento do ADD Vector abre com a grade com que foi salvo.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	Em quantas partes cada quadrado principal da grade é dividido; Ajustar à Grade ajusta a essas partes, mesmo quando o zoom esconde as linhas delas.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Desenha a grade atrás da arte; desativada, a grade é desenhada sobre ela.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	Na Visualização de Pixels com zoom de 600% ou mais, a exibição ativa mostra sobre a arte uma linha na borda de cada pixel do documento.
@@ -4745,7 +4745,7 @@ axis	Both	Ambos
 @msg	no file system here	nenhum sistema de arquivos aqui
 @msg	no file writer	sem gravador de arquivos
 @msg	no files to place	nenhum arquivo para inserir
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` não é um documento do ADD Vector, um PDF nem um arquivo .ai compatível com PDF
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` não é um documento do ADD Vector, um PDF nem um arquivo .ai compatível com PDF
 @msg	no format to export to	nenhum formato para exportar
 @msg	no free recovery area	nenhuma área de recuperação livre
 @msg	no gradient stop or freeform point is selected	nenhuma parada de gradiente ou ponto de forma livre selecionado
@@ -4833,8 +4833,8 @@ axis	Both	Ambos
 @msg	node {_1} is not text	o nó {_1} não é texto
 @msg	node {_1} is on a locked artboard	o nó {_1} está em uma prancheta bloqueada
 @msg	not a DXF drawing	não é um desenho DXF
-@msg	not a ADD Vector file: {0}	não é um arquivo do ADD Vector: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	não é um conjunto de atalhos do ADD Vector (falta `overrides`)
+@msg	not an ADD Vector file: {0}	não é um arquivo do ADD Vector: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	não é um conjunto de atalhos do ADD Vector (falta `overrides`)
 @msg	not a blend	não é uma mesclagem
 @msg	not a graphic style library (format `{_1}`)	não é uma biblioteca de estilos gráficos (formato `{_1}`)
 @msg	not a stored central record	não é um registro central armazenado
@@ -5750,7 +5750,7 @@ variable-list-end	{0}, {1}	{0} e {1}
 	Keep:	Manter:
 	Import Shortcut Set	Importar Conjunto de Atalhos
 	Import Shortcut Set…	Importar Conjunto de Atalhos…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Cada entrada do arquivo é associada a uma ferramenta, comando ou painel do ADD Vector. Confira as correspondências e resolva o que sobrar.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Cada entrada do arquivo é associada a uma ferramenta, comando ou painel do ADD Vector. Confira as correspondências e resolva o que sobrar.
 	Keys	Teclas
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	O arquivo grava teclas e modificadores como códigos. Confira os significados propostos e informe os códigos que ainda não são conhecidos.
 	Click, then press the key this code stands for (Esc cancels)	Clique e depois pressione a tecla que este código representa (Esc cancela)
@@ -9401,7 +9401,7 @@ swatch	Yellow Green	Verde-amarelado
 @msg	`{base}` is not in the DCS file's folder	`{base}` não está na pasta do arquivo DCS
 @msg	`{file}` has no art to place	`{file}` não tem arte para colocar
 @msg	`{file}` is over {_1} MB	`{file}` tem mais de {_1} MB
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` pertence a um ADD Vector em execução
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` pertence a um ADD Vector em execução
 @msg	`{f}` is the copy of a document open now	`{f}` é a cópia de um documento aberto agora
 @msg	`{id}` is no writable format (see document.formats)	`{id}` não é um formato gravável (veja document.formats)
 @msg	`{id}` isn't a loaded library	`{id}` não é uma biblioteca carregada

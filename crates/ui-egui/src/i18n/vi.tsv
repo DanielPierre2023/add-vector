@@ -2232,7 +2232,7 @@ digits	Hindi	Hindi
 # Import Shortcut Set (Keyboard Shortcuts › Import…, File › Open of a .kys file) and its commands.
 	Import Shortcut Set	Nhập bộ phím tắt
 	Import Shortcut Set…	Nhập bộ phím tắt…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Mỗi mục trong tệp được ghép với một công cụ, lệnh hoặc bảng của ADD Vector. Hãy kiểm tra các cặp ghép và trả lời những mục còn lại.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Mỗi mục trong tệp được ghép với một công cụ, lệnh hoặc bảng của ADD Vector. Hãy kiểm tra các cặp ghép và trả lời những mục còn lại.
 	Keys	Phím
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	Tệp ghi phím và phím bổ trợ dưới dạng mã. Hãy kiểm tra các nghĩa được đề xuất và trả lời những mã chưa biết.
 	Click, then press the key this code stands for (Esc cancels)	Bấm, rồi nhấn phím mà mã này biểu thị (Esc để hủy)
@@ -3770,7 +3770,7 @@ mark-style	Japanese	Kiểu Nhật
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Khi bật, giữ Cmd/Ctrl lúc bắt đầu kéo từ thước sẽ tạo đường căn chỉ trên bảng vẽ đang hoạt động, hoặc đường căn cho toàn bộ khung vẽ khi dùng công cụ Bảng vẽ.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	Màu của lưới; các đường nằm giữa những đường lưới chính được vẽ bằng sắc nhạt hơn của màu đó.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Vẽ lưới dưới dạng đường, hoặc dưới dạng chấm dọc theo các đường lưới chính tại mỗi phân chia.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	Khoảng cách giữa các đường lưới chính trong mọi tài liệu đang mở và trong tài liệu mới; tài liệu ADD Vector mở ra với lưới đã lưu cùng nó.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	Khoảng cách giữa các đường lưới chính trong mọi tài liệu đang mở và trong tài liệu mới; tài liệu ADD Vector mở ra với lưới đã lưu cùng nó.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	Số phần mà mỗi ô lưới chính được chia thành; Hút vào lưới hút vào các phần này, kể cả khi mức thu phóng ẩn các đường của chúng.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Vẽ lưới phía sau tác phẩm; khi tắt, lưới được vẽ đè lên tác phẩm.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	Trong Xem trước pixel ở mức thu phóng 600% trở lên, chế độ xem đang hoạt động hiện một đường tại cạnh của mỗi pixel tài liệu, đè lên tác phẩm.
@@ -5870,7 +5870,7 @@ liquify-list-end	{0}, {1}	{0} và {1}
 @msg	no file system here	không có hệ thống tệp ở đây
 @msg	no file writer	không có bộ ghi tệp
 @msg	no files to place	không có tệp để đặt
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` không phải là tài liệu ADD Vector, tệp PDF hay tệp .ai tương thích PDF
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` không phải là tài liệu ADD Vector, tệp PDF hay tệp .ai tương thích PDF
 @msg	No fonts are missing in this document	Không có phông chữ nào bị thiếu trong tài liệu này
 @msg	no format to export to	không có định dạng để xuất
 @msg	no free recovery area	không có vùng phục hồi trống
@@ -5978,8 +5978,8 @@ liquify-list-end	{0}, {1}	{0} và {1}
 @msg	not a PSD file	không phải tệp PSD
 @msg	not a stored central record	không phải bản ghi trung tâm đã lưu
 @msg	not a valid plug-in module: {0}	không phải mô-đun plug-in hợp lệ: {0}
-@msg	not a ADD Vector file: {0}	không phải tệp ADD Vector: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	không phải bộ phím tắt ADD Vector (thiếu `overrides`)
+@msg	not an ADD Vector file: {0}	không phải tệp ADD Vector: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	không phải bộ phím tắt ADD Vector (thiếu `overrides`)
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	không phải bộ phím tắt: văn bản không bắt đầu bằng một tên có dấu gạch chéo và một dấu ngoặc nhọn mở
 @msg	This shortcut file is in a form ADD Vector can't read.	Tệp phím tắt này có dạng mà ADD Vector không đọc được.
 @msg	not an EMF or WMF file	không phải tệp EMF hoặc WMF

@@ -160,7 +160,7 @@ pub fn chord_of_press(key: egui::Key, modifiers: egui::Modifiers, platform: Plat
     Some(Chord::new(mods, plus_rule(mods, key)))
 }
 
-/// A ADD Vector chord text as the menus show it on this platform; text that is no chord is
+/// An ADD Vector chord text as the menus show it on this platform; text that is no chord is
 /// shown as written.
 pub(crate) fn chord_text(s: &str) -> String {
     stored::parse_vc(s).map_or_else(|| s.to_string(), |c| c.display(platform()))

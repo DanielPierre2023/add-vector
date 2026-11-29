@@ -691,7 +691,7 @@ fn loaded(app: &mut AddVectorApp, name: &str, actions: &[Action], at: usize, aia
 /// actionIndex, step, stepIndex, batchStep?, command}] (at most 1,000), unknownCount: n}`.
 ///
 /// An action set another app saved as text (`.aia`, read with `actionSet.read`) comes in with its
-/// actions and the steps that stand for a ADD Vector command ([`step_name`], [`step_commands`]),
+/// actions and the steps that stand for an ADD Vector command ([`step_name`], [`step_commands`]),
 /// with no params, and its Set Selection steps as Select Object steps ([`select_object_step`]); a
 /// step that is off in the file is excluded from playback. A set with no name is
 /// called after the file, else `Actions`. The other steps are left out and listed, and the status

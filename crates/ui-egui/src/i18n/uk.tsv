@@ -2058,7 +2058,7 @@ file-filter	Templates	Шаблони
 # Import Shortcut Set (Keyboard Shortcuts › Import…, File › Open of a .kys file) and its commands.
 	Import Shortcut Set	Імпорт набору сполучень клавіш
 	Import Shortcut Set…	Імпортувати набір сполучень клавіш…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Кожен запис файлу зіставляється з інструментом, командою або панеллю ADD Vector. Перевірте зіставлення й дайте відповідь на решту.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Кожен запис файлу зіставляється з інструментом, командою або панеллю ADD Vector. Перевірте зіставлення й дайте відповідь на решту.
 	Keys	Клавіші
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	Файл записує клавіші та модифікатори як коди. Перевірте запропоновані значення й укажіть коди, які ще невідомі.
 	Click, then press the key this code stands for (Esc cancels)	Клацніть, потім натисніть клавішу, яку позначає цей код (Esc скасовує)
@@ -3450,7 +3450,7 @@ digits	Malayalam	Малаялам
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Якщо параметр увімкнено, Cmd/Ctrl, утримувана на початку перетягування з лінійки, створює напрямну лише на активній монтажній області, а з інструментом «Монтажна область» напрямну на все полотно.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	Колір сітки; лінії між основними лініями сітки малюються блідішим відтінком цього кольору.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Малює сітку лініями або крапками вздовж основних ліній сітки на кожній поділці.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	Відстань між основними лініями сітки в усіх відкритих документах і в нових; документ ADD Vector відкривається із сіткою, з якою його збережено.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	Відстань між основними лініями сітки в усіх відкритих документах і в нових; документ ADD Vector відкривається із сіткою, з якою його збережено.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	На скільки частин ділиться кожен основний квадрат сітки; «Прив’язати до сітки» прив’язує до цих частин, навіть коли масштаб приховує їхні лінії.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Малює сітку за графікою; якщо параметр вимкнено, сітка малюється поверх неї.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	У «Перегляді пікселів» за масштабу 600% і більше активний вигляд показує поверх графіки лінію по краю кожного пікселя документа.
@@ -5500,7 +5500,7 @@ liquify-list-end	{0}, {1}	{0} і {1}
 @msg	no file system here	тут немає файлової системи
 @msg	no file writer	немає засобу запису файлів
 @msg	no files to place	немає файлів для розміщення
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` не є документом ADD Vector, PDF або файлом .ai, сумісним із PDF
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` не є документом ADD Vector, PDF або файлом .ai, сумісним із PDF
 @msg	no format to export to	немає формату для експорту
 @msg	no free recovery area	немає вільної області відновлення
 @msg	no gradient stop or freeform point is selected	не виділено ні точку переходу градієнта, ні довільну точку
@@ -5588,8 +5588,8 @@ liquify-list-end	{0}, {1}	{0} і {1}
 @msg	node {_1} is not text	вузол {_1} не є текстом
 @msg	node {_1} is on a locked artboard	вузол {_1} розташований на заблокованій монтажній області
 @msg	not a DXF drawing	не є кресленням DXF
-@msg	not a ADD Vector file: {0}	не є файлом ADD Vector: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	не є набором поєднань клавіш ADD Vector (відсутнє `overrides`)
+@msg	not an ADD Vector file: {0}	не є файлом ADD Vector: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	не є набором поєднань клавіш ADD Vector (відсутнє `overrides`)
 @msg	not a blend	це не перехід
 @msg	not a graphic style library (format `{_1}`)	не є бібліотекою графічних стилів (формат `{_1}`)
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	це не набір сполучень клавіш: текст не починається з імені зі скісною рискою та відкривної фігурної дужки
@@ -8980,7 +8980,7 @@ breakText	Glyphs	Гліфи
 @msg	`{base}` is not in the DCS file's folder	`{base}` немає в папці файлу DCS
 @msg	`{file}` has no art to place	`{file}` не містить графіки для розміщення
 @msg	`{file}` is over {_1} MB	`{file}` перевищує {_1} МБ
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` належить запущеному екземпляру ADD Vector
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` належить запущеному екземпляру ADD Vector
 @msg	`{f}` is the copy of a document open now	`{f}` — це копія документа, відкритого зараз
 @msg	`{id}` is no writable format (see document.formats)	`{id}` не є форматом, доступним для запису (див. document.formats)
 @msg	`{id}` isn't a loaded library	`{id}` не є завантаженою бібліотекою

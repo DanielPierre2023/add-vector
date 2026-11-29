@@ -1,4 +1,4 @@
-//! Placed documents: a ADD Vector document placed linked (`file.place`'s default for one read
+//! Placed documents: an ADD Vector document placed linked (`file.place`'s default for one read
 //! from a file), drawn and output as vectors, saved with its preview, checked, updated and
 //! relinked when the file changes, and turned into an editable copy (Break Link, Expand). A PDF
 //! or `.ai` page places the same way.
@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::tests_links::{BLUE, Folder, RED, centre_colour, near, open, save, session, write};
 use crate::*;
 
-/// A ADD Vector document at `path`: one `w`×`h` artboard filled with `rgb` (and `extra` more
+/// An ADD Vector document at `path`: one `w`×`h` artboard filled with `rgb` (and `extra` more
 /// rectangles, which change the file's size).
 fn source(path: &str, w: f64, h: f64, rgb: [u8; 3], extra: usize) {
     let mut d = Document::new(w, h);
@@ -801,7 +801,7 @@ fn a_changed_pdf_is_modified_and_update_links_reads_it_again() {
     let notes = dir.file("notes.txt");
     write(&notes, b"not a page");
     let e = s.execute("links.relink", &json!({"ids": [id.0], "path": notes})).unwrap_err().to_string();
-    assert!(e.contains("isn't a ADD Vector document, a PDF or a PDF-compatible .ai file"), "{e}");
+    assert!(e.contains("isn't an ADD Vector document, a PDF or a PDF-compatible .ai file"), "{e}");
     assert_eq!(placed(&s, id).link.path, other);
 }
 
@@ -1058,7 +1058,7 @@ fn a_changed_eps_file_is_modified_and_update_links_reads_it_again() {
     let notes = dir.file("notes.txt");
     write(&notes, b"not a page");
     let e = s.execute("links.relink", &json!({"ids": [id.0], "path": notes})).unwrap_err().to_string();
-    assert!(e.contains("isn't a ADD Vector document"), "{e}");
+    assert!(e.contains("isn't an ADD Vector document"), "{e}");
     assert_eq!(placed(&s, id).link.path, other);
     // Its file replaced by one that isn't PostScript: updating keeps the art it shows.
     write(&other, b"not a page");

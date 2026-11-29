@@ -198,7 +198,7 @@ fn entries_stay_inside(root: &Path) -> Result<(), String> {
 }
 
 /// Recognise the shared portable data namespace in both the supplied and the resolved path. Up to
-/// the chosen folder itself, a marker only counts beside a ADD Vector executable, so an unrelated
+/// the chosen folder itself, a marker only counts beside an ADD Vector executable, so an unrelated
 /// `portable.txt` higher up (in a user folder or at a drive root) does not refuse the profile.
 fn is_portable_layout(path: &Path, platform: Platform) -> bool {
     path.ancestors().enumerate().any(|(depth, ancestor)| {

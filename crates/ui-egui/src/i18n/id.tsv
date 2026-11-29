@@ -210,7 +210,7 @@
 @msg	line {line}: value for `{var}` must be true or false	baris {line}: nilai untuk `{var}` harus true atau false
 @msg	line {line}: value for `{var}` is longer than {MAX_GRAPH_CSV} bytes	baris {line}: nilai untuk `{var}` lebih panjang dari {MAX_GRAPH_CSV} byte
 @msg	a bristle brush name can have at most {max} characters: `{name}` has {count}	nama kuas bulu paling banyak {max} karakter: `{name}` memiliki {count}
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` bukan dokumen ADD Vector, PDF, atau berkas .ai yang kompatibel dengan PDF
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` bukan dokumen ADD Vector, PDF, atau berkas .ai yang kompatibel dengan PDF
 @msg	no saved preset named `{name}`	tidak ada preset tersimpan bernama `{name}`
 @msg	no saved preset named `{name}` to rename	tidak ada preset tersimpan bernama `{name}` untuk diganti namanya
 @msg	`{ID}`: the reference would be larger than {MAX_BYTES} bytes	`{ID}`: referensi akan lebih besar dari {MAX_BYTES} byte
@@ -844,7 +844,7 @@
 	Keyboard Shortcuts…	Pintasan papan tik…
 	Import Shortcut Set	Impor set pintasan
 	Import Shortcut Set…	Impor set pintasan…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Setiap entri dalam berkas dicocokkan dengan alat, perintah, atau panel ADD Vector. Periksa kecocokannya dan jawab sisanya.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Setiap entri dalam berkas dicocokkan dengan alat, perintah, atau panel ADD Vector. Periksa kecocokannya dan jawab sisanya.
 	Keys	Tombol
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	Berkas menulis tombol dan pengubah sebagai kode. Periksa makna yang diusulkan dan jawab kode yang belum diketahui.
 	Click, then press the key this code stands for (Esc cancels)	Klik, lalu tekan tombol yang diwakili kode ini (Esc membatalkan)
@@ -5292,7 +5292,7 @@ font-technology	Variable	Variabel
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Jika aktif, menahan Cmd/Ctrl saat mulai menyeret dari penggaris membuat panduan hanya di artboard aktif, atau panduan seluruh kanvas dengan alat artboard.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	Warna kisi; garis di antara garis kisi utama digambar dengan nuansa yang lebih pudar dari warna itu.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Menggambar kisi sebagai garis, atau sebagai titik di sepanjang garis kisi utama pada setiap subdivisi.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	Jarak antara garis kisi utama di setiap dokumen yang terbuka dan di dokumen baru; dokumen ADD Vector dibuka dengan kisi yang disimpan bersamanya.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	Jarak antara garis kisi utama di setiap dokumen yang terbuka dan di dokumen baru; dokumen ADD Vector dibuka dengan kisi yang disimpan bersamanya.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	Berapa bagian setiap kotak kisi utama dibagi; Snap ke kisi menempel ke bagian-bagian ini, bahkan saat zoom menyembunyikan garisnya.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Menggambar kisi di belakang karya seni; jika nonaktif, kisi digambar di atasnya.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	Di Pratinjau piksel dengan zoom 600% atau lebih, tampilan aktif menunjukkan garis di tepi setiap piksel dokumen di atas karya seni.
@@ -5997,8 +5997,8 @@ imageTrace	Outline	Kontur
 @msg	no user workspace `{from}`	tidak ada ruang kerja pengguna `{from}`
 @msg	node {_1} is not text	simpul {_1} bukan teks
 @msg	not a DXF drawing	bukan gambar DXF
-@msg	not a ADD Vector file: {0}	bukan berkas ADD Vector: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	bukan set pintasan ADD Vector (tidak ada `overrides`)
+@msg	not an ADD Vector file: {0}	bukan berkas ADD Vector: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	bukan set pintasan ADD Vector (tidak ada `overrides`)
 @msg	not a graphic style library (format `{_1}`)	bukan pustaka gaya grafis (format `{_1}`)
 @msg	not a stored central record	bukan rekaman pusat yang tersimpan
 @msg	not a valid plug-in module: {0}	bukan modul plug-in yang valid: {0}

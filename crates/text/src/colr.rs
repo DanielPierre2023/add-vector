@@ -268,7 +268,7 @@ impl<'a> Tree<'a> {
         Some(Arc::new(Node::group(NO_ID, root.children)))
     }
 
-    /// `brush` as a ADD Vector paint and opacity, in the tree's space; `None` with
+    /// `brush` as an ADD Vector paint and opacity, in the tree's space; `None` with
     /// [`Self::unsupported`] set when it has no form there.
     fn paint(&mut self, brush: &Brush<'_>) -> Option<(Paint, f32)> {
         self.foreground_used |= match brush {

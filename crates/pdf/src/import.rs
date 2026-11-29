@@ -1,4 +1,4 @@
-//! PDF → Document (hayro-interpret device that builds a ADD Vector node tree).
+//! PDF → Document (hayro-interpret device that builds an ADD Vector node tree).
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};

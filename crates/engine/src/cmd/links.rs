@@ -708,7 +708,7 @@ fn read_image(f: &mut Found, base: &LinkInfo, reads: &mut ImageReads) -> Result<
 /// A linked file read for the objects that show it.
 enum Read {
     Image(FileRead),
-    /// A ADD Vector document or a PDF or `.ai` file read for placed documents: the link to it and
+    /// An ADD Vector document or a PDF or `.ai` file read for placed documents: the link to it and
     /// what they show.
     Document(LinkInfo, super::place::document::Source),
 }

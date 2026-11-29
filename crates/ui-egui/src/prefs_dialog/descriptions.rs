@@ -191,7 +191,7 @@ pub(crate) const DESCRIPTIONS: &[(&str, &str)] = &[
     ("gridStyle", "Draws the grid as lines, or as dots along the major gridlines at each subdivision."),
     (
         "gridlineEvery",
-        "The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.",
+        "The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.",
     ),
     (
         "gridSubdivisions",

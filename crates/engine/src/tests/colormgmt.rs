@@ -848,7 +848,7 @@ fn proof_setup_files_refuse_what_they_cannot_use() {
     let cases = [
         (write("big.vcproof", &format!("{ok}{}", " ".repeat(64 << 10))), "larger than 65536 bytes"),
         (write("junk.vcproof", "not json"), "not a proof setup file"),
-        (write("other.vcproof", r#"{"format": "other", "version": 1}"#), "not a ADD Vector proof setup file"),
+        (write("other.vcproof", r#"{"format": "other", "version": 1}"#), "not an ADD Vector proof setup file"),
         (write("newer.vcproof", &ok.replace("\"version\": 1", "\"version\": 2")), "made by a newer ADD Vector"),
         (write("missing.vcproof", &ok.replace("workingCmyk", "cmyk:Not Loaded")), "the CMYK profile `Not Loaded`, which is not loaded"),
         (write("blind.vcproof", &ok.replace("workingCmyk", "deuteranopia")), "not a device to simulate"),

@@ -313,7 +313,7 @@ fn templates_suggest_a_name_in_the_templates_folder_and_open_untitled() {
 fn old_file(legacy: bool) -> Vec<u8> {
     let text = String::from_utf8(add_vector_format::save(&add_vector_doc::Document::new(50.0, 50.0), false)).unwrap();
     let text = if legacy {
-        text.replacen("\"format\":\"add-vector\"", "\"format\":\"drawcraft\"", 1)
+        text.replacen("\"format\":\"vectorcraft\"", "\"format\":\"drawcraft\"", 1)
     } else {
         text.replacen(&format!("\"version\":{}", add_vector_format::VERSION), "\"version\":1", 1)
     };

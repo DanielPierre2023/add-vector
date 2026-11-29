@@ -1958,7 +1958,7 @@ arrowhead	Feather	पंख
 	Dynamic Symbol	डायनामिक सिंबल
 	e.g. 1-3, 5	उदाहरण के लिए 1-3, 5
 	Each Design Represents:	प्रत्येक डिजाइन का प्रतिनिधित्व करता है:
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	फ़ाइल का प्रत्येक प्रविष्टि एक वेक्टर क्रेफ्ट टूल, कमांड या पैनल से मेल खाती है। मैचों की जाँच करें और जवाब दें कि क्या छोड़ दिया गया है।
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	फ़ाइल का प्रत्येक प्रविष्टि एक वेक्टर क्रेफ्ट टूल, कमांड या पैनल से मेल खाती है। मैचों की जाँच करें और जवाब दें कि क्या छोड़ दिया गया है।
 	Each page prints as one image, at the document's raster effects resolution.	हर पेज डॉक्यूमेंट के रास्टर इफ़ेक्ट्स रिज़ॉल्यूशन पर एक इमेज के रूप में प्रिंट होता है।
 	Each run may take up to {minutes} minutes and do {times} times the work other plug-ins may. It runs in the background, and you can cancel it.	हर रन में {minutes} मिनट तक लग सकते हैं और अन्य प्लग-इन से {times} गुना काम हो सकता है। यह बैकग्राउंड में चलता है और आप इसे रद्द कर सकते हैं।
 	Earth Tones	पृथ्वी टोन
@@ -4790,7 +4790,7 @@ arrowhead	Feather	पंख
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	इसके चालू होने पर रूलर से खींचना शुरू करते समय Cmd/Ctrl दबाए रखने से केवल सक्रिय आर्टबोर्ड पर गाइड बनती है, या आर्टबोर्ड टूल के साथ पूरे कैनवस की गाइड बनती है।
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	ग्रिड का रंग; मुख्य ग्रिडलाइनों के बीच की रेखाएँ उसके हल्के शेड में बनती हैं।
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	ग्रिड को रेखाओं के रूप में, या हर उप-विभाजन पर मुख्य ग्रिडलाइनों के साथ बिंदुओं के रूप में बनाता है।
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	हर खुले दस्तावेज़ और नए दस्तावेज़ों में मुख्य ग्रिडलाइनों के बीच की दूरी; ADD Vector दस्तावेज़ उसी ग्रिड के साथ खुलता है जिसके साथ वह सेव किया गया था।
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	हर खुले दस्तावेज़ और नए दस्तावेज़ों में मुख्य ग्रिडलाइनों के बीच की दूरी; ADD Vector दस्तावेज़ उसी ग्रिड के साथ खुलता है जिसके साथ वह सेव किया गया था।
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	हर मुख्य ग्रिड वर्ग कितने भागों में बँटता है; ज़ूम से उनकी रेखाएँ छिपने पर भी ग्रिड पर स्नैप करें इन भागों पर स्नैप करता है।
 	Draws the grid behind the artwork; off, the grid is drawn over it.	ग्रिड को आर्टवर्क के पीछे बनाता है; बंद होने पर ग्रिड उसके ऊपर बनती है।
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	पिक्सेल प्रीव्यू में 600% या अधिक ज़ूम पर, सक्रिय व्यू आर्टवर्क के ऊपर दस्तावेज़ के हर पिक्सेल के किनारे पर रेखा दिखाता है।
@@ -6920,11 +6920,11 @@ arrowhead	Feather	पंख
 @msg	`{_1}`: {msg}	`{_1}`: {msg}
 @msg	`{area}` is no recovery area name	`{area}` कोई वसूली क्षेत्र का नाम नहीं है
 @msg	`{color}` is not a colour (#rrggbb or a preset name)	`{color}` एक रंग नहीं है (#rrggbb या एक पूर्व निर्धारित नाम)
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` एक ADD Vector से संबंधित है जो चल रहा है
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` एक ADD Vector से संबंधित है जो चल रहा है
 @msg	`{f}` is the copy of a document open now	`{f}` एक डॉक्यूमेंट की प्रतिलिपि है जो अब खुला है
 @msg	`{file}` has no art to place	`{file}` के पास कोई कला नहीं है
 @msg	`{file}` is over {_1} MB	`{file}` {_1} MB से बड़ी है
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` एक ADD Vector डॉक्यूमेंट नहीं है, एक PDF या एक PDF-compatible.ai फ़ाइल
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` एक ADD Vector डॉक्यूमेंट नहीं है, एक PDF या एक PDF-compatible.ai फ़ाइल
 @msg	`{given}` isn't a library panel (see window.swatchLibrary)	`{given}` एक लाइब्रेरी पैनल नहीं है (देखें window.swatchLibrary)
 @msg	`{id}` has no envelope dialog	`{id}` में कोई लिफाफा संवाद नहीं है
 @msg	`{id}` is no writable format (see document.formats)	`{id}` लिखने योग्य फ़ॉर्मैट नहीं है (document.formats देखें)
@@ -8709,8 +8709,8 @@ liquify-list-end	{0}, {1}	{0} और {1}
 @msg	not a stored or deflated central record	नहीं एक संग्रहित या deflated केंद्रीय रिकॉर्ड
 @msg	not a valid plug-in module: {0}	एक वैध प्लग-इन मॉड्यूल नहीं: {0}
 @msg	not a valid SVGZ file: {e}	एक मान्य SVGZ फ़ाइल नहीं: {e}
-@msg	not a ADD Vector file: {0}	एक वेक्टर क्रेफ्ट फ़ाइल नहीं: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	एक ADD Vector शॉर्टकट सेट नहीं है ( `overrides`)
+@msg	not an ADD Vector file: {0}	एक वेक्टर क्रेफ्ट फ़ाइल नहीं: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	एक ADD Vector शॉर्टकट सेट नहीं है ( `overrides`)
 @msg	not a WebAssembly binary (missing \\0asm header)	WebAssembly बाइनरी नहीं है (\\0asm हेडर नहीं है)
 @msg	a function type exceeds the limit of {MAX_FUNC_TYPE_VALUES} parameters	एक फ़ंक्शन टाइप में {MAX_FUNC_TYPE_VALUES} पैरामीटर की सीमा से अधिक पैरामीटर हैं
 @msg	a function type exceeds the limit of {MAX_FUNC_TYPE_VALUES} results	एक फ़ंक्शन टाइप में {MAX_FUNC_TYPE_VALUES} परिणामों की सीमा से अधिक परिणाम हैं

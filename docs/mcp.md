@@ -89,7 +89,7 @@ For a live session, start the installed app with the control port before the MCP
 
 ```sh
 # macOS: quit ADD Vector first, since `open -a` passes no arguments to an app that is already running
-open -a ADD Vector --args --control 7979
+open -an ADD Vector --args --control 7979
 # Windows (PowerShell), default install folder
 & "$env:LOCALAPPDATA\Programs\ArtCraft\ADD Vector\add-vector.exe" --control 7979
 # Linux (deb, rpm)
@@ -10010,7 +10010,7 @@ lists the names.
 `file.place` puts another file's art into the active document as one undo step without touching the clipboard:
 a raster image at 100% of its physical size (the resolution its file declares, else 72 ppi; linked to its `path`
 unless `link: false`; a Photoshop document as its merged image), an SVG as one group (fitted by its art's bounds; with `crop: "crop"` given, framed and clipped by its viewBox, #788), a PDF/.ai page as one clipped group, with the images, symbols, patterns
-and swatches it uses. A ADD Vector document read from `path` is a placed document: one locked object showing its
+and swatches it uses. An ADD Vector document read from `path` is a placed document: one locked object showing its
 artboard `page` (or, with `crop: "bounding"`, its art's bounds), linked to the file and read again when it changes
 (see Linked images), and vectors in every output; with `link: false` (or from `dataBase64`) it is an editable copy
 of its art, as one clipped group. A PDF, `.ai` or `.ait` page read from `path` (with neither a non-empty `password` nor
@@ -12115,7 +12115,7 @@ transparency (version 13 and later) becomes the object's opacity, and its merge 
 ADD Vector reads the stored value as the transparency in percent, 0 opaque and 100 clear, and a set winding flag as
 the nonzero rule; both are ADD Vector's own readings. Text, bitmaps, blends, contours, brush strokes, other objects the
 reader doesn't read yet, fountain, pattern, texture and PostScript fills, and outline arrowheads are left out, and
-lenses, other transparency and merge modes without a ADD Vector blend mode are not applied. The `warnings` of
+lenses, other transparency and merge modes without an ADD Vector blend mode are not applied. The `warnings` of
 `document.open` name each of these kinds the drawing had, and say when damaged parts or parts past the import limits
 were left out. Drawings of versions after 27 are refused with a message, and so are packages that are
 encrypted, ZIP64 archives or split across files. ADD Vector doesn't write `.cdr` files. After a drawing opens with
@@ -17026,7 +17026,7 @@ the window's size change.
 
 Image Tools is a built-in add-on for placed images: its commands are `addon.image.removeBackground`,
 `addon.image.colorMask`, `addon.image.removeColorMask` and `addon.image.applyColorMask`, and in the desktop app it
-lives in Object › Plug-ins › Image Tools. It is a ADD Vector addition.
+lives in Object › Plug-ins › Image Tools. It is an ADD Vector addition.
 
 ### Remove Background
 

@@ -1964,7 +1964,7 @@ font-technology	Variable	Variabla
 	Keyboard Shortcuts…	Kortkommandon…
 	Import Shortcut Set	Importera kortkommandouppsättning
 	Import Shortcut Set…	Importera kortkommandouppsättning…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Varje post i filen matchas mot ett verktyg, kommando eller en panel i ADD Vector. Kontrollera matchningarna och besvara det som återstår.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Varje post i filen matchas mot ett verktyg, kommando eller en panel i ADD Vector. Kontrollera matchningarna och besvara det som återstår.
 	Keys	Tangenter
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	Filen anger tangenter och modifieringstangenter som koder. Kontrollera de föreslagna betydelserna och besvara de koder som ännu inte är kända.
 	Click, then press the key this code stands for (Esc cancels)	Klicka och tryck sedan på tangenten som koden står för (Esc avbryter)
@@ -3326,7 +3326,7 @@ digits	Malayalam	Malayalam
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	När det är på skapar Cmd/Ctrl, nedtryckt i början av en dragning från en linjal, en stödlinje bara på den aktiva ritytan, eller med ritytsverktyget en stödlinje över hela arbetsytan.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	Rutnätets färg; linjerna mellan huvudlinjerna ritas i en blekare nyans av den.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Ritar rutnätet som linjer, eller som punkter längs huvudlinjerna vid varje underindelning.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	Avståndet mellan rutnätets huvudlinjer i varje öppet dokument och i nya; ett ADD Vector-dokument öppnas med det rutnät det sparades med.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	Avståndet mellan rutnätets huvudlinjer i varje öppet dokument och i nya; ett ADD Vector-dokument öppnas med det rutnät det sparades med.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	Hur många delar varje huvudruta i rutnätet delas i; Fäst mot rutnät fäster mot dessa delar, även när zoomen döljer deras linjer.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Ritar rutnätet bakom grafiken; av ritas rutnätet ovanpå den.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	I pixelförhandsgranskning vid 600 % zoom eller mer visar den aktiva vyn en linje vid kanten av varje dokumentpixel ovanpå grafiken.
@@ -5371,7 +5371,7 @@ liquify-list-end	{0}, {1}	{0} och {1}
 @msg	no file system here	inget filsystem här
 @msg	no file writer	ingen filskrivare
 @msg	no files to place	inga filer att placera
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` är inte ett ADD Vector-dokument, en PDF eller en PDF-kompatibel .ai-fil
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` är inte ett ADD Vector-dokument, en PDF eller en PDF-kompatibel .ai-fil
 @msg	no format to export to	inget format att exportera till
 @msg	no free recovery area	inget ledigt återställningsområde
 @msg	no gradient stop or freeform point is selected	inget gradientstopp eller fri punkt är markerad
@@ -5459,8 +5459,8 @@ liquify-list-end	{0}, {1}	{0} och {1}
 @msg	node {_1} is not text	nod {_1} är inte text
 @msg	node {_1} is on a locked artboard	nod {_1} ligger på en låst rityta
 @msg	not a DXF drawing	inte en DXF-ritning
-@msg	not a ADD Vector file: {0}	inte en ADD Vector-fil: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	inte en kortkommandouppsättning för ADD Vector (`overrides` saknas)
+@msg	not an ADD Vector file: {0}	inte en ADD Vector-fil: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	inte en kortkommandouppsättning för ADD Vector (`overrides` saknas)
 @msg	not a blend	inte en blandning
 @msg	not a graphic style library (format `{_1}`)	inte ett bibliotek med grafiska stilar (format `{_1}`)
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	inte en kortkommandouppsättning: texten börjar inte med ett namn med snedstreck och en öppnande klammerparentes
@@ -8872,7 +8872,7 @@ digits	Hindi	Hindi
 @msg	`{_1}` is built in and always listed	`{_1}` är inbyggd och listas alltid
 @msg	`{_1}` is not a font file the last text.findFontFiles search found	`{_1}` är inte en typsnittsfil som den senaste sökningen med text.findFontFiles hittade
 @msg	`{_1}` would be overwritten by the package: choose a different folder or name	`{_1}` skulle skrivas över av paketet: välj en annan mapp eller ett annat namn
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` tillhör en ADD Vector-instans som körs
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` tillhör en ADD Vector-instans som körs
 @msg	`{f}` is the copy of a document open now	`{f}` är kopian av ett dokument som är öppet nu
 @msg	`{file}` has no art to place	`{file}` har ingen grafik att placera
 @msg	`{file}` is over {_1} MB	`{file}` är större än {_1} MB

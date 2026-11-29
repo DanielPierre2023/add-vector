@@ -3287,7 +3287,7 @@ theme	Appearance	Εμφάνιση
 	Japanese	Ιαπωνικά
 	Keep a link to an image file instead of only embedding it	Διατήρηση συνδέσμου προς το αρχείο εικόνας αντί μόνο της ενσωμάτωσής του
 	Keep the pasted color as a new swatch with a numbered name.	Διατήρηση του επικολλημένου χρώματος ως νέο δείγμα με αριθμημένο όνομα.
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Κάθε καταχώριση του αρχείου αντιστοιχίζεται σε εργαλείο, εντολή ή πίνακα του ADD Vector. Ελέγξτε τις αντιστοιχίσεις και συμπληρώστε όσα απομένουν.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Κάθε καταχώριση του αρχείου αντιστοιχίζεται σε εργαλείο, εντολή ή πίνακα του ADD Vector. Ελέγξτε τις αντιστοιχίσεις και συμπληρώστε όσα απομένουν.
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	Το αρχείο αποθηκεύει πλήκτρα και τροποποιητές ως κωδικούς. Ελέγξτε τις προτεινόμενες αντιστοιχίσεις και συμπληρώστε τους άγνωστους κωδικούς.
 	Click, then press the key this code stands for (Esc cancels)	Κάντε κλικ και πατήστε το πλήκτρο που αντιστοιχεί στον κωδικό (Esc για ακύρωση)
 	The file is too large to read in full, so only its first part is listed.	Το αρχείο είναι πολύ μεγάλο για πλήρη ανάγνωση· εμφανίζεται μόνο το αρχικό τμήμα του.
@@ -4235,7 +4235,7 @@ digits	Malayalam	Μαλαγιάλαμ
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Όταν είναι ενεργό, το Cmd/Ctrl πατημένο στην αρχή μιας μεταφοράς από χάρακα δημιουργεί οδηγό μόνο στον ενεργό πίνακα σχεδίασης, ή οδηγό σε όλο τον καμβά με το εργαλείο πίνακα σχεδίασης.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	Το χρώμα του πλέγματος· οι γραμμές ανάμεσα στις κύριες γραμμές πλέγματος σχεδιάζονται σε πιο αχνή απόχρωσή του.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Σχεδιάζει το πλέγμα ως γραμμές ή ως κουκκίδες κατά μήκος των κύριων γραμμών πλέγματος σε κάθε υποδιαίρεση.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	Η απόσταση ανάμεσα στις κύριες γραμμές πλέγματος σε κάθε ανοιχτό έγγραφο και στα νέα· ένα έγγραφο ADD Vector ανοίγει με το πλέγμα με το οποίο αποθηκεύτηκε.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	Η απόσταση ανάμεσα στις κύριες γραμμές πλέγματος σε κάθε ανοιχτό έγγραφο και στα νέα· ένα έγγραφο ADD Vector ανοίγει με το πλέγμα με το οποίο αποθηκεύτηκε.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	Σε πόσα μέρη χωρίζεται κάθε κύριο τετράγωνο του πλέγματος· η Προσκόλληση στο πλέγμα προσκολλά σε αυτά τα μέρη, ακόμη κι όταν το ζουμ κρύβει τις γραμμές τους.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Σχεδιάζει το πλέγμα πίσω από το έργο· όταν είναι ανενεργό, το πλέγμα σχεδιάζεται από πάνω του.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	Στην Προεπισκόπηση εικονοστοιχείων με ζουμ 600% ή περισσότερο, η ενεργή προβολή δείχνει πάνω από το έργο μια γραμμή στην άκρη κάθε εικονοστοιχείου του εγγράφου.
@@ -5436,7 +5436,7 @@ digits	Malayalam	Μαλαγιάλαμ
 @msg	no file system here	δεν υπάρχει σύστημα αρχείων εδώ
 @msg	no file writer	δεν υπάρχει μηχανισμός εγγραφής αρχείων
 @msg	no files to place	δεν υπάρχουν αρχεία για τοποθέτηση
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	Το `{file}` δεν είναι έγγραφο ADD Vector, PDF ή αρχείο .ai συμβατό με PDF
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	Το `{file}` δεν είναι έγγραφο ADD Vector, PDF ή αρχείο .ai συμβατό με PDF
 @msg	no format to export to	δεν υπάρχει μορφή εξαγωγής
 @msg	no free recovery area	δεν υπάρχει ελεύθερη περιοχή ανάκτησης
 @msg	no gradient stop or freeform point is selected	δεν έχει επιλεγεί σημείο χρώματος ντεγκραντέ ή σημείο ελεύθερης μορφής
@@ -5526,8 +5526,8 @@ digits	Malayalam	Μαλαγιάλαμ
 @msg	node {_1} is not text	ο κόμβος {_1} δεν είναι κείμενο
 @msg	node {_1} is on a locked artboard	ο κόμβος {_1} βρίσκεται σε κλειδωμένο πίνακα σχεδίασης
 @msg	not a DXF drawing	δεν είναι σχέδιο DXF
-@msg	not a ADD Vector file: {0}	δεν είναι αρχείο ADD Vector: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	δεν είναι σύνολο συντομεύσεων ADD Vector (λείπει το `overrides`)
+@msg	not an ADD Vector file: {0}	δεν είναι αρχείο ADD Vector: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	δεν είναι σύνολο συντομεύσεων ADD Vector (λείπει το `overrides`)
 @msg	not a blend	δεν είναι ανάμειξη
 @msg	not a graphic style library (format `{_1}`)	δεν είναι βιβλιοθήκη στυλ γραφικών (μορφή `{_1}`)
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	δεν είναι σύνολο συντομεύσεων: το κείμενο δεν αρχίζει με όνομα μετά από κάθετο και ανοιχτή αγκύλη

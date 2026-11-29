@@ -97,7 +97,7 @@ pub fn is_native_name(name: &str) -> bool {
 
 #[derive(Debug, thiserror::Error)]
 pub enum FormatError {
-    #[error("not a ADD Vector file: {0}")]
+    #[error("not an ADD Vector file: {0}")]
     NotVectorcraft(String),
     #[error("file version {0} is newer than this ADD Vector supports ({VERSION})")]
     TooNew(u32),
@@ -872,7 +872,7 @@ mod tests {
     #[test]
     fn files_from_before_the_rename_still_open() {
         let d = Document::new(100.0, 50.0);
-        let legacy = String::from_utf8(save(&d, false)).unwrap().replacen("\"format\":\"add-vector\"", "\"format\":\"drawcraft\"", 1);
+        let legacy = String::from_utf8(save(&d, false)).unwrap().replacen("\"format\":\"vectorcraft\"", "\"format\":\"drawcraft\"", 1);
         assert!(legacy.contains("\"drawcraft\""));
         assert!(sniff(legacy.as_bytes()));
         assert_eq!(load(legacy.as_bytes()).unwrap().artboards[0].rect, d.artboards[0].rect);
@@ -990,7 +990,7 @@ mod tests {
         assert_eq!(load_info(&current).unwrap().1, FileInfo { version: VERSION, legacy: false, pdf_compatible: false });
         assert!(!load_info(&current).unwrap().1.is_old());
         let text = String::from_utf8(current).unwrap();
-        let legacy = text.replacen("\"format\":\"add-vector\"", "\"format\":\"drawcraft\"", 1);
+        let legacy = text.replacen("\"format\":\"vectorcraft\"", "\"format\":\"drawcraft\"", 1);
         assert!(load_info(legacy.as_bytes()).unwrap().1.is_old());
         let v1 = text.replacen(&format!("\"version\":{VERSION}"), "\"version\":1", 1);
         assert_eq!(load_info(v1.as_bytes()).unwrap().1, FileInfo { version: 1, legacy: false, pdf_compatible: false });
@@ -1040,7 +1040,7 @@ mod tests {
         assert!(matches!(e, FormatError::NotVectorcraft(_)), "{e}");
         assert!(e.to_string().contains(&craft_vectorcraft_format::Error::TooBig.to_string()), "{e}");
         let e = FormatError::from(craft_vectorcraft_format::Error::Format("x".into()));
-        assert_eq!(e.to_string(), "not a ADD Vector file: format is `x`");
+        assert_eq!(e.to_string(), "not an ADD Vector file: format is `x`");
         assert!(matches!(FormatError::from(craft_vectorcraft_format::Error::TooNew(9)), FormatError::TooNew(9)));
     }
 
@@ -1132,16 +1132,16 @@ mod tests {
     #[test]
     fn files_read_through_the_crates_contents_as_before() {
         let message = |json: &str| load(json.as_bytes()).err().map(|e| e.to_string());
-        assert_eq!(message(r#""x""#).as_deref(), Some(r#"not a ADD Vector file: invalid type: string "x", expected struct File at line 1 column 3"#));
-        assert!(message(r#"{"format":"vectorcraft","version":4}"#).is_some_and(|m| m.starts_with("not a ADD Vector file: missing field `document`")));
+        assert_eq!(message(r#""x""#).as_deref(), Some(r#"not an ADD Vector file: invalid type: string "x", expected struct File at line 1 column 3"#));
+        assert!(message(r#"{"format":"vectorcraft","version":4}"#).is_some_and(|m| m.starts_with("not an ADD Vector file: missing field `document`")));
         let v: serde_json::Value = serde_json::from_slice(&save(&Document::new(10.0, 10.0), false)).unwrap();
         let doc = v["document"].to_string();
         let file = |format: &str, version: u32| format!(r#"{{"format":"{format}","version":{version},"document":{doc}}}"#);
-        assert_eq!(message(&file("svg", 4)).as_deref(), Some("not a ADD Vector file: format is `svg`"));
+        assert_eq!(message(&file("svg", 4)).as_deref(), Some("not an ADD Vector file: format is `svg`"));
         assert_eq!(message(&file("vectorcraft", 9)).as_deref(), Some("file version 9 is newer than this ADD Vector supports (4)"));
         // A document that does not read is reported first, as before.
         assert!(
-            message(r#"{"format":"vectorcraft","version":9,"document":7}"#).is_some_and(|m| m.starts_with("not a ADD Vector file: invalid type"))
+            message(r#"{"format":"vectorcraft","version":9,"document":7}"#).is_some_and(|m| m.starts_with("not an ADD Vector file: invalid type"))
         );
         for json in [format!(r#"["vectorcraft",3,{doc},{{}},{{}}]"#), format!(r#"["vectorcraft",3,{doc}]"#)] {
             assert_eq!(load(json.as_bytes()).map(|d| d.artboards.len()).ok(), Some(1), "{json}");

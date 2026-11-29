@@ -409,7 +409,7 @@
 @msg	`{base}` is not in the DCS file's folder	`{base}` DCS ფაილის საქაღალდეში არ არის
 @msg	`{file}` has no art to place	`{file}`: განსათავსებელი ნახატი არ არის
 @msg	`{file}` is over {_1} MB	`{file}` {_1} MB-ს აღემატება
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` ეკუთვნის გაშვებულ ADD Vector-ს
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` ეკუთვნის გაშვებულ ADD Vector-ს
 @msg	`{f}` is the copy of a document open now	`{f}` ახლა გახსნილი დოკუმენტის ასლია
 @msg	`{id}` is no writable format (see document.formats)	`{id}` ჩაწერადი ფორმატი არ არის (იხ. document.formats)
 @msg	`{id}` isn't a loaded library	`{id}` ჩატვირთული ბიბლიოთეკა არ არის
@@ -6599,7 +6599,7 @@ font-technology	Variable	ცვლადი
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	ჩართვისას სახაზავიდან გადათრევის დაწყებისას დაჭერილი Cmd/Ctrl დამხმარე ხაზს მხოლოდ აქტიურ სამუშაო დაფაზე ქმნის, სამუშაო დაფის ხელსაწყოთი კი — ტილოს დამხმარე ხაზს.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	ბადის ფერი; მთავარ ხაზებს შორის ხაზები მისი უფრო მკრთალი ფერით იხატება.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	ბადეს ხაზებით ხატავს, ან წერტილებით მთავარი ხაზების გასწვრივ ყოველ დაყოფაზე.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	მთავარ ხაზებს შორის მანძილი ყველა ღია და ახალ დოკუმენტში; ADD Vector-ის დოკუმენტი იმ ბადით იხსნება, რომლითაც შეინახა.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	მთავარ ხაზებს შორის მანძილი ყველა ღია და ახალ დოკუმენტში; ADD Vector-ის დოკუმენტი იმ ბადით იხსნება, რომლითაც შეინახა.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	რამდენ ნაწილად იყოფა ბადის თითოეული მთავარი კვადრატი; ბადეზე მიბმა ამ ნაწილებზე მიაბამს, მაშინაც კი, როცა მასშტაბი მათ ხაზებს მალავს.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	ბადეს ნახატის უკან ხატავს; გამორთვისას ბადე მის ზემოთ იხატება.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	„პიქსელების წინასწარ ნახვაში“ 600%-იან ან მეტ მასშტაბზე აქტიური ხედი ნახატის ზემოთ დოკუმენტის თითოეული პიქსელის კიდეზე ხაზს აჩვენებს.
@@ -7244,7 +7244,7 @@ font-technology	Variable	ცვლადი
 @msg	no file system here	აქ ფაილური სისტემა არ არის
 @msg	no file writer	ფაილის ჩამწერი არ არის
 @msg	no files to place	განსათავსებელი ფაილები არ არის
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` არ არის ADD Vector-ის დოკუმენტი, PDF ან PDF-თან თავსებადი .ai ფაილი
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` არ არის ADD Vector-ის დოკუმენტი, PDF ან PDF-თან თავსებადი .ai ფაილი
 @msg	no format to export to	ექსპორტის ფორმატი არ არის
 @msg	no free recovery area	აღდგენის თავისუფალი არე არ არის
 @msg	no gradient stop or freeform point is selected	გრადიენტის გადასვლის წერტილი ან თავისუფალი წერტილი მონიშნული არ არის
@@ -7325,8 +7325,8 @@ font-technology	Variable	ცვლადი
 @msg	node {_1} is not text	კვანძი {_1} ტექსტი არ არის
 @msg	node {_1} is on a locked artboard	კვანძი {_1} ჩაკეტილ სამუშაო დაფაზეა
 @msg	not a DXF drawing	ეს არ არის DXF ნახაზი
-@msg	not a ADD Vector file: {0}	ეს არ არის ADD Vector-ის ფაილი: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	ეს არ არის ADD Vector-ის მალსახმობების ნაკრები (აკლია `overrides`)
+@msg	not an ADD Vector file: {0}	ეს არ არის ADD Vector-ის ფაილი: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	ეს არ არის ADD Vector-ის მალსახმობების ნაკრები (აკლია `overrides`)
 @msg	not a graphic style library (format `{_1}`)	ეს არ არის გრაფიკული სტილების ბიბლიოთეკა (ფორმატი `{_1}`)
 @msg	not a stored central record	ეს არ არის შეუკუმშავი (stored) ცენტრალური ჩანაწერი
 @msg	not a valid plug-in module: {0}	ეს არ არის პლაგინის სწორი მოდული: {0}
@@ -8679,7 +8679,7 @@ liquify-list-end	{0}, {1}	{0} და {1}
 	Coloring Controls	ფერის მართვის ელემენტები
 	Draw Mode Controls	ხატვის რეჟიმის მართვის ელემენტები
 	Drawer menu	ხელსაწყოების ჩამოსაშლელი მენიუ
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	ფაილის თითოეულ ჩანაწერს შეესაბამება ADD Vector-ის ხელსაწყო, ბრძანება ან პანელი. შეამოწმეთ შესაბამისობები და უპასუხეთ დარჩენილს.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	ფაილის თითოეულ ჩანაწერს შეესაბამება ADD Vector-ის ხელსაწყო, ბრძანება ან პანელი. შეამოწმეთ შესაბამისობები და უპასუხეთ დარჩენილს.
 	Enhanced	გაუმჯობესებული
 	Fill and Stroke Controls	შევსებისა და კონტურის მართვის ელემენტები
 	Forget Import Matches	იმპორტის შესაბამისობების დავიწყება

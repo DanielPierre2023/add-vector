@@ -256,7 +256,7 @@ liquify-list-end	{0}, {1}	{0} en {1}
 @msg	line {line}: value for `{var}` must be true or false	regel {line}: de waarde voor `{var}` moet true of false zijn
 @msg	line {line}: value for `{var}` is longer than {MAX_GRAPH_CSV} bytes	regel {line}: de waarde voor `{var}` is langer dan {MAX_GRAPH_CSV} bytes
 @msg	a bristle brush name can have at most {max} characters: `{name}` has {count}	de naam van een borstelpenseel mag maximaal {max} tekens hebben: `{name}` heeft er {count}
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` is geen ADD Vector-document, geen PDF en geen PDF-compatibel .ai-bestand
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` is geen ADD Vector-document, geen PDF en geen PDF-compatibel .ai-bestand
 @msg	no saved preset named `{name}`	geen opgeslagen voorinstelling met de naam `{name}`
 @msg	no saved preset named `{name}` to rename	geen opgeslagen voorinstelling met de naam `{name}` om te hernoemen
 @msg	`{ID}`: the reference would be larger than {MAX_BYTES} bytes	`{ID}`: de verwijzing zou groter worden dan {MAX_BYTES} bytes
@@ -817,7 +817,7 @@ liquify-list-end	{0}, {1}	{0} en {1}
 	Keyboard Shortcuts…	Sneltoetsen…
 	Import Shortcut Set	Sneltoetsenset importeren
 	Import Shortcut Set…	Sneltoetsenset importeren…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Elk item in het bestand is gekoppeld aan een ADD Vector-gereedschap, -opdracht of -paneel. Controleer de overeenkomsten en geef aan wat er overblijft.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Elk item in het bestand is gekoppeld aan een ADD Vector-gereedschap, -opdracht of -paneel. Controleer de overeenkomsten en geef aan wat er overblijft.
 	Keys	Toetsen
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	In het bestand worden toetsen en modificatietoetsen als codes geschreven. Controleer de voorgestelde betekenissen en geef aan welke codes nog niet bekend zijn.
 	Click, then press the key this code stands for (Esc cancels)	Klik en druk vervolgens op de toets waar deze code voor staat (Esc annuleert)
@@ -5292,7 +5292,7 @@ font-technology	Variable	Variabel
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Als dit aan staat, maakt Cmd/Ctrl ingedrukt aan het begin van een sleep vanuit een liniaal een hulplijn op alleen het actieve tekenbord, of met het tekengebied-gereedschap een hulplijn over het hele canvas.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	De kleur van het raster; de lijnen tussen de hoofdrasterlijnen worden in een vagere tint ervan getekend.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Tekent het raster als lijnen, of als stippen langs de hoofdrasterlijnen bij elke onderverdeling.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	De afstand tussen hoofdrasterlijnen in elk open document en in nieuwe; een ADD Vector-document opent met het raster waarmee het is opgeslagen.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	De afstand tussen hoofdrasterlijnen in elk open document en in nieuwe; een ADD Vector-document opent met het raster waarmee het is opgeslagen.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	In hoeveel delen elk hoofdrastervak wordt verdeeld; Uitlijnen op raster lijnt uit op deze delen, ook als de zoom hun lijnen verbergt.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Tekent het raster achter de illustratie; uit wordt het raster eroverheen getekend.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	In Pixelvoorbeeld bij 600% zoom of meer toont de actieve weergave over de illustratie een lijn langs de rand van elke documentpixel.
@@ -6024,8 +6024,8 @@ imageTrace	Outline	Contour
 @msg	no user workspace `{from}`	geen gebruikerswerkruimte `{from}`
 @msg	node {_1} is not text	knooppunt {_1} is geen tekst
 @msg	not a DXF drawing	geen DXF-tekening
-@msg	not a ADD Vector file: {0}	geen ADD Vector-bestand: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	geen ADD Vector-sneltoetsenset (`overrides` ontbreekt)
+@msg	not an ADD Vector file: {0}	geen ADD Vector-bestand: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	geen ADD Vector-sneltoetsenset (`overrides` ontbreekt)
 @msg	not a graphic style library (format `{_1}`)	geen bibliotheek met grafische stijlen (indeling `{_1}`)
 @msg	not a stored central record	geen opgeslagen centraal record
 @msg	not a valid plug-in module: {0}	geen geldige plug-inmodule: {0}
@@ -6839,7 +6839,7 @@ imageTrace	Outline	Contour
 @msg	`{base}` is not in the DCS file's folder	`{base}` staat niet in de map van het DCS-bestand
 @msg	`{file}` has no art to place	`{file}` heeft geen illustratie om te plaatsen
 @msg	`{file}` is over {_1} MB	`{file}` is groter dan {_1} MB
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` hoort bij een ADD Vector die actief is
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` hoort bij een ADD Vector die actief is
 @msg	`{f}` is the copy of a document open now	`{f}` is de kopie van een document dat nu geopend is
 @msg	`{id}` is no writable format (see document.formats)	`{id}` is geen schrijfbare indeling (zie document.formats)
 @msg	`{id}` isn't a loaded library	`{id}` is geen geladen bibliotheek

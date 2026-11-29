@@ -441,7 +441,7 @@ pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     }
 }
 
-/// Is dialog file entry `file` a ADD Vector document on disk (what Link places as one locked
+/// Is dialog file entry `file` an ADD Vector document on disk (what Link places as one locked
 /// object), or a PDF, `.ai`, EPS or PostScript file on disk? A DCS file (an EPS file naming its
 /// plates) is placed as a linked image instead. Where the platform reads part of a file, only the
 /// file's start is read; a file longer than that is taken to be at least as long as its binary EPS

@@ -116,7 +116,7 @@ fn setup_json(setup: &ProofSetup) -> serde_json::Map<String, Value> {
 pub fn parse(bytes: &[u8]) -> std::result::Result<ProofSetup, String> {
     let v: Value = serde_json::from_slice(bytes).map_err(|e| format!("not a proof setup file: {e}"))?;
     if v.get("format").and_then(Value::as_str) != Some(FORMAT) {
-        return Err("not a ADD Vector proof setup file".into());
+        return Err("not an ADD Vector proof setup file".into());
     }
     match v.get("version").and_then(Value::as_u64) {
         Some(VERSION) => {}

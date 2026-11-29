@@ -484,7 +484,7 @@ fn load_actions_reads_a_file_no_further_than_one_byte_past_its_limit() {
 }
 
 /// Load Actions… reads an action set another app saved as text: its actions come in with the
-/// steps with no recorded values whose label is a ADD Vector command's that takes no values and
+/// steps with no recorded values whose label is an ADD Vector command's that takes no values and
 /// has no dialog, a step that is off stays excluded from playback, the other steps are left out
 /// and listed, and the status bar says how many. An action plays the steps that are on.
 #[test]

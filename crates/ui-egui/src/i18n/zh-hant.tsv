@@ -2499,7 +2499,7 @@ file-filter	Templates	範本
 @msg	can't save version {0}: ADD Vector writes versions {MIN_VERSION} to {VERSION}	無法儲存版本 {0}：ADD Vector 寫入的版本為 {MIN_VERSION} 到 {VERSION}
 @msg	file version {0} is newer than this ADD Vector supports ({VERSION})	檔案版本 {0} 比此 ADD Vector 支援的版本 ({VERSION}) 更新
 @msg	invalid image data for `{0}`	`{0}` 的影像資料無效
-@msg	not a ADD Vector file: {0}	不是 ADD Vector 檔案：{0}
+@msg	not an ADD Vector file: {0}	不是 ADD Vector 檔案：{0}
 @msg	the compressed file unpacks to more than {_1} MB	壓縮檔解壓縮後超過 {_1} MB
 @msg	`{key}: {top}` and `options.{key}: {inner}` disagree: give the option once	`{key}: {top}` 與 `options.{key}: {inner}` 不一致：該選項只能指定一次
 @msg	version {0} files can't be compressed: only version {COMPRESSED_SINCE} and later open compressed files	版本 {0} 的檔案無法壓縮：只有版本 {COMPRESSED_SINCE} 及更新版本才能開啟壓縮檔
@@ -3033,7 +3033,7 @@ liquify-list-end	{0}, {1}	{0}和{1}
 @msg	Couldn't place {name}: the document it was placed in was reverted	無法置入 {name}：要置入的文件已回復
 @msg	Couldn't paste: the document it was pasted in was reverted	無法貼上：要貼上的文件已回復
 @msg	no files to place	沒有要置入的檔案
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` 不是 ADD Vector 文件、PDF 或 PDF 相容的 .ai 檔案
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` 不是 ADD Vector 文件、PDF 或 PDF 相容的 .ai 檔案
 @msg	paths: give at least one file	paths：請提供至少一個檔案
 @msg	replace: the object to replace was changed or deleted	replace：要取代的物件已被變更或刪除
 @msg	the document it was prepared for is no longer active	為其準備的文件已不再處於使用中
@@ -3064,7 +3064,7 @@ liquify-list-end	{0}, {1}	{0}和{1}
 @msg	the open dialog has no Reset	開啟的對話框沒有「重設」按鈕
 @msg	no file reader	沒有檔案讀取器
 @msg	no file writer	沒有檔案寫入器
-@msg	not a ADD Vector shortcut set (missing `overrides`)	不是 ADD Vector 快速鍵組 (沒有 `overrides`)
+@msg	not an ADD Vector shortcut set (missing `overrides`)	不是 ADD Vector 快速鍵組 (沒有 `overrides`)
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	不是快速鍵組：文字開頭不是斜線名稱和左大括號
 @msg	shortcut for `{k}` must be a string	`{k}` 的快速鍵必須是字串
 @msg	tool shortcuts must be a single key (optionally with Shift)	工具快速鍵必須是單一按鍵 (可搭配 Shift)
@@ -3347,7 +3347,7 @@ liquify-list-end	{0}, {1}	{0}和{1}
 # Import Shortcut Set (Keyboard Shortcuts › Import…, File › Open of a .kys file) and its commands.
 	Import Shortcut Set	匯入快速鍵組
 	Import Shortcut Set…	匯入快速鍵組…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	檔案中的每個項目都會對應到 ADD Vector 的工具、指令或面板。請檢查對應結果，並回答其餘項目。
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	檔案中的每個項目都會對應到 ADD Vector 的工具、指令或面板。請檢查對應結果，並回答其餘項目。
 	Keys	按鍵
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	檔案以代碼記錄按鍵與輔助鍵。請檢查建議的意義，並回答尚未得知的代碼。
 	Click, then press the key this code stands for (Esc cancels)	按一下，然後按下此代碼代表的按鍵 (Esc 取消)
@@ -4763,7 +4763,7 @@ digits	Malayalam	馬來亞拉姆數字
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	開啟後，從尺標開始拖曳時按住 Cmd/Ctrl，只會在作用中的工作區域上建立參考線；使用工作區域工具時則建立貫穿整個畫布的參考線。
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	格點的顏色；主要格線之間的線條會以該顏色較淡的色調繪製。
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	將格點繪製為線條，或在每個細分處沿主要格線繪製為點。
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	所有已開啟文件和新文件中主要格線之間的距離；ADD Vector 文件開啟時會使用儲存時的格點。
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	所有已開啟文件和新文件中主要格線之間的距離；ADD Vector 文件開啟時會使用儲存時的格點。
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	每個主要格點方格分成幾份；即使縮放使這些線條不顯示，「靠齊格點」仍會靠齊這些分格。
 	Draws the grid behind the artwork; off, the grid is drawn over it.	將格點繪製在圖稿後方；關閉時格點繪製在圖稿上方。
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	在像素預視中縮放至 600% 以上時，作用中的檢視會在圖稿上方沿文件每個像素的邊緣顯示線條。
@@ -9333,7 +9333,7 @@ breakText	Glyphs	字符
 @msg	`{_1}` would be overwritten by the package: choose a different folder or name	`{_1}` 會被封裝覆寫：請選擇其他資料夾或名稱
 @msg	`{file}` has no art to place	`{file}` 沒有可置入的圖稿
 @msg	`{file}` is over {_1} MB	`{file}` 超過 {_1} MB
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` 屬於執行中的 ADD Vector
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` 屬於執行中的 ADD Vector
 @msg	`{f}` is the copy of a document open now	`{f}` 是目前開啟文件的副本
 @msg	`{id}` is no writable format (see document.formats)	`{id}` 不是可寫入的格式 (請參閱 document.formats)
 @msg	`{id}` isn't a loaded library	`{id}` 不是已載入的資料庫

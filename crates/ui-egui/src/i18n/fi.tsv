@@ -146,7 +146,7 @@
 	Keyboard Shortcuts…	Pikanäppäimet…
 	Import Shortcut Set	Tuo pikanäppäinjoukko
 	Import Shortcut Set…	Tuo pikanäppäinjoukko…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Tiedoston jokainen merkintä vastaa ADD Vectorin työkalua, komentoa tai paneelia. Tarkista vastaavuudet ja vastaa jäljelle jääviin.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Tiedoston jokainen merkintä vastaa ADD Vectorin työkalua, komentoa tai paneelia. Tarkista vastaavuudet ja vastaa jäljelle jääviin.
 	Keys	Näppäimet
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	Tiedosto tallentaa näppäimet ja muuntonäppäimet koodeina. Tarkista ehdotetut merkitykset ja vastaa koodeihin, joita ei vielä tunneta.
 	Click, then press the key this code stands for (Esc cancels)	Napsauta ja paina näppäintä, jota tämä koodi tarkoittaa (Esc peruuttaa)
@@ -4807,7 +4807,7 @@ font-technology	Variable	Muuttuvat
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Kun asetus on päällä, Cmd/Ctrl pohjassa viivaimesta vetämisen alussa tekee apuviivan vain aktiiviselle piirtoalustalle, tai piirtoalustatyökalulla koko piirtopohjan apuviivan.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	Ruudukon väri; pääruudukkoviivojen väliset viivat piirretään sen vaaleammalla sävyllä.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Piirtää ruudukon viivoina tai pisteinä pääruudukkoviivoja pitkin jokaisen jaon kohdalla.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	Pääruudukkoviivojen etäisyys kaikissa avoimissa asiakirjoissa ja uusissa; ADD Vector-asiakirja avautuu ruudukolla, jonka kanssa se tallennettiin.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	Pääruudukkoviivojen etäisyys kaikissa avoimissa asiakirjoissa ja uusissa; ADD Vector-asiakirja avautuu ruudukolla, jonka kanssa se tallennettiin.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	Moneenko osaan kukin pääruudukon ruutu jaetaan; Kohdista ruudukkoon kohdistaa näihin osiin myös silloin, kun zoomaus piilottaa niiden viivat.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Piirtää ruudukon kuvituksen taakse; pois päältä ruudukko piirretään sen päälle.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	Pikseliesikatselussa 600 %:n tai suuremmalla zoomauksella aktiivinen näkymä näyttää kuvituksen päällä viivan jokaisen asiakirjan pikselin reunassa.
@@ -5719,7 +5719,7 @@ liquify-list-end	{0}, {1}	{0} ja {1}
 @msg	no file system here	täällä ei ole tiedostojärjestelmää
 @msg	no file writer	ei tiedostonkirjoittajaa
 @msg	no files to place	ei sijoitettavia tiedostoja
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` ei ole ADD Vector-asiakirja, PDF- eikä PDF-yhteensopiva .ai-tiedosto
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` ei ole ADD Vector-asiakirja, PDF- eikä PDF-yhteensopiva .ai-tiedosto
 @msg	no format to export to	ei vientimuotoa
 @msg	no free recovery area	ei vapaata palautusaluetta
 @msg	no gradient stop or freeform point is selected	liukuvärin väripistettä tai vapaamuotoista pistettä ei ole valittu
@@ -5809,8 +5809,8 @@ liquify-list-end	{0}, {1}	{0} ja {1}
 @msg	node {_1} is not text	solmu {_1} ei ole tekstiä
 @msg	node {_1} is on a locked artboard	solmu {_1} on lukitulla piirtoalustalla
 @msg	not a DXF drawing	ei DXF-piirustus
-@msg	not a ADD Vector file: {0}	ei ADD Vector-tiedosto: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	ei ADD Vectorin pikanäppäinjoukko (`overrides` puuttuu)
+@msg	not an ADD Vector file: {0}	ei ADD Vector-tiedosto: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	ei ADD Vectorin pikanäppäinjoukko (`overrides` puuttuu)
 @msg	not a blend	ei sulautus
 @msg	not a graphic style library (format `{_1}`)	ei grafiikkatyylikirjasto (muoto `{_1}`)
 @msg	not a stored central record	ei tallennettu keskushakemistotietue

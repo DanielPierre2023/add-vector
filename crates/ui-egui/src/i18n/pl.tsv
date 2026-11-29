@@ -4738,7 +4738,7 @@ font-technology	Variable	Zmienne
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Po włączeniu przytrzymanie Cmd/Ctrl na początku przeciągania z linijki tworzy linię pomocniczą tylko na aktywnym obszarze kompozycji, a z narzędziem Obszar kompozycji linię na całym płótnie.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	Kolor siatki; linie między głównymi liniami siatki są rysowane w jaśniejszym odcieniu tego koloru.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Rysuje siatkę jako linie albo jako kropki wzdłuż głównych linii siatki przy każdym podpodziale.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	Odstęp między głównymi liniami siatki w każdym otwartym dokumencie i w nowych; dokument ADD Vector otwiera się z siatką, z którą został zapisany.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	Odstęp między głównymi liniami siatki w każdym otwartym dokumencie i w nowych; dokument ADD Vector otwiera się z siatką, z którą został zapisany.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	Na ile części dzieli się każdy główny kwadrat siatki; Przyciągaj do siatki przyciąga do tych części, nawet gdy powiększenie ukrywa ich linie.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Rysuje siatkę za kompozycją; po wyłączeniu siatka jest rysowana na niej.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	W Podglądzie pikseli przy powiększeniu 600% lub większym aktywny widok pokazuje nad kompozycją linię na krawędzi każdego piksela dokumentu.
@@ -5617,7 +5617,7 @@ liquify-list-end	{0}, {1}	{0} i {1}
 @msg	no file system here	brak systemu plików
 @msg	no file writer	brak modułu zapisu plików
 @msg	no files to place	brak plików do umieszczenia
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` nie jest dokumentem ADD Vector, plikiem PDF ani plikiem .ai zgodnym z PDF
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` nie jest dokumentem ADD Vector, plikiem PDF ani plikiem .ai zgodnym z PDF
 @msg	no format to export to	brak formatu eksportu
 @msg	no free recovery area	brak wolnego obszaru odzyskiwania
 @msg	no gradient stop or freeform point is selected	nie zaznaczono punktu koloru gradientu ani dowolnego punktu
@@ -5705,8 +5705,8 @@ liquify-list-end	{0}, {1}	{0} i {1}
 @msg	node {_1} is not text	węzeł {_1} nie jest tekstem
 @msg	node {_1} is on a locked artboard	węzeł {_1} jest na zablokowanym obszarze kompozycji
 @msg	not a DXF drawing	to nie jest rysunek DXF
-@msg	not a ADD Vector file: {0}	to nie jest plik ADD Vector: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	to nie jest zestaw skrótów ADD Vector (brak `overrides`)
+@msg	not an ADD Vector file: {0}	to nie jest plik ADD Vector: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	to nie jest zestaw skrótów ADD Vector (brak `overrides`)
 @msg	not a blend	to nie jest przejście
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	to nie jest zestaw skrótów: tekst nie zaczyna się od nazwy z ukośnikiem i otwierającego nawiasu klamrowego
 @msg	This shortcut file is in a form ADD Vector can't read.	Ten plik skrótów ma postać, której ADD Vector nie potrafi odczytać.
@@ -6374,7 +6374,7 @@ variable-list-end	{0}, {1}	{0} i {1}
 # Import Shortcut Set (Keyboard Shortcuts › Import…, File › Open of a .kys file) and its commands.
 	Import Shortcut Set	Importuj zestaw skrótów
 	Import Shortcut Set…	Importuj zestaw skrótów…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Każdy wpis pliku zostaje dopasowany do narzędzia, polecenia lub panelu ADD Vector. Sprawdź dopasowania i uzupełnij pozostałe.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Każdy wpis pliku zostaje dopasowany do narzędzia, polecenia lub panelu ADD Vector. Sprawdź dopasowania i uzupełnij pozostałe.
 	Keys	Klawisze
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	Plik zapisuje klawisze i modyfikatory jako kody. Sprawdź proponowane znaczenia i uzupełnij kody, które nie są jeszcze znane.
 	Click, then press the key this code stands for (Esc cancels)	Kliknij, a następnie naciśnij klawisz oznaczany tym kodem (Esc anuluje)
@@ -9386,7 +9386,7 @@ breakText	Glyphs	Glify
 @msg	`{_1}` would be overwritten by the package: choose a different folder or name	`{_1}` zostałoby nadpisane przez pakiet: wybierz inny folder lub inną nazwę
 @msg	`{file}` has no art to place	`{file}` nie zawiera kompozycji do umieszczenia
 @msg	`{file}` is over {_1} MB	`{file}` ma ponad {_1} MB
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` należy do uruchomionego programu ADD Vector
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` należy do uruchomionego programu ADD Vector
 @msg	`{f}` is the copy of a document open now	`{f}` to kopia otwartego teraz dokumentu
 @msg	`{id}` is no writable format (see document.formats)	`{id}` nie jest formatem z możliwością zapisu (patrz document.formats)
 @msg	`{id}` isn't a loaded library	`{id}` nie jest wczytaną biblioteką

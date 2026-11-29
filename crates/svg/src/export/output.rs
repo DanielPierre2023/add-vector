@@ -395,7 +395,7 @@ impl Writer<'_> {
             line(
                 2,
                 &format!(
-                    "<add-vector:document xmlns:add-vector=\"{EDITING_NS}\" hash=\"{hash}\"><![CDATA[{}]]></add-vector:document>",
+                    "<vectorcraft:document xmlns:vectorcraft=\"{EDITING_NS}\" hash=\"{hash}\"><![CDATA[{}]]></vectorcraft:document>",
                     base64_encode(bytes)
                 ),
             );

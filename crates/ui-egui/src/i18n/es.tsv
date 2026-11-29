@@ -2021,7 +2021,7 @@ font-technology	Variable	Variables
 # Import Shortcut Set (Keyboard Shortcuts › Import…, File › Open of a .kys file) and its commands.
 	Import Shortcut Set	Importar conjunto de métodos abreviados
 	Import Shortcut Set…	Importar conjunto de métodos abreviados…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Cada entrada del archivo se asocia con una herramienta, un comando o un panel de ADD Vector. Revisa las asociaciones y responde lo que falta.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Cada entrada del archivo se asocia con una herramienta, un comando o un panel de ADD Vector. Revisa las asociaciones y responde lo que falta.
 	Keys	Teclas
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	El archivo guarda las teclas y los modificadores como códigos. Revisa los significados propuestos y responde los códigos que aún no se conocen.
 	Click, then press the key this code stands for (Esc cancels)	Haz clic y luego presiona la tecla que representa este código (Esc cancela)
@@ -3406,7 +3406,7 @@ digits	Malayalam	Malayálam
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Con esta opción activada, mantener pulsada Cmd/Ctrl al empezar a arrastrar desde una regla crea una guía solo en la mesa de trabajo activa, o una guía de todo el lienzo con la herramienta Mesa de trabajo.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	El color de la cuadrícula; las líneas entre las líneas principales se dibujan en un tono más tenue de ese color.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Dibuja la cuadrícula como líneas, o como puntos a lo largo de las líneas principales en cada subdivisión.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	La distancia entre las líneas principales de la cuadrícula, en todos los documentos abiertos y en los nuevos; un documento de ADD Vector se abre con la cuadrícula con la que se guardó.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	La distancia entre las líneas principales de la cuadrícula, en todos los documentos abiertos y en los nuevos; un documento de ADD Vector se abre con la cuadrícula con la que se guardó.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	En cuántas partes se divide cada cuadrado principal de la cuadrícula; Ajustar a cuadrícula se ajusta a esas partes, aunque el zoom oculte sus líneas.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Dibuja la cuadrícula detrás de la ilustración; desactivada, la cuadrícula se dibuja encima.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	En la vista previa de píxeles, con un zoom del 600% o más, la vista activa muestra sobre la ilustración una línea en el borde de cada píxel del documento.
@@ -5486,7 +5486,7 @@ liquify-list-end	{0}, {1}	{0}, {1}
 @msg	no file system here	aquí no hay sistema de archivos
 @msg	no file writer	no hay escritor de archivos
 @msg	no files to place	no hay archivos para colocar
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` no es un documento de ADD Vector, un PDF ni un archivo .ai compatible con PDF
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` no es un documento de ADD Vector, un PDF ni un archivo .ai compatible con PDF
 @msg	no format to export to	no hay formato al que exportar
 @msg	no free recovery area	no hay ningún área de recuperación libre
 @msg	no gradient stop or freeform point is selected	no hay ninguna parada de degradado ni punto de forma libre seleccionado
@@ -5576,8 +5576,8 @@ liquify-list-end	{0}, {1}	{0}, {1}
 @msg	node {_1} is not text	el nodo {_1} no es texto
 @msg	node {_1} is on a locked artboard	el nodo {_1} está en una mesa de trabajo bloqueada
 @msg	not a DXF drawing	no es un dibujo DXF
-@msg	not a ADD Vector file: {0}	no es un archivo de ADD Vector: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	no es un conjunto de atajos de ADD Vector (falta `overrides`)
+@msg	not an ADD Vector file: {0}	no es un archivo de ADD Vector: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	no es un conjunto de atajos de ADD Vector (falta `overrides`)
 @msg	not a blend	no es una fusión
 @msg	not a graphic style library (format `{_1}`)	no es una biblioteca de estilos gráficos (formato `{_1}`)
 @msg	not a shortcut set: the text doesn't start with a slash name and an opening brace	no es un conjunto de métodos abreviados: el texto no empieza con un nombre con barra y una llave de apertura
@@ -9580,7 +9580,7 @@ breakText	Glyphs	Glifos
 @msg	`{_1}` would be overwritten by the package: choose a different folder or name	el paquete sobrescribiría `{_1}`: elige otra carpeta u otro nombre
 @msg	`{file}` has no art to place	`{file}` no tiene ilustración que colocar
 @msg	`{file}` is over {_1} MB	`{file}` ocupa más de {_1} MB
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` pertenece a un ADD Vector que se está ejecutando
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` pertenece a un ADD Vector que se está ejecutando
 @msg	`{f}` is the copy of a document open now	`{f}` es la copia de un documento abierto ahora
 @msg	`{id}` is no writable format (see document.formats)	`{id}` no es un formato con escritura (consulta document.formats)
 @msg	`{id}` isn't a loaded library	`{id}` no es una biblioteca cargada

@@ -1,5 +1,5 @@
 //! macOS: files opened from Finder (double-click, Open With, a drop on the Dock icon) or with
-//! `open -a ADD Vector file`.
+//! `open -an ADD Vector file`.
 //!
 //! macOS doesn't pass these on the command line: AppKit hands them to the application delegate's
 //! `application:openURLs:`, and when the delegate has no such method it asks `NSDocumentController`,

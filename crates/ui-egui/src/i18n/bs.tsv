@@ -132,7 +132,7 @@
 	Keyboard Shortcuts…	Prečice na tastaturi…
 	Import Shortcut Set	Uvezi skup prečica
 	Import Shortcut Set…	Uvezi skup prečica…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Svaki unos datoteke uparuje se s alatom, naredbom ili panelom ADD Vectora. Provjerite uparivanja i odgovorite na ostatak.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Svaki unos datoteke uparuje se s alatom, naredbom ili panelom ADD Vectora. Provjerite uparivanja i odgovorite na ostatak.
 	Keys	Tipke
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	Datoteka zapisuje tipke i modifikatore kao kodove. Provjerite predložena značenja i odgovorite na kodove koji još nisu poznati.
 	Click, then press the key this code stands for (Esc cancels)	Kliknite, zatim pritisnite tipku koju ovaj kod predstavlja (Esc otkazuje)
@@ -4788,7 +4788,7 @@ font-technology	Variable	Varijabilni
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Kad je uključeno, držanje tipke Cmd/Ctrl na početku povlačenja s ravnala pravi vodilicu samo na aktivnoj radnoj ploči, a s alatom radna ploča vodilicu cijelog platna.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	Boja mreže; linije između glavnih linija mreže crtaju se u blijeđoj nijansi te boje.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Crta mrežu kao linije ili kao tačke duž glavnih linija mreže na svakoj podjeli.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	Razmak između glavnih linija mreže u svakom otvorenom dokumentu i u novim; dokument ADD Vectora otvara se s mrežom s kojom je sačuvan.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	Razmak između glavnih linija mreže u svakom otvorenom dokumentu i u novim; dokument ADD Vectora otvara se s mrežom s kojom je sačuvan.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	Na koliko dijelova se dijeli svaki glavni kvadrat mreže; „Priljepi uz mrežu“ priljepljuje uz te dijelove, čak i kad zum skriva njihove linije.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Crta mrežu iza crteža; kad je isključeno, mreža se crta preko njega.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	U pregledu piksela pri zumu od 600% ili više aktivni prikaz pokazuje liniju na rubu svakog piksela dokumenta preko crteža.
@@ -5473,7 +5473,7 @@ imageTrace	Outline	Obris
 @msg	no file system here	ovdje nema datotečnog sistema
 @msg	no file writer	nema zapisivača datoteka
 @msg	no files to place	nema datoteka za postavljanje
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` nije ADD Vector dokument, PDF niti .ai datoteka kompatibilna s PDF-om
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` nije ADD Vector dokument, PDF niti .ai datoteka kompatibilna s PDF-om
 @msg	no format to export to	nema formata za izvoz
 @msg	no free recovery area	nema slobodnog područja za oporavak
 @msg	no gradient stop or freeform point is selected	nije odabrana tačka gradijenta ni tačka slobodnog oblika
@@ -5556,8 +5556,8 @@ imageTrace	Outline	Obris
 @msg	no user workspace `{from}`	nema korisničkog radnog prostora `{from}`
 @msg	node {_1} is not text	čvor {_1} nije tekst
 @msg	not a DXF drawing	nije DXF crtež
-@msg	not a ADD Vector file: {0}	nije ADD Vector datoteka: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	nije ADD Vector skup prečica (nedostaje `overrides`)
+@msg	not an ADD Vector file: {0}	nije ADD Vector datoteka: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	nije ADD Vector skup prečica (nedostaje `overrides`)
 @msg	not a blend	nije stapanje
 @msg	not a graphic style library (format `{_1}`)	nije biblioteka grafičkih stilova (format `{_1}`)
 @msg	not a stored central record	nije sačuvani centralni zapis

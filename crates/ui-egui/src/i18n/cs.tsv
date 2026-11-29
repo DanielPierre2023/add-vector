@@ -139,7 +139,7 @@
 # Import Shortcut Set (Keyboard Shortcuts › Import…, File › Open of a .kys file) and its commands.
 	Import Shortcut Set	Importovat sadu klávesových zkratek
 	Import Shortcut Set…	Importovat sadu klávesových zkratek…
-	Each entry of the file is matched to a ADD Vector tool, command or panel. Check the matches and answer what is left.	Každá položka souboru je přiřazena k nástroji, příkazu nebo panelu ADD Vectoru. Zkontrolujte přiřazení a doplňte, co zbývá.
+	Each entry of the file is matched to an ADD Vector tool, command or panel. Check the matches and answer what is left.	Každá položka souboru je přiřazena k nástroji, příkazu nebo panelu ADD Vectoru. Zkontrolujte přiřazení a doplňte, co zbývá.
 	Keys	Klávesy
 	The file writes keys and modifiers as codes. Check the proposed meanings and answer the codes that are not known yet.	Soubor ukládá klávesy a modifikátory jako kódy. Zkontrolujte navržené významy a doplňte ty, které zatím nejsou známé.
 	Click, then press the key this code stands for (Esc cancels)	Klikněte a stiskněte klávesu, kterou tento kód označuje (Esc zruší)
@@ -4897,7 +4897,7 @@ font-technology	Variable	Variabilní
 	With this on, holding Cmd/Ctrl as you start dragging from a ruler makes a guide on the active artboard only, or a canvas guide with the Artboard tool.	Je-li zapnuto, podržení Cmd/Ctrl na začátku tažení z pravítka vytvoří vodítko jen na aktivní pracovní ploše, nebo s nástrojem Pracovní plocha vodítko celého plátna.
 	The color of the grid; the lines between major gridlines are drawn in a fainter shade of it.	Barva mřížky; čáry mezi hlavními čarami mřížky se kreslí ve slabším odstínu této barvy.
 	Draws the grid as lines, or as dots along the major gridlines at each subdivision.	Kreslí mřížku jako čáry, nebo jako tečky podél hlavních čar mřížky v každém dělení.
-	The distance between major gridlines, in every open document and in new ones; a ADD Vector document opens with the grid it was saved with.	Vzdálenost mezi hlavními čarami mřížky ve všech otevřených dokumentech i v nových; dokument ADD Vectoru se otevře s mřížkou, se kterou byl uložen.
+	The distance between major gridlines, in every open document and in new ones; an ADD Vector document opens with the grid it was saved with.	Vzdálenost mezi hlavními čarami mřížky ve všech otevřených dokumentech i v nových; dokument ADD Vectoru se otevře s mřížkou, se kterou byl uložen.
 	How many parts each major grid square is divided into; Snap to Grid snaps to these parts, even when the zoom hides their lines.	Na kolik dílů se dělí každý hlavní čtverec mřížky; Přichytávat k mřížce přichytává k těmto dílům, i když jejich čáry při daném zvětšení nejsou vidět.
 	Draws the grid behind the artwork; off, the grid is drawn over it.	Kreslí mřížku za kresbou; je-li vypnuto, kreslí se mřížka přes ni.
 	In Pixel Preview at 600% zoom or more, the active view shows a line at the edge of every document pixel over the artwork.	V náhledu obrazových bodů při zvětšení 600 % a více ukazuje aktivní zobrazení přes kresbu čáru na okraji každého obrazového bodu dokumentu.
@@ -5800,7 +5800,7 @@ liquify-list-end	{0}, {1}	{0} a {1}
 @msg	no file system here	zde není souborový systém
 @msg	no file writer	chybí zápis souborů
 @msg	no files to place	žádné soubory k umístění
-@msg	`{file}` isn't a ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` není dokument ADD Vector, PDF ani soubor .ai kompatibilní s PDF
+@msg	`{file}` isn't an ADD Vector document, a PDF or a PDF-compatible .ai file	`{file}` není dokument ADD Vector, PDF ani soubor .ai kompatibilní s PDF
 @msg	no format to export to	žádný formát pro export
 @msg	no free recovery area	žádná volná oblast pro obnovení
 @msg	no gradient stop or freeform point is selected	není vybrána žádná zarážka přechodu ani volný bod
@@ -5888,8 +5888,8 @@ liquify-list-end	{0}, {1}	{0} a {1}
 @msg	node {_1} is not text	uzel {_1} není text
 @msg	node {_1} is on a locked artboard	uzel {_1} je na zamčené pracovní ploše
 @msg	not a DXF drawing	nejde o výkres DXF
-@msg	not a ADD Vector file: {0}	nejde o soubor ADD Vector: {0}
-@msg	not a ADD Vector shortcut set (missing `overrides`)	nejde o sadu klávesových zkratek ADD Vector (chybí `overrides`)
+@msg	not an ADD Vector file: {0}	nejde o soubor ADD Vector: {0}
+@msg	not an ADD Vector shortcut set (missing `overrides`)	nejde o sadu klávesových zkratek ADD Vector (chybí `overrides`)
 @msg	not a blend	nejde o prolnutí
 @msg	not a graphic style library (format `{_1}`)	nejde o knihovnu grafických stylů (formát `{_1}`)
 @msg	not a stored central record	nejde o uložený centrální záznam
@@ -9339,7 +9339,7 @@ breakText	Glyphs	Glyfy
 @msg	`{base}` is not in the DCS file's folder	`{base}` není ve složce souboru DCS
 @msg	`{file}` has no art to place	`{file}` nemá žádnou kresbu k umístění
 @msg	`{file}` is over {_1} MB	`{file}` má více než {_1} MB
-@msg	`{f}` belongs to a ADD Vector that is running	`{f}` patří běžící aplikaci ADD Vector
+@msg	`{f}` belongs to an ADD Vector that is running	`{f}` patří běžící aplikaci ADD Vector
 @msg	`{f}` is the copy of a document open now	`{f}` je kopie právě otevřeného dokumentu
 @msg	`{id}` is no writable format (see document.formats)	`{id}` není formát, který lze zapisovat (viz document.formats)
 @msg	`{id}` isn't a loaded library	`{id}` není načtená knihovna
