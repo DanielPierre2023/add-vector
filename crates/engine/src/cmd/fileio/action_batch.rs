@@ -521,7 +521,7 @@ struct DatasetOutput {
 }
 
 /// Lists step output extensions and reserves artboard file names for saves with any artboard or
-/// exports with multiple artboards. Per-artboard names count for add-vector, template, AI and AIT
+/// exports with multiple artboards. Per-artboard names count for vectorcraft, template, AI and AIT
 /// saves and SVG, SVGZ, EPS, raster, DXF, EMF, WMF and AI exports. An Export for Screens or Export
 /// Assets step reserves the folder `{stem}` ([`rewrite_paths`]). A step without a format and the
 /// Folder destination write `default_ext` (`add-vector` when it is empty).

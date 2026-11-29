@@ -338,7 +338,7 @@ fn ai_export_public_aliases_preserve_missing_placed_links() {
     assert!(s.doc().unwrap().doc.images[&original.key].is_proxy());
 
     for alias in
-        ["vectorcraft", ".vectorcraft", "ADD_VECTOR", "drawcraft", ".DRAWCRAFT", "template", "vctemplate", ".VCTEMPLATE", "ai", ".ai", "AI", ".AI"]
+        ["vectorcraft", ".vectorcraft", "VECTORCRAFT", "drawcraft", ".DRAWCRAFT", "template", "vctemplate", ".VCTEMPLATE", "ai", ".ai", "AI", ".AI"]
     {
         let canonical = cmd::fileio::format(alias).unwrap().id;
         let enc = cmd::fileio::encode_all(&s.doc().unwrap().doc, alias, &json!({"pdfCompatible": false, "includeLinked": false})).unwrap();
