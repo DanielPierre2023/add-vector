@@ -155,8 +155,8 @@ fn the_macos_bundle_opens_every_readable_format() {
 /// (one row per type): shared-mime-info's, or one that `com.addindividualsolutions.add-vector.mime.xml`
 /// declares.
 const LINUX_TYPES: &[(&str, &str)] = &[
-    ("vectorcraft", "application/x-add-vector"),
-    ("drawcraft", "application/x-add-vector"),
+    ("vectorcraft", "application/x-vectorcraft"),
+    ("drawcraft", "application/x-vectorcraft"),
     ("svg", "image/svg+xml"),
     ("svgz", "image/svg+xml-compressed"),
     ("pdf", "application/pdf"),
@@ -170,7 +170,7 @@ const LINUX_TYPES: &[(&str, &str)] = &[
     ("tif", "image/tiff"),
     ("tiff", "image/tiff"),
     ("bmp", "image/bmp"),
-    ("vctemplate", "application/x-add-vector-template"),
+    ("vctemplate", "application/x-vectorcraft-template"),
     ("dxf", "image/vnd.dxf"),
     ("emf", "image/emf"),
     ("wmf", "image/wmf"),

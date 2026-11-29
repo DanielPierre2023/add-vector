@@ -3,15 +3,15 @@
      MimeType line. The desktop entry lists these types with the shared ones; a test in
      apps/add-vector/src/main.rs checks both files. -->
 <mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
-  <mime-type type="application/x-add-vector">
+  <mime-type type="application/x-vectorcraft">
     <comment>ADD Vector document</comment>
     <icon name="com.addindividualsolutions.add-vector"/>
     <glob pattern="*.vectorcraft"/>
     <glob pattern="*.drawcraft"/>
   </mime-type>
-  <mime-type type="application/x-add-vector-template">
+  <mime-type type="application/x-vectorcraft-template">
     <comment>ADD Vector template</comment>
-    <sub-class-of type="application/x-add-vector"/>
+    <sub-class-of type="application/x-vectorcraft"/>
     <glob pattern="*.vctemplate"/>
   </mime-type>
   <mime-type type="application/x-ai-template">

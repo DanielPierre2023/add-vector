@@ -166,9 +166,9 @@
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key>
-        <array><string>add-vector</string><string>drawcraft</string></array>
+        <array><string>vectorcraft</string><string>drawcraft</string></array>
         <key>public.mime-type</key>
-        <array><string>application/x-add-vector</string></array>
+        <array><string>application/x-vectorcraft</string></array>
       </dict>
     </dict>
   </array>

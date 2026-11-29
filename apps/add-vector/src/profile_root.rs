@@ -562,7 +562,7 @@ mod tests {
         let fixture = Fixture::new();
         let upper = fixture.root.join("NIGHTLY");
         assert!(fixture.check(Platform::Linux, &upper).is_ok());
-        let stable_mac = fixture.home().join("library/application support/add-vector");
+        let stable_mac = fixture.home().join("library/application support/add vector");
         assert!(fixture.check(Platform::Mac, &stable_mac).is_err(), "macOS compares folders case-insensitively");
     }
 }
