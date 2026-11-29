@@ -13,6 +13,9 @@ use craft::behavior::{
     Sense,
 };
 // PLAN: the `craft` facade crate needs to be a dependency in crates/ui-egui/Cargo.toml (owner: hub-w1/hub-w2).
+use add_vector_effects::{CLASSIC_REVOLVE, REVOLVE};
+use add_vector_geom::Point;
+use add_vector_three_d::Revolve;
 use craft::ui::canvas::{CanvasSpace, canvas_space};
 use craft::ui::contract::{
     Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, MeasureCx, Outcome, PaintUi, PartsCx, Pointer as _, Props as _,
@@ -24,13 +27,10 @@ use craft::ui::runtime::focus::KeyUse;
 use craft::ui::style::{ComponentStyle, StyleColor, StyleCx, TypeRole};
 use egui::{Pos2, Rect, Response, Stroke, Ui, Vec2, vec2};
 use serde_json::json;
-use vectorcraft_effects::{CLASSIC_REVOLVE, REVOLVE};
-use vectorcraft_geom::Point;
-use vectorcraft_three_d::Revolve;
 
 use super::revolve::{light_options, set_light_value};
 use super::three_d;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 const KEYS: [&str; 3] = ["rotationX", "rotationY", "rotationZ"];
 const SAMPLES: usize = 96;
@@ -57,7 +57,7 @@ const BY_FIELDS: &str = "the rotation and light fields of the dialog";
 pub(crate) fn lit(fields: &DialogFields) -> bool {
     // PLAN: assumes the dialog's fields keep `__effect` (ef.C13 lists only `__page` and `__light`).
     let id = fields.text("__effect").unwrap_or_default();
-    if vectorcraft_effects::is_classic_three_d(id) {
+    if add_vector_effects::is_classic_three_d(id) {
         matches!(fields.text("surface"), Some("diffuse" | "plastic"))
     } else {
         fields.bool("shade").unwrap_or(false)
@@ -101,7 +101,7 @@ impl GizmoValues {
 /// What the gizmo works on: the dialog's values and the bounds of the art it turns.
 struct Subject {
     fields: DialogFields,
-    bounds: vectorcraft_geom::Rect,
+    bounds: add_vector_geom::Rect,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -147,7 +147,7 @@ struct Geometry {
 
 impl Geometry {
     /// The gizmo of the art in `bounds` under `view`; `None` when its centre is off the canvas.
-    fn new(view: &CanvasView, fields: &DialogFields, bounds: vectorcraft_geom::Rect) -> Option<Self> {
+    fn new(view: &CanvasView, fields: &DialogFields, bounds: add_vector_geom::Rect) -> Option<Self> {
         let options = light_options(fields);
         // Both Revolves turn about their axis; the others about the centre of the art's bounds.
         let id = fields.text("__effect").unwrap_or_default();
@@ -749,7 +749,7 @@ impl Paint<'_> {
 }
 
 /// The bounds of the first selected object, which the gizmo turns.
-fn selected_bounds(app: &VectorcraftApp) -> Option<vectorcraft_geom::Rect> {
+fn selected_bounds(app: &AddVectorApp) -> Option<add_vector_geom::Rect> {
     let state = app.session.active()?;
     state.doc.node(*state.selection.objects.first()?)?.geometric_bounds()
 }
@@ -793,7 +793,7 @@ fn restore(dialog: &mut HostedParamDialog, start: &DialogFields) {
 
 /// The gizmo over the canvas while the 3D effect's dialog shows it, then the Map Art outline: each event's values go
 /// to the dialog's fields, which its preview applies.
-pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace) {
+pub(crate) fn show(app: &mut AddVectorApp, ui: &mut Ui, space: &CanvasSpace) {
     if three_d::gizmo_shown(app)
         && let Some(bounds) = selected_bounds(app)
         && let Some(fields) = three_d::with_fields(app, |dialog| dialog.fields().clone())

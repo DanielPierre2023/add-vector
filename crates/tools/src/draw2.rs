@@ -8,11 +8,11 @@ mod curvature;
 mod family;
 mod gesture;
 
+use add_vector_doc::{NodeId, NodeKind};
+use add_vector_geom::{Affine, Anchor, AnchorKind, BezPath, PathData, Point, SubPath, Vec2};
+use add_vector_pathops as po;
+use add_vector_pathops::{Cap, Join};
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, NodeKind};
-use vectorcraft_geom::{Affine, Anchor, AnchorKind, BezPath, PathData, Point, SubPath, Vec2};
-use vectorcraft_pathops as po;
-use vectorcraft_pathops::{Cap, Join};
 
 use crate::{Action, PenPose, Tool, ToolContext};
 
@@ -52,7 +52,7 @@ pub const SMOOTH_MAX_TOLERANCE: f64 = 100.0 / 0.0313;
 
 /// The range (points) of `path.smoothRegion`'s `radius`, `path.joinScrub`'s `tolerance` and
 /// `path.eraseSegments`' `width`, which the tools send as screen pixels divided by the zoom.
-/// VectorCraft's own range.
+/// ADD Vector's own range.
 pub const REACH_RANGE: (f64, f64) = (0.001, 1000.0);
 
 /// Whether segment `i` of `sp` is straight, so the Smooth tool leaves it as it is: its handles lie
@@ -93,9 +93,9 @@ pub fn pressure_size(size: f64, variation: f64, pressure: f64) -> f64 {
 pub const MIN_BRUSH_SIZE: f64 = 0.1;
 
 /// The modes the Blob Brush's Size takes (`sizeMode`). The Eraser's Size takes every
-/// [`vectorcraft_brush::Variation`].
-pub const BLOB_SIZE_MODES: [vectorcraft_brush::Variation; 3] =
-    [vectorcraft_brush::Variation::Fixed, vectorcraft_brush::Variation::Pressure, vectorcraft_brush::Variation::StylusWheel];
+/// [`add_vector_brush::Variation`].
+pub const BLOB_SIZE_MODES: [add_vector_brush::Variation; 3] =
+    [add_vector_brush::Variation::Fixed, add_vector_brush::Variation::Pressure, add_vector_brush::Variation::StylusWheel];
 
 /// A pen's tilt as a lean on the page (each tilt's tangent) and its angle from upright in degrees,
 /// as Pointer Events' tiltX and tiltY convert to an altitude and an azimuth.
@@ -120,7 +120,7 @@ pub(crate) fn pen_bearing(q: PenPose) -> Option<f64> {
 /// Stylus Wheel reads the pen's wheel (0..1). What the pen does not give reads ½, the value itself.
 pub(crate) fn pen_controls(pressure: f64, pose: Option<PenPose>, bearing: Option<f64>) -> [f64; 5] {
     let tilt = pose.and_then(|q| q.tilt).map_or(0.5, |t| 1.0 - pen_lean(t).1 / 90.0);
-    let rotation = pose.and_then(|q| q.rotation).map_or(0.5, |r| 0.5 + vectorcraft_geom::normalize_deg(-f64::from(r)) / 360.0);
+    let rotation = pose.and_then(|q| q.rotation).map_or(0.5, |r| 0.5 + add_vector_geom::normalize_deg(-f64::from(r)) / 360.0);
     let bearing = bearing.map_or(0.5, |b| 0.5 + b / 360.0);
     let wheel = pose.and_then(|q| q.wheel).map_or(0.5, f64::from);
     [pressure, tilt, bearing, rotation, wheel].map(|c| if c.is_finite() { c.clamp(0.0, 1.0) } else { 0.5 })
@@ -353,7 +353,7 @@ fn swept_tip_area(pts: &[Point], size: f64, stretch: Affine) -> PathData {
 
 /// Visit `n` and everything inside it, depth first in paint order, but a Shaper Group's original
 /// shapes (its first child), which are not shown.
-pub(crate) fn walk_shown<'a>(n: &'a vectorcraft_doc::Node, f: &mut impl FnMut(&'a vectorcraft_doc::Node)) {
+pub(crate) fn walk_shown<'a>(n: &'a add_vector_doc::Node, f: &mut impl FnMut(&'a add_vector_doc::Node)) {
     f(n);
     for c in n.children().into_iter().flatten().skip(usize::from(n.extras().shaper.is_some())) {
         walk_shown(c, f);
@@ -363,7 +363,7 @@ pub(crate) fn walk_shown<'a>(n: &'a vectorcraft_doc::Node, f: &mut impl FnMut(&'
 /// Visit the nodes the anchor tools and the Lasso may pick, bottom to top ([`walk_shown`]). In
 /// isolation mode that is the isolated object and its contents, so in Construction mode, where a
 /// Shaper Group's original shapes are isolated, it visits them.
-pub(crate) fn walk_pickable<'a>(cx: &ToolContext<'a>, mut f: impl FnMut(&'a vectorcraft_doc::Node)) {
+pub(crate) fn walk_pickable<'a>(cx: &ToolContext<'a>, mut f: impl FnMut(&'a add_vector_doc::Node)) {
     if let Some(id) = cx.isolation
         && let Some(n) = cx.doc.node(id)
     {
@@ -410,7 +410,7 @@ pub(crate) fn editable_paths<'a>(cx: &'a ToolContext) -> impl Iterator<Item = No
 /// The paths whose anchors show with the Pen: the selected ones, and those inside selected groups
 /// and compound paths (not guides, nor locked or hidden ones). Pen + Alt converts their anchors.
 pub(crate) fn shown_paths(cx: &ToolContext) -> Vec<NodeId> {
-    fn inside(n: &vectorcraft_doc::Node, v: &mut Vec<NodeId>) {
+    fn inside(n: &add_vector_doc::Node, v: &mut Vec<NodeId>) {
         match &n.kind {
             NodeKind::Path { guide: false, .. } => v.push(n.id),
             // A Shape Builder group's first child is its shaper, not art.
@@ -486,7 +486,7 @@ pub(crate) fn remove_anchor((id, si, ai): (NodeId, usize, usize)) -> Action {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vectorcraft_geom::ParamCurve;
+    use add_vector_geom::ParamCurve;
 
     /// A segment is straight only when its handles lie on its line between its ends; a bend of 50 pt
     /// on a segment 100,000,000 pt long is a curve.

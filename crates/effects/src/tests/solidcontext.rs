@@ -1,11 +1,11 @@
 //! A live-effect plug-in before a fill's or stroke's own 3D effect is told which fill or stroke it
 //! is on, in the drawn art, the exported meshes and the wireframe.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, AppearanceItem, Effect, FillLayer, Node, NodeId};
+use add_vector_geom::{PathData, Rect, shapes};
+use add_vector_plugins::wat as tpl;
 use serde_json::json;
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, AppearanceItem, Effect, FillLayer, Node, NodeId};
-use vectorcraft_geom::{PathData, Rect, shapes};
-use vectorcraft_plugins::wat as tpl;
 
 use crate::{EXTRUDE, solid_art, three_d_meshes_in, three_d_wireframe_in};
 
@@ -23,7 +23,7 @@ fn plugin_then_extrude(name: &str, at: usize, item: &str) -> Node {
     let manifest = format!(r#"{{"id":"{id}","name":"Test {id}","version":"1","kind":"effect","params":{{}}}}"#);
     let (large, small) = (json!({"objects": [{"path": square(LARGE)}]}).to_string(), json!({"objects": [{"path": square(SMALL)}]}).to_string());
     let module = wat::parse_str(tpl::when_given_else(&manifest, tpl::Given::Params, item, &large, &small)).unwrap();
-    vectorcraft_plugins::registry::install_bytes(&module).unwrap();
+    add_vector_plugins::registry::install_bytes(&module).unwrap();
     let mut appearance = Appearance::basic(Paint::solid(Color::rgb(1.0, 0.0, 0.0)), Paint::solid(Color::BLACK), 1.0);
     appearance.items.push(AppearanceItem::Fill(FillLayer::new(Paint::solid(Color::rgb(0.0, 0.0, 1.0)))));
     let effects = appearance.items[at].effects_mut();

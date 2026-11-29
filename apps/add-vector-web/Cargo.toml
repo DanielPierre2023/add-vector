@@ -1,0 +1,36 @@
+[package]
+name = "add-vector-web"
+description = "ADD Vector in the browser (eframe web runner, WebGPU with WebGL2 fallback)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "add-vector-web"
+path = "src/main.rs"
+
+[dependencies]
+add-vector-engine = { workspace = true, features = ["bundled-fonts", "heif"] }
+add-vector-ui-egui = { workspace = true }
+add-vector-format = { workspace = true }
+add-vector-text = { workspace = true }
+craft = { workspace = true, features = ["ui", "keymap", "automation", "platform"] }
+egui = { workspace = true }
+egui_extras = { workspace = true }
+log = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# `wgpu` pulls egui-wgpu's defaults: WebGPU plus the WebGL2 fallback.
+eframe = { workspace = true, features = ["default_fonts", "wgpu", "accesskit"] }
+# The page command API (storytold/craft-libs#413): the request plumbing behind window.vectorcraft.
+craft-web-api = { git = "https://github.com/DanielPierre2023/craft-libs", rev = "2a7f6d96f157ed0556f15c88767b0dcf142cc17e", version = "0.1.0" }
+
+wasm-bindgen = "0.2"
+serde_json = { workspace = true }
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlCanvasElement", "HtmlInputElement", "KeyboardEvent", "HtmlIFrameElement", "HtmlAnchorElement", "Blob", "BlobPropertyBag", "ClipboardEvent", "DataTransfer", "File", "FileList", "Url", "Location", "CssStyleDeclaration", "Event", "EventTarget", "MouseEvent", "PointerEvent", "TouchEvent", "AddEventListenerOptions", "DomRect", "DragEvent", "Storage", "Navigator", "RequestInit", "Response", "AbortController", "AbortSignal", "Node", "Worker", "MessageEvent", "ErrorEvent", "Performance"] }

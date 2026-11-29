@@ -3,7 +3,7 @@
 //!
 //! The user's sets live in [`crate::state::UiState::shortcut_sets`] (persisted through
 //! [`crate::keymap::stored`]), over the built-in sets [`BUILTINS`]. The set in use reaches the key
-//! stage as `VectorcraftApp::shortcut_overrides`, from which the runtime builds the window's keymap.
+//! stage as `AddVectorApp::shortcut_overrides`, from which the runtime builds the window's keymap.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -22,9 +22,9 @@ use crate::keymap::{command_of, entry_key, stored, stored_key};
 use crate::menus::Node;
 use crate::shortcut_sheet::PageSize;
 use crate::type_editing::TypeEditorCommand;
-use crate::{VectorcraftApp, menus};
+use crate::{AddVectorApp, menus};
 
-pub const PRESETS: &[&str] = &["VectorCraft Defaults", "Classic Defaults"];
+pub const PRESETS: &[&str] = &["ADD Vector Defaults", "Classic Defaults"];
 pub const CUSTOM: &str = "Custom";
 /// Set names earlier versions saved: (old name, current name).
 pub const LEGACY_PRESETS: &[(&str, &str)] = &[("Illustrator Defaults", "Classic Defaults")]; // brand-ok: legacy preference value
@@ -44,7 +44,7 @@ pub fn default_command_shortcut(id: &str) -> Option<&'static str> {
 
 /// Registry default shortcut of a command on platform `p`.
 fn default_command_shortcut_on(id: &str, p: craft::keymap::Platform) -> Option<&'static str> {
-    if let Some(c) = vectorcraft_engine::find_command(id) {
+    if let Some(c) = add_vector_engine::find_command(id) {
         return c.shortcut;
     }
     menus::UI_COMMANDS.iter().find(|c| c.0 == id).map(|c| ui_command_default(c.0, c.2, p)).filter(|s| !s.is_empty())
@@ -89,7 +89,7 @@ pub fn default_of(key: &str) -> Option<&'static str> {
 /// Default shortcut of an entry key on platform `p`.
 pub(crate) fn default_on(key: &str, p: craft::keymap::Platform) -> Option<&'static str> {
     if let Some(t) = key.strip_prefix("tool:") {
-        return vectorcraft_tools::tool_info(t).and_then(|t| t.shortcut);
+        return add_vector_tools::tool_info(t).and_then(|t| t.shortcut);
     }
     if let Some(panel) = key.strip_prefix("panel:") {
         return PANEL_SHORTCUTS.iter().find(|(id, _)| *id == panel).map(|(_, sc)| *sc);
@@ -188,7 +188,7 @@ fn build_snapshot(revision: u64) -> Arc<Snapshot> {
             is_tool: false,
             shows_key: false,
         }))
-        .chain(vectorcraft_engine::cmd::plugin::command_specs().into_iter().map(|c| Entry {
+        .chain(add_vector_engine::cmd::plugin::command_specs().into_iter().map(|c| Entry {
             key: c.id.into(),
             label: c.label.into(),
             group: c.menu.join(" › "),
@@ -211,14 +211,14 @@ pub fn entries() -> Arc<[Entry]> {
 fn fixed_entries() -> &'static (Vec<Entry>, Vec<Entry>) {
     static E: OnceLock<(Vec<Entry>, Vec<Entry>)> = OnceLock::new();
     E.get_or_init(|| {
-        let mut v: Vec<Entry> = vectorcraft_tools::catalog::all_tools()
+        let mut v: Vec<Entry> = add_vector_tools::catalog::all_tools()
             .map(|t| Entry { key: format!("tool:{}", t.id), label: t.label.to_string(), group: "Tools".into(), is_tool: true, shows_key: false })
             .collect();
         let mut seen = HashSet::new();
         // The commands listed only because an item of the menu bar runs them as a key press would
         // (Set Corners…).
         let mut by_the_menu_bar = HashSet::new();
-        for c in vectorcraft_engine::command_specs() {
+        for c in add_vector_engine::command_specs() {
             let own = listed_on_its_own(c);
             if !(own || a_menu_bar_item_runs(c.id, c.params)) || !seen.insert(c.id) {
                 continue;
@@ -260,7 +260,7 @@ fn fixed_entries() -> &'static (Vec<Entry>, Vec<Entry>) {
         let name = |e: &Entry| (e.group.clone(), e.label.clone());
         let movable = |e: &Entry| {
             !by_the_menu_bar.contains(e.key.as_str())
-                && vectorcraft_engine::find_command(&e.key).is_some()
+                && add_vector_engine::find_command(&e.key).is_some()
                 && !menu_bar_items().contains_key(e.key.as_str())
         };
         let new_names: HashSet<_> = v.iter().chain(&tail).filter(|e| by_the_menu_bar.contains(e.key.as_str())).map(name).collect();
@@ -378,7 +378,7 @@ fn build_filter_items() -> Vec<FilterItem> {
 
 /// Entry `e`'s label in the UI language. A plug-in's own name is not translated.
 pub(crate) fn shown_label(e: &Entry) -> &str {
-    let plugin = e.key.starts_with("plugin:") || e.key.strip_prefix("effect:").and_then(vectorcraft_plugins::effect::plugin_id).is_some();
+    let plugin = e.key.starts_with("plugin:") || e.key.strip_prefix("effect:").and_then(add_vector_plugins::effect::plugin_id).is_some();
     if plugin { &e.label } else { tl!(&e.label) }
 }
 
@@ -574,7 +574,7 @@ fn distinct_names(entries: &mut [Entry]) {
 
 /// The (label, params doc) of engine or UI command `id`.
 fn command_doc(id: &str) -> Option<(&'static str, &'static str)> {
-    vectorcraft_engine::find_command(id).map(|c| (c.label, c.params)).or_else(|| menus::UI_COMMANDS.iter().find(|c| c.0 == id).map(|c| (c.1, c.3)))
+    add_vector_engine::find_command(id).map(|c| (c.label, c.params)).or_else(|| menus::UI_COMMANDS.iter().find(|c| c.0 == id).map(|c| (c.1, c.3)))
 }
 
 /// The (menu path, params) of each item of the menu bar that [`menu_bar_items`] reads, by command
@@ -803,7 +803,7 @@ pub(crate) fn menu_target(id: &str) -> Option<(String, Value)> {
 pub(crate) fn needs_a_value(key: &str) -> bool {
     static KEYS: OnceLock<HashSet<&'static str>> = OnceLock::new();
     KEYS.get_or_init(|| {
-        vectorcraft_engine::command_specs()
+        add_vector_engine::command_specs()
             .iter()
             .filter(|c| {
                 c.shortcut.is_none()
@@ -840,8 +840,8 @@ pub(crate) fn ui_command_needs_params(id: &str) -> bool {
 /// runs it? A command with a menu path of its own is. One without (a panel menu item) is when a key
 /// alone can run it: it has a default key, or it is an undoable command, not an alias, whose params
 /// doc names no field a call must give ([`runs_without_params`]).
-fn listed_on_its_own(c: &vectorcraft_engine::CommandSpec) -> bool {
-    !c.menu.is_empty() || c.shortcut.is_some() || (c.journal && !vectorcraft_engine::cmd::is_alias(c.id) && runs_without_params(c.params))
+fn listed_on_its_own(c: &add_vector_engine::CommandSpec) -> bool {
+    !c.menu.is_empty() || c.shortcut.is_some() || (c.journal && !add_vector_engine::cmd::is_alias(c.id) && runs_without_params(c.params))
 }
 
 /// Is UI command `id` (default key `sc`, params doc `params`) listed in Edit › Keyboard Shortcuts
@@ -856,7 +856,7 @@ fn ui_listed_on_its_own(id: &str, sc: &str, params: &str) -> bool {
 /// Does a menu bar item run the command with no params, so that it does what its label says and opens
 /// no dialog? A command no menu bar item runs (the Crop Image item runs `ui.cropImage`), a menu item
 /// that gives it params, a [`NEEDS_A_PARAM`] command and a field a call must give each rule it out.
-pub(crate) fn runs_with_no_values(c: &vectorcraft_engine::CommandSpec) -> bool {
+pub(crate) fn runs_with_no_values(c: &add_vector_engine::CommandSpec) -> bool {
     menu_bar_items().contains_key(c.id)
         && menu_target(c.id).is_none()
         && !NEEDS_A_PARAM.contains(&c.id)
@@ -933,10 +933,10 @@ pub fn entry(key: &str) -> Option<Entry> {
     entries().iter().find(|e| e.key == key).cloned()
 }
 
-/// Reads a set in the `vectorcraft-shortcuts` form earlier versions wrote: its name (an earlier
+/// Reads a set in the `add-vector-shortcuts` form earlier versions wrote: its name (an earlier
 /// name maps to today's; none is [`CUSTOM`]) and its overrides, with its hold shortcuts.
 pub fn import_json(v: &Value) -> Result<(String, Overrides), String> {
-    let o = v.get("overrides").and_then(Value::as_object).ok_or("not a VectorCraft shortcut set (missing `overrides`)")?;
+    let o = v.get("overrides").and_then(Value::as_object).ok_or("not a ADD Vector shortcut set (missing `overrides`)")?;
     for (k, v) in o {
         let s = v.as_str().ok_or_else(|| format!("shortcut for `{k}` must be a string"))?;
         if !s.is_empty() && stored::parse_vc(s).is_none() {
@@ -1000,13 +1000,13 @@ impl TextFormat {
     }
 
     fn file_name(self) -> String {
-        format!("VectorCraft Shortcuts.{}", self.extension())
+        format!("ADD Vector Shortcuts.{}", self.extension())
     }
 
     /// `path` with `format`'s extension: kept when it has it in any letter case, the extension of
     /// another of these formats replaced, and the extension added to any other path.
     fn with_extension(path: &str, format: Self) -> String {
-        let ext = vectorcraft_engine::cmd::fileio::extension(path);
+        let ext = add_vector_engine::cmd::fileio::extension(path);
         if ext.eq_ignore_ascii_case(format.extension()) {
             path.to_string()
         } else if Self::ALL.iter().any(|f| f.extension().eq_ignore_ascii_case(&ext)) {
@@ -1019,7 +1019,7 @@ impl TextFormat {
     /// The format a save dialog's answer picked: the file type it reports, else the extension of
     /// `path`; text for any other.
     fn picked(path: &str, file_type: Option<&str>) -> Self {
-        let ext = file_type.map_or_else(|| vectorcraft_engine::cmd::fileio::extension(path), str::to_string);
+        let ext = file_type.map_or_else(|| add_vector_engine::cmd::fileio::extension(path), str::to_string);
         Self::ALL.into_iter().find(|f| f.extension().eq_ignore_ascii_case(ext.trim_start_matches('.'))).unwrap_or(Self::Text)
     }
 }
@@ -1079,10 +1079,10 @@ fn export_text_file(format: TextFormat, keymap: &Keymap, name: &str, page: PageS
 
 /// The sheet's paper when `pageSize` is left out: A4 when the current document prints on A4 (its
 /// print settings, or, with none saved, a first artboard of A4 size either way up), else Letter.
-fn default_sheet_page(app: &VectorcraftApp) -> PageSize {
+fn default_sheet_page(app: &AddVectorApp) -> PageSize {
     let Some(st) = app.session.active() else { return PageSize::Letter };
-    let a4 = match st.doc.print_setup.clone().and_then(|v| serde_json::from_value::<vectorcraft_pdf::PrintSettings>(v).ok()) {
-        Some(settings) => settings.media == vectorcraft_pdf::Media::A4,
+    let a4 = match st.doc.print_setup.clone().and_then(|v| serde_json::from_value::<add_vector_pdf::PrintSettings>(v).ok()) {
+        Some(settings) => settings.media == add_vector_pdf::Media::A4,
         None => st.doc.artboards.first().is_some_and(|a| {
             let (w, h) = PageSize::A4.landscape();
             let (long, short) = (a.rect.width().max(a.rect.height()), a.rect.width().min(a.rect.height()));
@@ -1097,7 +1097,7 @@ fn default_sheet_page(app: &VectorcraftApp) -> PageSize {
 /// The purpose of the file dialogs of shortcut sets: they share a remembered folder.
 pub(crate) const SHORTCUT_SETS: &str = "shortcut-sets";
 
-/// Keyboard Shortcuts while it is open (`VectorcraftApp::shortcuts_dialog`).
+/// Keyboard Shortcuts while it is open (`AddVectorApp::shortcuts_dialog`).
 pub(crate) struct ShortcutsDialogState {
     pub state: DialogState,
     /// The keymap the dialog edits: a copy of the window's, taken by the first [`show`].
@@ -1114,8 +1114,8 @@ pub(crate) struct ShortcutsDialogState {
 }
 
 /// Opens Keyboard Shortcuts on the Tools tab, with the Hold Shortcuts preferences.
-pub(crate) fn open(app: &mut VectorcraftApp) {
-    let (min, max) = vectorcraft_engine::KEY_HOLD_DELAY_RANGE;
+pub(crate) fn open(app: &mut AddVectorApp) {
+    let (min, max) = add_vector_engine::KEY_HOLD_DELAY_RANGE;
     let prefs = &app.session.prefs;
     let hold = HoldSetting::new(prefs.hold_shortcuts, prefs.key_hold_delay(), min..=max);
     app.shortcuts_dialog = Some(ShortcutsDialogState {
@@ -1155,7 +1155,7 @@ fn options() -> Options {
         o.areas = vec![Area::new("tools", "Tools", is_tool), Area::new("menu", MENU_COMMANDS, |def| !is_tool(def))];
         o.summary = false;
         o.accept = Some(Box::new(accept));
-        o.import_formats = vec![Format::new("kys", "Shortcut set", &["kys"]), Format::new("json", "VectorCraft shortcut set", &["json"])];
+        o.import_formats = vec![Format::new("kys", "Shortcut set", &["kys"]), Format::new("json", "ADD Vector shortcut set", &["json"])];
         o.export_formats = TextFormat::ALL.map(TextFormat::format).to_vec();
     })
 }
@@ -1167,7 +1167,7 @@ fn dialog<'a>(keymap: &'a mut Keymap, sets: &'a mut Profiles, hold: &'a mut Hold
 
 /// Keyboard Shortcuts for this pass, while it is open: the review or the set waiting for it, the
 /// dialog, and what it reports.
-pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+pub(crate) fn show(app: &mut AddVectorApp, ui: &mut egui::Ui) {
     let Some(mut current) = app.shortcuts_dialog.take() else { return };
     // A plug-in installed or removed while the dialog is open changes the window's commands: the dialog takes them,
     // keeping its edits.
@@ -1244,7 +1244,7 @@ pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
 }
 
 /// Saves the dialog's Hold Shortcuts setting as preferences, as OK in Preferences saves them.
-fn save_hold_setting(app: &mut VectorcraftApp, setting: &HoldSetting) -> Result<(), String> {
+fn save_hold_setting(app: &mut AddVectorApp, setting: &HoldSetting) -> Result<(), String> {
     let prefs = &app.session.prefs;
     if setting.on != prefs.hold_shortcuts || setting.delay != prefs.key_hold_delay() {
         app.run("prefs.set", json!({"values": {"holdShortcuts": setting.on, "keyHoldDelay": setting.delay}}))?;
@@ -1256,7 +1256,7 @@ fn save_hold_setting(app: &mut VectorcraftApp, setting: &HoldSetting) -> Result<
 
 /// An error of the dialog's own file step, under its table, or on the status line once it has
 /// closed. A cancelled file dialog is none.
-fn report(app: &mut VectorcraftApp, result: Result<Value, String>) {
+fn report(app: &mut AddVectorApp, result: Result<Value, String>) {
     let Err(e) = result else { return };
     if e == "cancelled" {
         return;
@@ -1267,11 +1267,11 @@ fn report(app: &mut VectorcraftApp, result: Result<Value, String>) {
     }
 }
 
-type SetReader = fn(&mut VectorcraftApp, &str, &[u8]) -> Result<Value, String>;
+type SetReader = fn(&mut AddVectorApp, &str, &[u8]) -> Result<Value, String>;
 
 /// Runs `then` on the file an Open answer chose: as the browser read it, or read from its path. A
 /// `.kys` file is read by Import Shortcut Set, up to its reader's cap.
-fn with_picked_set(app: &mut VectorcraftApp, picked: Picked, then: SetReader) -> Result<Value, String> {
+fn with_picked_set(app: &mut AddVectorApp, picked: Picked, then: SetReader) -> Result<Value, String> {
     match picked {
         Picked::Contents(files) => {
             let (name, bytes) = files.into_iter().next().ok_or("cancelled")?;
@@ -1282,12 +1282,12 @@ fn with_picked_set(app: &mut VectorcraftApp, picked: Picked, then: SetReader) ->
 }
 
 /// Runs `then` on the file at `path`, as [`with_picked_set`] does.
-fn with_set_at(app: &mut VectorcraftApp, path: &str, then: SetReader) -> Result<Value, String> {
+fn with_set_at(app: &mut AddVectorApp, path: &str, then: SetReader) -> Result<Value, String> {
     if crate::dialogs::shortcut_import::is_kys(path) {
         return crate::dialogs::shortcut_import::command(app, &json!({ "path": path }));
     }
     let bytes = match (&app.services.read_head, &app.services.read) {
-        (Some(read), _) => read(path, (craft::keymap::MAX_EXPORT_BYTES + 1).max(vectorcraft_engine::cmd::shortcutset::READ_LIMIT))?,
+        (Some(read), _) => read(path, (craft::keymap::MAX_EXPORT_BYTES + 1).max(add_vector_engine::cmd::shortcutset::READ_LIMIT))?,
         (None, Some(read)) => read(path)?,
         _ => return Err("no file reader".into()),
     };
@@ -1304,7 +1304,7 @@ fn shortcut_json(bytes: &[u8]) -> Result<Value, String> {
 
 /// The dialog's Import…: a set another app saved as text opens its review; a JSON set waits for
 /// the dialog's next pass, which loads it.
-fn import_into_dialog(app: &mut VectorcraftApp, name: &str, bytes: &[u8]) -> Result<Value, String> {
+fn import_into_dialog(app: &mut AddVectorApp, name: &str, bytes: &[u8]) -> Result<Value, String> {
     if app.shortcuts_dialog.is_none() {
         return Err("Keyboard Shortcuts closed before the set was read".into());
     }
@@ -1332,13 +1332,13 @@ fn text_param(p: &Value, key: &str) -> Result<Option<String>, String> {
 }
 
 /// The commands that change the sets wait while Keyboard Shortcuts is open: it edits them.
-fn dialog_closed(app: &VectorcraftApp) -> Result<(), String> {
+fn dialog_closed(app: &AddVectorApp) -> Result<(), String> {
     if app.shortcuts_dialog.is_some() { Err("Keyboard Shortcuts is open: change the shortcuts there".into()) } else { Ok(()) }
 }
 
 /// The window's keymap with the set in use, for a command to read or change. The window builds it
 /// in its first frame.
-fn current_keymap(app: &VectorcraftApp) -> Result<Keymap, String> {
+fn current_keymap(app: &AddVectorApp) -> Result<Keymap, String> {
     let window = app.ui_ctx.as_ref().and_then(commands::keymap).ok_or("the window has not drawn a frame")?;
     let mut keymap = (*window).clone();
     // Under what each Effect menu item runs now, before the next frame's menus move them there.
@@ -1349,7 +1349,7 @@ fn current_keymap(app: &VectorcraftApp) -> Result<Keymap, String> {
 
 /// [`current_keymap`] with its hold shortcuts counted whether Hold Shortcuts is on or not: the
 /// editor lists and sets them either way, and the preference decides only whether they act.
-fn editing_keymap(app: &VectorcraftApp) -> Result<Keymap, String> {
+fn editing_keymap(app: &AddVectorApp) -> Result<Keymap, String> {
     let mut keymap = current_keymap(app)?;
     keymap.set_holds(true);
     Ok(keymap)
@@ -1357,7 +1357,7 @@ fn editing_keymap(app: &VectorcraftApp) -> Result<Keymap, String> {
 
 /// Saves `keymap`'s overrides to the set in use (an edit of a built-in set becomes a set of the
 /// user's, named after [`CUSTOM`]) and hands them to the key stage.
-fn keep(app: &mut VectorcraftApp, keymap: &Keymap) -> Result<(), String> {
+fn keep(app: &mut AddVectorApp, keymap: &Keymap) -> Result<(), String> {
     app.ui.shortcut_sets.store(keymap.overrides().clone(), &BUILTINS, CUSTOM).map_err(|e| e.to_string())?;
     app.shortcut_overrides = Arc::new(keymap.overrides().clone());
     Ok(())
@@ -1365,17 +1365,17 @@ fn keep(app: &mut VectorcraftApp, keymap: &Keymap) -> Result<(), String> {
 
 /// Hands the set in use to the key stage, each Effect menu item's shortcut under the command its
 /// item runs now.
-pub(crate) fn use_active_set(app: &mut VectorcraftApp) {
+pub(crate) fn use_active_set(app: &mut AddVectorApp) {
     let active = app.ui.shortcut_sets.active_overrides(&BUILTINS);
     app.shortcut_overrides = Arc::new(crate::keymap::effect_keys_in(active, &snapshot().effects));
 }
 
-/// A chord in VectorCraft's spelling.
+/// A chord in ADD Vector's spelling.
 fn parse_chord(text: &str) -> Result<craft::keymap::Chord, String> {
     stored::parse_vc(text).ok_or_else(|| format!("can't parse shortcut `{text}`"))
 }
 
-/// A shortcut in VectorCraft's spelling: a chord `X`, a double press `X X` or a hold `Hold X` (kb.C13b).
+/// A shortcut in ADD Vector's spelling: a chord `X`, a double press `X X` or a hold `Hold X` (kb.C13b).
 fn parse_trigger(text: &str) -> Result<Trigger, String> {
     let text = text.trim();
     if let Some(chord) = text.strip_prefix("Hold ") {
@@ -1424,7 +1424,7 @@ fn refusal(e: AssignError, keymap: &Keymap) -> String {
 /// empty: none) and a hold shortcut (null or empty: none). Without `hold`, a missing `shortcut`
 /// removes the shortcut, as it always has; with `hold` alone, the shortcut is left as it is. Both
 /// are checked before either is kept.
-fn set(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn set(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let key = text_param(p, "id")?.unwrap_or_default();
     let shortcut = text_param(p, "shortcut")?;
     let force = menus::opt_bool(p, "force")?.unwrap_or(false);
@@ -1523,7 +1523,7 @@ fn give_back_function_keys(keymap: &mut Keymap) {
 }
 
 /// `shortcuts.list {query?}`: the entries the editor lists, with their shortcuts.
-fn list(app: &VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn list(app: &AddVectorApp, p: &Value) -> Result<Value, String> {
     let q = text_param(p, "query")?.unwrap_or_default().to_lowercase();
     let keymap = editing_keymap(app)?;
     let snapshot = snapshot();
@@ -1542,7 +1542,7 @@ fn list(app: &VectorcraftApp, p: &Value) -> Result<Value, String> {
 }
 
 /// `shortcuts.conflicts`: each shortcut more than one entry has, hold shortcuts as `Hold X`.
-fn conflicts(app: &VectorcraftApp) -> Result<Value, String> {
+fn conflicts(app: &AddVectorApp) -> Result<Value, String> {
     let keymap = editing_keymap(app)?;
     let mut by: BTreeMap<String, Vec<String>> = BTreeMap::new();
     // The framework's Select All and Delete run the app's own (`shortcuts::engine_id`): one command, no clash.
@@ -1559,7 +1559,7 @@ fn conflicts(app: &VectorcraftApp) -> Result<Value, String> {
 }
 
 /// Makes the set `name` the one in use.
-fn select_set(app: &mut VectorcraftApp, name: &str) -> Result<Value, String> {
+fn select_set(app: &mut AddVectorApp, name: &str) -> Result<Value, String> {
     dialog_closed(app)?;
     app.ui.shortcut_sets.select(name, &BUILTINS).map_err(|e| e.to_string())?;
     use_active_set(app);
@@ -1567,7 +1567,7 @@ fn select_set(app: &mut VectorcraftApp, name: &str) -> Result<Value, String> {
 }
 
 /// `shortcuts.preset {name}`: a built-in set becomes the one in use.
-fn preset(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn preset(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let name = text_param(p, "name")?;
     match name.as_deref().map(set_name).filter(|n| PRESETS.contains(n)) {
         Some(n) => select_set(app, n),
@@ -1577,12 +1577,12 @@ fn preset(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 
 /// `shortcuts.export {path?}`: the set in use as craft-keymap JSON, written to `path` or a picked
 /// file.
-fn export(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn export(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let path = text_param(p, "path")?;
     let sets = &app.ui.shortcut_sets;
     let json = sets.export(sets.active_name(&BUILTINS), &BUILTINS).map_err(|e| e.to_string())?;
     let filters = file_asks::filters(&[("Shortcut sets", &["json"])]);
-    crate::io::save::write_named_as(app, path, "VectorCraft Shortcuts.json", filters, json.into_bytes(), |_, path| Ok(json!({ "path": path })))
+    crate::io::save::write_named_as(app, path, "ADD Vector Shortcuts.json", filters, json.into_bytes(), |_, path| Ok(json!({ "path": path })))
 }
 
 /// `shortcuts.exportText {path?, format?, pageSize?}`: the set in use as text, a shortcut sheet or
@@ -1590,7 +1590,7 @@ fn export(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 /// format (text first) unless `format` names one, and its answer picks the format. With no file
 /// dialog, writer or download, the file comes back: text under `text`, the sheet as base64 under
 /// `pdf`.
-fn export_text(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn export_text(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let path = text_param(p, "path")?;
     let format = text_param(p, "format")?
         .map(|f| {
@@ -1638,7 +1638,7 @@ fn export_text(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 
 /// Writes Export Text's file to `path`; with none, downloads it, or returns it.
 fn write_text_file(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     keymap: &Keymap,
     name: &str,
     format: TextFormat,
@@ -1653,7 +1653,7 @@ fn write_text_file(
         },
         None => match app.services.download.as_mut() {
             Some(dl) => dl(&format.file_name(), &bytes).map(|()| Value::Null),
-            None if format == TextFormat::Sheet => Ok(json!({"pdf": vectorcraft_svg::base64_encode(&bytes)})),
+            None if format == TextFormat::Sheet => Ok(json!({"pdf": add_vector_svg::base64_encode(&bytes)})),
             None => Ok(json!({"text": String::from_utf8_lossy(&bytes)})),
         },
     }
@@ -1661,7 +1661,7 @@ fn write_text_file(
 
 /// `shortcuts.import {path? | data?}`: a set in craft-keymap JSON or in the form earlier versions
 /// wrote becomes the set in use; a set another app saved as text opens its review.
-fn import(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn import(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     dialog_closed(app)?;
     if let Some(v) = p.get("data") {
         return import_set(app, v);
@@ -1675,7 +1675,7 @@ fn import(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 }
 
 /// [`import`] of the file `name` holding `bytes`.
-fn import_bytes(app: &mut VectorcraftApp, name: &str, bytes: &[u8]) -> Result<Value, String> {
+fn import_bytes(app: &mut AddVectorApp, name: &str, bytes: &[u8]) -> Result<Value, String> {
     if crate::dialogs::shortcut_import::is_text_set(name, bytes) {
         return crate::dialogs::shortcut_import::open(app, name, bytes);
     }
@@ -1684,14 +1684,14 @@ fn import_bytes(app: &mut VectorcraftApp, name: &str, bytes: &[u8]) -> Result<Va
 }
 
 /// [`import`] of the set `v`.
-fn import_set(app: &mut VectorcraftApp, v: &Value) -> Result<Value, String> {
+fn import_set(app: &mut AddVectorApp, v: &Value) -> Result<Value, String> {
     let name = app.ui.shortcut_sets.import(&keymap_json(v)?, &BUILTINS).map_err(|e| e.to_string())?;
     use_active_set(app);
     Ok(json!({"set": name, "overrides": app.shortcut_overrides.len()}))
 }
 
 /// `shortcuts.*` UI commands. `None` = not ours.
-pub fn run_command(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+pub fn run_command(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     Some(match id {
         "edit.keyboardShortcuts" => {
             if app.shortcuts_dialog.is_none() {
@@ -1738,8 +1738,8 @@ mod tests {
     }
 
     /// An app whose window has drawn a frame, so the `shortcuts.*` commands have its keymap.
-    fn app() -> (VectorcraftApp, egui::Context) {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    fn app() -> (AddVectorApp, egui::Context) {
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         let ctx = crate::testing::ui_context();
         crate::tests::synthetic::key_frame(&mut app, &ctx, vec![]);
         (app, ctx)
@@ -1751,18 +1751,18 @@ mod tests {
         Keymap::new(crate::keymap::catalog_defs(p, &snapshot()), Scopes::new(), p).with_overrides(overrides)
     }
 
-    /// Overrides of entry keys, in VectorCraft's spelling.
+    /// Overrides of entry keys, in ADD Vector's spelling.
     fn overrides(entries: Value) -> Overrides {
         stored::from_value(entries)
     }
 
     /// The `shortcuts.list` row of entry `id`.
-    fn row(app: &mut VectorcraftApp, id: &str) -> Option<Value> {
+    fn row(app: &mut AddVectorApp, id: &str) -> Option<Value> {
         let rows = with_steady_plugins(|| app.run("shortcuts.list", json!({ "query": id })).unwrap());
         rows.as_array().and_then(|rows| rows.iter().find(|r| r["id"] == id).cloned())
     }
 
-    /// A chord in VectorCraft's spelling, as the commands report it.
+    /// A chord in ADD Vector's spelling, as the commands report it.
     fn spelled(text: &str) -> String {
         parse_chord(text).unwrap().to_string()
     }
@@ -1771,7 +1771,7 @@ mod tests {
     type Files = std::rc::Rc<std::cell::RefCell<Vec<(String, Vec<u8>)>>>;
 
     /// Gives `app` a writer that keeps what it writes; a path under `/missing/` can't be written.
-    fn writer(app: &mut VectorcraftApp) -> Files {
+    fn writer(app: &mut AddVectorApp) -> Files {
         let written: Files = Default::default();
         let w = written.clone();
         app.services.write = Some(Box::new(move |path: &str, b: &[u8]| {
@@ -1785,7 +1785,7 @@ mod tests {
     }
 
     fn imported_json() -> Vec<u8> {
-        br#"{"format":"vectorcraft-shortcuts","version":1,"set":"Studio","overrides":{}}"#.to_vec()
+        br#"{"format":"add-vector-shortcuts","version":1,"set":"Studio","overrides":{}}"#.to_vec()
     }
 
     /// A valid set padded past the shared file limit must not become acceptable after JSON
@@ -1854,7 +1854,7 @@ mod tests {
         }));
         let error = app.run("shortcuts.import", json!({"path": "/large.json"})).unwrap_err();
         assert_eq!(error, "shortcut set file too large");
-        assert_eq!(requested.get(), (craft::keymap::MAX_EXPORT_BYTES + 1).max(vectorcraft_engine::cmd::shortcutset::READ_LIMIT));
+        assert_eq!(requested.get(), (craft::keymap::MAX_EXPORT_BYTES + 1).max(add_vector_engine::cmd::shortcutset::READ_LIMIT));
         assert_eq!(serde_json::to_value(&app.session.prefs).unwrap(), prefs);
         assert_eq!(serde_json::to_value(&app.ui.shortcut_sets).unwrap(), saved);
         let result = app.run("shortcuts.import", json!({"path": "/small.json"})).unwrap();
@@ -1866,10 +1866,10 @@ mod tests {
     /// read before the walk: the keymap built for that revision would then lack the plug-in's row.
     #[test]
     fn a_plugin_installed_while_the_menus_are_walked_gets_a_new_snapshot() {
-        use vectorcraft_plugins::wat as tpl;
+        use add_vector_plugins::wat as tpl;
         let install = |id: &str| {
             let manifest = format!(r#"{{"id":"{id}","name":"{id}","version":"1","kind":"filter","params":{{}}}}"#);
-            vectorcraft_plugins::registry::install_bytes(&wat::parse_str(tpl::returning(&manifest, r#"{"objects":[]}"#)).unwrap()).unwrap();
+            add_vector_plugins::registry::install_bytes(&wat::parse_str(tpl::returning(&manifest, r#"{"objects":[]}"#)).unwrap()).unwrap();
         };
         let (before, during) = ("test.ui.walk-before", "test.ui.walk-during");
         install(before);
@@ -1883,8 +1883,8 @@ mod tests {
         let s = snapshot();
         let keys: Vec<&str> = s.entries.iter().map(|e| e.key.as_str()).collect();
         let catalog = crate::keymap::catalog_defs(crate::keymap::platform(), &s).len();
-        vectorcraft_plugins::registry::remove(before);
-        vectorcraft_plugins::registry::remove(during);
+        add_vector_plugins::registry::remove(before);
+        add_vector_plugins::registry::remove(during);
         assert!(keys.contains(&"plugin:test.ui.walk-during"), "the walk lists the plug-in");
         assert_eq!(catalog, s.entries.len(), "the catalog of the snapshot's revision has every entry");
     }
@@ -1953,7 +1953,7 @@ mod tests {
         assert_eq!(row(&mut app, "tool:pen").unwrap()["shortcut"], spelled("Shift+9"));
         assert_eq!(row(&mut app, "edit.preferences").unwrap()["shortcut"], Value::Null);
         app.run("shortcuts.reset", json!({})).unwrap();
-        let old = json!({"format": "vectorcraft-shortcuts", "version": 1, "set": "Studio", "overrides": {"tool:pen": "Shift+8"}});
+        let old = json!({"format": "add-vector-shortcuts", "version": 1, "set": "Studio", "overrides": {"tool:pen": "Shift+8"}});
         app.run("shortcuts.import", json!({ "data": old })).unwrap();
         assert_eq!(app.ui.shortcut_sets.active(), "Studio");
         assert_eq!(row(&mut app, "tool:pen").unwrap()["shortcut"], spelled("Shift+8"));
@@ -1969,7 +1969,7 @@ mod tests {
     fn export_text_command_writes_the_sets_name_and_rejects_a_bad_path() {
         let (mut app, _ctx) = app();
         let written = writer(&mut app);
-        let old = json!({"format": "vectorcraft-shortcuts", "version": 1, "set": "Studio", "overrides": {}});
+        let old = json!({"format": "add-vector-shortcuts", "version": 1, "set": "Studio", "overrides": {}});
         app.run("shortcuts.import", json!({ "data": old })).unwrap();
         assert_eq!(app.run("shortcuts.exportText", json!({"path": "/sets/Studio.txt"})), Ok(json!({"path": "/sets/Studio.txt"})));
         assert_eq!(
@@ -2081,20 +2081,20 @@ mod tests {
     /// settings say so, or, with none saved, its first artboard is A4 either way up; else Letter.
     #[test]
     fn the_sheet_is_on_a4_when_the_document_prints_on_a4() {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         assert_eq!(default_sheet_page(&app), PageSize::Letter, "no document");
-        app.session.add_document(vectorcraft_doc::Document::new(612.0, 792.0), None);
+        app.session.add_document(add_vector_doc::Document::new(612.0, 792.0), None);
         assert_eq!(default_sheet_page(&app), PageSize::Letter, "a Letter artboard");
-        app.session.add_document(vectorcraft_doc::Document::new(595.28, 841.89), None);
+        app.session.add_document(add_vector_doc::Document::new(595.28, 841.89), None);
         assert_eq!(default_sheet_page(&app), PageSize::A4, "an A4 artboard");
         let printing = |w, h, media| {
-            let mut doc = vectorcraft_doc::Document::new(w, h);
-            doc.print_setup = serde_json::to_value(vectorcraft_pdf::PrintSettings { media, ..Default::default() }).ok();
+            let mut doc = add_vector_doc::Document::new(w, h);
+            doc.print_setup = serde_json::to_value(add_vector_pdf::PrintSettings { media, ..Default::default() }).ok();
             doc
         };
-        app.session.add_document(printing(595.28, 841.89, vectorcraft_pdf::Media::Letter), None);
+        app.session.add_document(printing(595.28, 841.89, add_vector_pdf::Media::Letter), None);
         assert_eq!(default_sheet_page(&app), PageSize::Letter, "an A4 artboard printing on Letter");
-        app.session.add_document(printing(612.0, 792.0, vectorcraft_pdf::Media::A4), None);
+        app.session.add_document(printing(612.0, 792.0, add_vector_pdf::Media::A4), None);
         assert_eq!(default_sheet_page(&app), PageSize::A4, "printing on A4");
     }
 
@@ -2237,7 +2237,7 @@ mod tests {
     }
 
     /// One pass of Keyboard Shortcuts in the window of `ctx`, which `show` takes the keymap from.
-    fn dialog_pass(app: &mut VectorcraftApp, ctx: &egui::Context) {
+    fn dialog_pass(app: &mut AddVectorApp, ctx: &egui::Context) {
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui));
         out.textures_delta.clear();
     }
@@ -2246,7 +2246,7 @@ mod tests {
     /// set row publish the state they had the frame before.
     #[test]
     fn an_open_dialog_asks_for_no_rerun_after_its_first_frame() {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), Default::default()));
         let ctx = app.ui_ctx.clone().unwrap();
         let raw =
             || egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0))), ..Default::default() };
@@ -2265,7 +2265,7 @@ mod tests {
     fn the_dialog_opens_with_only_tools_and_menu_commands() {
         use egui::accesskit::Role;
 
-        let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), Default::default()));
         let ctx = app.ui_ctx.clone().unwrap();
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
         let raw = || egui::RawInput { screen_rect: Some(screen), ..Default::default() };
@@ -2291,7 +2291,7 @@ mod tests {
     /// set.
     #[test]
     fn an_open_dialog_follows_live_effect_plugins() {
-        use vectorcraft_plugins::wat as tpl;
+        use add_vector_plugins::wat as tpl;
         let (plugin, key) = ("test.ui.openfx", "effect:plugin.test.ui.openfx");
         let wasm = wat::parse_str(tpl::module(&tpl::manifest(plugin, "effect", r#"{"wiggle":{"type":"bool"}}"#), tpl::ECHO, "", 1)).unwrap();
         let (mut app, ctx) = app();
@@ -2301,26 +2301,26 @@ mod tests {
         crate::tests::synthetic::key_frame(&mut app, &ctx, vec![]);
         open(&mut app);
         dialog_pass(&mut app, &ctx);
-        let lists = |app: &VectorcraftApp| {
+        let lists = |app: &AddVectorApp| {
             let keymap = app.shortcuts_dialog.as_ref().and_then(|d| d.keymap.as_ref()).expect("the dialog's keymap");
             keymap.bindable(&command_of(key)).is_some().then(|| shown_bindings(keymap, key))
         };
         assert_eq!(lists(&app), None);
         let shortcut = parse_chord("Cmd+Alt+Shift+F5").unwrap().display(crate::keymap::platform());
-        vectorcraft_plugins::registry::install_bytes(&wasm).unwrap();
+        add_vector_plugins::registry::install_bytes(&wasm).unwrap();
         crate::tests::synthetic::key_frame(&mut app, &ctx, vec![]);
         dialog_pass(&mut app, &ctx);
         assert_eq!(lists(&app), Some(shortcut.clone()));
-        vectorcraft_plugins::registry::remove(plugin);
+        add_vector_plugins::registry::remove(plugin);
         crate::tests::synthetic::key_frame(&mut app, &ctx, vec![]);
         dialog_pass(&mut app, &ctx);
         assert_eq!(lists(&app), None);
         assert!(app.ui.shortcut_sets.active_overrides(&BUILTINS).get(&stored_key(key)).is_some(), "the set keeps the shortcut");
-        vectorcraft_plugins::registry::install_bytes(&wasm).unwrap();
+        add_vector_plugins::registry::install_bytes(&wasm).unwrap();
         crate::tests::synthetic::key_frame(&mut app, &ctx, vec![]);
         dialog_pass(&mut app, &ctx);
         assert_eq!(lists(&app), Some(shortcut));
-        vectorcraft_plugins::registry::remove(plugin);
+        add_vector_plugins::registry::remove(plugin);
     }
 
     /// A menu command whose params need a value (Units needs `{units}`) is not listed while it has
@@ -2328,7 +2328,7 @@ mod tests {
     #[test]
     fn commands_that_need_a_value_are_listed_only_with_the_users_shortcut() {
         let (mut app, _ctx) = app();
-        let list = |app: &mut VectorcraftApp| app.run("shortcuts.list", json!({"query": "document.setUnits"})).unwrap();
+        let list = |app: &mut AddVectorApp| app.run("shortcuts.list", json!({"query": "document.setUnits"})).unwrap();
         assert_eq!(list(&mut app), json!([]));
         app.run("shortcuts.set", json!({"id": "document.setUnits", "shortcut": "Cmd+Alt+Shift+F12", "force": true})).unwrap();
         let rows = list(&mut app);
@@ -2436,7 +2436,7 @@ mod tests {
     /// several objects selected, reports no missing param.
     #[test]
     fn listed_commands_run_from_a_key_without_a_missing_param() {
-        use vectorcraft_testkit::fixtures::Fixture;
+        use add_vector_testkit::fixtures::Fixture;
         // These need a state the fixtures lack: text being edited, a pattern being edited, an
         // object linked to a graphic style, a plug-ins folder.
         let context = ["text.insertInline", "pattern.options", "graphicStyle.redefine", "plugin.reload"];
@@ -2447,7 +2447,7 @@ mod tests {
                 continue;
             }
             for fx in [Fixture::Single, Fixture::Multi] {
-                let mut app = VectorcraftApp::new(fx.session(), Default::default());
+                let mut app = AddVectorApp::new(fx.session(), Default::default());
                 app.ui.status.clear();
                 let (id, p) = menu_target(&e.key).unwrap_or_else(|| (e.key.clone(), json!({})));
                 menus::invoke(&mut app, &id, p);
@@ -2508,7 +2508,7 @@ mod tests {
             .filter(|(id, items)| items.iter().any(|(_, p)| is_bare(p)) || menu_target(id).is_some())
             .map(|(id, _)| id.as_str())
             .filter(|id| *id != "edit.findNext" && *id != "window.learn")
-            .filter(|id| vectorcraft_engine::find_command(id).is_some() || menus::UI_COMMANDS.iter().any(|c| c.0 == *id))
+            .filter(|id| add_vector_engine::find_command(id).is_some() || menus::UI_COMMANDS.iter().any(|c| c.0 == *id))
             .filter(|id| !entry(id).is_some_and(|e| listed(&none, &e)))
             .collect();
         missing.sort_unstable();
@@ -2520,9 +2520,9 @@ mod tests {
         // No command listed only because an item of the menu bar runs it shares its group and label
         // with another entry, except an engine command that no item of the menu bar runs, whose own
         // group is the same: that one shows its key.
-        let off_the_bar = |k: &str| vectorcraft_engine::find_command(k).is_some() && !menu_bar_items().contains_key(k);
+        let off_the_bar = |k: &str| add_vector_engine::find_command(k).is_some() && !menu_bar_items().contains_key(k);
         let own = |k: &str| {
-            vectorcraft_engine::command_specs()
+            add_vector_engine::command_specs()
                 .iter()
                 .find(|c| c.id == k)
                 .map(listed_on_its_own)
@@ -2608,7 +2608,7 @@ mod tests {
         let e = entry("text.fitHeadline").unwrap();
         assert!(shown_name(&e).ends_with("Fit Headline"), "{}", shown_name(&e));
         let (mut app, _ctx) = app();
-        let set = |app: &mut VectorcraftApp, id: &str, shortcut: &str| app.run("shortcuts.set", json!({"id": id, "shortcut": shortcut}));
+        let set = |app: &mut AddVectorApp, id: &str, shortcut: &str| app.run("shortcuts.set", json!({"id": id, "shortcut": shortcut}));
         set(&mut app, "window.swatchLibrary.other", "Cmd+Alt+Shift+F11").unwrap();
         let err = set(&mut app, "window.brushLibrary.other", "Cmd+Alt+Shift+F11").unwrap_err();
         assert!(err.ends_with("is already used by Window › Swatch Libraries › Other Library…"), "{err}");
@@ -2721,7 +2721,7 @@ mod tests {
         assert_eq!((r["hold"].clone(), r["shortcut"].clone()), (json!(spelled("X")), before.clone()));
         let saved = app.ui.shortcut_sets.active_overrides(&BUILTINS).get("paint.swap").map(<[String]>::to_vec).unwrap_or_default();
         assert!(saved.iter().any(|t| Trigger::parse(t).is_ok_and(|t| t.is_hold())), "{saved:?}");
-        let hold = |app: &mut VectorcraftApp| row(app, "paint.swap").unwrap()["hold"].clone();
+        let hold = |app: &mut AddVectorApp| row(app, "paint.swap").unwrap()["hold"].clone();
         assert_eq!(hold(&mut app), json!(spelled("X")));
         app.run("shortcuts.set", json!({"id": "paint.swap", "shortcut": null})).unwrap();
         assert_eq!(
@@ -2793,7 +2793,7 @@ mod tests {
     fn hold_shortcuts_export_and_import() {
         let (mut app, _ctx) = app();
         let written = writer(&mut app);
-        let old = json!({"format": "vectorcraft-shortcuts", "version": 1, "set": "Studio", "overrides": {}, "holds": {"paint.swap": "X"}});
+        let old = json!({"format": "add-vector-shortcuts", "version": 1, "set": "Studio", "overrides": {}, "holds": {"paint.swap": "X"}});
         app.run("shortcuts.import", json!({ "data": old })).unwrap();
         assert_eq!(row(&mut app, "paint.swap").unwrap()["hold"], spelled("X"));
         app.run("shortcuts.export", json!({"path": "/sets/Studio.json"})).unwrap();
@@ -2864,13 +2864,13 @@ mod tests {
     #[test]
     fn commands_no_menu_holds_are_grouped_by_their_menu_or_panel() {
         let menu_less =
-            |key: &str| vectorcraft_engine::find_command(key).map_or_else(|| menus::UI_COMMANDS.iter().any(|c| c.0 == key), |c| c.menu.is_empty());
+            |key: &str| add_vector_engine::find_command(key).map_or_else(|| menus::UI_COMMANDS.iter().any(|c| c.0 == key), |c| c.menu.is_empty());
         let mut names: HashSet<String> = ["Tools", "Window"].into_iter().map(String::from).collect();
         names.extend(crate::state::all_panels().map(|(_, label)| label.to_string()));
         names.extend(menus::menu_tree().into_iter().map(|(top, _)| top.to_string()));
         names.extend(menu_bar_paths().values().flatten().flat_map(|(path, _)| path.split(" › ")).map(String::from));
         // A dialog's commands go under its command's label: Recolor Artwork, Character Style Options.
-        let labels = menus::UI_COMMANDS.iter().map(|c| c.1).chain(vectorcraft_engine::command_specs().iter().map(|c| c.label));
+        let labels = menus::UI_COMMANDS.iter().map(|c| c.1).chain(add_vector_engine::command_specs().iter().map(|c| c.label));
         names.extend(labels.map(|label| label.trim_end_matches('…').to_string()));
         let mut wrong = vec![];
         for e in entries().iter().filter(|e| !e.is_tool && !e.key.contains(':') && menu_less(&e.key)) {

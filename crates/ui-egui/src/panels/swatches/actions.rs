@@ -7,19 +7,19 @@ use super::dnd::group_of;
 use super::libraries::SwatchLibraries;
 use super::library_panel;
 use super::{View, active_paint, selected};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The selected swatches and groups that can be deleted: every color group in the document and
 /// every swatch that `Swatch::is_reserved` does not reserve (None and Registration). Names the
 /// document does not hold are left out.
-pub(super) fn deletable(app: &VectorcraftApp, sel: &[String]) -> Vec<String> {
+pub(super) fn deletable(app: &AddVectorApp, sel: &[String]) -> Vec<String> {
     let Some(d) = app.session.active().map(|st| &st.doc) else { return vec![] };
     sel.iter().filter(|n| d.swatch(n).map_or_else(|| d.swatch_groups.iter().any(|g| g.name == **n), |w| !w.is_reserved())).cloned().collect()
 }
 
 /// The selected swatch when exactly one swatch with an editor is selected (not None, Registration
 /// or a group).
-pub(super) fn editable(app: &VectorcraftApp, sel: &[String]) -> Option<String> {
+pub(super) fn editable(app: &AddVectorApp, sel: &[String]) -> Option<String> {
     match sel {
         [n] if app.session.active().and_then(|st| st.doc.swatch(n)).is_some_and(|w| !w.is_reserved()) => Some(n.clone()),
         _ => None,
@@ -27,19 +27,19 @@ pub(super) fn editable(app: &VectorcraftApp, sel: &[String]) -> Option<String> {
 }
 
 /// The selected solid-colour swatches in selection order (Merge Swatches keeps the first).
-pub(super) fn mergeable(app: &VectorcraftApp, sel: &[String]) -> Vec<String> {
+pub(super) fn mergeable(app: &AddVectorApp, sel: &[String]) -> Vec<String> {
     let Some(st) = app.session.active() else { return vec![] };
     sel.iter().filter(|n| st.doc.swatch(n).is_some_and(|w| w.paint.color().is_some())).cloned().collect()
 }
 
 /// The first selected colour group (Ungroup Color Group).
-pub(super) fn selected_group(app: &VectorcraftApp, sel: &[String]) -> Option<String> {
+pub(super) fn selected_group(app: &AddVectorApp, sel: &[String]) -> Option<String> {
     let d = &app.session.active()?.doc;
     sel.iter().find(|n| d.swatch_groups.iter().any(|g| g.name == **n)).cloned()
 }
 
 /// The selected color group when it is the whole selection (Color Group Options).
-pub(super) fn sole_group(app: &VectorcraftApp, sel: &[String]) -> Option<String> {
+pub(super) fn sole_group(app: &AddVectorApp, sel: &[String]) -> Option<String> {
     match sel {
         [_] => selected_group(app, sel),
         _ => None,
@@ -47,12 +47,12 @@ pub(super) fn sole_group(app: &VectorcraftApp, sel: &[String]) -> Option<String>
 }
 
 /// Edit or Apply Color Group: Recolor Artwork on colour group `group` (and the selected art).
-pub(super) fn edit_group(app: &mut VectorcraftApp, group: &str) {
+pub(super) fn edit_group(app: &mut AddVectorApp, group: &str) {
     app.run("ui.recolorDialog", json!({ "group": group })).ok();
 }
 
 /// Delete `names` (swatches and colour groups) after asking, or at once with `now` (Alt-click).
-pub(super) fn delete(app: &mut VectorcraftApp, names: Vec<String>, now: bool) {
+pub(super) fn delete(app: &mut AddVectorApp, names: Vec<String>, now: bool) {
     let params = json!({"names": names});
     if now {
         app.run("swatch.delete", params).ok();
@@ -74,7 +74,7 @@ pub(super) fn delete(app: &mut VectorcraftApp, names: Vec<String>, now: bool) {
 /// Duplicates the swatches `names` (`swatch.duplicate`, each copy just after its swatch and in its
 /// color group) in one undo step and selects the copies. A failure is shown in the status bar and
 /// changes nothing.
-pub(super) fn duplicate(app: &mut VectorcraftApp, names: &[String]) {
+pub(super) fn duplicate(app: &mut AddVectorApp, names: &[String]) {
     let made = if let [name] = names {
         app.run("swatch.duplicate", json!({ "name": name })).map(|r| vec![r])
     } else {
@@ -90,14 +90,14 @@ pub(super) fn duplicate(app: &mut VectorcraftApp, names: &[String]) {
 
 /// The colour group the selection points at: the last selected group, or the group of the last
 /// selected swatch.
-fn target_group(app: &VectorcraftApp, sel: &[String]) -> Option<String> {
+fn target_group(app: &AddVectorApp, sel: &[String]) -> Option<String> {
     group_of(&app.session.active()?.doc, sel.last()?)
 }
 
 /// New Swatch from the active paint (a color goes into the selected color group), for a click
 /// with modifiers `m`: a plain click opens the dialog and an Alt-click saves at once. Cmd/Ctrl
 /// makes a color a spot color, and Cmd/Ctrl+Shift makes it a global process color.
-pub(super) fn new_swatch(app: &mut VectorcraftApp, sel: &[String], m: Mods) {
+pub(super) fn new_swatch(app: &mut AddVectorApp, sel: &[String], m: Mods) {
     let paint = active_paint(app);
     let group = paint.color().and_then(|_| target_group(app, sel));
     let (spot, global) = (m.cmd && !m.shift, m.cmd && m.shift);
@@ -132,14 +132,14 @@ fn view_ref(v: View) -> CommandRef {
 }
 
 /// The libraries of Open Swatch Library, each opening in its panel, then Other Library….
-fn library_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
+fn library_rows(app: &AddVectorApp) -> Vec<PanelRow> {
     let mut rows = library_panel::library_rows::<SwatchLibraries>(app);
     rows.push(PanelRow::Command(CommandRef::new("window.swatchLibrary.other")));
     rows
 }
 
 /// The rows of the panel menu, in order.
-pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(app: &AddVectorApp) -> Vec<PanelRow> {
     let mut rows = vec![
         cmd("newSwatch"),
         cmd("newColorGroup"),
@@ -173,7 +173,7 @@ pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
 }
 
 /// The enabled and checked state of the menu's rows.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let sel = selected(app);
     let (del, opts, group) = (deletable(app, &sel), editable(app, &sel), selected_group(app, &sel));
     let art_selected = app.session.active().is_some_and(|st| !st.selection.objects.is_empty());
@@ -200,7 +200,7 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// Runs panel menu row `id` (`ui.swatches.<row>`); `None` for another panel's id.
-pub(crate) fn run(app: &mut VectorcraftApp, row: &str, params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, row: &str, params: &Value) -> Option<Result<Value, String>> {
     let row = row.strip_prefix(ROW)?.strip_prefix('.')?;
     let sel = selected(app);
     let (del, opts, group) = (deletable(app, &sel), editable(app, &sel), selected_group(app, &sel));

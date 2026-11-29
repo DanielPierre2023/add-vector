@@ -12,16 +12,16 @@ use craft::behavior::IconId;
 use craft::ui::choice::Segmented;
 use std::sync::{Arc, Weak};
 
+use add_vector_doc::{NodeId, Selection};
 use craft::ui::contract::{Bind, Entry, Show as _};
 use craft::ui::dialog::dialog_id;
 use craft::ui::patterns::form_dialogs::{CustomContext, DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use craft::ui::runtime::env::LengthUnits;
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, Selection};
 
 use super::host::{HeldOptions, open_held_with};
 use super::preview::LivePreview; // PLAN: assumed path of wg.A20's `LivePreview`
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::canvas::general_lengths;
 
 /// The dialog kind of Blend Options.
@@ -44,11 +44,11 @@ pub(crate) struct Open {
 }
 
 impl Open {
-    fn selection_matches(&self, app: &VectorcraftApp) -> bool {
+    fn selection_matches(&self, app: &AddVectorApp) -> bool {
         self.blends == app.session.selected_blend_ids()
     }
 
-    fn drawing_problem(&self, app: &VectorcraftApp) -> Option<&'static str> {
+    fn drawing_problem(&self, app: &AddVectorApp) -> Option<&'static str> {
         let (uid, reverts) = self.document;
         match app.session.active() {
             Some(st) if (st.uid, st.reverts) == (uid, reverts) => None,
@@ -57,11 +57,11 @@ impl Open {
         }
     }
 
-    fn selection_snapshot(app: &VectorcraftApp) -> Option<&Arc<Selection>> {
+    fn selection_snapshot(app: &AddVectorApp) -> Option<&Arc<Selection>> {
         app.session.active().and_then(|st| st.interaction.as_ref().map(|it| &it.selection))
     }
 
-    fn owns_preview(&self, app: &VectorcraftApp) -> bool {
+    fn owns_preview(&self, app: &AddVectorApp) -> bool {
         self.drawing_problem(app).is_none()
             && self
                 .preview_selection
@@ -75,13 +75,13 @@ impl Open {
         std::mem::take(&mut self.preview)
     }
 
-    fn later_selection<'a>(&self, app: &'a VectorcraftApp) -> Option<&'a Selection> {
+    fn later_selection<'a>(&self, app: &'a AddVectorApp) -> Option<&'a Selection> {
         let st = app.session.active()?;
         let before = &st.interaction.as_ref()?.selection;
         (&st.selection != before.as_ref()).then_some(&st.selection)
     }
 
-    fn cancel_preview(&mut self, app: &mut VectorcraftApp) {
+    fn cancel_preview(&mut self, app: &mut AddVectorApp) {
         if self.owns_preview(app) {
             let selection = self.later_selection(app).cloned();
             self.take_preview().cancel(app);
@@ -91,13 +91,13 @@ impl Open {
         }
     }
 
-    fn cancel(mut self, app: &mut VectorcraftApp) {
+    fn cancel(mut self, app: &mut AddVectorApp) {
         self.cancel_preview(app);
     }
 }
 
 /// Open Blend Options on the selected blend's options (else those new blends start with).
-pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     if let Some(retired) = app.object_dialogs.blend.take() {
         retired.cancel(app);
     }
@@ -120,7 +120,7 @@ pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
     let cancelled = Arc::clone(&opening);
     let document = app.session.active().map(|st| (st.uid, st.reverts));
     let dialog = HostedParamDialog::new(&ctx, KIND, fields, move |fields| dialog(on_blend, lengths).values(Bind::bound(fields)));
-    let cancel: Box<dyn FnOnce(&mut VectorcraftApp)> = Box::new(move |app| {
+    let cancel: Box<dyn FnOnce(&mut AddVectorApp)> = Box::new(move |app| {
         if app.object_dialogs.blend.as_ref().is_some_and(|open| Arc::ptr_eq(&open.opening, &cancelled))
             && let Some(open) = app.object_dialogs.blend.take()
         {
@@ -199,7 +199,7 @@ fn params(fields: &DialogFields) -> Value {
 }
 
 /// Runs the live preview of the open dialog while its Preview box is on.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(mut open) = app.object_dialogs.blend.take() else { return };
     let state = app
         .dialogs()
@@ -228,7 +228,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
 }
 
 /// OK: keeps the preview as one undo step on a blend; sets the defaults otherwise.
-fn ok(app: &mut VectorcraftApp, result: &ParamResult) -> Result<(), String> {
+fn ok(app: &mut AddVectorApp, result: &ParamResult) -> Result<(), String> {
     let on_blend = result.fields.text("__target") == Some("blend");
     if on_blend {
         let open = app.object_dialogs.blend.as_ref().ok_or("Blend Options is no longer open")?;
@@ -264,68 +264,68 @@ fn ok(app: &mut VectorcraftApp, result: &ParamResult) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use add_vector_doc::NodeKind;
+    use add_vector_doc::live::{BlendOrientation, BlendSpacing};
+    use add_vector_engine::Session;
     use craft::ui::dialog::DialogHost;
-    use vectorcraft_doc::NodeKind;
-    use vectorcraft_doc::live::{BlendOrientation, BlendSpacing};
-    use vectorcraft_engine::Session;
 
-    fn app() -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    fn app() -> AddVectorApp {
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app = crate::testing::windowed(app); // PLAN: assumed path of sh.SH4
         app
     }
 
     /// One app frame: the dialog pump runs and the dialogs draw, so an accepted OK closes its dialog.
-    fn frame(app: &mut VectorcraftApp) {
+    fn frame(app: &mut AddVectorApp) {
         let ctx = app.ui_ctx.clone().unwrap();
         crate::testing::app_frame(app, &ctx, egui::RawInput::default());
     }
 
-    fn with<R>(app: &VectorcraftApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
+    fn with<R>(app: &AddVectorApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
         app.dialogs().unwrap().with(f)
     }
 
-    fn fields(app: &VectorcraftApp) -> DialogFields {
+    fn fields(app: &AddVectorApp) -> DialogFields {
         with(app, |h| h.get_by_id::<HostedParamDialog>(dialog_id(KIND)).map(|d| d.fields().clone())).expect("Blend Options is open")
     }
 
-    fn is_open(app: &VectorcraftApp) -> bool {
+    fn is_open(app: &AddVectorApp) -> bool {
         with(app, |h| h.get_by_id::<HostedParamDialog>(dialog_id(KIND)).is_some())
     }
 
-    fn set(app: &VectorcraftApp, key: &str, value: Value) {
+    fn set(app: &AddVectorApp, key: &str, value: Value) {
         let ctx = app.ui_ctx.clone().unwrap();
         with(app, |h| h.set_json_field(&ctx, dialog_id(KIND), key, value)).unwrap();
     }
 
     /// Presses OK; the pump then runs the held answer.
-    fn confirm(app: &mut VectorcraftApp) {
+    fn confirm(app: &mut AddVectorApp) {
         let ctx = app.ui_ctx.clone().unwrap();
         with(app, |h| h.confirm_by_id(&ctx, dialog_id(KIND)));
         frame(app);
         frame(app);
     }
 
-    fn cancel(app: &mut VectorcraftApp) {
+    fn cancel(app: &mut AddVectorApp) {
         let ctx = app.ui_ctx.clone().unwrap();
         with(app, |h| h.cancel_by_id(&ctx, dialog_id(KIND)));
         frame(app);
     }
 
-    fn spec(app: &VectorcraftApp, id: u64) -> vectorcraft_doc::BlendSpec {
-        match &app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().kind {
+    fn spec(app: &AddVectorApp, id: u64) -> add_vector_doc::BlendSpec {
+        match &app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().kind {
             NodeKind::Blend { spec, .. } => (**spec).clone(),
             _ => panic!("not a blend"),
         }
     }
 
-    fn app_with_smooth_blend() -> (VectorcraftApp, u64) {
+    fn app_with_smooth_blend() -> (AddVectorApp, u64) {
         let mut app = app();
         let id = add_blend_drawing(&mut app);
         (app, id)
     }
 
-    fn add_blend_drawing(app: &mut VectorcraftApp) -> u64 {
+    fn add_blend_drawing(app: &mut AddVectorApp) -> u64 {
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         for x in [0, 200] {
             app.run("shape.rectangle", json!({"x": x, "y": 0, "width": 20, "height": 20})).unwrap();
@@ -420,7 +420,7 @@ mod tests {
     fn on_several_blends_ok_sets_only_the_fields_changed() {
         let mut app = app();
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
-        let blend = |app: &mut VectorcraftApp, y: f64, options: Value| {
+        let blend = |app: &mut AddVectorApp, y: f64, options: Value| {
             let ids: Vec<Value> =
                 [0.0, 200.0].map(|x| app.run("shape.rectangle", json!({"x": x, "y": y, "width": 20, "height": 20})).unwrap()["id"].clone()).into();
             app.run("select.set", json!({ "ids": ids })).unwrap();
@@ -428,7 +428,7 @@ mod tests {
         };
         let a = blend(&mut app, 0.0, json!({"spacing": "steps", "steps": 3}));
         let b = blend(&mut app, 100.0, json!({"spacing": "distance", "distance": 12, "orientation": "path"}));
-        let both = |app: &VectorcraftApp| {
+        let both = |app: &AddVectorApp| {
             let (sa, sb) = (spec(app, a), spec(app, b));
             ((sa.spacing, sa.orientation), (sb.spacing, sb.orientation))
         };
@@ -543,7 +543,7 @@ mod tests {
     #[test]
     fn blend_options_does_not_apply_to_art_restored_by_revert() {
         let (mut app, blend) = app_with_smooth_blend();
-        let dir = vectorcraft_testkit::TempDir::new("blend-options-revert");
+        let dir = add_vector_testkit::TempDir::new("blend-options-revert");
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
         app.run("file.saveAs", json!({"path": dir.join("Art.vectorcraft")})).unwrap();
@@ -614,7 +614,7 @@ mod tests {
 
         app.run("select.set", json!({"ids": [path]})).unwrap();
         cancel(&mut app);
-        assert_eq!(app.session.active().unwrap().selection.objects, vec![vectorcraft_doc::NodeId(path)]);
+        assert_eq!(app.session.active().unwrap().selection.objects, vec![add_vector_doc::NodeId(path)]);
         assert_eq!(spec(&app, blend).spacing, BlendSpacing::SmoothColor);
         assert_eq!(app.session.active().unwrap().history.undo.len(), undo);
         assert!(!app.session.in_interaction());
@@ -643,7 +643,7 @@ mod tests {
         assert!(!app.session.in_interaction());
         confirm(&mut app);
         assert!(is_open(&app), "OK waits for the blends that opened the form");
-        assert_eq!(app.session.active().unwrap().selection.objects, [vectorcraft_doc::NodeId(other)]);
+        assert_eq!(app.session.active().unwrap().selection.objects, [add_vector_doc::NodeId(other)]);
         assert_eq!(app.session.active().unwrap().history.undo.len(), undo);
 
         app.run("select.set", json!({"ids": [original]})).unwrap();

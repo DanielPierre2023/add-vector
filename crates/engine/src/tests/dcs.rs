@@ -3,9 +3,9 @@
 //! the Links panel's Show DCS Transparency Interactions (`links.list` with `dcsTransparency`).
 //! The files are made from scratch as http://www.telegraphics.net/doc/DCS.txt describes them.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Node, NodeKind};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Node, NodeKind};
 
 use crate::*;
 
@@ -16,8 +16,8 @@ fn session() -> Session {
 }
 
 /// A fresh scratch folder for one test, removed when dropped.
-fn temp_dir(name: &str) -> vectorcraft_testkit::TempDir {
-    vectorcraft_testkit::TempDir::new(&format!("dcs-{name}"))
+fn temp_dir(name: &str) -> add_vector_testkit::TempDir {
+    add_vector_testkit::TempDir::new(&format!("dcs-{name}"))
 }
 
 /// A plate program: one 2 × 2 grayscale image (`gray`, row by row) on a 20 × 10 pt page.
@@ -134,7 +134,7 @@ fn a_dcs_file_is_never_opened_or_embedded() {
     let mut s = session();
     let only = "DCS files can only be placed linked";
     assert!(error(&mut s, "file.place", json!({ "path": path, "link": false })).contains(only));
-    let data = json!({ "name": "pic.eps", "dataBase64": vectorcraft_format::base64_encode(&bytes) });
+    let data = json!({ "name": "pic.eps", "dataBase64": add_vector_format::base64_encode(&bytes) });
     assert!(error(&mut s, "file.place", data).contains(only), "bytes alone can't be linked");
     assert!(error(&mut s, "document.open", json!({ "path": path })).contains(only));
     let r = s.execute("file.place", &json!({ "path": path })).unwrap();
@@ -244,9 +244,9 @@ fn update_and_relink_draw_the_files_clipping_path_through_a_distorted_images_cor
     };
     let on_page = |s: &Session, x: f64| {
         let map = node(s).image_map().unwrap();
-        [(0.0, 0.0), (x, 0.0), (x, 2.0), (0.0, 2.0)].map(|(px, py)| map.apply(vectorcraft_geom::Point::new(px, py)).unwrap())
+        [(0.0, 0.0), (x, 0.0), (x, 2.0), (0.0, 2.0)].map(|(px, py)| map.apply(add_vector_geom::Point::new(px, py)).unwrap())
     };
-    let matches = |found: &[vectorcraft_geom::Point], want: &[vectorcraft_geom::Point]| {
+    let matches = |found: &[add_vector_geom::Point], want: &[add_vector_geom::Point]| {
         found.len() == want.len() && want.iter().all(|w| found.iter().any(|f| f.distance(*w) < 1e-6))
     };
     assert!(matches(&anchors(&s), &on_page(&s, 1.0)), "the left half: {:?} vs {:?}", anchors(&s), on_page(&s, 1.0));
@@ -751,7 +751,7 @@ fn a_clipping_path_given_another_fill_rule_is_not_the_files_and_stays() {
     s.edit("rule", |d, _| {
         let clip = d.node(group).and_then(|g| g.children()).map(|ch| ch[0].id).unwrap();
         if let Some(Node { kind: NodeKind::Path { rule, .. }, .. }) = d.node_mut(clip) {
-            *rule = vectorcraft_geom::FillRule::EvenOdd;
+            *rule = add_vector_geom::FillRule::EvenOdd;
         }
         Ok(())
     })
@@ -776,7 +776,7 @@ fn an_even_odd_clipping_path_is_placed_and_matched_under_the_nonzero_rule() {
     let id = image_of(&s, &r["ids"][0]).id;
     let doc = &s.doc().unwrap().doc;
     let clip = &doc.node(group).and_then(|g| g.children()).expect("the file's clip group")[0];
-    assert!(matches!(clip.kind, NodeKind::Path { rule: vectorcraft_geom::FillRule::NonZero, clipping: true, .. }), "{:?}", clip.kind);
+    assert!(matches!(clip.kind, NodeKind::Path { rule: add_vector_geom::FillRule::NonZero, clipping: true, .. }), "{:?}", clip.kind);
     // The file without its clipping path: the group's clipping path is the file's, and goes.
     let unclipped = String::from_utf8(two_plates()).unwrap().replacen("closepath clip newpath", "closepath newpath     ", 1);
     std::fs::write(&path, unclipped.as_bytes()).unwrap();
@@ -1066,13 +1066,13 @@ fn replace_is_not_refused_for_a_dcs_group_whose_image_is_distorted() {
     assert!(s.doc().unwrap().doc.node(image).unwrap().is_distorted_image());
     s.execute("select.set", &json!({ "ids": [group] })).unwrap();
     let png = crate::tests_links::png(2, 2, [0, 0, 255]);
-    let out = s.execute("file.place", &json!({"replace": true, "name": "b.png", "dataBase64": vectorcraft_format::base64_encode(&png)}));
+    let out = s.execute("file.place", &json!({"replace": true, "name": "b.png", "dataBase64": add_vector_format::base64_encode(&png)}));
     assert!(out.is_ok(), "{out:?}");
 }
 
 #[test]
 fn dcs_transparency_counts_characters_with_a_transparent_gradient() {
-    use vectorcraft_color::{Gradient, GradientKind, GradientPaint, GradientStop};
+    use add_vector_color::{Gradient, GradientKind, GradientPaint, GradientStop};
     let dir = temp_dir("transparency-text");
     let path = write(&dir, "pic.eps", &two_plates());
     let mut s = session();

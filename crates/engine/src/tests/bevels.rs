@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, Document, Node, Symbol};
+use add_vector_geom::{Anchor, PathData, Point, SubPath};
+use add_vector_render::effects;
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, Document, Node, Symbol};
-use vectorcraft_geom::{Anchor, PathData, Point, SubPath};
-use vectorcraft_render::effects;
 
 use crate::cmd::bevels::{self, bevels_of};
 use crate::*;
@@ -25,7 +25,7 @@ fn add_symbol(d: &mut Document, name: &str, art: Node) {
 
 /// A folder of its own for test `name`, emptied.
 fn folder(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("vectorcraft-bevels-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("add-vector-bevels-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -255,7 +255,7 @@ fn a_document_keeps_its_custom_bevels_without_the_bevels_file() {
     let custom = json!({"bevel": "custom", "bevelName": "Notch", "bevelProfile": notch, "bevelWidth": 12, "bevelHeight": 12});
     s.execute("effect.apply", &json!({"effect": effects::EXTRUDE, "ids": [id.0], "item": null, "params": custom})).unwrap();
     let ink = |s: &Session| {
-        vectorcraft_render::Renderer::new().render(&s.doc().unwrap().doc, 300, 300, vectorcraft_geom::Affine::IDENTITY, &Default::default())
+        add_vector_render::Renderer::new().render(&s.doc().unwrap().doc, 300, 300, add_vector_geom::Affine::IDENTITY, &Default::default())
     };
     let with_bevel = ink(&s);
     // Saved and opened in a session that has no bevels file: the bevel is drawn the same.
@@ -336,7 +336,7 @@ fn an_agent_outside_the_bevels_files_folder_sees_its_file_name_alone_and_cannot_
     assert_eq!(list["file"].as_str(), Some(file.as_str()));
     assert!(list["error"].as_str().unwrap().starts_with(&file), "{list}");
     // A good file now: an agent outside the folder cannot have it read.
-    std::fs::write(&file, vectorcraft_format::save_file(&bevels::starter())).unwrap();
+    std::fs::write(&file, add_vector_format::save_file(&bevels::starter())).unwrap();
     let e = crate::file_access::confine(Some(&outside), || s.execute("threeD.bevels.reload", &json!({}))).unwrap_err().to_string();
     assert!(e.contains("outside the read root") && e.ends_with(bevels::FILE_NAME) && !e.contains(&prefs_text), "{e}");
     let list = s.execute("threeD.bevels.list", &json!({})).unwrap();

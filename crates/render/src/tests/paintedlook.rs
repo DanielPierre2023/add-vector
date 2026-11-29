@@ -2,10 +2,10 @@
 //! blending mode and effects, and the canvas draws the piece with them. A refused look (an unknown
 //! blending mode, a plug-in effect) leaves the source as it is.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, Document, Effect, Node};
+use add_vector_geom::{Affine, PathData, Point, Rect, SubPath, shapes};
 use serde_json::json;
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, Document, Effect, Node};
-use vectorcraft_geom::{Affine, PathData, Point, Rect, SubPath, shapes};
 
 use crate::{RenderOptions, Renderer};
 
@@ -33,16 +33,16 @@ fn manifest(id: &str) -> String {
 /// Installs live-effect plug-in `id`, which returns one piece: the square at 120, 40 filled red,
 /// with `look`'s keys added to it.
 fn install(id: &str, look: serde_json::Value) {
-    let module = wat::parse_str(vectorcraft_plugins::wat::returning(&manifest(id), &output(120.0, &look))).unwrap();
-    vectorcraft_plugins::registry::install_bytes(&module).unwrap();
+    let module = wat::parse_str(add_vector_plugins::wat::returning(&manifest(id), &output(120.0, &look))).unwrap();
+    add_vector_plugins::registry::install_bytes(&module).unwrap();
 }
 
 /// Installs live-effect plug-in `id` as [`install`] does, except that it returns the square at 160,
 /// 40 when its input holds the text `moved`.
 fn install_moving(id: &str, look: serde_json::Value, moved: &str) {
-    use vectorcraft_plugins::wat as tpl;
+    use add_vector_plugins::wat as tpl;
     let module = tpl::when_given_else(&manifest(id), tpl::Given::Input, moved, &output(160.0, &look), &output(120.0, &look));
-    vectorcraft_plugins::registry::install_bytes(&wat::parse_str(module).unwrap()).unwrap();
+    add_vector_plugins::registry::install_bytes(&wat::parse_str(module).unwrap()).unwrap();
 }
 
 /// A document with a blue rectangle over all of it and, above it, the square at `x`, 40 filled
@@ -97,10 +97,10 @@ fn a_piece_s_opacity_and_blending_mode_draw_and_survive_a_rerun() {
     assert!(near(p, [0, 0, 128]), "after the move: {p:?}");
     assert!(near(pixel_with(&mut r, &d, 130.0, 50.0), [0, 0, 255]), "the earlier piece is not drawn");
     assert!(near(pixel_with(&mut r, &d, 43.0, 50.0), [0, 0, 255]), "the moved source is not drawn");
-    assert_eq!(vectorcraft_plugins::effect::last_error(ID), None);
+    assert_eq!(add_vector_plugins::effect::last_error(ID), None);
     install(ID, json!({}));
     assert!(near(pixel(&document(ID, 4.0), 130.0, 50.0), [255, 0, 0]));
-    vectorcraft_plugins::registry::remove(ID);
+    add_vector_plugins::registry::remove(ID);
 }
 
 /// A piece's geometry effect reshapes it: Offset Path by 10 pt draws red 5 pt left of the square.
@@ -111,7 +111,7 @@ fn a_piece_s_geometry_effect_draws_on_it() {
     let d = document(ID, 0.0);
     assert!(near(pixel(&d, 115.0, 50.0), [255, 0, 0]), "{:?}", pixel(&d, 115.0, 50.0));
     assert!(near(pixel(&d, 130.0, 50.0), [255, 0, 0]));
-    vectorcraft_plugins::registry::remove(ID);
+    add_vector_plugins::registry::remove(ID);
 }
 
 /// An unknown blending mode, a plug-in effect (this one itself) and too many effects refuse the
@@ -129,8 +129,8 @@ fn a_refused_look_leaves_the_source_unchanged() {
         let d = document(&id, 0.0);
         assert!(near(pixel(&d, 10.0, 50.0), [0, 255, 0]), "{name}: the source draws");
         assert!(near(pixel(&d, 130.0, 50.0), [0, 0, 255]), "{name}: no piece");
-        let e = vectorcraft_plugins::effect::last_error(&id).unwrap_or_default();
+        let e = add_vector_plugins::effect::last_error(&id).unwrap_or_default();
         assert!(e.contains(field), "{name}: {e}");
-        vectorcraft_plugins::registry::remove(&id);
+        add_vector_plugins::registry::remove(&id);
     }
 }

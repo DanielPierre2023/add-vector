@@ -4,10 +4,10 @@
 //! the precomposed letters, one that builds them from its marks (GPOS mark-to-base and
 //! mark-to-mark), and one that has to borrow the marks from a fallback font.
 
+use add_vector_doc::{CharStyle, TextObject};
 use kurbo::{Point, Rect, Shape};
 use skrifa::MetadataProvider;
 use unicode_segmentation::UnicodeSegmentation;
-use vectorcraft_doc::{CharStyle, TextObject};
 use write_fonts::FontBuilder;
 use write_fonts::types::Tag;
 

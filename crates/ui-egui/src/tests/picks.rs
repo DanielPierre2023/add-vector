@@ -7,6 +7,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 // PLAN: assumed ui-egui depends on craft-host, craft-ui-panels and craft-ui (hub-w1/hub-w2 add them).
+use add_vector_engine::Session;
+use add_vector_engine::file_access;
 use craft::host::{Host, PickKind, PickRequest, Picked, ScriptedFiles};
 use craft::ui::contract::Bind;
 use craft::ui::dialog::{DialogId, HeldOk, OpenDialog, PromptKind, StandardPrompt};
@@ -14,11 +16,9 @@ use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, 
 use craft::ui::runtime::requests::{PathKind, PathRequest};
 use egui::{Pos2, Rect, vec2};
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
-use vectorcraft_engine::file_access;
 
 use crate::dialogs::confirm::REPLACE_FILES;
-use crate::{Services, VectorcraftApp, file_asks};
+use crate::{AddVectorApp, Services, file_asks};
 
 const SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="10" height="10"/></svg>"#;
 
@@ -61,18 +61,18 @@ impl Picker {
 
 /// Give `app` a scripted file service, a reader of [`SVG`] at any path (unless it has a reader) and
 /// a writer that lists the paths written.
-pub(crate) fn scripted(app: &mut VectorcraftApp) -> Picker {
+pub(crate) fn scripted(app: &mut AddVectorApp) -> Picker {
     scripted_files(app, ScriptedFiles::held())
 }
 
 /// [`scripted`] with picks that report whether they are sheets on the window (macOS).
-pub(crate) fn scripted_sheets(app: &mut VectorcraftApp, on: bool) -> Picker {
+pub(crate) fn scripted_sheets(app: &mut AddVectorApp, on: bool) -> Picker {
     scripted_files(app, ScriptedFiles::held().sheets(on))
 }
 
 /// [`scripted`] with `files` as the app's file service: the app's host carries it, and so does the
 /// window's context, as a frame installs the app's host there.
-fn scripted_files(app: &mut VectorcraftApp, files: ScriptedFiles) -> Picker {
+fn scripted_files(app: &mut AddVectorApp, files: ScriptedFiles) -> Picker {
     let files = Arc::new(files);
     install_files(app, files.clone());
     let written = Rc::new(RefCell::new(Vec::new()));
@@ -89,25 +89,25 @@ fn scripted_files(app: &mut VectorcraftApp, files: ScriptedFiles) -> Picker {
 
 /// Makes `files` the file service of `app`'s host and of its window's context, as a frame installs the app's host
 /// there; an app without a window gets one.
-pub(crate) fn install_files(app: &mut VectorcraftApp, files: Arc<ScriptedFiles>) {
+pub(crate) fn install_files(app: &mut AddVectorApp, files: Arc<ScriptedFiles>) {
     let ctx = app.ui_ctx.get_or_insert_with(crate::testing::ui_context).clone();
     app.host = Arc::new(app.host.with_files(files));
     Host::clone(&app.host).install(&ctx);
 }
 
 /// Runs `command` with no path: it asks for a file and replies that it waits for the pick (fl.A3).
-pub(crate) fn asks(app: &mut VectorcraftApp, command: &str) {
+pub(crate) fn asks(app: &mut AddVectorApp, command: &str) {
     assert_eq!(app.run(command, json!({})), Ok(json!({"pending": "fileDialog"})), "{command} waits for its pick");
 }
 
 /// Run what the frame runs for the picks: their continuations, then the saves.
-pub(crate) fn poll(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn poll(app: &mut AddVectorApp, ctx: &egui::Context) {
     file_asks::poll(app);
     crate::io::save::pump(app, ctx);
 }
 
 /// The dialogs the window has open, in opening order (the top one last).
-pub(crate) fn open_dialogs(app: &VectorcraftApp) -> Vec<OpenDialog> {
+pub(crate) fn open_dialogs(app: &AddVectorApp) -> Vec<OpenDialog> {
     app.dialogs().map(|d| d.with(|h| h.open_dialogs())).unwrap_or_default()
 }
 
@@ -115,7 +115,7 @@ pub(crate) fn open_dialogs(app: &VectorcraftApp) -> Vec<OpenDialog> {
 /// app's pump over the answer. A disabled OK does nothing, so the caller checks what the press did.
 /// A dialog that holds its OK files the answer for the app; once the pump accepted it the dialog
 /// closes, as its next pass would close it.
-pub(crate) fn answer_dialog(app: &mut VectorcraftApp, id: DialogId, fields: &[(&str, Value)], ok: bool) {
+pub(crate) fn answer_dialog(app: &mut AddVectorApp, id: DialogId, fields: &[(&str, Value)], ok: bool) {
     let ctx = app.ui_ctx.clone().expect("a window context");
     let host = app.dialogs().expect("the window's dialog host");
     host.with(|h| {
@@ -134,7 +134,7 @@ pub(crate) fn answer_dialog(app: &mut VectorcraftApp, id: DialogId, fields: &[(&
 
 /// The open question whether to replace a file: [`file_asks::ask_replace`]'s, with the file name it
 /// names, or the replace-files question of a save or export, which names a list.
-fn replace_question(app: &VectorcraftApp) -> Option<(DialogId, Option<String>)> {
+fn replace_question(app: &AddVectorApp) -> Option<(DialogId, Option<String>)> {
     app.dialogs()?.with(|h| {
         h.open_dialogs().into_iter().rev().find_map(|d| {
             if d.key.as_deref() == Some(REPLACE_FILES) {
@@ -149,13 +149,13 @@ fn replace_question(app: &VectorcraftApp) -> Option<(DialogId, Option<String>)> 
 }
 
 /// The file name the open replace question ([`file_asks::ask_replace`]) names.
-pub(crate) fn replace_asked(app: &VectorcraftApp) -> Option<String> {
+pub(crate) fn replace_asked(app: &AddVectorApp) -> Option<String> {
     replace_question(app).and_then(|(_, name)| name)
 }
 
 /// Proceeds with (`proceed`) or cancels the open replace question, then runs the app's pump over
 /// the answer, where what it allows is written.
-pub(crate) fn answer_replace(app: &mut VectorcraftApp, proceed: bool) {
+pub(crate) fn answer_replace(app: &mut AddVectorApp, proceed: bool) {
     let ctx = app.ui_ctx.clone().expect("a window context");
     let (id, _) = replace_question(app).expect("a replace question is open");
     let host = app.dialogs().expect("the window's dialog host");
@@ -165,7 +165,7 @@ pub(crate) fn answer_replace(app: &mut VectorcraftApp, proceed: bool) {
 }
 
 /// Opens a question on the window and draws one frame, so the app counts a dialog open → its id.
-pub(crate) fn show_question(app: &mut VectorcraftApp) -> DialogId {
+pub(crate) fn show_question(app: &mut AddVectorApp) -> DialogId {
     let ctx = app.ui_ctx.get_or_insert_with(crate::testing::ui_context).clone();
     crate::dialogs::confirm::ask(app, "Go on?", "", "edit.undo", json!({}));
     draw_dialogs(app, &ctx);
@@ -173,32 +173,32 @@ pub(crate) fn show_question(app: &mut VectorcraftApp) -> DialogId {
 }
 
 /// Closes dialog `id` and draws one frame, so the app no longer counts it open.
-pub(crate) fn close_shown(app: &mut VectorcraftApp, id: DialogId) {
+pub(crate) fn close_shown(app: &mut AddVectorApp, id: DialogId) {
     let ctx = app.ui_ctx.clone().expect("a window context");
     app.dialogs().expect("the window's dialog host").with(|h| h.cancel_by_id(&ctx, id));
     draw_dialogs(app, &ctx);
 }
 
 /// One frame that draws the open dialogs and runs the app's pump over their answers.
-pub(crate) fn draw_dialogs(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn draw_dialogs(app: &mut AddVectorApp, ctx: &egui::Context) {
     let mut out = ctx.run_ui(egui::RawInput::default(), |ui| dialogs(app, ui));
     out.textures_delta.clear();
 }
 
 /// Presses Cancel on dialog `id` and runs the app's pump over the answer.
-pub(crate) fn cancel_dialog(app: &mut VectorcraftApp, id: DialogId) {
+pub(crate) fn cancel_dialog(app: &mut AddVectorApp, id: DialogId) {
     let ctx = app.ui_ctx.clone().expect("a window context");
     let host = app.dialogs().expect("the window's dialog host");
     assert!(host.with(|h| h.cancel_by_id(&ctx, id)), "Cancel was refused");
     crate::dialogs::host::pump(app, &ctx);
 }
 
-fn app() -> VectorcraftApp {
-    VectorcraftApp::new(Session::new(), Services::default())
+fn app() -> AddVectorApp {
+    AddVectorApp::new(Session::new(), Services::default())
 }
 
 /// The picks' answers, then the rest of a frame's pumps (Save Changes goes on once its save is written).
-fn settle(app: &mut VectorcraftApp) {
+fn settle(app: &mut AddVectorApp) {
     let ctx = app.ui_ctx.clone().unwrap_or_default();
     poll(app, &ctx);
     crate::dialogs::host::pump(app, &ctx);
@@ -206,21 +206,21 @@ fn settle(app: &mut VectorcraftApp) {
 
 /// The id of the open dialog with `key`.
 // PLAN: assumed the hosted dialogs' keys equal the old dialog kinds (`svgOptions`, `missingFonts`).
-fn find(app: &VectorcraftApp, key: &str) -> Option<DialogId> {
+fn find(app: &AddVectorApp, key: &str) -> Option<DialogId> {
     open_dialogs(app).iter().find(|d| d.key.as_deref() == Some(key)).map(|d| d.id)
 }
 
-fn top(app: &VectorcraftApp) -> DialogId {
+fn top(app: &AddVectorApp) -> DialogId {
     open_dialogs(app).last().map(|d| d.id).expect("a dialog is open")
 }
 
-fn fields_of(app: &VectorcraftApp, id: DialogId) -> Option<Value> {
+fn fields_of(app: &AddVectorApp, id: DialogId) -> Option<Value> {
     open_dialogs(app).into_iter().find(|d| d.id == id).and_then(|d| d.fields)
 }
 
 /// One whole frame of the app (its `tick` polls the picks and opens the URL a save asked for) → the URLs the frame
 /// asked egui to open.
-fn opened_urls(app: &mut VectorcraftApp) -> Vec<String> {
+fn opened_urls(app: &mut AddVectorApp) -> Vec<String> {
     let ctx = app.ui_ctx.clone().unwrap_or_default();
     let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 900.0))), ..Default::default() };
     crate::testing::app_frame(app, &ctx, raw)
@@ -235,7 +235,7 @@ fn opened_urls(app: &mut VectorcraftApp) -> Vec<String> {
 }
 
 /// A hosted dialog with one folder row, open on the window's host.
-fn browse_dialog(app: &mut VectorcraftApp) -> DialogId {
+fn browse_dialog(app: &mut AddVectorApp) -> DialogId {
     let ctx = app.ui_ctx.clone().expect("a window context");
     let params = vec![Param::new("folder", "Folder", ParamKind::text("")).browse(PathKind::Folder)];
     let dialog = HostedParamDialog::new(&ctx, "browseTest", DialogFields::from_pairs([("folder", "")]), move |fields| {
@@ -245,7 +245,7 @@ fn browse_dialog(app: &mut VectorcraftApp) -> DialogId {
 }
 
 /// Asks for a folder on behalf of dialog `id`'s `folder` row.
-fn browse_folder(app: &mut VectorcraftApp, id: DialogId) {
+fn browse_folder(app: &mut AddVectorApp, id: DialogId) {
     file_asks::browse(app, id, PathRequest::new("folder", PathKind::Folder), PickRequest::folder("export"), file_asks::answer_path);
 }
 
@@ -257,9 +257,9 @@ const SCREEN: (f32, f32) = (1600.0, 6000.0);
 /// One frame of `draw` with `events` → its texts and where they were drawn.
 fn frame(
     ctx: &egui::Context,
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     events: Vec<egui::Event>,
-    draw: &impl Fn(&mut VectorcraftApp, &mut egui::Ui),
+    draw: &impl Fn(&mut AddVectorApp, &mut egui::Ui),
 ) -> Vec<(String, Rect)> {
     fn texts(s: &egui::Shape, out: &mut Vec<(String, Rect)>) {
         match s {
@@ -287,7 +287,7 @@ fn at(texts: &[(String, Rect)], label: &str) -> Pos2 {
 }
 
 /// Draw `draw` until it settles, then click its text `label`.
-fn click(app: &mut VectorcraftApp, label: &str, draw: impl Fn(&mut VectorcraftApp, &mut egui::Ui)) {
+fn click(app: &mut AddVectorApp, label: &str, draw: impl Fn(&mut AddVectorApp, &mut egui::Ui)) {
     let ctx = app.ui_ctx.clone().unwrap_or_default();
     crate::testing::install(&ctx);
     frame(&ctx, app, vec![], &draw);
@@ -301,7 +301,7 @@ fn click(app: &mut VectorcraftApp, label: &str, draw: impl Fn(&mut VectorcraftAp
 }
 
 /// The open dialogs, drawn as the shell draws them, then the app's pump over their answers.
-pub(crate) fn dialogs(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+pub(crate) fn dialogs(app: &mut AddVectorApp, ui: &mut egui::Ui) {
     if let Some(host) = app.dialogs() {
         host.with(|h| h.run(ui));
     }
@@ -314,7 +314,7 @@ pub(crate) fn dialogs(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
 #[test]
 fn a_command_asks_for_a_file_and_goes_on_with_the_answer() {
     type Answer = fn(&Picker);
-    type Then = fn(&mut VectorcraftApp, &Picker);
+    type Then = fn(&mut AddVectorApp, &Picker);
     // PLAN: `ui.findLinksInFolder` needs a linked image and a folder search; the find-links tests cover it.
     let rows: [(&str, PickKind, Answer, Then); 3] = [
         (
@@ -405,7 +405,7 @@ fn a_pdf_automation_asked_for_is_not_opened_when_its_save_panel_answers() {
 fn a_replace_question_goes_on_under_the_access_it_was_asked_with() {
     let mut app = app();
     app.ui_ctx = Some(crate::testing::ui_context());
-    let (inside, outside) = (vectorcraft_testkit::TempDir::new("replace-scope-in"), vectorcraft_testkit::TempDir::new("replace-scope-out"));
+    let (inside, outside) = (add_vector_testkit::TempDir::new("replace-scope-in"), add_vector_testkit::TempDir::new("replace-scope-out"));
     let roots = file_access::AutomationRoots::new(&[inside.as_path()], &[inside.as_path()]).unwrap();
     let path = inside.join("Art.svg").to_string_lossy().into_owned();
     let elsewhere = outside.join("Art.svg").to_string_lossy().into_owned();
@@ -431,8 +431,7 @@ fn a_replace_files_question_runs_its_command_under_the_access_it_was_asked_with(
     let mut app = app();
     app.ui_ctx = Some(crate::testing::ui_context());
     app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
-    let (inside, outside) =
-        (vectorcraft_testkit::TempDir::new("replace-files-scope-in"), vectorcraft_testkit::TempDir::new("replace-files-scope-out"));
+    let (inside, outside) = (add_vector_testkit::TempDir::new("replace-files-scope-in"), add_vector_testkit::TempDir::new("replace-files-scope-out"));
     let roots = file_access::AutomationRoots::new(&[inside.as_path()], &[inside.as_path()]).unwrap();
     let elsewhere = outside.join("Other.svg");
     std::fs::write(&elsewhere, SVG).unwrap();
@@ -456,7 +455,7 @@ fn a_replace_files_question_runs_its_command_under_the_access_it_was_asked_with(
 fn a_confirmation_runs_its_command_under_the_access_it_was_asked_with() {
     let mut app = app();
     app.ui_ctx = Some(crate::testing::ui_context());
-    let (inside, outside) = (vectorcraft_testkit::TempDir::new("confirm-scope-in"), vectorcraft_testkit::TempDir::new("confirm-scope-out"));
+    let (inside, outside) = (add_vector_testkit::TempDir::new("confirm-scope-in"), add_vector_testkit::TempDir::new("confirm-scope-out"));
     let roots = file_access::AutomationRoots::new(&[inside.as_path()], &[inside.as_path()]).unwrap();
     let elsewhere = outside.join("Other.svg");
     std::fs::write(&elsewhere, SVG).unwrap();
@@ -517,7 +516,7 @@ fn keyboard_shortcuts_export_text_writes_the_working_set_as_text() {
     let texts = texts.borrow();
     let [(path, text)] = texts.as_slice() else { panic!("{texts:?}") };
     assert_eq!(path, "/keys/list.txt");
-    assert!(text.starts_with("Keyboard Shortcuts · VectorCraft Defaults\n"), "{text}");
+    assert!(text.starts_with("Keyboard Shortcuts · ADD Vector Defaults\n"), "{text}");
     assert!(text.contains(&format!("\t{}\n", crate::keymap::chord_text("Ctrl+S"))), "{text}");
 }
 
@@ -569,7 +568,7 @@ fn keyboard_shortcuts_import_opens_a_text_set_over_the_dialog() {
     app.run("edit.keyboardShortcuts", json!({})).unwrap();
     app_frame(&ctx, &mut app, false);
     // Keyboard Shortcuts is the framework's dialog, not one of the dialog host's: the review is its own page over it.
-    let review = |app: &VectorcraftApp| app.shortcuts_dialog.as_ref().and_then(|d| d.state.snapshot(d.keymap.as_ref()?)?.review.map(|r| r.name));
+    let review = |app: &AddVectorApp| app.shortcuts_dialog.as_ref().and_then(|d| d.state.snapshot(d.keymap.as_ref()?)?.review.map(|r| r.name));
     assert!(app.shortcuts_dialog.as_ref().is_some_and(|d| d.state.is_open()), "Keyboard Shortcuts opens");
     click(&mut app, "Import…", |app, ui| app.ui(ui));
     assert_eq!(picker.requests().iter().map(|r| r.kind).collect::<Vec<_>>(), [PickKind::Open], "Import… asks for the file");
@@ -666,7 +665,7 @@ fn nothing_closes_or_quits_while_a_sheet_is_open() {
     assert!(!app.file_dialog_open() && !app.file_sheet_open());
     asks(&mut app, "file.open");
     assert!(app.file_dialog_open() && app.file_sheet_open());
-    let refused = |app: &mut VectorcraftApp| {
+    let refused = |app: &mut AddVectorApp| {
         for (id, p) in [("app.quit", json!({})), ("file.close", json!({})), ("file.close", json!({"index": 0})), ("file.closeAll", json!({}))] {
             assert_eq!(app.run(id, p.clone()), Err(file_asks::busy().to_string()), "{id} {p}");
         }
@@ -761,7 +760,7 @@ fn an_open_answer_goes_on_after_the_active_document_closes() {
 fn save_changes_answers_for_its_own_document() {
     let mut app = app();
     let picker = scripted_sheets(&mut app, false);
-    let modified = |app: &mut VectorcraftApp| app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
+    let modified = |app: &mut AddVectorApp| app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
     // X clean, A modified and untitled, C modified with a file.
     app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
     app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
@@ -809,7 +808,7 @@ fn save_changes_answered_by_a_save_dialog_keeps_the_front_document() {
 
 /// One whole frame of the app (its logic and its window, then the close path the desktop host runs); `close` presses
 /// the window's close button.
-fn app_frame(ctx: &egui::Context, app: &mut VectorcraftApp, close: bool) -> Vec<egui::ViewportCommand> {
+fn app_frame(ctx: &egui::Context, app: &mut AddVectorApp, close: bool) -> Vec<egui::ViewportCommand> {
     let mut raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 900.0))), ..Default::default() };
     if close {
         raw.viewports.entry(egui::ViewportId::ROOT).or_default().events.push(egui::ViewportEvent::Close);
@@ -850,11 +849,11 @@ fn inspect_tells_the_file_dialog_open() {
     let mut app = app();
     let picker = scripted(&mut app);
     let ctx = app.ui_ctx.clone().unwrap();
-    let shows = |app: &VectorcraftApp| crate::control::inspect(app, &ctx)["fileDialog"].clone();
+    let shows = |app: &AddVectorApp| crate::control::inspect(app, &ctx)["fileDialog"].clone();
     app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
     assert_eq!(shows(&app), Value::Null);
     /// What asks for a kind of pick.
-    type Ask = fn(&mut VectorcraftApp);
+    type Ask = fn(&mut AddVectorApp);
     let asks: [(&str, Ask); 4] = [
         ("open", |app| asks(app, "file.open")),
         ("save", |app| asks(app, "file.saveAs")),
@@ -885,7 +884,7 @@ fn missing_fonts_says_why_the_folder_picked_wasnt_searched() {
     let picker = scripted(&mut app);
     app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
     app.services.write = None;
-    let root = std::fs::canonicalize(vectorcraft_testkit::temp_dir("missing-fonts-refused")).unwrap();
+    let root = std::fs::canonicalize(add_vector_testkit::temp_dir("missing-fonts-refused")).unwrap();
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.run("text.create", json!({"x": 10, "y": 40, "text": "Type", "font": "Findme Sans 3"})).unwrap();
     let doc = root.join("doc.vectorcraft");
@@ -896,15 +895,15 @@ fn missing_fonts_says_why_the_folder_picked_wasnt_searched() {
     settle(&mut app);
     let missing = find(&app, "missingFonts").expect("Missing Fonts");
     // The test's folder is the home folder: its Library holds other apps' folders.
-    app.session.search_rules = Some(vectorcraft_engine::cmd::findfiles::Rules { home: Some(root.clone()), ..Default::default() });
+    app.session.search_rules = Some(add_vector_engine::cmd::findfiles::Rules { home: Some(root.clone()), ..Default::default() });
     let fonts = root.join("Library").join("Application Support").join("Font Tool").join("Export");
     std::fs::create_dir_all(&fonts).unwrap();
-    std::fs::write(fonts.join("Findme.otf"), vectorcraft_testkit::fonts::renamed("Findme Sans 3")).unwrap();
+    std::fs::write(fonts.join("Findme.otf"), add_vector_testkit::fonts::renamed("Findme Sans 3")).unwrap();
     click(&mut app, "Find in Folder…", dialogs);
     assert_eq!(picker.requests().iter().map(|r| r.kind).collect::<Vec<_>>(), [PickKind::Folder]);
     picker.answer(&[&fonts.to_string_lossy()]);
     let ctx = app.ui_ctx.clone().unwrap();
-    let state = |app: &VectorcraftApp| fields_of(app, missing).map(|f| f["state"].clone());
+    let state = |app: &AddVectorApp| fields_of(app, missing).map(|f| f["state"].clone());
     let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
     loop {
         app_frame(&ctx, &mut app, false);
@@ -916,6 +915,6 @@ fn missing_fonts_says_why_the_folder_picked_wasnt_searched() {
     // PLAN: assumed Missing Fonts' `state` field and the line's text carry over (files-w11).
     assert_eq!(state(&app), Some(json!("failed")));
     let text = frame(&ctx, &mut app, vec![], &dialogs).into_iter().map(|(t, _)| t).collect::<Vec<_>>().join("\n");
-    assert!(text.contains("VectorCraft doesn't search other apps' or the system's folders"), "{text}");
+    assert!(text.contains("ADD Vector doesn't search other apps' or the system's folders"), "{text}");
     assert!(!text.contains("Not found"), "the folder wasn't searched: {text}");
 }

@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
+use add_vector_color::cms::{self, Cms, ColorSettings, DEVICE_CMYK, GENERIC_CMYK, SRGB};
+use add_vector_color::{Color, Gradient, GradientKind, GradientMethod, GradientPaint, GradientStop, Paint, Swatch};
+use add_vector_doc::{Appearance, ColorMode, Document, ImageBlob, ImageObject, Node, NodeKind};
+use add_vector_geom::{Affine, Rect, shapes};
 use craft::pdf::syntax::Pdf;
 use craft::pdf::syntax::object::{Array, Dict, Name, ObjectIdentifier, Stream};
 use serde_json::{Value, json};
-use vectorcraft_color::cms::{self, Cms, ColorSettings, DEVICE_CMYK, GENERIC_CMYK, SRGB};
-use vectorcraft_color::{Color, Gradient, GradientKind, GradientMethod, GradientPaint, GradientStop, Paint, Swatch};
-use vectorcraft_doc::{Appearance, ColorMode, Document, ImageBlob, ImageObject, Node, NodeKind};
-use vectorcraft_geom::{Affine, Rect, shapes};
 
 use crate::*;
 
@@ -175,7 +175,7 @@ fn blend_steps_between_spot_gradients_with_process_plates_print_both_inks() {
     let step_pdf = |a: &Paint, b: &Paint| {
         let mut d = doc(ColorMode::Cmyk, &[]);
         d.swatches.push(Swatch { name: "Gold".into(), paint: Paint::solid(Color::cmyk(0.0, 0.2, 0.8, 0.1)), global: true, spot: true });
-        let step = vectorcraft_doc::blend::lerp_paint(a, b, 0.5);
+        let step = add_vector_doc::blend::lerp_paint(a, b, 0.5);
         let l = d.layers[0].id;
         let n = Node::path(d.alloc_id(), shapes::rectangle(Rect::new(10.0, 10.0, 110.0, 30.0)), Appearance::basic(step, Paint::None, 0.0));
         d.insert(Some(l), 0, n).unwrap();
@@ -218,7 +218,7 @@ fn spot_inks_named_all_or_none_are_written_under_names_of_their_own() {
         }
         // A fill of the spot ink with a Registration stroke, a gradient of the spot ink's tints,
         // and a gradient from Gold to the spot ink.
-        let registration = solid(vectorcraft_color::swatch::REGISTRATION, Color::cmyk(1.0, 1.0, 1.0, 1.0));
+        let registration = solid(add_vector_color::swatch::REGISTRATION, Color::cmyk(1.0, 1.0, 1.0, 1.0));
         rect(&mut d, 0, 10.0, solid(name, gold), registration);
         rect(&mut d, 1, 40.0, gradient(vec![stop(0.0, name, 1.0), stop(1.0, name, 0.25)]), Paint::None);
         rect(&mut d, 2, 70.0, gradient(vec![stop(0.0, "Gold", 1.0), stop(1.0, name, 1.0)]), Paint::None);

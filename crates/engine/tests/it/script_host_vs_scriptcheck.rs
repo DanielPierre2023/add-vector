@@ -1,18 +1,18 @@
 //! Every global and member the script host (`script.run`) adds to the JavaScript engine is in one of
 //! the tables below, and each name that reaches outside the document has the `outside` id
-//! `script.check` (`vectorcraft-scriptcheck`) gives it. The names are read from a run: the own
+//! `script.check` (`add-vector-scriptcheck`) gives it. The names are read from a run: the own
 //! properties of the global object, of each object or function it holds and of each function's
-//! `prototype`, with a setter listed again as `name=`. The names a plain `vectorcraft_js::Realm` with
+//! `prototype`, with a setter listed again as `name=`. The names a plain `add_vector_js::Realm` with
 //! E4X also has are the language's, which reach files and other apps only through the host; `eval` and
 //! `Function` still have rows, since they run code the checker can't read. A name the host adds
 //! without a row fails the test.
 
 use std::collections::BTreeSet;
 
+use add_vector_engine::Session;
+use add_vector_js::{DirectiveName, JsValue, Options, Realm};
+use add_vector_scriptcheck::{Limits, check};
 use serde_json::json;
-use vectorcraft_engine::Session;
-use vectorcraft_js::{DirectiveName, JsValue, Options, Realm};
-use vectorcraft_scriptcheck::{Limits, check};
 
 /// The names that reach outside the document: each with a script that uses it and the `outside` id
 /// the checker gives that script.
@@ -162,7 +162,7 @@ const INSIDE: &[(&str, &str)] = &[
 const BARE_CLASSES: &str = "BlendItem CompoundPathItem EnvelopeItem GraphItem GroupItem IntertwineItem MeshItem PathItem \
      PlacedDocumentItem PlacedItem RasterItem RepeatItem SymbolItem TextFrame";
 
-/// The name the checker does not read, which also stands for its members: `vc` is VectorCraft's
+/// The name the checker does not read, which also stands for its members: `vc` is ADD Vector's
 /// own API, and what `vc.run` does depends on the command it runs.
 const NOT_CHECKED: &str = "vc";
 
@@ -203,7 +203,7 @@ fn host_names() -> BTreeSet<String> {
 
 /// The names a plain JavaScript engine with E4X has.
 fn language_names() -> BTreeSet<String> {
-    match Realm::with_options(Options { e4x: true, ..Options::default() }, vectorcraft_js::Limits::default()).run(LIST) {
+    match Realm::with_options(Options { e4x: true, ..Options::default() }, add_vector_js::Limits::default()).run(LIST) {
         Ok(JsValue::String(text)) => text.lines().map(str::to_string).collect(),
         other => panic!("no list: {other:?}"),
     }
@@ -244,7 +244,7 @@ fn directive_line(d: DirectiveName) -> &'static str {
         DirectiveName::IncludePath => "#includepath \"lib\"",
         DirectiveName::Script => "#script Tidy",
         DirectiveName::Strict => "#strict on",
-        DirectiveName::Target => "#target vectorcraft",
+        DirectiveName::Target => "#target add-vector",
         DirectiveName::TargetEngine => "#targetengine session",
     }
 }

@@ -7,6 +7,8 @@
 
 // PLAN: assumed `craft = { workspace = true }` in this crate's Cargo.toml (owner: hub-w1); `craft_ui` does not re-export
 // the editor input types, so they come through the `craft::behavior` facade.
+use add_vector_engine::ViewInfo;
+use add_vector_tools::{Mods, SurroundingUnit, ToolKey};
 use craft::behavior::{EditCommand, EditorInput, Granularity, Metrics, MoveMods, NavMove, PartKey, Sense, SurroundingUnit as ImeUnit, TextPos};
 use craft::keymap::{Binding, Chord, CommandDef, CommandRef, KeyInput, Layout, Overrides};
 use craft::ui::contract::{
@@ -20,10 +22,8 @@ use craft::ui::runtime::windows::WindowHost;
 use craft::ui::style::{ComponentStyle, StyleCx};
 use egui::{Rect, Response, Vec2};
 use serde_json::json;
-use vectorcraft_engine::ViewInfo;
-use vectorcraft_tools::{Mods, SurroundingUnit, ToolKey};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 // PLAN: assumed `toggle_face(app, Face) -> Result<Value, String>` and `Face` from `panels::character` (ty.S10).
 use crate::panels::character::{Face, text_copy, text_key, text_paste, toggle_face};
 
@@ -208,7 +208,7 @@ impl TypeEditorCommand {
 /// goes when the text that came with it is other than its key's own (Alt+G typing ğ on a Turkish layout), so that text
 /// is typed as it came, as production typed what the layout typed; with its key's own text or none it types its
 /// character. An input method's text after the press is typed whatever the press binds.
-pub(crate) fn keep_layout_text(app: &VectorcraftApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
+pub(crate) fn keep_layout_text(app: &AddVectorApp, ctx: &egui::Context, raw: &mut egui::RawInput) {
     let platform = crate::keymap::platform();
     let host = WindowHost::of(ctx);
     if platform.is_mac() || !app.session.tool_wants_text() || raw.viewport_id != host.key_window() || !host.typing() {
@@ -244,7 +244,7 @@ pub(crate) fn keep_layout_text(app: &VectorcraftApp, ctx: &egui::Context, raw: &
 
 /// End an IME composition outside the IME (a click away, the editor losing the keys): the marked text stays as typed.
 /// The framework interrupts and discards the OS composition once the part reports `composing = false`.
-pub(crate) fn keep_marked_text(app: &mut VectorcraftApp) {
+pub(crate) fn keep_marked_text(app: &mut AddVectorApp) {
     let Some(m) = app.ime_marked.take() else { return };
     if app.session.tool_composing() {
         // Errors are already reported by the engine's interaction.
@@ -280,7 +280,7 @@ pub(crate) struct TypeEditorStyle {
 pub(crate) struct TypeEditor<'a> {
     #[common]
     common: Common,
-    app: &'a mut VectorcraftApp,
+    app: &'a mut AddVectorApp,
     caret: Rect,
     /// The window's context, which the app commands run in.
     ctx: egui::Context,
@@ -288,7 +288,7 @@ pub(crate) struct TypeEditor<'a> {
 
 impl<'a> TypeEditor<'a> {
     /// A part for the tool's caret at `caret`, the instance of [`TypeEditorCommand`]'s scope while it has the keys.
-    fn new(app: &'a mut VectorcraftApp, caret: Rect, ctx: egui::Context) -> Self {
+    fn new(app: &'a mut AddVectorApp, caret: Rect, ctx: egui::Context) -> Self {
         TypeEditor { common: Common::new(), app, caret, ctx }.label(tl!("Type")).command_scope(TYPE_EDITOR_SCOPE)
     }
 
@@ -377,7 +377,7 @@ impl<'a> TypeEditor<'a> {
 }
 
 /// Escape or Cmd+Enter, which end the edit: the tool's requests run, so it goes back to the tool used before.
-fn end_edit(app: &mut VectorcraftApp, key: ToolKey, mods: Mods, view: ViewInfo) {
+fn end_edit(app: &mut AddVectorApp, key: ToolKey, mods: Mods, view: ViewInfo) {
     let r = app.session.tool_key(key, mods, view);
     crate::canvas::apply_requests(app, r);
 }
@@ -487,7 +487,7 @@ impl Component for TypeEditor<'_> {
 
 /// Shows the editor part over the Type tool's caret while the tool edits text, before the tool host; returns the part's
 /// id. A new edit target is a new IME owner, so a reloaded document interrupts its composition.
-pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) -> Option<egui::Id> {
+pub(crate) fn show(app: &mut AddVectorApp, ui: &mut egui::Ui) -> Option<egui::Id> {
     if !app.session.tool_wants_text() || app.viewport_hidden(ui.ctx()) {
         return None;
     }
@@ -509,7 +509,7 @@ pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) -> Option<egui::
 /// marquee). Called in the pass its press ends, after the tool host: while the edit goes on (the press placed the
 /// caret, or a held Space or Cmd+Space lent a view tool), `editor`, the part shown in this pass, takes the keys back,
 /// so typing goes on in the text as in production.
-pub(crate) fn keep_keys(app: &VectorcraftApp, ctx: &egui::Context, editor: egui::Id) {
+pub(crate) fn keep_keys(app: &AddVectorApp, ctx: &egui::Context, editor: egui::Id) {
     if app.session.tool_wants_text() {
         focus::request(ctx, FocusTarget::Id(editor));
     }

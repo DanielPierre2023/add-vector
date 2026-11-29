@@ -1,18 +1,18 @@
 //! The interface fonts ([`ui_fonts`]) installed on a fresh context, as an embedder that draws the panels and dialogs
 //! installs them (`embed::install`): every family they draw in is bound, so an effect dialog draws. CI also runs it
 //! as an embedder that brings its own document fonts builds the crate
-//! (`cargo test -p vectorcraft-ui-egui --no-default-features --test install_fonts`).
+//! (`cargo test -p add-vector-ui-egui --no-default-features --test install_fonts`).
 
+use add_vector_engine::Session;
+use add_vector_ui_egui::{AddVectorApp, ui_fonts};
 use craft::ui::fonts::SEMIBOLD;
 use craft::ui::shell::embed;
 use egui::accesskit::Role;
 use egui::{FontFamily, Pos2, RawInput, Rect, vec2};
 use serde_json::json;
-use vectorcraft_engine::Session;
-use vectorcraft_ui_egui::{VectorcraftApp, ui_fonts};
 
 /// One frame of the whole app → whether its accessibility tree holds a dialog.
-fn frame(app: &mut VectorcraftApp, ctx: &egui::Context) -> bool {
+fn frame(app: &mut AddVectorApp, ctx: &egui::Context) -> bool {
     let raw = RawInput { focused: true, screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1600.0, 1100.0))), ..Default::default() };
     embed::before_input(ctx, |out| app.frame_input(out));
     let mut output = ctx.run_ui(raw, |ui| {
@@ -27,7 +27,7 @@ fn frame(app: &mut VectorcraftApp, ctx: &egui::Context) -> bool {
 /// families the panels draw in (proportional, monospace and semibold) each have a face.
 #[test]
 fn an_effect_dialog_draws_with_the_fonts_embed_install_sets_up() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
     app.run("select.all", json!({})).unwrap();

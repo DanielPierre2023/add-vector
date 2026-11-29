@@ -8,6 +8,9 @@
 //! options of `document.exportDxf`. OK remembers the options for next time and writes the file
 //! (asking where when there is no path); bad options keep the dialog open.
 
+use add_vector_cad::{ColorDepth, DxfPreset, DxfVersion, Preserve, RasterFormat};
+use add_vector_doc::Unit;
+use add_vector_engine::cmd::fileio;
 use craft::ui::contract::{Bind, Entry, Show as _, ShowContainer as _};
 use craft::ui::display::{Shade, Text};
 use craft::ui::layout_components::Row;
@@ -16,13 +19,10 @@ use craft::ui::pickers::Select;
 use craft::ui::style::TypeRole;
 use craft::ui::text::NumberField;
 use serde_json::{Map, Value, json};
-use vectorcraft_cad::{ColorDepth, DxfPreset, DxfVersion, Preserve, RasterFormat};
-use vectorcraft_doc::Unit;
-use vectorcraft_engine::cmd::fileio;
 
 use super::export_host::{self, After, Export, Open};
 use super::form;
-use crate::{VectorcraftApp, io};
+use crate::{AddVectorApp, io};
 
 pub(super) const KIND: &str = "dxfOptions";
 
@@ -144,7 +144,7 @@ pub(crate) fn scale_param(disabled_when: Option<(&str, FieldValue)>) -> Param {
             Unit::ALL.iter().filter(|u| **u != Unit::FeetInches).map(|u| Entry::new(u.label().to_string(), u.label())).collect();
         let mut unit = fields.text("unit").map_or_else(|| Unit::Millimeters.label().to_string(), str::to_string);
         let mut scale = Some(fields.number("scale").unwrap_or(1.0));
-        let (lo, hi) = (*vectorcraft_cad::SCALE_RANGE.start(), *vectorcraft_cad::SCALE_RANGE.end());
+        let (lo, hi) = (*add_vector_cad::SCALE_RANGE.start(), *add_vector_cad::SCALE_RANGE.end());
         let shown = Row::new()
             .show(ui, |ui, _| {
                 Text::new("1").show(ui);
@@ -173,12 +173,12 @@ pub(crate) fn scale_param(disabled_when: Option<(&str, FieldValue)>) -> Param {
 /// Open DXF Options for an export whose params (path, artboard choice, any DXF option) are
 /// `params`, over the options used last. A `dxfPreset` in `params` sets its fields under the
 /// options `params` gives.
-pub fn open(app: &mut VectorcraftApp, params: &Value) {
+pub fn open(app: &mut AddVectorApp, params: &Value) {
     open_with(app, params, false);
 }
 
 /// [`open`] for Export Selection when `selection` is set: the options then write the selected art alone.
-pub fn open_with(app: &mut VectorcraftApp, params: &Value, selection: bool) {
+pub fn open_with(app: &mut AddVectorApp, params: &Value, selection: bool) {
     let mut fields = defaults();
     if let Some(o) = app.ui.dxf_options.as_object() {
         fields.extend(o.iter().map(|(k, v)| (k.clone(), v.clone())));
@@ -215,7 +215,7 @@ pub fn open_with(app: &mut VectorcraftApp, params: &Value, selection: bool) {
 }
 
 /// Check the options, remember them, and write the file(s).
-pub(super) fn confirm(app: &mut VectorcraftApp, open: &Open, fields: &DialogFields) -> Result<After, String> {
+pub(super) fn confirm(app: &mut AddVectorApp, open: &Open, fields: &DialogFields) -> Result<After, String> {
     // A preset or field set since the dialog last drew (the control channel sets fields without
     // drawing) counts as drawn.
     let mut fields = fields.clone();

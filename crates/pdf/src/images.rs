@@ -34,10 +34,10 @@ use image::imageops::FilterType;
 use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageFormat, ImageReader};
 use krilla::image::{BitsPerComponent, CustomImage, Image, ImageColorspace};
 
-use vectorcraft_color::cms::{IccProfile, Intent};
-use vectorcraft_doc::ImageBlob;
-use vectorcraft_doc::cmyk::{Inks, jpeg_components};
-use vectorcraft_doc::resample::{Resample, premultiply, resized, unpremultiply};
+use add_vector_color::cms::{IccProfile, Intent};
+use add_vector_doc::ImageBlob;
+use add_vector_doc::cmyk::{Inks, jpeg_components};
+use add_vector_doc::resample::{Resample, premultiply, resized, unpremultiply};
 
 use crate::output::{CmykPixels, Pixels};
 use crate::{CompressionSettings, Downsample, ImageCodec, JpegQuality, MonoCodec};
@@ -97,7 +97,7 @@ fn icc_for(icc: Option<Vec<u8>>, space: ImageColorspace) -> Option<Arc<Vec<u8>>>
 pub(crate) fn source_icc(bytes: &[u8]) -> Option<Vec<u8>> {
     let reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
     if reader.format() == Some(ImageFormat::Tiff) {
-        return vectorcraft_doc::cmyk::tiff_icc_profile(bytes);
+        return add_vector_doc::cmyk::tiff_icc_profile(bytes);
     }
     let mut decoder = reader.into_decoder().ok()?;
     decoder.icc_profile().ok().flatten().filter(|icc| !icc.is_empty())
@@ -382,9 +382,9 @@ impl<'a> CmykTag<'a> {
 }
 
 /// JPEG `bytes` as they are embedded: without their `ICC_PROFILE` segments with `remove`
-/// ([`vectorcraft_doc::cmyk::jpeg_without_icc`]). `None` when those can't be taken out.
+/// ([`add_vector_doc::cmyk::jpeg_without_icc`]). `None` when those can't be taken out.
 pub(crate) fn jpeg_data(bytes: &[u8], remove: bool) -> Option<Vec<u8>> {
-    if remove { vectorcraft_doc::cmyk::jpeg_without_icc(bytes) } else { Some(bytes.to_vec()) }
+    if remove { add_vector_doc::cmyk::jpeg_without_icc(bytes) } else { Some(bytes.to_vec()) }
 }
 
 /// The ICC profile image `bytes` carries ([`source_icc`]), when it is a well-formed profile of

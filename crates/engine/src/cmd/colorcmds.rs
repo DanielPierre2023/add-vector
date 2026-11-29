@@ -11,18 +11,18 @@ use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use add_vector_color::cms::Model;
+use add_vector_color::harmony::{self, Guide, GuideOptions, Harmony};
+use add_vector_color::wcag::{self, Category};
+use add_vector_color::{BlendMode, Color, Paint, keep_model};
+use add_vector_doc::live::lerp_color;
+use add_vector_doc::pattern::PatternDef;
+pub(crate) use add_vector_doc::recolor::map_paint;
+use add_vector_doc::recolor::{ColorVisitor, Reach, map_links, recolor_node};
+use add_vector_doc::{Document, ImageBlob, MAX_RASTER_ALLOC, Node, NodeId, NodeKind};
+use add_vector_render::encode::png::{PngOptions, encode_indexed};
+use add_vector_render::encode::quantize::{Dither, Indexed, PaletteOptions, Reduction, quantize, quantize_to};
 use serde_json::{Value, json};
-use vectorcraft_color::cms::Model;
-use vectorcraft_color::harmony::{self, Guide, GuideOptions, Harmony};
-use vectorcraft_color::wcag::{self, Category};
-use vectorcraft_color::{BlendMode, Color, Paint, keep_model};
-use vectorcraft_doc::live::lerp_color;
-use vectorcraft_doc::pattern::PatternDef;
-pub(crate) use vectorcraft_doc::recolor::map_paint;
-use vectorcraft_doc::recolor::{ColorVisitor, Reach, map_links, recolor_node};
-use vectorcraft_doc::{Document, ImageBlob, MAX_RASTER_ALLOC, Node, NodeId, NodeKind};
-use vectorcraft_render::encode::png::{PngOptions, encode_indexed};
-use vectorcraft_render::encode::quantize::{Dither, Indexed, PaletteOptions, Reduction, quantize, quantize_to};
 
 use super::edit::selected_roots;
 use super::{
@@ -141,7 +141,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Contrast",
             [],
             None,
-            "{color?: a color (#rrggbbaa and #rgba are refused; default the active Fill or Stroke proxy's color, or its selected gradient stop or freeform point, or a gradient mesh's first picked point; a picked object's solid color mixed towards the fill that stains its dynamic symbol instance), against?: a color or \"below\" (default: the color VectorCraft draws at the center of the selection's bounds with the selected objects hidden, as the canvas shows it without template layers and guides; a picked object of a dynamic symbol instance hides only itself and is measured at its own center; needs a selection), opacity?: 0..100 (default the opacity the proxy's color is drawn with: the object's opacity times that of its groups and layer (for a picked symbol object, also of its instance and the groups of the symbol's art around it), its fill's or stroke's row (not for type's character paint) and a stop's or point's own, a translucent group or layer drawing the art inside it, the art behind the object included, over what is outside it; 100 for a given `color` or while the active tool paints with the proxy's color)} the WCAG 2 contrast ratio (https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) of the color, drawn at that opacity over the background with the blend modes the proxy's color is drawn with (its row's, the object's and those of its groups and layer, innermost first, each blending the result with the art below it inside the object, groups and layer around it, the object's rows below its row included (with `against` or `opacity` given, with the background); inside an object, group or layer that isolates its blending, the modes blend only with the art it holds; Normal for a given `color` or while the active tool paints with the proxy's color), against the background, in display sRGB: normal text needs 4.5:1 for AA and 7:1 for AAA, large text 3:1 and 4.5:1, and graphics 3:1 for AA; the unrounded ratio is compared → {ratio, against: \"#rrggbb\" (the background in working RGB, as `against` takes it; the sampled one rounded to 8 bits, so giving it back answers the same ratio unless `opacity` is omitted and a group or layer around the object is translucent, has a blend mode or isolates its blending, or the measured row is translucent or blends over rows below it, since a given background stands for the art below each such level), normalText: {aa, aaa}, largeText: {aa, aaa}, graphics: {aa}}",
+            "{color?: a color (#rrggbbaa and #rgba are refused; default the active Fill or Stroke proxy's color, or its selected gradient stop or freeform point, or a gradient mesh's first picked point; a picked object's solid color mixed towards the fill that stains its dynamic symbol instance), against?: a color or \"below\" (default: the color ADD Vector draws at the center of the selection's bounds with the selected objects hidden, as the canvas shows it without template layers and guides; a picked object of a dynamic symbol instance hides only itself and is measured at its own center; needs a selection), opacity?: 0..100 (default the opacity the proxy's color is drawn with: the object's opacity times that of its groups and layer (for a picked symbol object, also of its instance and the groups of the symbol's art around it), its fill's or stroke's row (not for type's character paint) and a stop's or point's own, a translucent group or layer drawing the art inside it, the art behind the object included, over what is outside it; 100 for a given `color` or while the active tool paints with the proxy's color)} the WCAG 2 contrast ratio (https://www.w3.org/TR/WCAG22/#dfn-contrast-ratio) of the color, drawn at that opacity over the background with the blend modes the proxy's color is drawn with (its row's, the object's and those of its groups and layer, innermost first, each blending the result with the art below it inside the object, groups and layer around it, the object's rows below its row included (with `against` or `opacity` given, with the background); inside an object, group or layer that isolates its blending, the modes blend only with the art it holds; Normal for a given `color` or while the active tool paints with the proxy's color), against the background, in display sRGB: normal text needs 4.5:1 for AA and 7:1 for AAA, large text 3:1 and 4.5:1, and graphics 3:1 for AA; the unrounded ratio is compared → {ratio, against: \"#rrggbb\" (the background in working RGB, as `against` takes it; the sampled one rounded to 8 bits, so giving it back answers the same ratio unless `opacity` is omitted and a group or layer around the object is translucent, has a blend mode or isolates its blending, or the measured row is translucent or blends over rows below it, since a given background stands for the art below each such level), normalText: {aa, aaa}, largeText: {aa, aaa}, graphics: {aa}}",
             always,
             contrast
         ),
@@ -417,7 +417,7 @@ impl<'a> Recolor<'a> {
 /// `n` with the swatch links of its paints and its children's removed, each color kept as it
 /// shows, and each pattern named in `same` (a copy → its original) by its original's name.
 fn without_links(mut n: Node, same: &HashMap<String, String>) -> Node {
-    for p in vectorcraft_doc::swatches::node_paints_mut(&mut n) {
+    for p in add_vector_doc::swatches::node_paints_mut(&mut n) {
         map_links(p, &|_, link, _| link.take().is_some());
         match p {
             Paint::Gradient(g) => g.swatch = None,
@@ -1024,7 +1024,7 @@ fn contrast(s: &mut Session, p: &Value) -> Result<Value> {
         Some(v) => (color_value(v).ok_or_else(|| bad(C, "invalid `color`"))?, Drawn::default()),
     };
     let rich_black = s.prefs.black_on_screen == "rich";
-    let cms = vectorcraft_color::cms::active();
+    let cms = add_vector_color::cms::active();
     let shown = |c: &Color| match *c {
         Color::Cmyk { c, m, y, k } if rich_black && c <= 0.0 && m <= 0.0 && y <= 0.0 && k >= 1.0 => [0.0; 3],
         _ => cms.display_rgb(c),
@@ -1168,7 +1168,7 @@ struct Drawn {
     isolate: bool,
     around: Vec<Level>,
     /// The object's shown fill and stroke rows with paint below the row, which the row draws over.
-    lower: Vec<vectorcraft_doc::AppearanceItem>,
+    lower: Vec<add_vector_doc::AppearanceItem>,
 }
 
 impl Default for Drawn {
@@ -1194,7 +1194,7 @@ struct Step {
 fn composite(mode: BlendMode, x: ([f32; 3], f32), opacity: f32, backdrop: ([f32; 3], f32)) -> ([f32; 3], f32) {
     let (b, ab) = backdrop;
     let a = x.1 * if opacity.is_finite() { opacity.clamp(0.0, 1.0) } else { 1.0 };
-    let mixed = vectorcraft_color::blend::blend_rgb(mode, b, x.0);
+    let mixed = add_vector_color::blend::blend_rgb(mode, b, x.0);
     let out = a + ab * (1.0 - a);
     if out <= 0.0 {
         return (b, 0.0);
@@ -1298,8 +1298,8 @@ fn proxy_color(s: &Session, given_opacity: bool, below: bool) -> std::result::Re
     let no_color = || "the active fill or stroke has no color: give `color`".to_string();
     match if stroke { stroke_paint } else { fill } {
         Paint::Solid { color, .. } => Ok((stained(s, color), drawing)),
-        Paint::Gradient(g) if g.gradient.kind == vectorcraft_color::GradientKind::Freeform => {
-            let f = g.freeform_on(vectorcraft_geom::Rect::new(0.0, 0.0, 1.0, 1.0));
+        Paint::Gradient(g) if g.gradient.kind == add_vector_color::GradientKind::Freeform => {
+            let f = g.freeform_on(add_vector_geom::Rect::new(0.0, 0.0, 1.0, 1.0));
             let i = s.selected_freeform_point().filter(|i| *i < f.points.len()).unwrap_or(0);
             f.points.get(i).map(|pt| (pt.color, at(&drawing, pt.opacity))).ok_or_else(no_color)
         }
@@ -1380,7 +1380,7 @@ fn stained(s: &Session, color: Color) -> Color {
     let stain = s.active().and_then(|st| {
         let sp = st.selection.symbol_part.as_ref()?;
         st.selected_symbol_part()?;
-        vectorcraft_doc::symbol_overrides::stain(st.doc.node(sp.instance)?)
+        add_vector_doc::symbol_overrides::stain(st.doc.node(sp.instance)?)
     });
     match stain {
         Some((c, amount)) => color.lerp(&c, amount.clamp(0.0, 1.0)),
@@ -1405,10 +1405,10 @@ fn enclosing(s: &Session, id: NodeId) -> Vec<Level> {
     let art = doc.node(sp.instance).and_then(|inst| {
         let NodeKind::SymbolInstance { symbol, .. } = &inst.kind else { return None };
         let sym = doc.symbols.iter().find(|s| s.name == *symbol)?;
-        Some(vectorcraft_doc::symbol_overrides::dynamic_art(&sym.art, inst))
+        Some(add_vector_doc::symbol_overrides::dynamic_art(&sym.art, inst))
     });
     // Without the picked object, the proxy shows the selected object itself (`proxy_source`).
-    let Some(art) = art.filter(|a| vectorcraft_doc::symbol_overrides::part(a, &sp.path).is_some()) else { return in_doc(id, false) };
+    let Some(art) = art.filter(|a| add_vector_doc::symbol_overrides::part(a, &sp.path).is_some()) else { return in_doc(id, false) };
     let mut out = in_doc(sp.instance, true);
     if let Some((_, groups)) = sp.path.split_last() {
         // The art's root and each group on the way to the object, not the object itself.
@@ -1423,7 +1423,7 @@ fn enclosing(s: &Session, id: NodeId) -> Vec<Level> {
     out
 }
 
-/// The display sRGB VectorCraft draws at the center of the selection's bounds with the selected
+/// The display sRGB ADD Vector draws at the center of the selection's bounds with the selected
 /// objects hidden: the average of a small square rendered as the canvas renders it (artboards, the
 /// on-screen Appearance of Black, no proof, no template layers or guides), over white where nothing
 /// is drawn, with its alpha. With `hide`, that object (a group or layer around the selection) is
@@ -1445,8 +1445,8 @@ fn color_below(
     // stays in the sample, measured at the object's center.
     let picked = st.selection.symbol_part.as_ref().and_then(|sp| {
         let inst = st.doc.node(sp.instance)?;
-        let center = kurbo::Shape::bounding_box(&vectorcraft_doc::hit::symbol_part_outline(&st.doc, inst, &sp.path)?).center();
-        vectorcraft_doc::symbol_overrides::part(inst_art(&st.doc, sp.instance)?, &sp.path)?;
+        let center = kurbo::Shape::bounding_box(&add_vector_doc::hit::symbol_part_outline(&st.doc, inst, &sp.path)?).center();
+        add_vector_doc::symbol_overrides::part(inst_art(&st.doc, sp.instance)?, &sp.path)?;
         Some((sp, center))
     });
     let center = match picked {
@@ -1553,9 +1553,9 @@ fn color_below(
         }
     }
     let h = BELOW_SIDE / 2.0;
-    let region = vectorcraft_geom::Rect::new(center.x - h, center.y - h, center.x + h, center.y + h);
+    let region = add_vector_geom::Rect::new(center.x - h, center.y - h, center.x + h, center.y + h);
     // Template layers and guides are aids to drawing, not artwork: left out as exports leave them.
-    let opts = vectorcraft_render::RenderOptions {
+    let opts = add_vector_render::RenderOptions {
         background: scope.is_none().then_some([255, 255, 255, 255]),
         artboards: scope.is_none(),
         hidden,
@@ -1563,7 +1563,7 @@ fn color_below(
         skip_templates: true,
         ..Default::default()
     };
-    let img = vectorcraft_render::Renderer::new().render_region_with(copy.as_ref().unwrap_or(&st.doc), region, BELOW_SCALE, &opts);
+    let img = add_vector_render::Renderer::new().render_region_with(copy.as_ref().unwrap_or(&st.doc), region, BELOW_SCALE, &opts);
     let px = img.pixels.as_chunks::<4>().0;
     if px.is_empty() {
         return Ok(if scope.is_none() { ([1.0; 3], 1.0) } else { ([0.0; 3], 0.0) });
@@ -1589,8 +1589,8 @@ fn hide_rows(n: &mut Node, item: Option<usize>, stroke: bool) {
     let Some(i) = a.item_of_kind(item, !stroke).or_else(|| a.items.iter().rposition(|r| r.is_fill() != stroke)) else { return };
     for r in a.items.iter_mut().skip(i) {
         match r {
-            vectorcraft_doc::AppearanceItem::Fill(f) => f.visible = false,
-            vectorcraft_doc::AppearanceItem::Stroke(s) => s.visible = false,
+            add_vector_doc::AppearanceItem::Fill(f) => f.visible = false,
+            add_vector_doc::AppearanceItem::Stroke(s) => s.visible = false,
         }
     }
 }

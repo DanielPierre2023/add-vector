@@ -1,4 +1,4 @@
-//! `cargo run --release -p vectorcraft-engine --example appearance_rows_bench` prints the time three Appearance row edits
+//! `cargo run --release -p add-vector-engine --example appearance_rows_bench` prints the time three Appearance row edits
 //! take with every path of documents of 2,000, 10,000 and 20,000 squares selected, each square with one fill row and one
 //! stroke row. For each size it first times the step that keeps the objects whose shown rows the edit wrote, on the same
 //! ids, two ways: each id looked up in the list of written objects (a list of ids, and a list of ids with the kind of row,
@@ -16,11 +16,11 @@ use std::collections::HashSet;
 use std::hint::black_box;
 use std::time::Instant;
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, Document, Node, NodeId};
+use add_vector_engine::Session;
+use add_vector_geom::{Anchor, PathData, Point, SubPath};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, Document, Node, NodeId};
-use vectorcraft_engine::Session;
-use vectorcraft_geom::{Anchor, PathData, Point, SubPath};
 
 fn iters() -> usize {
     std::env::var("ITERS").ok().and_then(|v| v.parse().ok()).unwrap_or(7).max(1)

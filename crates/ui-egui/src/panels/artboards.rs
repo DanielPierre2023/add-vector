@@ -12,6 +12,9 @@
 //! artboard, and a click there locks or unlocks the artboard (`artboard.setProps` with `locked`); Delete
 //! leaves locked artboards.
 
+use add_vector_color::Color;
+use add_vector_doc::ColorMode;
+use add_vector_geom::Rect;
 use craft::behavior::{EditEvent, IconId, Selection, SelectionChange};
 use craft::pages::ui::list::{PageList, PageListEvent, PageListRow};
 use craft::ui::buttons::IconButton;
@@ -25,11 +28,8 @@ use craft::ui::runtime::commands::{CommandState, CommandStates};
 use craft::ui::text::TextField;
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_color::Color;
-use vectorcraft_doc::ColorMode;
-use vectorcraft_geom::Rect;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::chrome::rank;
 use craft::keymap::CommandRef;
 
@@ -50,7 +50,7 @@ pub struct ArtboardsUi {
 
 /// The Artboard tool's Move Artwork with Artboard and Scale Artwork with Artboard options (#602) as
 /// check boxes: the Control bar ([`control_bar`]) and Properties show them while the tool is in use.
-pub(crate) fn art_options(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub(crate) fn art_options(app: &mut AddVectorApp, ui: &mut Ui) {
     let opts = app.session.tool_options();
     for (key, label, default) in [("moveArt", tl!("Move Artwork with Artboard"), true), ("scaleArt", tl!("Scale Artwork with Artboard"), false)] {
         let on = opts[key].as_bool().unwrap_or(default);
@@ -83,7 +83,7 @@ fn name_field(ui: &mut Ui, name: &str) -> Option<String> {
 /// counterpart runs. With `options` false (the bar's panel menu has its Artboard Options group off), the
 /// groups other than the Transform link and the fields are left out; with `transform` false (its Transform
 /// group off), the link and the fields are. Returns false, and draws nothing, while another tool is in use.
-pub(crate) fn control_bar(app: &mut VectorcraftApp, ui: &mut Ui, options: bool, transform: bool) -> bool {
+pub(crate) fn control_bar(app: &mut AddVectorApp, ui: &mut Ui, options: bool, transform: bool) -> bool {
     if app.session.tool_id() != "artboard" {
         return false;
     }
@@ -139,13 +139,13 @@ pub(crate) fn control_bar(app: &mut VectorcraftApp, ui: &mut Ui, options: bool, 
 
 /// Whether artboards resized while the Artboard tool is in use take their art along (its Scale
 /// Artwork with Artboard option): the panels' sizes pass it to `artboard.setProps` as `scaleArt`.
-pub(crate) fn scale_art(app: &VectorcraftApp) -> bool {
+pub(crate) fn scale_art(app: &AddVectorApp) -> bool {
     app.session.tool_id() == "artboard" && app.session.tool_options()["scaleArt"].as_bool().unwrap_or(false)
 }
 
 /// Whether position edits take their art along, matching the Artboard tool's move option. The tool
 /// keeps the option while another tool is in use, as when this panel opens Artboard Options.
-pub(crate) fn move_art(app: &VectorcraftApp) -> bool {
+pub(crate) fn move_art(app: &AddVectorApp) -> bool {
     app.session.tool_options_of("artboard")["moveArt"].as_bool().unwrap_or(true)
 }
 
@@ -154,7 +154,7 @@ pub(crate) fn move_art(app: &VectorcraftApp) -> bool {
 pub(crate) const FILLS: [&str; 3] = ["None", "White", "Black"];
 
 /// The background colors [`FILLS`] stand for, White and Black in the document's color mode.
-pub(crate) fn fill_colors(app: &VectorcraftApp) -> [Option<Color>; 3] {
+pub(crate) fn fill_colors(app: &AddVectorApp) -> [Option<Color>; 3] {
     if app.session.active().is_some_and(|d| d.doc.color_mode == ColorMode::Cmyk) {
         [None, Some(Color::cmyk(0.0, 0.0, 0.0, 0.0)), Some(Color::cmyk(0.0, 0.0, 0.0, 1.0))]
     } else {
@@ -163,18 +163,18 @@ pub(crate) fn fill_colors(app: &VectorcraftApp) -> [Option<Color>; 3] {
 }
 
 /// The name the Fill list shows for background `color`: one of [`FILLS`], else Custom.
-pub(crate) fn fill_name(app: &VectorcraftApp, color: Option<Color>) -> &'static str {
+pub(crate) fn fill_name(app: &AddVectorApp, color: Option<Color>) -> &'static str {
     fill_colors(app).iter().position(|c| *c == color).map_or("Custom", |i| FILLS[i])
 }
 
 /// The active artboard (of `n`).
-pub(crate) fn selected(app: &VectorcraftApp, n: usize) -> usize {
+pub(crate) fn selected(app: &AddVectorApp, n: usize) -> usize {
     app.view().map_or(0, |v| v.artboard).min(n.saturating_sub(1))
 }
 
 /// The selected artboards (of `n`): while the Artboard tool is in use, those it has selected
 /// (Shift-click, #1139), else the active one.
-pub(crate) fn picked(app: &VectorcraftApp, n: usize) -> Vec<usize> {
+pub(crate) fn picked(app: &AddVectorApp, n: usize) -> Vec<usize> {
     let mut all = tool_selection(app, n);
     if all.is_empty() {
         all.push(selected(app, n));
@@ -184,7 +184,7 @@ pub(crate) fn picked(app: &VectorcraftApp, n: usize) -> Vec<usize> {
 
 /// The artboards (of `n`) the Artboard tool has selected while it is in use, sorted and once
 /// each; empty with another tool or with none selected.
-pub(crate) fn tool_selection(app: &VectorcraftApp, n: usize) -> Vec<usize> {
+pub(crate) fn tool_selection(app: &AddVectorApp, n: usize) -> Vec<usize> {
     let tool = (app.session.tool_id() == "artboard").then(|| app.session.tool_options()["selected"].clone());
     let mut all: Vec<usize> = tool
         .iter()
@@ -200,21 +200,21 @@ pub(crate) fn tool_selection(app: &VectorcraftApp, n: usize) -> Vec<usize> {
 }
 
 /// The picked artboards that can be deleted: those that aren't locked.
-pub(crate) fn deletable(app: &VectorcraftApp, n: usize) -> Vec<usize> {
+pub(crate) fn deletable(app: &AddVectorApp, n: usize) -> Vec<usize> {
     let locked = |i: &usize| app.session.active().and_then(|d| d.doc.artboards.get(*i)).is_some_and(|a| a.locked);
     picked(app, n).into_iter().filter(|i| !locked(i)).collect()
 }
 
 /// The artboards a name typed in artboard `i`'s row's name field goes to: the selected artboards
 /// ([`picked`]) when `i` is one of them, else `i` alone. Locked artboards are renamed too.
-pub(crate) fn renamed_with(app: &VectorcraftApp, i: usize) -> Vec<usize> {
+pub(crate) fn renamed_with(app: &AddVectorApp, i: usize) -> Vec<usize> {
     let all = picked(app, app.session.active().map_or(0, |d| d.doc.artboards.len()));
     if all.contains(&i) { all } else { vec![i] }
 }
 
 /// The artboards a new size for artboard `i` goes to: those [`renamed_with`] gives. Another
 /// selected artboard that is locked keeps its size.
-pub(crate) fn resized_with(app: &VectorcraftApp, i: usize) -> Vec<usize> {
+pub(crate) fn resized_with(app: &AddVectorApp, i: usize) -> Vec<usize> {
     let locked = |j: &usize| app.session.active().and_then(|d| d.doc.artboards.get(*j)).is_some_and(|a| a.locked);
     renamed_with(app, i).into_iter().filter(|j| *j == i || !locked(j)).collect()
 }
@@ -243,7 +243,7 @@ pub(crate) fn set_props_params(common: Value, mut entries: Vec<Value>) -> Option
 /// (from its index and rectangle), in one undo step ([`set_props_params`]). Nothing runs when it
 /// gives none.
 pub(crate) fn set_props(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     indices: &[usize],
     common: Value,
     entry: impl Fn(usize, Rect) -> Option<Value>,
@@ -261,13 +261,13 @@ pub(crate) fn set_props(
 
 /// Rename the artboards of `indices` in one undo step (`artboard.rename`): one artboard takes `name`
 /// (trimmed), and several take it numbered in panel order, `name-1`, `name-2` and so on.
-fn rename(app: &mut VectorcraftApp, indices: &[usize], name: &str) -> Result<Value, String> {
+fn rename(app: &mut AddVectorApp, indices: &[usize], name: &str) -> Result<Value, String> {
     app.run("artboard.rename", json!({"indices": indices, "name": name}))
 }
 
 /// The artboards Delete Artboards deletes (of `n`): the picked ones that aren't locked, without
 /// artboard 1 when that would be all of them. Empty when none can go, since one is always left.
-pub(crate) fn delete_targets(app: &VectorcraftApp, n: usize) -> Vec<usize> {
+pub(crate) fn delete_targets(app: &AddVectorApp, n: usize) -> Vec<usize> {
     let mut all = deletable(app, n);
     if n > 1 && all.len() == n {
         // Deleting all artboards keeps artboard 1 (the public Delete artboards guide).
@@ -277,7 +277,7 @@ pub(crate) fn delete_targets(app: &VectorcraftApp, n: usize) -> Vec<usize> {
 }
 
 /// Delete the picked artboards that aren't locked and select a remaining one.
-pub(crate) fn delete_selected(app: &mut VectorcraftApp) {
+pub(crate) fn delete_selected(app: &mut AddVectorApp) {
     let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
     let all = delete_targets(app, n);
     if !all.is_empty() && app.run("artboard.delete", json!({ "indices": all })).is_ok() {
@@ -287,7 +287,7 @@ pub(crate) fn delete_selected(app: &mut VectorcraftApp) {
 
 /// Artboards panel › Delete Empty Artboards: delete the artboards with no artwork, then make the
 /// active artboard, where it is now, active again, or else the nearest one before it that is left.
-pub(crate) fn delete_empty(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn delete_empty(app: &mut AddVectorApp) -> Result<Value, String> {
     let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
     let active = selected(app, n);
     let r = app.run("artboard.deleteEmpty", json!({}))?;
@@ -306,7 +306,7 @@ pub struct MenuFacts {
     revision: u64,
     picked: Vec<usize>,
     /// The right-click's point, in document coordinates: where the menu's Paste puts artboards.
-    pub(crate) at: vectorcraft_geom::Point,
+    pub(crate) at: add_vector_geom::Point,
     /// Whether Delete Empty Artboards has an artboard to delete.
     pub(crate) any_empty: bool,
     /// Whether Fit to Artwork Bounds has art to fit a selected artboard to.
@@ -314,15 +314,15 @@ pub struct MenuFacts {
 }
 
 /// Whether an unlocked artboard of `indices` has art that Fit to Artwork Bounds fits it to, kept by
-/// the document ([`vectorcraft_engine::DocState::any_art_to_fit`]): the canvas menu asks on every
+/// the document ([`add_vector_engine::DocState::any_art_to_fit`]): the canvas menu asks on every
 /// frame it is open without its [`MenuFacts`].
-pub(crate) fn fit_has_art(app: &VectorcraftApp, indices: &[usize]) -> bool {
+pub(crate) fn fit_has_art(app: &AddVectorApp, indices: &[usize]) -> bool {
     app.session.active().is_some_and(|st| st.any_art_to_fit(indices))
 }
 
 /// A right-click on the canvas at `p` with the Artboard tool: an artboard under the pointer that
 /// isn't selected becomes the only selected one, and the menu's facts are measured.
-pub(crate) fn right_click(app: &mut VectorcraftApp, p: vectorcraft_geom::Point) {
+pub(crate) fn right_click(app: &mut AddVectorApp, p: add_vector_geom::Point) {
     let Some(st) = app.session.active() else { return };
     let (n, hit) = (st.doc.artboards.len(), st.doc.artboard_at(p));
     if let Some(i) = hit.filter(|i| !picked(app, n).contains(i)) {
@@ -333,18 +333,18 @@ pub(crate) fn right_click(app: &mut VectorcraftApp, p: vectorcraft_geom::Point) 
 
 /// The canvas menu's facts for the selected artboards, with the menu opened at `p` (a right-click, or the Menu key or
 /// Shift+F10, which select nothing).
-pub(crate) fn measure_menu(app: &mut VectorcraftApp, p: vectorcraft_geom::Point) {
+pub(crate) fn measure_menu(app: &mut AddVectorApp, p: add_vector_geom::Point) {
     let Some(st) = app.session.active() else { return };
     let (uid, n) = (st.uid, st.doc.artboards.len());
     let all = picked(app, n);
-    let any_empty = vectorcraft_engine::find_command("artboard.deleteEmpty").is_some_and(|c| (c.enabled)(&app.session).is_ok());
+    let any_empty = add_vector_engine::find_command("artboard.deleteEmpty").is_some_and(|c| (c.enabled)(&app.session).is_ok());
     let any_art = fit_has_art(app, &all);
     let revision = app.session.active().map_or(0, |st| st.revision);
     app.ui.context_artboards = Some(MenuFacts { uid, revision, picked: all, at: p, any_empty, any_art });
 }
 
 /// The facts of the open canvas menu, while they still describe the document and the selection.
-pub(crate) fn open_menu_facts(app: &VectorcraftApp) -> Option<&MenuFacts> {
+pub(crate) fn open_menu_facts(app: &AddVectorApp) -> Option<&MenuFacts> {
     let st = app.session.active()?;
     let n = st.doc.artboards.len();
     app.ui.context_artboards.as_ref().filter(|f| f.uid == st.uid && f.revision == st.revision && f.picked == picked(app, n))
@@ -354,7 +354,7 @@ pub(crate) fn open_menu_facts(app: &VectorcraftApp) -> Option<&MenuFacts> {
 /// use, with the view and the tool's selection following it as they do in the Artboards panel: a
 /// new artboard becomes active, the copies are selected, and a deletion makes a remaining artboard
 /// active. None for any other command or tool.
-pub(crate) fn run_menu_item(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run_menu_item(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     if app.session.tool_id() != "artboard" {
         return None;
     }
@@ -381,7 +381,7 @@ pub(crate) fn run_menu_item(app: &mut VectorcraftApp, id: &str, p: &Value) -> Op
 
 /// `artboard.selectAll`: the Artboard tool, chosen first when another tool is in use, selects every
 /// artboard → the artboards selected, the active one first.
-pub(crate) fn select_all_command(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn select_all_command(app: &mut AddVectorApp) -> Result<Value, String> {
     if app.session.active().is_none() {
         return Err("no document".into());
     }
@@ -396,7 +396,7 @@ pub(crate) fn select_all_command(app: &mut VectorcraftApp) -> Result<Value, Stri
 /// the Artboard tool, chosen first, holds the selection, so Properties and the Control bar then show the
 /// controls that change every selected artboard. The last of `keys` is the lead and becomes the active
 /// artboard; the tool lists the active one first.
-fn select_several(app: &mut VectorcraftApp, mut keys: Vec<usize>, n: usize) {
+fn select_several(app: &mut AddVectorApp, mut keys: Vec<usize>, n: usize) {
     keys.retain(|k| *k < n);
     let Some(active) = keys.pop() else { return };
     use_artboard_tool(app);
@@ -408,7 +408,7 @@ fn select_several(app: &mut VectorcraftApp, mut keys: Vec<usize>, n: usize) {
 }
 
 /// Choose the Artboard tool when another is in use.
-fn use_artboard_tool(app: &mut VectorcraftApp) {
+fn use_artboard_tool(app: &mut AddVectorApp) {
     if app.session.tool_id() != "artboard" {
         app.select_tool("artboard");
     }
@@ -417,7 +417,7 @@ fn use_artboard_tool(app: &mut VectorcraftApp) {
 /// Ctrl/Cmd-click on artboard `i`'s row while the Artboard tool is in use: adds its artboard to the
 /// tool's selection and makes it the active one, or takes it out and makes the lowest-numbered
 /// remaining artboard active. The only selected artboard stays selected.
-pub(crate) fn toggle(app: &mut VectorcraftApp, i: usize, n: usize) {
+pub(crate) fn toggle(app: &mut AddVectorApp, i: usize, n: usize) {
     let mut all = picked(app, n);
     match all.iter().position(|j| *j == i) {
         Some(at) if all.len() > 1 => {
@@ -438,7 +438,7 @@ pub(crate) fn toggle(app: &mut VectorcraftApp, i: usize, n: usize) {
 /// Whether Select All's shortcut selects every artboard ([`select_all`]) instead of the art: the list has
 /// key focus and the Artboard tool is in use. Fired commands run a pass after the list's last draw.
 /// A detached window's pass counter stops when it closes, so the panel must still be visible.
-pub(crate) fn selects_all(app: &VectorcraftApp, ctx: &egui::Context) -> bool {
+pub(crate) fn selects_all(app: &AddVectorApp, ctx: &egui::Context) -> bool {
     app.session.tool_id() == "artboard"
         && crate::panel_docking::visible(app, "artboards")
         && app.ui.artboards_ui.focused_pass.is_some_and(|(window, pass)| ctx.cumulative_pass_nr_for(window) <= pass + 1)
@@ -446,7 +446,7 @@ pub(crate) fn selects_all(app: &VectorcraftApp, ctx: &egui::Context) -> bool {
 
 /// Ctrl/Cmd+A while [`selects_all`]: the Artboard tool selects every artboard, and the active
 /// artboard stays active. The art's selection stays as it is.
-pub(crate) fn select_all(app: &mut VectorcraftApp) {
+pub(crate) fn select_all(app: &mut AddVectorApp) {
     let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
     if n == 0 {
         return;
@@ -458,7 +458,7 @@ pub(crate) fn select_all(app: &mut VectorcraftApp) {
 
 /// Make artboard `i` the active one, leaving the view where it is: the navigator's and, while it
 /// is the tool, the Artboard tool's.
-pub(crate) fn select(app: &mut VectorcraftApp, i: usize) {
+pub(crate) fn select(app: &mut AddVectorApp, i: usize) {
     if let Some(v) = app.view_mut() {
         v.artboard = i;
     }
@@ -468,7 +468,7 @@ pub(crate) fn select(app: &mut VectorcraftApp, i: usize) {
 }
 
 /// Add an artboard with the default settings (`artboard.new`) and make it the active artboard.
-pub(crate) fn add_new(app: &mut VectorcraftApp) {
+pub(crate) fn add_new(app: &mut AddVectorApp) {
     if let Ok(r) = app.run("artboard.new", json!({}))
         && let Some(new) = r["index"].as_u64()
     {
@@ -477,7 +477,7 @@ pub(crate) fn add_new(app: &mut VectorcraftApp) {
 }
 
 /// Duplicate artboard `i` (`artboard.duplicate`) and make the copy the active artboard.
-fn duplicate(app: &mut VectorcraftApp, i: usize) {
+fn duplicate(app: &mut AddVectorApp, i: usize) {
     if let Ok(r) = app.run("artboard.duplicate", json!({ "index": i }))
         && let Some(copy) = r["index"].as_u64()
     {
@@ -487,7 +487,7 @@ fn duplicate(app: &mut VectorcraftApp, i: usize) {
 
 /// Duplicate the selected artboards ([`picked`]) in one undo step (`artboard.duplicate {indices}`)
 /// and select the copies, the active artboard's copy active.
-pub(crate) fn duplicate_picked(app: &mut VectorcraftApp) {
+pub(crate) fn duplicate_picked(app: &mut AddVectorApp) {
     let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
     let all = picked(app, n);
     let Ok(r) = app.run("artboard.duplicate", json!({ "indices": all })) else { return };
@@ -496,7 +496,7 @@ pub(crate) fn duplicate_picked(app: &mut VectorcraftApp) {
 
 /// After `artboard.duplicate` of the artboards `all` returned `r`: select the copies, the active
 /// artboard's copy active.
-fn select_copies(app: &mut VectorcraftApp, all: &[usize], r: &Value) {
+fn select_copies(app: &mut AddVectorApp, all: &[usize], r: &Value) {
     let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
     let active = selected(app, n);
     let copies: Vec<usize> =
@@ -510,7 +510,7 @@ fn select_copies(app: &mut VectorcraftApp, all: &[usize], r: &Value) {
 }
 
 /// Draw the artboard list and its commands, filling the space above a sized panel's footer.
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let rows: Vec<PageListRow> =
         app.session.active().map(|d| d.doc.artboards.iter().map(|a| PageListRow::new(a.name.clone()).locked(a.locked)).collect()).unwrap_or_default();
     if rows.is_empty() {
@@ -544,7 +544,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
 /// A row's menu: Rename opens the Rename dialog for the selected artboards ([`picked`]), whose OK
 /// runs `artboard.rename` in one undo step, numbering the name when there are several. The menu acts on
 /// the selection the list already made on the secondary press.
-fn row_menu(app: &mut VectorcraftApp, ui: &mut Ui, list: &egui::Response) {
+fn row_menu(app: &mut AddVectorApp, ui: &mut Ui, list: &egui::Response) {
     let shown = Menu::context(tl!("Artboard"), list).pick(ui, &[Entry::new("rename".to_owned(), tl!("Rename"))]);
     if shown.picked.is_some() {
         crate::menus::invoke(app, "artboard.rename", json!({}));
@@ -555,7 +555,7 @@ fn row_menu(app: &mut VectorcraftApp, ui: &mut Ui, list: &egui::Response) {
 }
 
 /// Run what the list reported, in order. `Activate` has no action: a row has no Enter action here.
-pub(crate) fn apply(app: &mut VectorcraftApp, events: Vec<PageListEvent>) {
+pub(crate) fn apply(app: &mut AddVectorApp, events: Vec<PageListEvent>) {
     let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
     // A Ctrl/Cmd-click toggles its row and goes to it, and a Shift-click selects a range and goes to its last row: the
     // toggle or the range already chose the active artboard, which a plain go to that row would make the only selected one.
@@ -612,7 +612,7 @@ pub(crate) fn apply(app: &mut VectorcraftApp, events: Vec<PageListEvent>) {
 
 /// A row moved by a drag or by Move Up and Move Down: `artboard.reorder` in one undo step, the moved
 /// artboard active. Only a finished move counts, and one that stays where it was changes nothing.
-fn reorder(app: &mut VectorcraftApp, edit: &EditEvent<craft::ui::contract::ReorderMove<usize>>) {
+fn reorder(app: &mut AddVectorApp, edit: &EditEvent<craft::ui::contract::ReorderMove<usize>>) {
     let (EditEvent::Commit { after: mv, .. } | EditEvent::Set { after: mv, .. }) = edit else { return };
     if mv.key != mv.to && app.run("artboard.reorder", json!({"index": mv.key, "to": mv.to})).is_ok() {
         select(app, mv.to);
@@ -620,13 +620,13 @@ fn reorder(app: &mut VectorcraftApp, edit: &EditEvent<craft::ui::contract::Reord
 }
 
 /// Open Rearrange All Artboards (#681).
-pub(crate) fn open_rearrange(app: &mut VectorcraftApp) {
+pub(crate) fn open_rearrange(app: &mut AddVectorApp) {
     app.run("ui.menuDialog", json!({ "command": "artboard.rearrange" })).ok();
 }
 
 /// Open Rearrange for the selected artboards ([`picked`]), whose OK waits for a click on the
 /// canvas.
-pub(crate) fn open_rearrange_selected(app: &mut VectorcraftApp) {
+pub(crate) fn open_rearrange_selected(app: &mut AddVectorApp) {
     let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
     if n > 0 {
         let indices = picked(app, n);
@@ -635,7 +635,7 @@ pub(crate) fn open_rearrange_selected(app: &mut VectorcraftApp) {
 }
 
 /// The rows of the panel's menu.
-pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_app: &AddVectorApp) -> Vec<PanelRow> {
     let command = |id: &'static str| PanelRow::Command(CommandRef::new(id));
     vec![
         command("ui.artboards.new"),
@@ -654,7 +654,7 @@ pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
 }
 
 /// The titles and enabled states of [`menu_rows`].
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
     let mut set = |command: CommandRef, title: &str, enabled: bool| states.set(command, CommandState::new().enabled(enabled).title(title));
     set(CommandRef::new("ui.artboards.new"), tl!("New Artboard"), n > 0);
@@ -673,7 +673,7 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 /// opens the name field on the active artboard's row when that artboard is selected, else on the first
 /// selected row. Rearrange… opens Rearrange for the artboards the Artboard tool has selected, and does
 /// nothing when it has none.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
     match id {
         "ui.artboards.new" => add_new(app),

@@ -9,7 +9,7 @@ use craft::ui::runtime::env::RevealEdge;
 use craft::ui::runtime::frame::{ChromeToggle, request_chrome_toggle};
 use serde_json::{Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// A side of the canvas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,7 +79,7 @@ pub(crate) fn edge_panels(layout: &Layout<String>, edge: Edge) -> Vec<String> {
 
 /// `window.panels.peek {side: left|right|null}`: show the docked panels on that side while Tab or
 /// Shift+Tab hides the panels, as resting the pointer on that edge does, or (null) hide them.
-pub(super) fn command(app: &mut VectorcraftApp, params: &Value) -> Result<Value, String> {
+pub(super) fn command(app: &mut AddVectorApp, params: &Value) -> Result<Value, String> {
     let edge = match params.get("side") {
         None | Some(Value::Null) => None,
         Some(Value::String(s)) if s == "left" => Some(Edge::Left),

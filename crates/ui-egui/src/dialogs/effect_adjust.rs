@@ -2,6 +2,9 @@
 //! and Duotone share: a slider table with colour rails, the channel, Curves' graph with its points
 //! as text, the target colour, Levels' gamma and the options.
 
+use add_vector_color::Color;
+use add_vector_effects::addons::duotone::tone_curve_points;
+use add_vector_effects::{curve_at, curve_points, default_params};
 use craft::imaging::ui::adjust::{AdjustField, AdjustSliders, AdjustTrack};
 use craft::imaging::ui::{Curve, CurveEditor};
 use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
@@ -13,9 +16,6 @@ use craft::ui::style::DataColor;
 use craft::ui::text::TextField;
 use egui::{Color32, Response, Ui};
 use serde_json::Value;
-use vectorcraft_color::Color;
-use vectorcraft_effects::addons::duotone::tone_curve_points;
-use vectorcraft_effects::{curve_at, curve_points, default_params};
 
 // PLAN: assumed `EffectCx` is declared in `effect_params.rs` (ef.C3, effects-w4).
 use super::effect_params::{EffectCx, own_choices};
@@ -232,18 +232,18 @@ mod tests {
     #[test]
     fn brightness_slider_escape_restores_hosted_fields_and_the_live_effect() {
         use crate::tests::panel_harness::Panel;
+        use add_vector_doc::NodeId;
         use craft::ui::contract::Role;
         use serde_json::json;
-        use vectorcraft_doc::NodeId;
 
-        fn draw(app: &mut crate::VectorcraftApp, ui: &mut Ui) {
+        fn draw(app: &mut crate::AddVectorApp, ui: &mut Ui) {
             if let Some(dialogs) = app.dialogs() {
                 dialogs.with(|host| host.run(ui));
             }
             super::super::host::pump(app, ui.ctx());
         }
 
-        fn brightness(app: &crate::VectorcraftApp, id: NodeId) -> f64 {
+        fn brightness(app: &crate::AddVectorApp, id: NodeId) -> f64 {
             app.session
                 .active()
                 .unwrap()
@@ -260,7 +260,7 @@ mod tests {
                 .unwrap()
         }
 
-        let mut app = crate::testing::windowed(crate::VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(crate::AddVectorApp::new(add_vector_engine::Session::new(), Default::default()));
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         let id = NodeId(app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 60, "height": 40})).unwrap()["id"].as_u64().unwrap());
         let original = app.session.active().unwrap().doc.clone();

@@ -15,7 +15,7 @@ use craft::ui::sections::{FooterAction, FooterBar};
 use egui::Ui;
 use serde_json::{Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// Undo (negative) / redo (positive) steps to reach row `target` when `current` is the current
 /// row (row 0 = the document as opened).
@@ -35,13 +35,13 @@ pub fn step_name(lang: crate::i18n::Lang, label: &str) -> Option<String> {
 }
 
 /// A step's name in `lang`. A name made from a template (`Apply {name}`,
-/// [`vectorcraft_engine::HistoryEntry::named`]) takes the template's plain row with the name in its
-/// placeholder. A name VectorCraft gives is shown in `lang`, and any other name is shown as the
+/// [`add_vector_engine::HistoryEntry::named`]) takes the template's plain row with the name in its
+/// placeholder. A name ADD Vector gives is shown in `lang`, and any other name is shown as the
 /// document holds it. It returns `None` when the catalog has no row for the template. A step that
-/// applied or edited a built-in effect ([`vectorcraft_engine::HistoryEntry::effect`]) takes the
+/// applied or edited a built-in effect ([`add_vector_engine::HistoryEntry::effect`]) takes the
 /// effect's name as the Effect menu shows it ([`crate::i18n::effect_name`]), `None` when the
 /// catalog has no row for it. Any other step takes [`step_name`] of its label.
-pub fn entry_name(lang: crate::i18n::Lang, h: &vectorcraft_engine::HistoryEntry) -> Option<String> {
+pub fn entry_name(lang: crate::i18n::Lang, h: &add_vector_engine::HistoryEntry) -> Option<String> {
     use crate::i18n::{effect_name, fmt, has, has_effect_name, label_or_name, tr};
     if let Some(effect) = h.effect() {
         return has_effect_name(lang, effect).then(|| effect_name(lang, effect)).flatten();
@@ -54,13 +54,13 @@ pub fn entry_name(lang: crate::i18n::Lang, h: &vectorcraft_engine::HistoryEntry)
 
 /// A step's name as the panel lists it: in the UI language, else as recorded. Edit › Undo and Redo
 /// name the step the same way.
-pub(crate) fn shown(h: &vectorcraft_engine::HistoryEntry) -> String {
+pub(crate) fn shown(h: &add_vector_engine::HistoryEntry) -> String {
     entry_name(crate::i18n::current(), h).unwrap_or_else(|| h.label.clone())
 }
 
 /// The names of the rows, top to bottom: the document as opened, each step to undo, then each step
 /// to redo with the next one first. Empty with no document.
-fn names(app: &VectorcraftApp) -> Vec<String> {
+fn names(app: &AddVectorApp) -> Vec<String> {
     let Some(st) = app.session.active() else { return Vec::new() };
     let mut names = vec![tl!("Open").to_string()];
     names.extend(st.history.undo.iter().map(shown));
@@ -69,7 +69,7 @@ fn names(app: &VectorcraftApp) -> Vec<String> {
 }
 
 /// The rows of the list: row `i` is state `i`, and the rows after the last undo step are redo states.
-fn rows(app: &VectorcraftApp) -> Vec<HistoryRow> {
+fn rows(app: &AddVectorApp) -> Vec<HistoryRow> {
     let undone = app.session.active().map_or(0, |st| st.history.undo.len());
     names(app)
         .into_iter()
@@ -85,12 +85,12 @@ fn rows(app: &VectorcraftApp) -> Vec<HistoryRow> {
 #[derive(Clone)]
 struct ContextState {
     document: u64,
-    snapshot: Arc<vectorcraft_doc::Document>,
+    snapshot: Arc<add_vector_doc::Document>,
 }
 
 /// The shared collection supplies row focus, keyboard context requests, scrolling and menu
 /// dismissal. The app retains the chosen document snapshot and dispatches its history commands.
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let state_id = ui.scope_id().with("history-context-state");
     let document = app.session.active().map(|st| st.uid);
     let mut context = ui.ctx().data(|d| d.get_temp::<ContextState>(state_id));
@@ -207,7 +207,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// Keep the clicked snapshot while pending edits settle: they can add or trim history rows.
-fn resolve_state(app: &mut VectorcraftApp, target: Arc<vectorcraft_doc::Document>, keep_typing: bool) -> Option<usize> {
+fn resolve_state(app: &mut AddVectorApp, target: Arc<add_vector_doc::Document>, keep_typing: bool) -> Option<usize> {
     let requests = app.session.finish_tool_edit();
     let failed = requests.is_err();
     crate::canvas::apply_requests(app, requests);
@@ -235,7 +235,7 @@ fn resolve_state(app: &mut VectorcraftApp, target: Arc<vectorcraft_doc::Document
     row
 }
 
-fn step_to_state(app: &mut VectorcraftApp, target: Arc<vectorcraft_doc::Document>) {
+fn step_to_state(app: &mut AddVectorApp, target: Arc<add_vector_doc::Document>) {
     let Some(row) = resolve_state(app, target, true) else { return };
     let Some(st) = app.session.active() else { return };
     let steps = steps_to(st.history.undo.len(), row);
@@ -254,7 +254,7 @@ fn limit_row() -> CommandRef {
 }
 
 /// The panel menu's rows.
-pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_app: &AddVectorApp) -> Vec<PanelRow> {
     vec![
         PanelRow::Command(CommandRef::new("ui.history.stepBackward")),
         PanelRow::Command(CommandRef::new("ui.history.stepForward")),
@@ -266,7 +266,7 @@ pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
 }
 
 /// The titles and enabled states of [`menu_rows`].
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let state = |title: &'static str, enabled: bool| CommandState::new().title(title).enabled(enabled);
     states.set(CommandRef::new("ui.history.stepBackward"), state(tl!("Step Backward"), crate::menus::enabled(app, "edit.undo")));
     states.set(CommandRef::new("ui.history.stepForward"), state(tl!("Step Forward"), crate::menus::enabled(app, "edit.redo")));
@@ -276,7 +276,7 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// Runs the panel menu's own rows; `None` for an id that is not one of them.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     match id {
         "ui.history.stepBackward" => Some(app.run("edit.undo", json!({}))),
         "ui.history.stepForward" => Some(app.run("edit.redo", json!({}))),
@@ -298,7 +298,7 @@ mod tests {
     /// translated as the Character Styles panel shows it. Undone steps keep their names.
     #[test]
     fn steps_named_after_a_style_list_the_template_around_the_name() {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         let mut run = |id: &str, p: serde_json::Value| app.session.execute(id, &p).unwrap_or_else(|e| panic!("{id} {p}: {e}"));
         run("file.new", json!({"width": 200, "height": 150}));
         let rect = run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20}))["id"].clone();
@@ -356,7 +356,7 @@ mod tests {
         let mut app = app_with_two_rectangles();
         // The step each effect that applies to a rectangle with its defaults records.
         let mut steps = Vec::new();
-        for e in vectorcraft_effects::effect_catalog() {
+        for e in add_vector_effects::effect_catalog() {
             if app.session.execute("effect.apply", &json!({ "effect": e.id })).is_ok() {
                 let h = app.session.active().unwrap().history.undo.last().cloned().unwrap();
                 assert_eq!(h.effect(), Some(e.id), "{} names its step after the effect", e.id);
@@ -364,7 +364,7 @@ mod tests {
                 app.session.execute("edit.undo", &json!({})).unwrap();
             }
         }
-        assert!(steps.len() * 2 > vectorcraft_effects::effect_catalog().len(), "only {} effects applied", steps.len());
+        assert!(steps.len() * 2 > add_vector_effects::effect_catalog().len(), "only {} effects applied", steps.len());
         let mut differ = Vec::new();
         for lang in crate::i18n::Lang::all() {
             crate::i18n::set_current(lang);
@@ -425,8 +425,8 @@ mod tests {
         assert_eq!(names, (menu.clone(), menu), "the step, and the step undone");
     }
 
-    fn app_with_two_rectangles() -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    fn app_with_two_rectangles() -> AddVectorApp {
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 200, "height": 150})).unwrap();
         for x in [10, 60] {
             app.session.execute("shape.rectangle", &json!({"x": x, "y": 10, "width": 20, "height": 20})).unwrap();
@@ -435,13 +435,13 @@ mod tests {
     }
 
     /// Returns the number of steps to undo and to redo.
-    fn depth(app: &VectorcraftApp) -> (usize, usize) {
+    fn depth(app: &AddVectorApp) -> (usize, usize) {
         let h = &app.session.active().unwrap().history;
         (h.undo.len(), h.redo.len())
     }
 
     /// Whether the menu has Step Backward, Step Forward and Clear History enabled.
-    fn enabled(app: &VectorcraftApp) -> (bool, bool, bool) {
+    fn enabled(app: &AddVectorApp) -> (bool, bool, bool) {
         let mut states = CommandStates::default();
         menu_states(app, &mut states);
         let on = |id: &str| states.get(&CommandRef::new(id)).is_some_and(CommandState::is_enabled);
@@ -453,7 +453,7 @@ mod tests {
     /// disabled row changes nothing.
     #[test]
     fn the_history_rows_step_one_state_and_clear_without_touching_the_document() {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         assert_eq!(enabled(&app), (false, false, false), "no document");
         assert!(run(&mut app, "ui.history.stepBackward", &json!({})).is_some_and(|r| r.is_err()), "no document");
         app.session.execute("file.new", &json!({"width": 200, "height": 150})).unwrap();
@@ -496,7 +496,7 @@ mod tests {
         assert!(std::sync::Arc::ptr_eq(&app.session.documents()[0].doc, &source), "the source stays at that state");
     }
 
-    fn history_harness(app: VectorcraftApp) -> Panel {
+    fn history_harness(app: AddVectorApp) -> Panel {
         crate::i18n::set_current(crate::i18n::Lang::EN);
         let mut panel = Panel::new(app, show);
         panel.room(egui::vec2(260.0, 400.0));
@@ -504,7 +504,7 @@ mod tests {
         panel
     }
 
-    fn row_menu_harness(app: VectorcraftApp, row: usize) -> Panel {
+    fn row_menu_harness(app: AddVectorApp, row: usize) -> Panel {
         let mut panel = history_harness(app);
         panel.secondary_click_nth(Role::LIST_ITEM, row);
         panel
@@ -675,10 +675,10 @@ mod tests {
 
     #[test]
     fn copying_a_state_resolves_pending_tool_edits_without_copying_a_neighbor() {
-        use vectorcraft_tools::{PointerEvent, PointerKind};
+        use add_vector_tools::{PointerEvent, PointerKind};
 
         for (row, finishes_while_open) in [(0, false), (1, false), (0, true), (1, true)] {
-            let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+            let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
             app.run("file.new", json!({"width": 800, "height": 200})).unwrap();
             // A Shape Builder merge over this many segments computes on another thread.
             for k in 0..40 {

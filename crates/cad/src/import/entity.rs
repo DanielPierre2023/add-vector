@@ -3,9 +3,9 @@
 
 use std::collections::BTreeMap;
 
+use add_vector_doc::Justify;
+use add_vector_geom::{Affine, Point, Vec2};
 use kurbo::{BezPath, PathEl};
-use vectorcraft_doc::Justify;
-use vectorcraft_geom::{Affine, Point, Vec2};
 
 use craft_dxf::model::{self, EntityRecord, Groups, HatchEdge, HatchPath};
 

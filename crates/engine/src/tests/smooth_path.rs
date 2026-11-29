@@ -2,10 +2,10 @@
 //! Auto-Smooth, as the Smooth slider help page describes
 //! (https://helpx.adobe.com/illustrator/desktop/draw-shapes-and-paths/modify-paths/refine-path-segments-with-the-smooth-slider.html).
 
+use add_vector_doc::NodeKind;
+use add_vector_geom::kurbo::ParamCurveNearest;
+use add_vector_geom::{ParamCurve, PathData, Point};
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeKind;
-use vectorcraft_geom::kurbo::ParamCurveNearest;
-use vectorcraft_geom::{ParamCurve, PathData, Point};
 
 use crate::*;
 

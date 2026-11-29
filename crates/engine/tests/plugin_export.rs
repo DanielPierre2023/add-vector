@@ -9,10 +9,10 @@
 
 use std::path::PathBuf;
 
+use add_vector_engine::cmd::fileio;
+use add_vector_engine::{EngineError, Session};
+use add_vector_plugins::wat::{self as tpl, Echo};
 use serde_json::{Value, json};
-use vectorcraft_engine::cmd::fileio;
-use vectorcraft_engine::{EngineError, Session};
-use vectorcraft_plugins::wat::{self as tpl, Echo};
 
 /// A document with one rectangle.
 fn session() -> Session {
@@ -25,12 +25,12 @@ fn session() -> Session {
 /// Installs the plug-in written in WAT `src` → its `plugin.list` entry.
 fn install(s: &mut Session, src: &str) -> Value {
     let wasm = wat::parse_str(src).unwrap_or_else(|e| panic!("bad test WAT: {e}"));
-    s.execute("plugin.install", &json!({"dataBase64": vectorcraft_format::base64_encode(&wasm)})).unwrap()
+    s.execute("plugin.install", &json!({"dataBase64": add_vector_format::base64_encode(&wasm)})).unwrap()
 }
 
 /// The file a `document.export` without a path gives back.
 fn exported(r: &Value) -> Vec<u8> {
-    vectorcraft_format::base64_decode(r["dataBase64"].as_str().expect("dataBase64")).unwrap()
+    add_vector_format::base64_decode(r["dataBase64"].as_str().expect("dataBase64")).unwrap()
 }
 
 /// A fresh folder for files this test writes.
@@ -117,8 +117,8 @@ fn the_exporter_is_given_the_native_file_s_json() {
             .map(|__b| png.extend_from_slice(&__b))
     }
     .unwrap();
-    assert!(png.len() >= vectorcraft_format::INLINE_MAX, "{} bytes", png.len());
-    s.execute("file.place", &json!({"name": "noise.png", "dataBase64": vectorcraft_format::base64_encode(&png)})).unwrap();
+    assert!(png.len() >= add_vector_format::INLINE_MAX, "{} bytes", png.len());
+    s.execute("file.place", &json!({"name": "noise.png", "dataBase64": add_vector_format::base64_encode(&png)})).unwrap();
 
     let r = s.execute("document.export", &json!({"format": "plugin.test.input"})).unwrap();
     assert_eq!(r["format"], "plugin.test.input");
@@ -126,7 +126,7 @@ fn the_exporter_is_given_the_native_file_s_json() {
     let saved = exported(&s.execute("document.save", &json!({})).unwrap());
     assert!(saved.len() > given.len() + png.len(), "the image data follows the JSON in the saved file");
     let doc: Value = serde_json::from_slice(&given).unwrap();
-    let mut saved_json: Value = serde_json::from_slice(vectorcraft_format::json_part(&saved)).unwrap();
+    let mut saved_json: Value = serde_json::from_slice(add_vector_format::json_part(&saved)).unwrap();
     assert!(saved_json.get("pdf").is_some(), "a default application save carries a PDF");
     assert_eq!(saved_json["pdfCompatible"], true);
     assert!(doc.get("pdf").is_none() && doc.get("pdfCompatible").is_none(), "the plug-in input omits optional save members");
@@ -135,7 +135,7 @@ fn the_exporter_is_given_the_native_file_s_json() {
     saved_members.remove("pdfCompatible");
     assert_eq!(doc, saved_json, "the native document JSON without optional save members");
     assert!(!given.contains(&b'\n'), "without indentation");
-    assert_eq!((&doc["format"], &doc["version"]), (&json!("vectorcraft"), &json!(vectorcraft_format::VERSION)));
+    assert_eq!((&doc["format"], &doc["version"]), (&json!("vectorcraft"), &json!(add_vector_format::VERSION)));
     let images = doc["images"].as_object().unwrap();
     let image = images.values().next().unwrap();
     assert_eq!(images.len(), 1);
@@ -156,7 +156,7 @@ fn an_exporter_finds_what_filters_keep_with_the_document() {
     install(&mut s, &tpl::echo_exporter(&tpl::exporter("test.pens", r#"["tsd"]"#, "{}"), Echo::Input));
     let r = s.execute("document.export", &json!({"format": "plugin.test.pens"})).unwrap();
     let doc: Value = serde_json::from_slice(&exported(&r)).unwrap();
-    assert_eq!(doc["document"]["unknown"][vectorcraft_doc::plugin_data::PLUGIN_DATA], json!({"test.setup": pens}));
+    assert_eq!(doc["document"]["unknown"][add_vector_doc::plugin_data::PLUGIN_DATA], json!({"test.setup": pens}));
 }
 
 #[test]
@@ -200,7 +200,7 @@ fn export_for_screens_takes_an_exporter_s_format_and_params() {
     let r = s.execute("document.exportForScreens", &json!({"formats": [{"format": "plugin.test.screens", "params": {"density": 7}}]})).unwrap();
     let file = &r["files"][0];
     assert!(file["name"].as_str().unwrap().ends_with(".tss"), "{r}");
-    let got: Value = serde_json::from_slice(&vectorcraft_format::base64_decode(file["dataBase64"].as_str().unwrap()).unwrap()).unwrap();
+    let got: Value = serde_json::from_slice(&add_vector_format::base64_decode(file["dataBase64"].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!(got["density"], json!(7.0));
     let settings = json!({"formats": [{"format": "plugin.test.screens"}], "settings": {"plugin.test.screens": {"params": {"density": 2}}}});
     s.execute("document.exportForScreens", &settings).unwrap();
@@ -277,10 +277,10 @@ fn a_cancelled_export_stops_the_exporter() {
     let wasm = wat::parse_str(tpl::reporting(manifest, spins, r#"{"dataBase64":""}"#)).unwrap();
     let grant = json!(["doc.read", "export.write", "progress"]);
     s.allow_plugin_grants_from_requests();
-    s.execute("plugin.install", &json!({"dataBase64": vectorcraft_format::base64_encode(&wasm), "grant": grant})).unwrap();
-    let token = vectorcraft_doc::cancel::CancelToken::new();
+    s.execute("plugin.install", &json!({"dataBase64": add_vector_format::base64_encode(&wasm), "grant": grant})).unwrap();
+    let token = add_vector_doc::cancel::CancelToken::new();
     let reports = std::rc::Rc::new(std::cell::Cell::new(0));
-    let sink: vectorcraft_doc::cancel::ProgressSink = {
+    let sink: add_vector_doc::cancel::ProgressSink = {
         let (token, reports) = (token.clone(), reports.clone());
         std::rc::Rc::new(move |done, total, _| {
             if (done, total) == (1, 7) {
@@ -289,7 +289,7 @@ fn a_cancelled_export_stops_the_exporter() {
             }
         })
     };
-    let r = vectorcraft_doc::cancel::scope(&token, Some(sink), || s.execute("document.export", &json!({"format": "plugin.test.spins"})));
+    let r = add_vector_doc::cancel::scope(&token, Some(sink), || s.execute("document.export", &json!({"format": "plugin.test.spins"})));
     assert!(matches!(r, Err(EngineError::Cancelled)), "{r:?}");
     assert_eq!(reports.get(), 1, "cancelled once the exporter was running, not before");
 }
@@ -312,7 +312,7 @@ fn strings_in(v: &Value, out: &mut Vec<String>) {
 /// and the person's export gives it every path as stored.
 #[test]
 fn a_confined_exporter_is_refused_stored_paths_outside_the_read_roots() {
-    use vectorcraft_engine::file_access::{AutomationRoots, confine};
+    use add_vector_engine::file_access::{AutomationRoots, confine};
 
     let away = tmp_dir("confined-away");
     let home = tmp_dir("confined-home");
@@ -365,8 +365,8 @@ fn a_confined_exporter_is_refused_stored_paths_outside_the_read_roots() {
 
     let set_image = |s: &mut Session, path: &str| {
         let doc = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc);
-        let values = [("Photo".to_string(), vectorcraft_doc::DataValue::Image(path.into()))].into_iter().collect();
-        doc.variables.datasets = vec![vectorcraft_doc::DataSet { name: "Row 1".into(), values }];
+        let values = [("Photo".to_string(), add_vector_doc::DataValue::Image(path.into()))].into_iter().collect();
+        doc.variables.datasets = vec![add_vector_doc::DataSet { name: "Row 1".into(), values }];
     };
     let photo = path_of(&away.join("photo.png"));
     set_image(&mut s, &photo);

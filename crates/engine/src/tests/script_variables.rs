@@ -234,7 +234,7 @@ fn data_sets_capture_display_update_and_remove() {
     );
     let vars = &s.active().unwrap().doc.variables;
     assert_eq!(vars.datasets.len(), 1);
-    assert_eq!(vars.datasets[0].values.get("title"), Some(&vectorcraft_doc::DataValue::Text("Again".into())));
+    assert_eq!(vars.datasets[0].values.get("title"), Some(&add_vector_doc::DataValue::Text("Again".into())));
     assert_eq!(vars.active_dataset.as_deref(), Some("Second"));
     assert_eq!(undo_steps(&s), before + 1, "one undo step for the run");
     let e = failure(&mut s, "var x = app.activeDocument.dataSets[0]; x.remove(); x.name;");

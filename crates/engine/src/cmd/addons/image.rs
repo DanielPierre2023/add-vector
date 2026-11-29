@@ -3,7 +3,7 @@
 //! common color along an image's edges, the average of its four corners, or colors the caller
 //! picks. It is cleared where it reaches in from an edge, or wherever it is. The work is done here,
 //! on the pixels; nothing is sent anywhere. Color Mask ([`mask`]) hides colors matched the same
-//! way while the image keeps its pixels. They are VectorCraft additions. Its submenu (Object ›
+//! way while the image keeps its pixels. They are ADD Vector additions. Its submenu (Object ›
 //! Plug-ins › Image Tools) and dialogs are the UI's.
 
 mod mask;
@@ -15,11 +15,11 @@ pub(crate) use mask::refresh as refresh_color_masks;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Weak};
 
+use add_vector_color::Color;
+use add_vector_doc::{ImageBlob, ImageObject, NodeId, NodeKind};
+use add_vector_geom::Affine;
 use image::{ImageBuffer, Rgba};
 use serde_json::{Value, json};
-use vectorcraft_color::Color;
-use vectorcraft_doc::{ImageBlob, ImageObject, NodeId, NodeKind};
-use vectorcraft_geom::Affine;
 
 use super::super::fileio::{MAX_RASTER_ALLOC, ppi};
 use super::super::menucmds::has_image;
@@ -456,7 +456,7 @@ pub(crate) fn clear(blob: &ImageBlob, settings: &Settings, mut kept: Option<&mut
 fn header_pixels(bytes: &[u8]) -> Option<(u32, u32, u64)> {
     use craft_image_codecs::RasterColorType as T;
     let Some(i) = craft_image_codecs::inspect_raster(bytes).ok().flatten() else {
-        return vectorcraft_doc::header_size(bytes).map(|(w, h)| (w, h, 1 + 2 * 4 + WORK_BYTES));
+        return add_vector_doc::header_size(bytes).map(|(w, h)| (w, h, 1 + 2 * 4 + WORK_BYTES));
     };
     let deep = i.bits_per_sample > 8 && i.color_type != T::Indexed;
     let channels = match i.color_type {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Local regression checks for VectorCraft nightly workflow and signing-policy contracts."""
+"""Local regression checks for ADD Vector nightly workflow and signing-policy contracts."""
 import copy
 from decimal import Decimal
 import json
@@ -24,8 +24,8 @@ def security_bound_problem(maximum):
         return "the security bound stays A..E"
     return None
 
-APP_NAME = "vectorcraft"
-PRODUCER_WORKFLOW_NAME = "VectorCraft unsigned nightly"
+APP_NAME = "add-vector"
+PRODUCER_WORKFLOW_NAME = "ADD Vector unsigned nightly"
 
 NIGHTLY_PLATFORMS = ("windows-x86_64", "linux-x86_64", "macos-aarch64")
 # Each platform's one trust field in policy v3, and the public stable identity it must name.
@@ -61,7 +61,7 @@ def assert_nightly_serialization(source):
         if "#" in value:
             raise ValueError("malformed nightly concurrency entry")
         values[row[1]] = value.rstrip()
-    if values != {"group": "vectorcraft-nightly-release", "cancel-in-progress": "false"}:
+    if values != {"group": "add-vector-nightly-release", "cancel-in-progress": "false"}:
         raise ValueError("nightly serialization must use its stable group and no cancellation")
 
 
@@ -215,8 +215,8 @@ class TrustedSourcePreparation(unittest.TestCase):
             ("cancel-in-progress: false", "cancel-in-progress: true"),
             ("cancel-in-progress: false", "cancel-in-progress: ${{ github.event_name == 'push' }}"),
             ("cancel-in-progress: false\n", ""),
-            ("group: vectorcraft-nightly-release", "group: ${{ github.run_id }}"),
-            ("group: vectorcraft-nightly-release", "group: release-${{ github.ref }}"),
+            ("group: add-vector-nightly-release", "group: ${{ github.run_id }}"),
+            ("group: add-vector-nightly-release", "group: release-${{ github.ref }}"),
             ("concurrency:\n", "concurrency: ${{ github.run_id }}\n"),
             ("concurrency:\n", "  concurrency:\n"),
         ):
@@ -276,10 +276,10 @@ class NightlyEnabledCallers(unittest.TestCase):
     """Producer and signer run only in their exact context, for the reviewed manual actor."""
 
     GUARDS = {
-        "nightly.yml": "github.repository == 'storytold/vectorcraft' && github.ref == 'refs/heads/main' && "
+        "nightly.yml": "github.repository == 'DanielPierre2023/add-vector' && github.ref == 'refs/heads/main' && "
                        "github.ref_type == 'branch' && (github.event_name == 'schedule' || "
                        "github.event_name == 'workflow_dispatch')",
-        "nightly-sign.yml": "github.repository == 'storytold/vectorcraft' && github.event_name == 'workflow_dispatch' && "
+        "nightly-sign.yml": "github.repository == 'DanielPierre2023/add-vector' && github.event_name == 'workflow_dispatch' && "
                             "github.ref == 'refs/heads/nightly-signer' && github.ref_type == 'branch'",
     }
 
@@ -351,7 +351,7 @@ class NightlyInstalledPolicy(unittest.TestCase):
                     "max_artifact_bytes", "platforms"}
         self.assertEqual(set(self.policy), expected)
         self.assertEqual(self.policy["schema"], "craft-nightly-release-policy/v3")
-        self.assertEqual(self.policy["repository"], "storytold/vectorcraft")
+        self.assertEqual(self.policy["repository"], "DanielPierre2023/add-vector")
         self.assertEqual(self.policy["release_branch"], SIGNER_BRANCH,
                          "the signer runs on its dedicated branch")
         self.assertIs(type(self.policy["repository_id"]), int)
@@ -389,7 +389,7 @@ class NightlyInstalledPolicy(unittest.TestCase):
         candidate = self.policy["candidate_policy"]
         self.assertEqual(set(candidate), {"schema", "epoch", "repository", "branch", "required_workflows", "sonar"})
         self.assertEqual(candidate["schema"], "craft-nightly-candidate-policy/v3")
-        self.assertEqual((candidate["repository"], candidate["branch"]), ("storytold/vectorcraft", "main"))
+        self.assertEqual((candidate["repository"], candidate["branch"]), ("DanielPierre2023/add-vector", "main"))
         self.assertTrue(isinstance(candidate["epoch"], str) and 0 < len(candidate["epoch"]) <= 128)
         rows = candidate["required_workflows"]
         self.assertTrue(rows)
@@ -796,7 +796,7 @@ class NightlyDispatchTransport(unittest.TestCase):
         self.assertIn("producer.get('event') == 'schedule'", self.source)
 
     def test_the_request_names_the_signer_workflow_and_branch(self):
-        self.assertIn("repos/storytold/" + APP_NAME + "/actions/workflows/nightly-sign.yml/dispatches", self.source)
+        self.assertIn("repos/DanielPierre2023/" + APP_NAME + "/actions/workflows/nightly-sign.yml/dispatches", self.source)
         self.assertNotIn("'ref': 'release'", self.source)
 
 if __name__ == "__main__":

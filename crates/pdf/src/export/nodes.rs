@@ -28,7 +28,7 @@ std::thread_local! {
 impl Exporter<'_> {
     /// Opacity mask → luminosity soft mask. Outside the art the backdrop is black (clip) or white;
     /// invert is a white Difference rect on top (luminance is linear, so luma(1 − c) = 1 − luma(c)).
-    fn soft_mask(&mut self, s: &mut Surface, m: &vectorcraft_doc::OpacityMask, page: Rect) -> Option<krilla::mask::Mask> {
+    fn soft_mask(&mut self, s: &mut Surface, m: &add_vector_doc::OpacityMask, page: Rect) -> Option<krilla::mask::Mask> {
         let transform = s.group_transform();
         let mut sb = s.stream_builder();
         let mut ms = Surface::stream(sb.surface());
@@ -97,7 +97,7 @@ impl Exporter<'_> {
             if isolated {
                 s.push_isolated();
             }
-            if vectorcraft_effects::warp_pieces_translucent(self.doc, &pieces) {
+            if add_vector_effects::warp_pieces_translucent(self.doc, &pieces) {
                 self.warp_pieces(s, &elements, page);
             } else {
                 for (c, m) in &elements {
@@ -117,7 +117,7 @@ impl Exporter<'_> {
         // [`MAX_KNOCKOUT_MASK_OBJECTS`] objects and no brushed stroke.
         if several && !elements.iter().skip(1).all(|(c, _)| shape_is_coverage(c)) {
             let doc = self.doc;
-            let brushes = self.brushes.get_or_insert_with(|| vectorcraft_brush::library(doc));
+            let brushes = self.brushes.get_or_insert_with(|| add_vector_brush::library(doc));
             match knockout_masks(BrushSearch::new(&self.symbols, brushes), &elements) {
                 Ok(above) => {
                     // Every mask is made before anything is drawn: when the symbol objects the
@@ -192,20 +192,20 @@ impl Exporter<'_> {
     }
 
     /// The pieces of a partly transparent mesh-warped image (`elements`, each with its box) as the
-    /// elements of a knockout group ([`vectorcraft_effects::warp_pieces_translucent`]). Each piece
+    /// elements of a knockout group ([`add_vector_effects::warp_pieces_translucent`]). Each piece
     /// is drawn through one soft mask of where the pieces above it that reach its box don't cover
-    /// ([`vectorcraft_effects::knockout_silhouette`]): only neighbors overlap, so each mask holds a
+    /// ([`add_vector_effects::knockout_silhouette`]): only neighbors overlap, so each mask holds a
     /// few triangles and no mask nests in another. A piece above that overlaps it only over opaque
-    /// pixels ([`vectorcraft_effects::WarpSeams`]) is left out of its mask.
+    /// pixels ([`add_vector_effects::WarpSeams`]) is left out of its mask.
     fn warp_pieces(&mut self, s: &mut Surface, elements: &[(&Node, Measured)], page: Rect) {
         // Each piece's triangle and its box: a piece paints inside its triangle only.
         let silhouette = |c: &Node| {
             let b = c.knockout_outline()?.geometric_bounds()?;
-            Some((vectorcraft_effects::knockout_silhouette(c, vectorcraft_doc::color::Color::WHITE)?, b))
+            Some((add_vector_effects::knockout_silhouette(c, add_vector_doc::color::Color::WHITE)?, b))
         };
         let silhouettes: Vec<Option<(Node, Rect)>> = elements.iter().map(|(c, _)| silhouette(c)).collect();
         let pieces: Vec<&Node> = elements.iter().map(|(c, _)| *c).collect();
-        let seams = vectorcraft_effects::WarpSeams::new(self.doc, &pieces);
+        let seams = add_vector_effects::WarpSeams::new(self.doc, &pieces);
         for (i, (c, measured)) in elements.iter().enumerate() {
             let Some((_, reach)) = &silhouettes[i] else { continue };
             let reach = reach.inflate(1.0, 1.0);
@@ -268,7 +268,7 @@ impl Exporter<'_> {
         }
         self.in_knockout_mask = true;
         let visible = std::mem::replace(&mut self.symbol_nodes, self.mask_symbol_nodes);
-        let limit = std::mem::replace(&mut self.symbol_limit, vectorcraft_doc::MAX_SYMBOL_NODES);
+        let limit = std::mem::replace(&mut self.symbol_limit, add_vector_doc::MAX_SYMBOL_NODES);
         let mask = self.knockout_mask_art(s, shapes, page);
         self.mask_symbol_nodes = std::mem::replace(&mut self.symbol_nodes, visible);
         self.symbol_limit = limit;
@@ -320,15 +320,15 @@ impl Exporter<'_> {
 
     /// The box of `n`, and of the members of a plain group or layer. A box grows by the room brush
     /// art can paint past the brushed strokes of `n` and of the objects in it
-    /// ([`vectorcraft_brush::reach_within`]), as the renderer culls it.
+    /// ([`add_vector_brush::reach_within`]), as the renderer culls it.
     fn measure(&self, n: &Node) -> Measured {
         if !matches!(n.kind, NodeKind::Layer { clip: false, .. } | NodeKind::Group { clip: false, .. }) {
             #[cfg(test)]
             MEASURES.with(|m| m.set(m.get() + 1));
-            return Measured { bounds: brushed(n.visual_bounds_with(&self.symbols), vectorcraft_brush::reach_within(n)), members: vec![] };
+            return Measured { bounds: brushed(n.visual_bounds_with(&self.symbols), add_vector_brush::reach_within(n)), members: vec![] };
         }
         let members: Vec<_> = n.editing_children().iter().map(|c| self.measure(c)).collect();
-        Measured { bounds: brushed(n.visual_of_members(members.iter().map(|m| m.bounds)), vectorcraft_brush::reach(n)), members }
+        Measured { bounds: brushed(n.visual_of_members(members.iter().map(|m| m.bounds)), add_vector_brush::reach(n)), members }
     }
 
     pub(super) fn node(&mut self, s: &mut Surface, n: &Node, page: Rect, force: bool) {
@@ -401,7 +401,7 @@ impl Exporter<'_> {
                 // The region every output clips to; nothing to clip by hides the clipped art. The
                 // clipping path's fill paints behind the clipped art and its stroke over it, unclipped.
                 if let Some((clip, rest)) = children.split_first()
-                    && let Some((p, r)) = vectorcraft_effects::clip_outline(clip).and_then(|(bp, r)| to_path(s, &bp).map(|p| (p, r)))
+                    && let Some((p, r)) = add_vector_effects::clip_outline(clip).and_then(|(bp, r)| to_path(s, &bp).map(|p| (p, r)))
                 {
                     let paint = clip.clip_paint();
                     s.push_clip_path(&p, &rule(r));
@@ -431,7 +431,7 @@ impl Exporter<'_> {
             }
             NodeKind::Text(t) => self.text(s, n, t, page),
             NodeKind::Image(im) if !n.is_distorted_image() => match (n.extras().colorize.as_deref(), self.doc.shown_image(n, im)) {
-                (Some(p @ Paint::Solid { .. }), im) if self.doc.image_blob(&im).is_none_or(vectorcraft_doc::ImageBlob::takes_colorize) => {
+                (Some(p @ Paint::Solid { .. }), im) if self.doc.image_blob(&im).is_none_or(add_vector_doc::ImageBlob::takes_colorize) => {
                     let im = &*im;
                     if writable(s, im.xf, Rect::new(0.0, 0.0, im.width.max(1).into(), im.height.max(1).into())) {
                         self.colorized(s, n, im, p);
@@ -456,10 +456,10 @@ impl Exporter<'_> {
                 let doc = self.doc;
                 if let Some(sym) = self.symbols.symbol(symbol) {
                     let changed;
-                    let art: &Node = if n.extras().symbol_overrides.is_empty() && vectorcraft_doc::symbol_overrides::stain(n).is_none() {
+                    let art: &Node = if n.extras().symbol_overrides.is_empty() && add_vector_doc::symbol_overrides::stain(n).is_none() {
                         &sym.art
                     } else {
-                        changed = vectorcraft_doc::symbol_overrides::instance_art(&sym.art, n);
+                        changed = add_vector_doc::symbol_overrides::instance_art(&sym.art, n);
                         &changed
                     };
                     let count = art.count() as u64;
@@ -467,7 +467,7 @@ impl Exporter<'_> {
                     let most = map.map_or(count, |m| m.most_placed(art, doc));
                     let within = self.symbol_nodes.saturating_add(most) <= self.symbol_limit;
                     let placed = within.then(|| {
-                        vectorcraft_doc::charge_symbol_art(&mut self.symbol_nodes, most, || {
+                        add_vector_doc::charge_symbol_art(&mut self.symbol_nodes, most, || {
                             let art = match map {
                                 Some(m) => m.place(art, doc),
                                 None => {
@@ -499,7 +499,7 @@ impl Exporter<'_> {
             | NodeKind::PlacedDocument(_)
             | NodeKind::Intertwine { .. }
             | NodeKind::Image(_) => {
-                let g = expanded.unwrap_or_else(|| vectorcraft_effects::expand_live_deep(Some(self.doc), n));
+                let g = expanded.unwrap_or_else(|| add_vector_effects::expand_live_deep(Some(self.doc), n));
                 // The pieces draw the image as it is shown, under its color mask's key.
                 let piece = match (&n.kind, &alpha) {
                     (NodeKind::Image(im), Some(img)) => Some((self.doc.shown_image(n, im).key.clone(), img.clone())),
@@ -525,7 +525,7 @@ impl Exporter<'_> {
     /// Draw image `im` of node `n` colorized with `p` ([`Self::colorized_image`]), overprinting
     /// when its color does ([`Node::colorize_overprints`]). A paper white color ([`Self::paper_white`])
     /// that overprints (Discard White Overprint off) puts no ink down, so it paints nothing.
-    fn colorized(&mut self, s: &mut Surface, n: &Node, im: &vectorcraft_doc::ImageObject, p: &Paint) {
+    fn colorized(&mut self, s: &mut Surface, n: &Node, im: &add_vector_doc::ImageObject, p: &Paint) {
         let overprint = n.colorize_overprints() && self.overprint;
         if overprint && !self.doc.setup.discard_white_overprint && self.paper_white(p) {
             return;
@@ -552,7 +552,7 @@ impl Exporter<'_> {
     /// That is a mesh with see-through points (their opacities would be a soft mask of another
     /// patch shading, which a common viewer, Poppler, draws with gaps and too opaque; the quads
     /// carry their own opacity), an invalid mesh, or one beyond the coordinates a file holds.
-    fn mesh(&mut self, s: &mut Surface, m: &vectorcraft_doc::live::GradientMesh) -> bool {
+    fn mesh(&mut self, s: &mut Surface, m: &add_vector_doc::live::GradientMesh) -> bool {
         if !m.is_valid() || !m.points.iter().all(|p| p.opacity >= 1.0) {
             return false;
         }
@@ -561,12 +561,12 @@ impl Exporter<'_> {
             return false;
         }
         let Some(path) = to_path(s, &m.outline().to_bezpath()) else { return false };
-        let page: Vec<vectorcraft_color::Color> = m.points.iter().map(|p| self.page_color(&p.color)).collect();
+        let page: Vec<add_vector_color::Color> = m.points.iter().map(|p| self.page_color(&p.color)).collect();
         let mixed = page.windows(2).any(|w| w[0].model() != w[1].model());
-        let rgb = page.iter().any(|c| matches!(c, vectorcraft_color::Color::Rgb { .. } | vectorcraft_color::Color::Lab { .. }));
+        let rgb = page.iter().any(|c| matches!(c, add_vector_color::Color::Rgb { .. } | add_vector_color::Color::Lab { .. }));
         let colors: Vec<krilla::color::Color> =
-            page.iter().map(|c| if mixed && rgb { color(&c.in_model(vectorcraft_color::cms::Model::Rgb)) } else { color(c) }).collect();
-        let pt = |p: vectorcraft_geom::Point| (p.x as f32, p.y as f32);
+            page.iter().map(|c| if mixed && rgb { color(&c.in_model(add_vector_color::cms::Model::Rgb)) } else { color(c) }).collect();
+        let pt = |p: add_vector_geom::Point| (p.x as f32, p.y as f32);
         let mut patches = Vec::with_capacity(m.rows as usize * m.cols as usize);
         for r in 0..m.rows as usize {
             for c in 0..m.cols as usize {
@@ -658,28 +658,28 @@ impl Exporter<'_> {
     }
 
     /// Whether paint `p` knocks out where it overprints under Document Setup → Discard White
-    /// Overprint ([`vectorcraft_doc::overprint::DiscardWhite::discards`]).
+    /// Overprint ([`add_vector_doc::overprint::DiscardWhite::discards`]).
     fn discards_white(&mut self, p: &Paint) -> bool {
         self.doc.setup.discard_white_overprint && self.paper_white(p)
     }
 
-    /// Whether paint `p` is paper white ([`vectorcraft_doc::overprint::DiscardWhite::paper_white`]):
+    /// Whether paint `p` is paper white ([`add_vector_doc::overprint::DiscardWhite::paper_white`]):
     /// white, and not a tint above 0% of one of the document's spot inks. The spot ink names are
     /// read only for a white linked to a swatch.
     fn paper_white(&mut self, p: &Paint) -> bool {
-        if !vectorcraft_doc::overprint::is_white(p) {
+        if !add_vector_doc::overprint::is_white(p) {
             return false;
         }
         if !matches!(p, Paint::Solid { swatch: Some(_), .. }) {
             return true;
         }
         let doc = self.doc;
-        self.discard_white.get_or_insert_with(|| vectorcraft_doc::overprint::DiscardWhite::of(doc)).paper_white(p)
+        self.discard_white.get_or_insert_with(|| add_vector_doc::overprint::DiscardWhite::of(doc)).paper_white(p)
     }
 
     /// Is `p` a paint PDF has no paint for when it paints a fill (`fill`) or a stroke, which
     /// [`Self::area`] draws as art: a pattern swatch or a gradient drawn as pixels
-    /// ([`vectorcraft_color::GradientPaint::draws_as_pixels`]), but not a Perceptual one of spot
+    /// ([`add_vector_color::GradientPaint::draws_as_pixels`]), but not a Perceptual one of spot
     /// inks ([`Self::perceptual_spot`]), a conic gradient that can't be a sweep shading (in
     /// PDF/A, or with more than [`super::paint::MAX_SWEEP_STOPS`] stops), a diamond gradient
     /// (four linear gradients, [`Self::diamond`]), or a linear or radial gradient that repeats or
@@ -780,7 +780,7 @@ impl Exporter<'_> {
             // The area the stroke paints (dashes, caps, joins, profile, arrowheads, alignment), as
             // Outline Stroke makes it, painted with the pattern's tiles or the gradient's image (a
             // gradient along or across the stroke is written as slices below).
-            let region = stroke::outline_region(&vectorcraft_geom::PathData::from_bezpath(bp), r, st).to_bezpath();
+            let region = stroke::outline_region(&add_vector_geom::PathData::from_bezpath(bp), r, st).to_bezpath();
             if let Some(clip) = to_path(s, &region) {
                 let area = region.bounding_box();
                 self.area(s, &clip, krilla::paint::FillRule::NonZero, &st.paint, (st.opacity, st.blend), st.paint_bounds(bounds), area, false);
@@ -900,9 +900,9 @@ impl Exporter<'_> {
     /// over all of it). False when it has no known brush.
     fn brush_art(&mut self, s: &mut Surface, bp: &BezPath, st: &StrokeLayer, page: Rect) -> bool {
         let doc = self.doc;
-        let brushes = self.brushes.get_or_insert_with(|| vectorcraft_brush::library(doc));
+        let brushes = self.brushes.get_or_insert_with(|| add_vector_brush::library(doc));
         let Some(b) = st.brush.as_deref().and_then(|name| brushes.iter().find(|b| b.name == name)) else { return false };
-        let art = vectorcraft_brush::stroke_pieces(doc, b, bp, st);
+        let art = add_vector_brush::stroke_pieces(doc, b, bp, st);
         let mut pushes = 0;
         if st.blend != BlendMode::Normal {
             s.push_blend_mode(blend(st.blend));
@@ -1022,10 +1022,10 @@ enum SharedArt {
 struct BrushSearch<'a, 'd> {
     doc: &'d Document,
     /// `doc`'s symbols, found by name.
-    symbols: &'a vectorcraft_doc::SymbolBoxes<'d>,
+    symbols: &'a add_vector_doc::SymbolBoxes<'d>,
     /// The brushes the export draws strokes with ([`Exporter::brush_art`]); a stroke whose brush
     /// is not among them is drawn as a plain stroke.
-    brushes: &'a [vectorcraft_brush::Brush],
+    brushes: &'a [add_vector_brush::Brush],
     /// The answer for each symbol's and pattern's art, and each symbol's art with an instance's
     /// appearance changes, once found: false while it is being looked through, so that art that
     /// uses itself ends the search.
@@ -1038,7 +1038,7 @@ struct BrushSearch<'a, 'd> {
 
 impl<'a, 'd> BrushSearch<'a, 'd> {
     /// A search through the document of `symbols`.
-    fn new(symbols: &'a vectorcraft_doc::SymbolBoxes<'d>, brushes: &'a [vectorcraft_brush::Brush]) -> Self {
+    fn new(symbols: &'a add_vector_doc::SymbolBoxes<'d>, brushes: &'a [add_vector_brush::Brush]) -> Self {
         Self { doc: symbols.document(), symbols, brushes, seen: HashMap::new(), left: MAX_KNOCKOUT_MASK_OBJECTS, exhausted: false }
     }
 
@@ -1069,10 +1069,10 @@ impl<'a, 'd> BrushSearch<'a, 'd> {
     /// (`n`'s own when `own_mask`), of symbol instances and inline graphics, of live objects as
     /// evaluated, and of the patterns that fills, strokes and type paint with. `depth` counts the
     /// objects and the mask, symbol and pattern art above `n`: past
-    /// [`vectorcraft_doc::depth::MAX_DRAWN_DEPTH`] the search stops and counts as a brush, and so
+    /// [`add_vector_doc::depth::MAX_DRAWN_DEPTH`] the search stops and counts as a brush, and so
     /// it does when the objects it may visit or copy ([`Self::left`]) run out.
     fn node(&mut self, n: &Node, own_mask: bool, depth: usize) -> bool {
-        if depth > vectorcraft_doc::depth::MAX_DRAWN_DEPTH || !self.spend(1) {
+        if depth > add_vector_doc::depth::MAX_DRAWN_DEPTH || !self.spend(1) {
             return true;
         }
         let depth = depth + 1;
@@ -1104,7 +1104,7 @@ impl<'a, 'd> BrushSearch<'a, 'd> {
                     Some(s) if !n.extras().symbol_overrides.is_empty() => {
                         let key = format!("{symbol}\u{0}{:?}", n.extras().symbol_overrides);
                         self.shared(SharedArt::Dynamic, &key, |search| {
-                            !search.spend_tree(&s.art) || search.node(&vectorcraft_doc::symbol_overrides::dynamic_art(&s.art, n), true, depth)
+                            !search.spend_tree(&s.art) || search.node(&add_vector_doc::symbol_overrides::dynamic_art(&s.art, n), true, depth)
                         })
                     }
                     _ => self.symbol(symbol, depth),
@@ -1124,7 +1124,7 @@ impl<'a, 'd> BrushSearch<'a, 'd> {
             | NodeKind::Intertwine { .. } => {
                 // Each live object is reached once in the art searched (shared art is searched
                 // once); its evaluated art is counted before it is searched.
-                let g = vectorcraft_effects::expand_live_deep(Some(self.doc), n);
+                let g = add_vector_effects::expand_live_deep(Some(self.doc), n);
                 !self.spend_tree(&g) || g.children().into_iter().flatten().filter(|c| c.visible).any(|c| self.node(c, true, depth))
             }
             _ => n.children().into_iter().flatten().filter(|c| c.visible).any(|c| self.node(c, true, depth)),
@@ -1210,8 +1210,8 @@ fn paints_opaque(n: &Node) -> bool {
 mod tests {
     use std::sync::Arc;
 
-    use vectorcraft_doc::{Appearance, NodeId, Symbol, SymbolOverride};
-    use vectorcraft_geom::shapes;
+    use add_vector_doc::{Appearance, NodeId, Symbol, SymbolOverride};
+    use add_vector_geom::shapes;
 
     use super::*;
 
@@ -1274,7 +1274,7 @@ mod tests {
     fn brushed_art() -> (Document, Node, Rect) {
         let mut d = Document::new(40.0, 20.0);
         d.layers.clear();
-        let mut st = StrokeLayer::new(Paint::solid(vectorcraft_color::Color::BLACK), 3.0);
+        let mut st = StrokeLayer::new(Paint::solid(add_vector_color::Color::BLACK), 3.0);
         st.brush = Some("3 pt. Round".into());
         let mut square = Node::path(NodeId(0), shapes::rectangle(Rect::new(0.0, 0.0, 40.0, 20.0)), Appearance::basic(Paint::None, Paint::None, 0.0));
         square.appearance.items.push(AppearanceItem::Stroke(st));
@@ -1287,20 +1287,20 @@ mod tests {
     #[test]
     fn brushed_strokes_in_a_placed_documents_art_count() {
         let d = Document::new(200.0, 200.0);
-        let placed = vectorcraft_doc::PlacedDocument {
-            link: vectorcraft_doc::LinkInfo::new("/art/placed.vectorcraft"),
+        let placed = add_vector_doc::PlacedDocument {
+            link: add_vector_doc::LinkInfo::new("/art/placed.vectorcraft"),
             key: "placed-1".into(),
             bounding: false,
-            page_box: vectorcraft_doc::placed_document::PageBox::Crop,
+            page_box: add_vector_doc::placed_document::PageBox::Crop,
             width: 40.0,
             height: 20.0,
             xf: Affine::IDENTITY,
             placement: Default::default(),
         };
         // The art the export reads for it before drawing (`Document::with_placed_art`).
-        vectorcraft_doc::placed_document::prime(&placed, Arc::new(vec![]), brushed_art());
+        add_vector_doc::placed_document::prime(&placed, Arc::new(vec![]), brushed_art());
         let n = Node::new(NodeId(0), NodeKind::PlacedDocument(Box::new(placed)));
-        let brushes = vectorcraft_brush::library(&d);
+        let brushes = add_vector_brush::library(&d);
         assert!(BrushSearch::new(&d.symbol_boxes(), &brushes).node(&n, true, 0));
     }
 }

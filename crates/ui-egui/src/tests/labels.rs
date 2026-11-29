@@ -1,23 +1,23 @@
-//! Neutral wording in menus and panels: what users read names VectorCraft's own features.
+//! Neutral wording in menus and panels: what users read names ADD Vector's own features.
 
+use add_vector_engine::Session;
 use craft::menu::Node;
 use craft::ui::menu::PanelRow;
 use egui::epaint::Shape;
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::menus;
 
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app
 }
 
 /// Every string painted by `f` in a headless frame (app fonts installed), one per line. The second
 /// of two frames: windows size themselves invisibly in their first.
-pub(crate) fn painted_text(app: &mut VectorcraftApp, mut f: impl FnMut(&mut VectorcraftApp, &mut egui::Ui)) -> String {
+pub(crate) fn painted_text(app: &mut AddVectorApp, mut f: impl FnMut(&mut AddVectorApp, &mut egui::Ui)) -> String {
     let ctx = crate::testing::ui_context();
     ctx.run_ui(egui::RawInput::default(), |ui| f(app, ui)).textures_delta.clear();
     let mut out = ctx.run_ui(egui::RawInput::default(), |ui| f(app, ui));
@@ -119,8 +119,8 @@ fn effect_menu_lists_the_artistic_filters_before_blur() {
 fn paint_daubs_brush_type_menu_matches_illustrator() {
     use crate::dialogs::PAINT_DAUB_BRUSH_TYPE_LABELS;
     use crate::dialogs::effect_params::{EffectCx, effect_params};
+    use add_vector_effects::pixel::PAINT_DAUB_BRUSH_TYPES;
     use craft::ui::patterns::form_dialogs::{DialogFields, ParamKind};
-    use vectorcraft_effects::pixel::PAINT_DAUB_BRUSH_TYPES;
     let catalog: Vec<&str> = PAINT_DAUB_BRUSH_TYPES.iter().map(|(label, _)| *label).collect();
     assert_eq!(PAINT_DAUB_BRUSH_TYPE_LABELS.as_slice(), catalog.as_slice());
     let rows = effect_params(&EffectCx::new(&app(), "artistic.paintDaubs", false), &DialogFields::new());
@@ -311,7 +311,7 @@ fn window_library_submenus_have_no_placeholders() {
 
 #[test]
 fn stroke_profiles_have_descriptive_names() {
-    let labels: Vec<&str> = vectorcraft_doc::WidthProfile::PRESETS.iter().map(|p| p.label).collect();
+    let labels: Vec<&str> = add_vector_doc::WidthProfile::PRESETS.iter().map(|p| p.label).collect();
     assert_eq!(labels, ["Uniform", "Lens", "Taper Start", "Taper End", "Pinch", "Teardrop", "Wave"]);
 }
 
@@ -323,7 +323,7 @@ fn swatches_menu_offers_save_swatch_library() {
             match row {
                 PanelRow::Command(c) | PanelRow::Alternated(c, _) => {
                     let ui = menus::UI_COMMANDS.iter().find(|u| u.0 == c.id).map(|u| u.1);
-                    out.extend(ui.or_else(|| vectorcraft_engine::find_command(&c.id).map(|e| e.label)));
+                    out.extend(ui.or_else(|| add_vector_engine::find_command(&c.id).map(|e| e.label)));
                 }
                 PanelRow::Submenu(_, rows) => command_labels(rows, out),
                 _ => {}
@@ -349,7 +349,7 @@ fn edit_menu_lists_pdf_presets() {
 
 #[test]
 fn clipboard_preferences_name_the_legacy_format_neutrally() {
-    let label = |key: &str| vectorcraft_engine::cmd::prefscmds::PREF_SPECS.iter().find(|p| p.key == key).unwrap().label;
+    let label = |key: &str| add_vector_engine::cmd::prefscmds::PREF_SPECS.iter().find(|p| p.key == key).unwrap().label;
     assert_eq!(label("copyAicb"), "Legacy vector clipboard (no transparency)");
     assert_eq!(label("aicbMode"), "Legacy vector clipboard");
 }
@@ -358,7 +358,7 @@ fn clipboard_preferences_name_the_legacy_format_neutrally() {
 fn shortcut_set_old_name_is_accepted() {
     use crate::shortcut_editor::{BUILTINS, PRESETS, import_json};
     let (old, _) = crate::shortcut_editor::LEGACY_PRESETS[0];
-    assert_eq!(PRESETS, ["VectorCraft Defaults", "Classic Defaults"]);
+    assert_eq!(PRESETS, ["ADD Vector Defaults", "Classic Defaults"]);
     // UI preferences saved by an earlier version load (and save again) under the current name.
     // A loaded file's old keys become the sets as the settings are sanitized.
     let ui = serde_json::from_value::<crate::state::UiState>(json!({ "shortcut_set": old })).unwrap().sanitized();
@@ -373,8 +373,8 @@ fn shortcut_set_old_name_is_accepted() {
     let mut app = app();
     app.run("shortcuts.preset", json!({ "name": old })).unwrap();
     assert_eq!(app.ui.shortcut_sets.active_name(&BUILTINS), "Classic Defaults");
-    app.run("shortcuts.preset", json!({ "name": "VectorCraft Defaults" })).unwrap();
-    assert_eq!(app.ui.shortcut_sets.active_name(&BUILTINS), "VectorCraft Defaults");
+    app.run("shortcuts.preset", json!({ "name": "ADD Vector Defaults" })).unwrap();
+    assert_eq!(app.ui.shortcut_sets.active_name(&BUILTINS), "ADD Vector Defaults");
     assert!(app.run("shortcuts.preset", json!({ "name": "Nope" })).is_err());
     let (set, _) = import_json(&json!({ "set": old, "overrides": {} })).unwrap();
     assert_eq!(set, "Classic Defaults");

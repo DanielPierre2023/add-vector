@@ -13,7 +13,7 @@ use craft::ui::runtime::env::{LengthUnits, UnitKind};
 use serde_json::{Value, json};
 
 use super::dialogs::Spec;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::canvas::rulers::general_lengths;
 use crate::dialogs::form;
 use crate::dialogs::tool_options::reference_param;
@@ -182,7 +182,7 @@ fn sort_params(fields: &DialogFields) -> Value {
 }
 
 /// Opens the dialog of command `id` on the active document; `None` for another command and without a document.
-pub(crate) fn open(app: &mut VectorcraftApp, id: &str) -> Option<Result<Value, String>> {
+pub(crate) fn open(app: &mut AddVectorApp, id: &str) -> Option<Result<Value, String>> {
     let &(command, _) = DIALOGS.iter().find(|(command, _)| *command == id)?;
     let st = app.session.active()?;
     let strokes = app.session.prefs.scale_strokes;
@@ -239,7 +239,7 @@ pub(crate) fn open(app: &mut VectorcraftApp, id: &str) -> Option<Result<Value, S
 
 /// Zoom to Selection: the active view zooms and centres so the selection's bounds fill the
 /// window, with a margin. An error with nothing selected.
-pub(crate) fn zoom(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn zoom(app: &mut AddVectorApp) -> Result<Value, String> {
     let Some(st) = app.session.active().filter(|st| !st.selection.objects.is_empty()) else {
         return Err("nothing selected".into());
     };

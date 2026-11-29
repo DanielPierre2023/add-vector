@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
+use add_vector_geom::Point;
 use craft_dxf::model::{self, EntityRecord};
-use vectorcraft_geom::Point;
 
 /// The first bytes of a binary DXF file (its format's signature).
 pub const BINARY_SENTINEL: &[u8] = b"AutoCAD Binary DXF\r\n\x1a\x00";

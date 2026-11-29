@@ -4,21 +4,21 @@
 
 use std::sync::{Arc, Mutex};
 
+use add_vector_doc::NodeKind;
+use add_vector_engine::Session;
+use add_vector_engine::cmd::clipboard::{PNG, TEXT};
 use craft::platform::clipboard::{EventClipboard, Flavor};
 use serde_json::json;
-use vectorcraft_doc::NodeKind;
-use vectorcraft_engine::Session;
-use vectorcraft_engine::cmd::clipboard::{PNG, TEXT};
 
 use crate::tests_sysclip::{UNDECODED, app, app_with_busy_worker, copy_elsewhere, copy_rect, count, cut_short_png, frame, pasted, run, written};
-use crate::{Services, VectorcraftApp, background};
+use crate::{AddVectorApp, Services, background};
 
-fn guides(app: &VectorcraftApp) -> usize {
+fn guides(app: &AddVectorApp) -> usize {
     app.session.active().unwrap().doc.ruler_guides().len()
 }
 
 /// Add a vertical guide at `pos`, select only it and copy it.
-fn copy_guide(app: &mut VectorcraftApp, pos: f64) {
+fn copy_guide(app: &mut AddVectorApp, pos: f64) {
     run(app, "guide.add", json!({"vertical": true, "pos": pos}));
     let last = guides(app) - 1;
     run(app, "select.none", json!({}));
@@ -36,7 +36,7 @@ fn a_guides_only_copy_pastes_the_guides_not_what_another_app_copied_before() {
     assert_eq!(guides(&app), 2, "the copied guide was pasted");
     assert_eq!(count(&app), 0, "and not the other app's text");
     let st = app.session.active().unwrap();
-    assert_eq!(vectorcraft_engine::cmd::guide_indexes(&st.doc, &st.selection.guides), [1]);
+    assert_eq!(add_vector_engine::cmd::guide_indexes(&st.doc, &st.selection.guides), [1]);
     // A second Paste takes the guides again.
     run(&mut app, "edit.paste", json!({}));
     assert_eq!((guides(&app), count(&app)), (3, 0));
@@ -46,7 +46,7 @@ fn a_guides_only_copy_pastes_the_guides_not_what_another_app_copied_before() {
 #[test]
 fn a_guides_only_copy_clears_an_earlier_copys_notes() {
     let (mut app, _) = app();
-    vectorcraft_testkit::fixtures::place_cut_png(&mut app.session, &cut_short_png(), json!({}));
+    add_vector_testkit::fixtures::place_cut_png(&mut app.session, &cut_short_png(), json!({}));
     run(&mut app, "edit.copy", json!({}));
     background::wait_all(&mut app);
     assert_eq!(app.ui.status, format!("Copied with 1 note: {UNDECODED}"));
@@ -107,7 +107,7 @@ fn on_the_web_a_guides_only_copy_empties_the_clipboard_text() {
             Ok(0)
         },
     );
-    let mut app = VectorcraftApp::new(Session::new(), Services { clipboard: Some(Box::new(clipboard)), ..Default::default() });
+    let mut app = AddVectorApp::new(Session::new(), Services { clipboard: Some(Box::new(clipboard)), ..Default::default() });
     run(&mut app, "file.new", json!({"width": 400, "height": 300}));
     copy_guide(&mut app, 120.0);
     frame(&mut app, vec![]);

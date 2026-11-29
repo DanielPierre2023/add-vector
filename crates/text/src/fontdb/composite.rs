@@ -10,9 +10,9 @@ use std::marker::PhantomData;
 use std::sync::Weak;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use add_vector_doc::text::CompositeClasses;
+use add_vector_doc::{CharClass, CompositeClass, CompositeFont, CompositePart, TextObject, TextRun};
 use unicode_segmentation::UnicodeSegmentation;
-use vectorcraft_doc::text::CompositeClasses;
-use vectorcraft_doc::{CharClass, CompositeClass, CompositeFont, CompositePart, TextObject, TextRun};
 
 use super::face::FALLBACK_FAMILY;
 use super::{Arc, FontDb, FontFace, FontMatch};

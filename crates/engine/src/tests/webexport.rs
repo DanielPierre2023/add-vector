@@ -18,7 +18,7 @@ fn run(s: &mut Session, id: &str, p: Value) -> Value {
 fn session(w: f64, h: f64) -> Session {
     let mut s = Session::new();
     run(&mut s, "file.new", json!({"width": w, "height": h}));
-    s.paint.stroke = vectorcraft_color::Paint::None;
+    s.paint.stroke = add_vector_color::Paint::None;
     s
 }
 
@@ -52,7 +52,7 @@ fn files(v: &Value) -> Vec<(String, Vec<u8>)> {
         .as_array()
         .unwrap()
         .iter()
-        .map(|f| (f["name"].as_str().unwrap().to_string(), vectorcraft_format::base64_decode(f["dataBase64"].as_str().unwrap()).unwrap()))
+        .map(|f| (f["name"].as_str().unwrap().to_string(), add_vector_format::base64_decode(f["dataBase64"].as_str().unwrap()).unwrap()))
         .collect()
 }
 
@@ -205,7 +205,7 @@ fn transparency_dither_keeps_a_share_of_partly_transparent_pixels() {
             let mut pv = json!({"format": format, "antiAlias": "none", "image": true});
             pv["transparencyDither"] = json!(method);
             let shown = run(&mut s, "document.exportForWeb.preview", pv);
-            assert_eq!(vectorcraft_format::base64_decode(shown["dataBase64"].as_str().unwrap()).unwrap(), dithered, "{format} {method}");
+            assert_eq!(add_vector_format::base64_decode(shown["dataBase64"].as_str().unwrap()).unwrap(), dithered, "{format} {method}");
             // Without transparency the dither does nothing.
             let opaque = file(&mut s, json!({"transparencyDither": method, "transparency": false}));
             assert_eq!(opaque, file(&mut s, json!({"transparency": false})), "{format} {method}");
@@ -294,7 +294,7 @@ fn preview_size_is_the_written_size() {
         let file = one(&mut s, p.clone());
         let pv = run(&mut s, "document.exportForWeb.preview", merge(&p, json!({"image": true})));
         assert_eq!(pv["bytes"].as_u64().unwrap() as usize, file.len(), "{p}");
-        assert_eq!(vectorcraft_format::base64_decode(pv["dataBase64"].as_str().unwrap()).unwrap(), file, "{p}");
+        assert_eq!(add_vector_format::base64_decode(pv["dataBase64"].as_str().unwrap()).unwrap(), file, "{p}");
         let img = pixels(&file);
         assert_eq!((pv["width"].as_u64().unwrap() as u32, pv["height"].as_u64().unwrap() as u32), img.dimensions());
         let seconds = pv["seconds"].as_f64().unwrap();
@@ -397,7 +397,7 @@ fn files_named_after_the_title_follow_windows_naming_rules() {
 
 #[test]
 fn files_are_written_beside_the_path() {
-    let dir = vectorcraft_testkit::TempDir::new("webexport");
+    let dir = add_vector_testkit::TempDir::new("webexport");
     let mut s = two_colours();
     let path = dir.join("art.gif").to_string_lossy().to_string();
     let r = run(&mut s, "document.exportForWeb", json!({"path": path}));
@@ -427,7 +427,7 @@ fn an_export_says_when_an_image_could_not_be_decoded() {
         let r = run(&mut s, "document.exportForWeb.preview", json!({"format": format}));
         assert!(undecoded(&r), "{format} preview: {}", r["warnings"]);
     }
-    let dir = vectorcraft_testkit::TempDir::new("webexport-undecoded");
+    let dir = add_vector_testkit::TempDir::new("webexport-undecoded");
     let page = dir.join("page.html").to_string_lossy().to_string();
     let r = run(&mut s, "document.exportForWeb", json!({"path": page, "output": "html"}));
     assert!(undecoded(&r), "{r}");
@@ -1146,7 +1146,7 @@ fn optimize_to_file_size_finds_a_fit_when_a_lower_setting_gives_a_larger_file() 
 /// The bytes of a `document.exportForWeb.saveColorTable` reply without a path.
 fn color_table_file(s: &mut Session, p: Value) -> (Value, Vec<u8>) {
     let v = run(s, "document.exportForWeb.saveColorTable", p);
-    let bytes = vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap();
+    let bytes = add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap();
     (v, bytes)
 }
 
@@ -1301,7 +1301,7 @@ fn load_color_table_makes_the_file_the_fixed_palette() {
         "transparent": ["#00ff00"], "sort": "hue",
     });
     let p = json!({"format": "gif", "dither": "none", "transparency": false, "webSnap": 100, "colorTable": table});
-    let v = run(&mut s, "webExport.loadColorTable", merge(&p, json!({"dataBase64": vectorcraft_format::base64_encode(&file)})));
+    let v = run(&mut s, "webExport.loadColorTable", merge(&p, json!({"dataBase64": add_vector_format::base64_encode(&file)})));
     assert_eq!((&v["colors"], &v["transparentIndex"]), (&json!(["#00ff00", "#ffffff", "#ff0000"]), &json!(1)));
     let settings = &v["settings"];
     assert_eq!((&settings["colors"], &settings["webSnap"]), (&json!(3), &json!(0)));
@@ -1318,13 +1318,13 @@ fn load_color_table_makes_the_file_the_fixed_palette() {
     // A table saved and loaded again keeps its colors.
     let opaque = json!({"format": "png8", "dither": "none", "transparency": false});
     let saved = color_table_file(&mut s, opaque.clone()).1;
-    let again = run(&mut s, "webExport.loadColorTable", json!({"format": "png8", "dataBase64": vectorcraft_format::base64_encode(&saved)}));
+    let again = run(&mut s, "webExport.loadColorTable", json!({"format": "png8", "dataBase64": add_vector_format::base64_encode(&saved)}));
     let shown = run(&mut s, "document.exportForWeb.preview", opaque);
     let before: Vec<&Value> = shown["colors"].as_array().unwrap().iter().map(|c| &c["color"]).collect();
     assert_eq!(again["colors"].as_array().unwrap().iter().collect::<Vec<_>>(), before);
     // A table whose only color is its transparent entry loads that color.
     let only = act_layout(&["#336699"], Some(0));
-    let v = run(&mut s, "webExport.loadColorTable", json!({"dataBase64": vectorcraft_format::base64_encode(&only)}));
+    let v = run(&mut s, "webExport.loadColorTable", json!({"dataBase64": add_vector_format::base64_encode(&only)}));
     assert_eq!((&v["settings"]["colorTable"]["customPalette"], &v["settings"]["colors"]), (&json!(["#336699"]), &json!(2)));
 }
 
@@ -1341,10 +1341,10 @@ fn load_color_table_reads_a_path_and_refuses_bad_params() {
     assert_eq!(v["settings"]["colorTable"]["customPalette"], json!(["#010203", "#040506"]));
     let large = dir.join("large.act").to_string_lossy().into_owned();
     std::fs::write(&large, vec![0u8; 1 << 20]).unwrap();
-    let b64 = vectorcraft_format::base64_encode(&act_layout(&["#010203"], None));
+    let b64 = add_vector_format::base64_encode(&act_layout(&["#010203"], None));
     for (bad, says) in [
         (json!({"path": large}), "not a color table"),
-        (json!({"dataBase64": vectorcraft_format::base64_encode(&[0u8; 100])}), "not a color table"),
+        (json!({"dataBase64": add_vector_format::base64_encode(&[0u8; 100])}), "not a color table"),
         // A whole table with more data after it is too long.
         (json!({"dataBase64": format!("{b64}AAAA")}), "not a color table"),
         (json!({}), "give exactly one of `path` and `dataBase64`"),

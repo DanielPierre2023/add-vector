@@ -11,9 +11,9 @@
 //! are on disk, and the error names them. Where that copy of the old file can't be made, the file
 //! is left as it was and the save fails.
 //!
-//! Work canceled ([`vectorcraft_doc::cancel`]) by the time the temporary file is written and flushed
+//! Work canceled ([`add_vector_doc::cancel`]) by the time the temporary file is written and flushed
 //! puts nothing in place: the temporary file is removed, the file stays as it was (or absent), and
-//! the error wraps [`vectorcraft_doc::cancel::Cancelled`].
+//! the error wraps [`add_vector_doc::cancel::Cancelled`].
 //!
 //! On macOS `File::sync_all` is a full flush (`F_FULLFSYNC`), which SMB shares refuse with
 //! `ENOTSUP` and virtiofs shares (folders shared into a macOS VM) with `ENOTTY`, while a plain
@@ -67,7 +67,7 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 /// This function writes `path` atomically with `fill`, which writes content into a temporary file.
-/// A failure from `fill`, flushing that file, or cancellation ([`vectorcraft_doc::cancel`]) leaves `path` unchanged.
+/// A failure from `fill`, flushing that file, or cancellation ([`add_vector_doc::cancel`]) leaves `path` unchanged.
 /// Cleanup attempts to remove the temporary file and ignores removal errors.
 /// When the folder refuses the temporary file or the rename, the content is copied into `path` instead (see the module docs).
 pub fn write_atomic_with(path: &Path, fill: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
@@ -235,10 +235,10 @@ pub fn sync_parent(path: &Path) -> io::Result<()> {
     rustix::fs::fsync(&File::open(parent)?).map_err(io::Error::from)
 }
 
-/// `Err` wrapping [`vectorcraft_doc::cancel::Cancelled`] when the work running on this thread has
+/// `Err` wrapping [`add_vector_doc::cancel::Cancelled`] when the work running on this thread has
 /// been canceled: the last check before a written temporary file is put in place.
 fn not_cancelled() -> io::Result<()> {
-    vectorcraft_doc::cancel::check().map_err(io::Error::other)
+    add_vector_doc::cancel::check().map_err(io::Error::other)
 }
 
 /// Create `path` (never replacing anything) with the content of the file `from`; a failed copy
@@ -471,7 +471,7 @@ mod tests {
     /// new file is not created, and no temporary file is left.
     #[test]
     fn canceled_work_puts_nothing_in_place() {
-        use vectorcraft_doc::cancel::{CancelToken, Cancelled, scope};
+        use add_vector_doc::cancel::{CancelToken, Cancelled, scope};
         fn cancelled(e: &io::Error) -> bool {
             e.get_ref().is_some_and(|e| e.is::<Cancelled>())
         }
@@ -522,7 +522,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_directory_sync_failure_reports_the_completed_replacement() {
-        let directory = vectorcraft_testkit::TempDir::new("atomic-directory-sync-replace");
+        let directory = add_vector_testkit::TempDir::new("atomic-directory-sync-replace");
         let path = directory.join("doc.vectorcraft");
         std::fs::write(&path, b"old").unwrap();
         DIRECTORY_SYNC_FAILS.with(|flag| flag.set(true));
@@ -542,7 +542,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_directory_sync_failure_preserves_the_completed_new_file() {
-        let directory = vectorcraft_testkit::TempDir::new("atomic-directory-sync-create");
+        let directory = add_vector_testkit::TempDir::new("atomic-directory-sync-create");
         let path = directory.join("doc.vectorcraft");
         DIRECTORY_SYNC_FAILS.with(|flag| flag.set(true));
         let result = write_new_with(&path, |file| file.write_all(b"created"));
@@ -562,7 +562,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_directory_sync_failure_is_reported_after_copy_fallbacks() {
-        let directory = vectorcraft_testkit::TempDir::new("atomic-directory-sync-copy");
+        let directory = add_vector_testkit::TempDir::new("atomic-directory-sync-copy");
         let path = directory.join("doc.vectorcraft");
         std::fs::write(&path, b"old").unwrap();
         DIRECTORY_SYNC_FAILS.with(|flag| flag.set(true));

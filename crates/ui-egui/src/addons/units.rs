@@ -10,6 +10,7 @@
 //! Only or Both), as one undo step. Each field's copy button puts its value on the clipboard, with
 //! its unit when Copy with Units is on.
 
+use add_vector_doc::{Unit, finite_in_every_unit};
 use craft::behavior::{IconId, NavShape};
 use craft::menu::Node;
 use craft::ui::buttons::{Button, IconButton};
@@ -21,9 +22,8 @@ use craft::ui::runtime::env::{LengthUnits, UnitKind};
 use craft::ui::text::NumberField;
 use egui::Ui;
 use serde_json::json;
-use vectorcraft_doc::{Unit, finite_in_every_unit};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::canvas::rulers::unit_kind;
 use crate::menus::cp;
 use crate::panels::empty_state;
@@ -120,15 +120,15 @@ impl Converter {
 }
 
 /// A document's uid and revision, and the bounds measure.
-pub(crate) type ReadAt = (u64, u64, vectorcraft_effects::preview::Measure);
+pub(crate) type ReadAt = (u64, u64, add_vector_effects::preview::Measure);
 
 /// The active document's uid and revision, and the bounds measure.
-pub(crate) fn document_now(app: &VectorcraftApp) -> Option<ReadAt> {
+pub(crate) fn document_now(app: &AddVectorApp) -> Option<ReadAt> {
     app.session.active().map(|st| (st.uid, st.revision, app.session.bounds_measure()))
 }
 
 /// From Selection: read the selection's width and height into `st`, and show the side picked.
-pub(crate) fn from_selection(app: &mut VectorcraftApp, st: &mut Converter) -> Result<(), String> {
+pub(crate) fn from_selection(app: &mut AddVectorApp, st: &mut Converter) -> Result<(), String> {
     let r = app.run(SELECTION_SIZE, json!({}))?;
     if let (Some(w), Some(h)) = (r["width"]["points"].as_f64(), r["height"]["points"].as_f64()) {
         st.size = Some((w, h));
@@ -143,7 +143,7 @@ pub(crate) fn from_selection(app: &mut VectorcraftApp, st: &mut Converter) -> Re
 /// Registration Point for Symbol on), with the other side following under Constrain Width and
 /// Height Proportions, and with the panel menu's Transform Object Only, Pattern Only or Both.
 /// Without a length it does nothing.
-pub(crate) fn apply(app: &mut VectorcraftApp, st: &Converter) -> Result<(), String> {
+pub(crate) fn apply(app: &mut AddVectorApp, st: &Converter) -> Result<(), String> {
     let Some(pt) = st.points else { return Ok(()) };
     let reference = app.selection_box().map_or_else(|| app.ui.transform_panel.reference_point, |b| transform::panel_reference(app, &b).index);
     let params = json!({ st.side.key(): pt, "reference": reference, "proportional": app.session.prefs.constrain_proportions });
@@ -152,7 +152,7 @@ pub(crate) fn apply(app: &mut VectorcraftApp, st: &Converter) -> Result<(), Stri
     Ok(())
 }
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     if app.session.active().is_none() {
         empty_state(ui, "ruler", tl!("No document"), tl!("Open a document to convert lengths."));
         return;

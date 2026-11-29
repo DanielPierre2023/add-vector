@@ -5,15 +5,15 @@
 //! Fields: `plane` (`left`, `right` or `ground`), `location` (points along the plane's normal; 0
 //! is its place in the grid's definition), `objects` (`none`, `move` or `copy`).
 
+use add_vector_tools::distort::perspective::{PerspectiveGrid, Plane};
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use craft::ui::runtime::env::LengthUnits;
 use serde_json::{Value, json};
-use vectorcraft_tools::distort::perspective::{PerspectiveGrid, Plane};
 
 use super::form;
 use super::host::open_held;
-use crate::VectorcraftApp;
-// PLAN: assumed `crate::canvas::general_lengths(app: &VectorcraftApp) -> LengthUnits` (cv.B5b)
+use crate::AddVectorApp;
+// PLAN: assumed `crate::canvas::general_lengths(app: &AddVectorApp) -> LengthUnits` (cv.B5b)
 use crate::canvas::general_lengths;
 
 /// The dialog kind of the plane options.
@@ -49,7 +49,7 @@ fn build<'a>(title: &str, lengths: LengthUnits, _fields: &'a mut DialogFields) -
 }
 
 /// Open the options of `plane` (`{plane}`; default the active plane), filled in with its location.
-pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let state = app.session.active().ok_or("no document")?;
     let (document, reverts) = (state.uid, state.reverts);
     let g = PerspectiveGrid::current(&state.doc);
@@ -71,7 +71,7 @@ pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
     let heading = title(plane);
     let dialog = HostedParamDialog::new(&ctx, KIND, fields, move |f| build(&heading, lengths, f));
     // A refusal keeps the dialog open with the reason under its rows.
-    let ok = |app: &mut VectorcraftApp, r: &ParamResult| {
+    let ok = |app: &mut AddVectorApp, r: &ParamResult| {
         let document = r.fields.text(OPENING_DOCUMENT).and_then(|uid| uid.parse().ok());
         let Some(active) = app.session.active().filter(|state| Some(state.uid) == document) else {
             return Err(tl!("Perspective Plane Options can only change the document where it was opened.").to_owned());
@@ -92,45 +92,45 @@ pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use add_vector_engine::Session;
+    use add_vector_tools::{PointerEvent, PointerKind};
     use craft::ui::dialog::DialogHost;
-    use vectorcraft_engine::Session;
-    use vectorcraft_tools::{PointerEvent, PointerKind};
 
-    fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 800, "height": 600})).unwrap();
         app
     }
 
-    fn host<R>(app: &VectorcraftApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
+    fn host<R>(app: &AddVectorApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
         app.dialogs().expect("a window").with(f)
     }
 
     /// The one open dialog: its id and its fields.
-    fn the_dialog(app: &VectorcraftApp) -> (craft::ui::dialog::DialogId, Value) {
+    fn the_dialog(app: &AddVectorApp) -> (craft::ui::dialog::DialogId, Value) {
         let d = host(app, |h| h.open_dialogs().into_iter().next()).expect("a dialog is open");
         (d.id, d.fields.unwrap_or(Value::Null))
     }
 
-    fn set(app: &VectorcraftApp, field: &str, value: Value) {
+    fn set(app: &AddVectorApp, field: &str, value: Value) {
         let (ctx, (id, _)) = (app.ui_ctx.clone().unwrap(), the_dialog(app));
         host(app, |h| h.set_json_field(&ctx, id, field, value)).unwrap();
     }
 
-    fn pump_ok(app: &mut VectorcraftApp) {
+    fn pump_ok(app: &mut AddVectorApp) {
         let (ctx, (id, _)) = (app.ui_ctx.clone().unwrap(), the_dialog(app));
         // A held OK reports `false` and files its answer for the app; the dialog closes at its next pass.
         assert!(host(app, |h| h.confirm_by_id(&ctx, id) || h.held_state(id) == Some(craft::ui::dialog::HeldOk::Waiting)), "OK is enabled");
         crate::dialogs::host::pump(app, &ctx);
     }
 
-    fn ok(app: &mut VectorcraftApp) {
+    fn ok(app: &mut AddVectorApp) {
         pump_ok(app);
         let ctx = app.ui_ctx.clone().unwrap();
         crate::tests_synthetic::key_frame(app, &ctx, vec![]);
     }
 
-    fn right_plane_with_art(app: &mut VectorcraftApp) {
+    fn right_plane_with_art(app: &mut AddVectorApp) {
         app.run("perspective.grid.preset", json!({"kind": 2})).unwrap();
         let id = app.run("shape.rectangle", json!({"x": 450, "y": 380, "width": 60, "height": 60})).unwrap()["id"].clone();
         app.run("perspective.attach", json!({"ids": [id], "plane": "right"})).unwrap();
@@ -230,14 +230,14 @@ mod tests {
         assert_eq!(app.session.journal.last().unwrap().0, "perspective.draw");
         let st = app.session.active().unwrap();
         let id = *st.selection.objects.first().unwrap();
-        assert_eq!(vectorcraft_tools::distort::perspective::attachment(st.doc.node(id).unwrap()).map(|a| a.0), Some(Plane::Right));
+        assert_eq!(add_vector_tools::distort::perspective::attachment(st.doc.node(id).unwrap()).map(|a| a.0), Some(Plane::Right));
     }
 
     #[test]
     fn held_plane_options_cannot_move_or_copy_restored_artwork() {
         let mut app = app();
         right_plane_with_art(&mut app);
-        let dir = vectorcraft_testkit::TempDir::new("perspective-plane-revert");
+        let dir = add_vector_testkit::TempDir::new("perspective-plane-revert");
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
         app.run("file.saveAs", json!({"path": dir.join("Art.vectorcraft")})).unwrap();

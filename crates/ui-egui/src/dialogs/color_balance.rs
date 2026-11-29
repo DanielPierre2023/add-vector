@@ -10,6 +10,7 @@
 //! Fields: `mode` (`gray`, `rgb`, `cmyk` or `global`), the channels `r`, `g`, `b`, `c`, `m`, `y`,
 //! `k`, `gray`, `tint`, then `convert`, `fill` and `stroke`. The preview check box is the host's.
 
+use add_vector_color::Color;
 use craft::color_ui::ui::{ChannelRow, ChannelUnit};
 use craft::theme::Srgba;
 use craft::ui::contract::Bind;
@@ -17,12 +18,11 @@ use craft::ui::dialog::DialogId;
 use craft::ui::patterns::form_dialogs::{CustomContext, DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use craft::ui::runtime::env::Label;
 use serde_json::{Value, json};
-use vectorcraft_color::Color;
 
 use super::color_picker::ColorDialogs;
 use super::host;
 use super::preview::LivePreview;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::c32;
 
 /// The dialog kind of Adjust Color Balance.
@@ -78,13 +78,13 @@ pub(super) struct Adjust {
 
 impl Adjust {
     /// Opens the dialog with its initial values; one still open is replaced and its preview rolled back.
-    pub(super) fn open(self, app: &mut VectorcraftApp) {
+    pub(super) fn open(self, app: &mut AddVectorApp) {
         if let Err(reason) = self.try_open(app) {
             app.status(reason);
         }
     }
 
-    fn try_open(self, app: &mut VectorcraftApp) -> Result<(), String> {
+    fn try_open(self, app: &mut AddVectorApp) -> Result<(), String> {
         const NO_WINDOW: &str = "no window to open the dialog in";
         let ctx = app.ui_ctx.clone().ok_or(NO_WINDOW)?;
         let document = app.session.active().map(|st| (st.uid, st.reverts));
@@ -102,7 +102,7 @@ impl Adjust {
     }
 
     /// OK: keeps the preview as one undo step; an `Err` keeps the dialog open with the reason.
-    fn commit(self, app: &mut VectorcraftApp, answer: &ParamResult) -> Result<(), String> {
+    fn commit(self, app: &mut AddVectorApp, answer: &ParamResult) -> Result<(), String> {
         let document = app.session.active().map(|st| (st.uid, st.reverts));
         let open = (self.slot)(&mut app.color_dialogs).as_ref().ok_or(tl!("This adjustment can only apply to the document where it was opened."))?;
         if open.document != document {
@@ -118,7 +118,7 @@ impl Adjust {
 
     /// Once per frame: previews the dialog's values while its Preview box is on, and rolls the preview back once the
     /// dialog is gone without OK.
-    pub(super) fn pump(self, app: &mut VectorcraftApp) {
+    pub(super) fn pump(self, app: &mut AddVectorApp) {
         let Some(mut open) = (self.slot)(&mut app.color_dialogs).take() else { return };
         let on_its_document = app.session.active().map(|st| (st.uid, st.reverts)) == open.document;
         let shown = app.dialogs().and_then(|dialogs| {
@@ -159,12 +159,12 @@ fn slot(dialogs: &mut ColorDialogs) -> &mut Option<Open> {
 }
 
 /// Open the dialog with every channel at 0, adjusting fills and strokes.
-pub fn open(app: &mut VectorcraftApp) {
+pub fn open(app: &mut AddVectorApp) {
     Adjust { label: tl!(ADJUST.label), ..ADJUST }.open(app);
 }
 
 /// Previews the open dialog; one line of `dialogs::host::pump`.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     ADJUST.pump(app);
 }
 
@@ -238,35 +238,35 @@ fn rows() -> Vec<Param> {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_engine::Session;
     use craft::ui::dialog::{HeldOk, dialog_id};
-    use vectorcraft_engine::Session;
 
     use super::*;
 
-    fn fill_hex(app: &VectorcraftApp, id: u64) -> String {
-        let n = app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().clone();
+    fn fill_hex(app: &AddVectorApp, id: u64) -> String {
+        let n = app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().clone();
         n.appearance.fill_paint().color().unwrap().to_hex()
     }
 
     /// An app with the window context that hosts the dialog.
-    fn app() -> (VectorcraftApp, egui::Context) {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    fn app() -> (AddVectorApp, egui::Context) {
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         let ctx = crate::testing::ui_context();
         app.ui_ctx = Some(ctx.clone());
         (app, ctx)
     }
 
-    fn set(app: &VectorcraftApp, ctx: &egui::Context, field: &str, value: Value) {
+    fn set(app: &AddVectorApp, ctx: &egui::Context, field: &str, value: Value) {
         app.dialogs().unwrap().with(|host| host.set_json_field(ctx, dialog_id(KIND), field, value)).unwrap();
     }
 
     /// OK as the button files it, then the frame that drains it.
-    fn confirm(app: &mut VectorcraftApp, ctx: &egui::Context) {
+    fn confirm(app: &mut AddVectorApp, ctx: &egui::Context) {
         app.dialogs().unwrap().with(|host| host.confirm_by_id(ctx, dialog_id(KIND)));
         host::pump(app, ctx);
     }
 
-    fn two_documents(color: &str) -> (VectorcraftApp, egui::Context, [u64; 2]) {
+    fn two_documents(color: &str) -> (AddVectorApp, egui::Context, [u64; 2]) {
         let (mut app, ctx) = app();
         let ids = [0, 1].map(|_| {
             app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
@@ -338,7 +338,7 @@ mod tests {
         let (mut app, ctx) = app();
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
-        let dir = vectorcraft_testkit::TempDir::new("color-adjustment-revert");
+        let dir = add_vector_testkit::TempDir::new("color-adjustment-revert");
         app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
         let id = app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 30})).unwrap()["id"].as_u64().unwrap();
         app.run("paint.setFill", json!({"color": "#808080"})).unwrap();
@@ -437,7 +437,7 @@ mod tests {
         confirm(&mut app, &ctx);
         assert!(!app.session.in_interaction());
         assert_eq!(app.session.doc().unwrap().history.undo.len(), undo + 1);
-        let lighter = vectorcraft_color::Color::from_hex(&fill_hex(&app, id)).unwrap().to_rgb()[0];
+        let lighter = add_vector_color::Color::from_hex(&fill_hex(&app, id)).unwrap().to_rgb()[0];
         assert!(lighter > 0.6, "{lighter}");
     }
 
@@ -456,8 +456,8 @@ mod tests {
             app.dialogs().unwrap().with(|host| host.get_by_id::<HostedParamDialog>(dialog_id(KIND)).map(|d| params(d.fields())["tint"].clone()));
         assert_eq!(tint, Some(json!(-20.0)));
         confirm(&mut app, &ctx);
-        let n = app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().clone();
-        let vectorcraft_color::Paint::Solid { swatch, tint, .. } = n.appearance.fill_paint() else { panic!() };
+        let n = app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().clone();
+        let add_vector_color::Paint::Solid { swatch, tint, .. } = n.appearance.fill_paint() else { panic!() };
         assert_eq!(swatch.as_deref(), Some("Ink"), "the colour stays linked");
         assert!((tint - 0.3).abs() < 1e-6, "{tint}");
     }

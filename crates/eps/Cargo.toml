@@ -1,38 +1,38 @@
 [package]
-name = "vectorcraft-eps"
+name = "add-vector-eps"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft Encapsulated PostScript: a hand-written EPS writer (PostScript Level 2 and 3) with TIFF previews"
+description = "ADD Vector Encapsulated PostScript: a hand-written EPS writer (PostScript Level 2 and 3) with TIFF previews"
 
 [lints]
 workspace = true
 
 [features]
-# `vectorcraft_eps::blend_work` for other crates' tests (dev-dependencies only).
+# `add_vector_eps::blend_work` for other crates' tests (dev-dependencies only).
 work-count = []
 
 [dependencies]
 craft-eps = { workspace = true }
 craft-ps = { workspace = true }
-vectorcraft-geom = { workspace = true }
-vectorcraft-color = { workspace = true }
-vectorcraft-doc = { workspace = true }
-vectorcraft-effects = { workspace = true }
+add-vector-geom = { workspace = true }
+add-vector-color = { workspace = true }
+add-vector-doc = { workspace = true }
+add-vector-effects = { workspace = true }
 # The editing data for other apps writes clipped art cut to its clipping path.
-vectorcraft-pathops = { workspace = true }
-vectorcraft-brush = { workspace = true }
-vectorcraft-text = { workspace = true }
+add-vector-pathops = { workspace = true }
+add-vector-brush = { workspace = true }
+add-vector-text = { workspace = true }
 # The glyph outlines of Type 42 fonts a composite font shows.
 skrifa = { workspace = true }
 # Windows metafile previews, opened when a file's PostScript can't be read.
-vectorcraft-metafile = { workspace = true }
+add-vector-metafile = { workspace = true }
 # Non-native art in Illustrator editing data (a placed PDF's content, kept as a PDF).
-vectorcraft-pdf = { workspace = true }
+add-vector-pdf = { workspace = true }
 # The predefined CMaps that strings of legacy type in CJK fonts are decoded by.
 craft-pdf = { workspace = true }
 # The TIFF writer (previews) and PackBits, shared with raster export.
-vectorcraft-render = { workspace = true }
+add-vector-render = { workspace = true }
 kurbo = { workspace = true }
 image = { workspace = true }
 craft-image-codecs = { workspace = true }
@@ -48,10 +48,10 @@ memchr = { workspace = true }
 encoding_rs = { workspace = true }
 
 [dev-dependencies]
-vectorcraft-testkit = { workspace = true }
-vectorcraft-text = { workspace = true, features = ["test-fonts"] }
+add-vector-testkit = { workspace = true }
+add-vector-text = { workspace = true, features = ["test-fonts"] }
 # Tests: a Group 4 encoder and the T.4 run codes, to write CCITT test images.
 fax = "0.2"
-# The counters vectorcraft-engine's tests turn on, also when this crate is tested without
-# vectorcraft-engine (`cargo xtask ci shard`).
-vectorcraft-eps = { path = ".", features = ["work-count"] }
+# The counters add-vector-engine's tests turn on, also when this crate is tested without
+# add-vector-engine (`cargo xtask ci shard`).
+add-vector-eps = { path = ".", features = ["work-count"] }

@@ -9,9 +9,9 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+use add_vector_engine::script::console::{Console, ConsoleLine, Ending, Entry};
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_engine::script::console::{Console, ConsoleLine, Ending, Entry};
 
 // PLAN: assumed paths of the framework items below, re-exported by craft-ui (behavior, theme and keymap types)
 use craft::behavior::{DisplayOrder, IconId, ItemSource};
@@ -28,7 +28,7 @@ use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::commands::{CommandState, CommandStates};
 use craft::ui::style::TypeRole;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 pub const ID: &str = "scriptConsole";
 
@@ -109,7 +109,7 @@ fn notice(c: &Console) -> Option<String> {
 /// (both kept lines; default every line, with the notice of dropped and cut lines first when the
 /// console dropped or cut any) to the clipboard, as the panel shows them → `{lines: n}`, where `n`
 /// does not count the notice.
-pub(crate) fn copy(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub(crate) fn copy(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let c = app.session.script_console();
     let start = c.first_number();
     let end = start + c.lines().len() as u64;
@@ -134,7 +134,7 @@ pub(crate) fn copy(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String>
 }
 
 /// The first and last selected line that the console still holds, or `None` when none is selected.
-fn selected_range(app: &VectorcraftApp) -> Option<(u64, u64)> {
+fn selected_range(app: &AddVectorApp) -> Option<(u64, u64)> {
     let c = app.session.script_console();
     let start = c.first_number();
     let end = start + c.lines().len() as u64;
@@ -143,7 +143,7 @@ fn selected_range(app: &VectorcraftApp) -> Option<(u64, u64)> {
 }
 
 /// `ui.scriptConsole.copySelected`: copy the lines from the first to the last selected one.
-fn copy_selected(app: &mut VectorcraftApp) -> Result<Value, String> {
+fn copy_selected(app: &mut AddVectorApp) -> Result<Value, String> {
     match selected_range(app) {
         Some((first, last)) => copy(app, &json!({"first": first, "last": last})),
         // Null ends are refused by `copy`, which words the error.
@@ -152,18 +152,18 @@ fn copy_selected(app: &mut VectorcraftApp) -> Result<Value, String> {
 }
 
 /// Runs the console's own UI commands: `Some` for `ui.scriptConsole.copySelected`, `None` for any other id.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     (id == COMMANDS[1]).then(|| copy_selected(app))
 }
 
 /// The panel menu's rows: Clear, Copy Selected and Copy All.
-pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_app: &AddVectorApp) -> Vec<PanelRow> {
     COMMANDS.iter().map(|id| PanelRow::Command(CommandRef::new(*id))).collect()
 }
 
 /// The states of the panel's commands: Clear and Copy All while there are lines, Copy Selected while a
 /// selected line is still kept. The titles are the short ones of the footer.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let any = !app.session.script_console().lines().is_empty();
     let selected = selected_range(app).is_some();
     for (id, title, on) in buttons(any, selected) {
@@ -189,14 +189,14 @@ fn footer(ui: &mut Ui, buttons: [(&'static str, &'static str, bool); 3]) -> Opti
 }
 
 /// What the panel's menu model depends on, for the menu cache's key.
-pub(crate) fn key(app: &VectorcraftApp) -> u64 {
+pub(crate) fn key(app: &AddVectorApp) -> u64 {
     let c = app.session.script_console();
     let mut hasher = DefaultHasher::new();
     (c.lines().len(), c.dropped_lines(), c.truncated_lines(), &app.ui.script_console_selection.items).hash(&mut hasher);
     hasher.finish()
 }
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let c = app.session.script_console();
     let start = c.first_number();
     let count = c.lines().len();
@@ -233,7 +233,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
     }
 }
 
-fn run_ui(app: &mut VectorcraftApp, id: &str, params: Value) {
+fn run_ui(app: &mut AddVectorApp, id: &str, params: Value) {
     if let Err(e) = app.run(id, params) {
         app.ui.status = e;
     }

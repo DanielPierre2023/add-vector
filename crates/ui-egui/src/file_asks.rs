@@ -10,21 +10,21 @@ use craft::dialogs::ui::UnavailableWords;
 use craft::host::{FileFilter, Files, Host, PickId, PickKind, PickRequest, Picked};
 use craft::ui::dialog::{DialogId, DialogResult, PromptChoice, StandardPrompt};
 // PLAN: assumed re-export paths for `HostedParamDialog`, `PathRequest` and `Env`.
+use add_vector_engine::file_access::ScopeHandle;
 use craft::ui::patterns::form_dialogs::HostedParamDialog;
 #[cfg(not(target_arch = "wasm32"))]
 use craft::ui::runtime::env::Env;
 use craft::ui::runtime::requests::PathRequest;
 use serde_json::{Map, Value, json};
-use vectorcraft_engine::file_access::ScopeHandle;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::dialogs::confirm::{ReplaceFiles, ReplaceFilesPrompt};
 
-type Then = Box<dyn FnOnce(&mut VectorcraftApp, Picked) -> Result<Value, String>>;
+type Then = Box<dyn FnOnce(&mut AddVectorApp, Picked) -> Result<Value, String>>;
 /// Whether the part of the app that requested a pick is still waiting for it.
-type PickGuard = Box<dyn FnOnce(&VectorcraftApp) -> bool>;
+type PickGuard = Box<dyn FnOnce(&AddVectorApp) -> bool>;
 /// What proceeding past a replace question runs.
-type Proceed = Box<dyn FnOnce(&mut VectorcraftApp) -> Result<Value, String>>;
+type Proceed = Box<dyn FnOnce(&mut AddVectorApp) -> Result<Value, String>>;
 
 /// Whose answer a continuation is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,7 +44,7 @@ struct Waiting {
     /// The automation roots in force when asked: the continuation runs under them, not under the
     /// desktop's access of the frame the answer comes in.
     scope: ScopeHandle,
-    /// Automation asked ([`VectorcraftApp::automation_asked`]): the continuation runs as its.
+    /// Automation asked ([`AddVectorApp::automation_asked`]): the continuation runs as its.
     automated: bool,
     current: Option<PickGuard>,
     then: Then,
@@ -60,7 +60,7 @@ struct Replacing {
     then: Proceed,
 }
 
-/// The app's pending file asks ([`VectorcraftApp`]'s `file_asks`).
+/// The app's pending file asks ([`AddVectorApp`]'s `file_asks`).
 #[derive(Default)]
 pub(crate) struct FileAsks {
     waiting: Vec<Waiting>,
@@ -86,7 +86,7 @@ impl FileAsks {
     #[cfg(test)]
     pub(crate) fn replace_access(&self) -> Option<(bool, bool)> {
         let r = self.replacing.last()?;
-        Some((r.scope.clone().run(vectorcraft_engine::file_access::current).is_some(), r.automated))
+        Some((r.scope.clone().run(add_vector_engine::file_access::current).is_some(), r.automated))
     }
 }
 
@@ -102,7 +102,7 @@ pub(crate) fn closed() -> &'static str {
 }
 
 /// Run `f` as the continuation of a dialog automation opened (`automated`), or as a person's.
-pub(crate) fn as_automated<R>(app: &mut VectorcraftApp, automated: bool, f: impl FnOnce(&mut VectorcraftApp) -> R) -> R {
+pub(crate) fn as_automated<R>(app: &mut AddVectorApp, automated: bool, f: impl FnOnce(&mut AddVectorApp) -> R) -> R {
     let before = std::mem::replace(&mut app.file_asks.automated, automated);
     let r = f(app);
     app.file_asks.automated = before;
@@ -110,28 +110,28 @@ pub(crate) fn as_automated<R>(app: &mut VectorcraftApp, automated: bool, f: impl
 }
 
 /// Whether a dialog for `kind` can open: every kind on the desktop, only the opening ones on the web.
-pub(crate) fn can(app: &VectorcraftApp, kind: PickKind) -> bool {
+pub(crate) fn can(app: &AddVectorApp, kind: PickKind) -> bool {
     matches!(kind, PickKind::Open | PickKind::OpenMany) || !crate::io::is_web(app)
 }
 
 /// Show `request` and run `then` with the answer. Returns `{pending: "fileDialog"}`, or `Null` when
 /// no file service is there to ask.
 pub(crate) fn ask(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     request: PickRequest,
     owner: Owner,
-    then: impl FnOnce(&mut VectorcraftApp, Picked) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, Picked) -> Result<Value, String> + 'static,
 ) -> Value {
     start(app, owner, |files| files.pick(request), None, then)
 }
 
 /// Like [`ask`], but drops a reply if its requester is gone, before choosing a document or reporting a picker error.
 pub(crate) fn ask_while(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     request: PickRequest,
     owner: Owner,
-    current: impl FnOnce(&VectorcraftApp) -> bool + 'static,
-    then: impl FnOnce(&mut VectorcraftApp, Picked) -> Result<Value, String> + 'static,
+    current: impl FnOnce(&AddVectorApp) -> bool + 'static,
+    then: impl FnOnce(&mut AddVectorApp, Picked) -> Result<Value, String> + 'static,
 ) -> Value {
     start(app, owner, |files| files.pick(request), Some(Box::new(current)), then)
 }
@@ -140,22 +140,22 @@ pub(crate) fn ask_while(
 /// writes the file, the browser opens its save picker or downloads them) and run `then` with the answer.
 /// Returns as [`ask`] does.
 pub(crate) fn save(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     request: PickRequest,
     bytes: Vec<u8>,
     owner: Owner,
-    then: impl FnOnce(&mut VectorcraftApp, Picked) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, Picked) -> Result<Value, String> + 'static,
 ) -> Value {
     start(app, owner, |files| files.save(request, bytes), None, then)
 }
 
 /// Asks the file service with `ask` and files `then` for its answer.
 fn start(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     owner: Owner,
     ask: impl FnOnce(&dyn Files) -> PickId,
     current: Option<PickGuard>,
-    then: impl FnOnce(&mut VectorcraftApp, Picked) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, Picked) -> Result<Value, String> + 'static,
 ) -> Value {
     let Some(host) = app.ui_ctx.as_ref().and_then(Host::try_of_ctx) else { return Value::Null };
     let ticket = ask(host.files());
@@ -171,15 +171,15 @@ fn start(
 /// Ask whether to replace the file `path`, which the save dialog did not ask about (it answered
 /// `answered`); `then` runs when the user proceeds. Returns `{pending: "replaceFile"}`.
 pub(crate) fn ask_replace(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     path: &str,
     answered: &str,
-    then: impl FnOnce(&mut VectorcraftApp) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp) -> Result<Value, String> + 'static,
 ) -> Value {
     let Some(dialogs) = app.dialogs() else { return Value::Null };
     let name = |p: &str| std::path::Path::new(p).file_name().map_or_else(|| p.to_string(), |n| n.to_string_lossy().into_owned());
     app.file_asks.next_question += 1;
-    let prompt = StandardPrompt::replace_file(name(path), Some(name(answered))).instance(("vectorcraft.replaceFile", app.file_asks.next_question));
+    let prompt = StandardPrompt::replace_file(name(path), Some(name(answered))).instance(("add_vector.replaceFile", app.file_asks.next_question));
     let dialog = dialogs.with(|host| host.open(prompt));
     let (scope, automated) = (ScopeHandle::capture(), app.automation_asked());
     app.file_asks.replacing.push(Replacing { dialog, scope, automated, then: Box::new(then) });
@@ -190,11 +190,11 @@ pub(crate) fn ask_replace(
 /// `then` ([`answer_path`] for a plain answer). A cancelled or unavailable dialog ends the request;
 /// nothing happens once the dialog has closed.
 pub(crate) fn browse(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     dialog: DialogId,
     request: PathRequest,
     pick: PickRequest,
-    then: impl FnOnce(&mut VectorcraftApp, DialogId, String, PathBuf) + 'static,
+    then: impl FnOnce(&mut AddVectorApp, DialogId, String, PathBuf) + 'static,
 ) -> Value {
     let key = request.key;
     ask(app, pick, Owner::Free, move |app, picked| {
@@ -219,7 +219,7 @@ pub(crate) fn browse(
 }
 
 /// Give the open dialog `dialog` the path picked for its row `key`.
-pub(crate) fn answer_path(app: &mut VectorcraftApp, dialog: DialogId, key: String, path: PathBuf) {
+pub(crate) fn answer_path(app: &mut AddVectorApp, dialog: DialogId, key: String, path: PathBuf) {
     let Some(dialogs) = app.dialogs() else { return };
     dialogs.with(|host| {
         if let Some(d) = host.get_mut_by_id::<HostedParamDialog>(dialog) {
@@ -256,7 +256,7 @@ pub(crate) fn open_params(picked: &Picked) -> Option<Map<String, Value>> {
         Picked::Contents(files) => {
             let (name, bytes) = files.first()?;
             params.insert("name".into(), json!(name));
-            params.insert("dataBase64".into(), json!(vectorcraft_svg::base64_encode(bytes)));
+            params.insert("dataBase64".into(), json!(add_vector_svg::base64_encode(bytes)));
         }
         _ => return None,
     }
@@ -265,14 +265,14 @@ pub(crate) fn open_params(picked: &Picked) -> Option<Map<String, Value>> {
 
 /// Make the original drawing active before running a continuation. The status bar explains why
 /// a closed drawing or a different loaded generation cannot receive the result.
-fn on_document(app: &mut VectorcraftApp, uid: u64, generation: Option<u64>) -> bool {
+fn on_document(app: &mut AddVectorApp, uid: u64, generation: Option<u64>) -> bool {
     back_to(app, uid, generation, closed(), tl!("The drawing was reverted while its file dialog was open"))
 }
 
 /// Makes drawing `uid` active again, at its revert count `generation` when one is given. When the
 /// drawing is closed, or was reverted since, the status bar shows `closed` or `reverted` and the
 /// answer is false.
-pub(crate) fn back_to(app: &mut VectorcraftApp, uid: u64, generation: Option<u64>, closed: &str, reverted: &str) -> bool {
+pub(crate) fn back_to(app: &mut AddVectorApp, uid: u64, generation: Option<u64>, closed: &str, reverted: &str) -> bool {
     let Some((i, state)) = app.session.documents().iter().enumerate().find(|(_, d)| d.uid == uid) else {
         app.status(closed);
         return false;
@@ -291,7 +291,7 @@ pub(crate) fn back_to(app: &mut VectorcraftApp, uid: u64, generation: Option<u64
 }
 
 /// An `Err` other than "cancelled" from a continuation goes to the status line.
-fn report(app: &mut VectorcraftApp, result: Result<Value, String>) {
+fn report(app: &mut AddVectorApp, result: Result<Value, String>) {
     if let Err(e) = result
         && e != "cancelled"
     {
@@ -300,7 +300,7 @@ fn report(app: &mut VectorcraftApp, result: Result<Value, String>) {
 }
 
 /// Once per frame, before the save flow's pump: run the continuations of the answered picks.
-pub(crate) fn poll(app: &mut VectorcraftApp) {
+pub(crate) fn poll(app: &mut AddVectorApp) {
     app.file_asks.automated = false;
     let Some(ctx) = app.ui_ctx.clone() else { return };
     let Some(host) = Host::try_of_ctx(&ctx) else { return };
@@ -339,7 +339,7 @@ pub(crate) fn poll(app: &mut VectorcraftApp) {
 
 /// Once per frame on the dialog host: run what the answered replace questions allow, and the
 /// replace-files question's command.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(dialogs) = app.dialogs() else { return };
     let mut proceed = Vec::new();
     let mut open = Vec::new();
@@ -377,17 +377,17 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
     #[test]
     fn an_svg_picker_returns_to_its_opening_tab_only_if_that_drawing_was_not_reverted() {
         const SVG: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg"><filter id="Shadow"><feOffset dx="2"/></filter></svg>"#;
         for revert in [true, false] {
-            let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+            let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
             let picker = crate::tests::picks::scripted(&mut app);
             app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
             app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
-            let dir = vectorcraft_testkit::TempDir::new("svg-picker-original-drawing");
+            let dir = add_vector_testkit::TempDir::new("svg-picker-original-drawing");
             app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
             app.run("file.saveAs", json!({"path": dir.join("filters.vectorcraft")})).unwrap();
             app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();

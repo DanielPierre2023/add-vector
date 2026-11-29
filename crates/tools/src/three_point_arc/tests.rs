@@ -1,7 +1,7 @@
 use super::*;
 use crate::testutil::*;
-use vectorcraft_doc::Selection;
-use vectorcraft_geom::Rect;
+use add_vector_doc::Selection;
+use add_vector_geom::Rect;
 
 fn ev(kind: PointerKind, (x, y): (f64, f64), mods: Mods) -> PointerEvent {
     PointerEvent::new(kind, x, y).with_mods(mods)
@@ -45,7 +45,7 @@ fn toward(start: (f64, f64), end: (f64, f64), to: (f64, f64), at: &str) -> Vec<A
 /// The dashed arc the tool shows: its bounding box.
 fn preview(o: &[Overlay]) -> Option<Rect> {
     o.iter().find_map(|o| match o {
-        Overlay::Path { path, dashed: true, .. } => Some(vectorcraft_geom::Shape::bounding_box(path)),
+        Overlay::Path { path, dashed: true, .. } => Some(add_vector_geom::Shape::bounding_box(path)),
         _ => None,
     })
 }

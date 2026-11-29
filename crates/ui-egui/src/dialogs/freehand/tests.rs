@@ -1,9 +1,9 @@
 use super::*;
+use add_vector_engine::Session;
 use craft::ui::dialog::DialogId;
-use vectorcraft_engine::Session;
 
-fn app() -> VectorcraftApp {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+fn app() -> AddVectorApp {
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app
 }
@@ -59,7 +59,7 @@ fn changing_one_tip_component_preserves_the_other_fractional_tool_setting() {
 }
 
 /// The id of the open dialog `key`.
-fn open_id(app: &VectorcraftApp, key: &str) -> DialogId {
+fn open_id(app: &AddVectorApp, key: &str) -> DialogId {
     app.dialogs()
         .expect("a window")
         .with(|host| host.open_dialogs().into_iter().find(|d| d.key.as_deref() == Some(key)).map(|d| d.id))
@@ -68,7 +68,7 @@ fn open_id(app: &VectorcraftApp, key: &str) -> DialogId {
 
 /// Opens `tool`'s Tool Options as the user does, sets `fields` through the open dialog, presses OK and lets the
 /// held answer through.
-fn set_through_dialog(app: &mut VectorcraftApp, tool: &str, fields: &[(&str, Value)]) {
+fn set_through_dialog(app: &mut AddVectorApp, tool: &str, fields: &[(&str, Value)]) {
     let key = app.run("tool.options", json!({"tool": tool})).unwrap()["dialog"].as_str().unwrap().to_owned();
     let (ctx, id) = (app.ui_ctx.clone().expect("a window"), open_id(app, &key));
     let host = app.dialogs().expect("a window");
@@ -125,9 +125,9 @@ fn smooth_tool_options_set_the_smoothness() {
 fn ok_sets_each_tools_options() {
     let mut app = app();
     let layers = app.session.doc().unwrap().doc.layers.clone();
-    let circle = vectorcraft_tools::circle::ID;
-    let arc = vectorcraft_tools::three_point_arc::ID;
-    let curvature = vectorcraft_tools::curvature_circle::ID;
+    let circle = add_vector_tools::circle::ID;
+    let arc = add_vector_tools::three_point_arc::ID;
+    let curvature = add_vector_tools::curvature_circle::ID;
     // The tool opened, the fields set, the tool whose options are read, and the options expected there.
     let rows: Vec<(&str, Value, &str, Value)> = vec![
         (
@@ -219,25 +219,25 @@ fn live_curve_fitting_off_shows_the_points_until_the_release_fits_them() {
     // The anchors of the newest path while a wave around height `y0` is drawn and after the
     // release, with nothing selected (a stroke starting at the end of a selected path would
     // continue it).
-    let draw = |app: &mut VectorcraftApp, y0: f64| {
+    let draw = |app: &mut AddVectorApp, y0: f64| {
         app.run("select.set", json!({"ids": []})).unwrap();
         app.select_tool("pencil");
         let view = app.view_info();
         let pts: Vec<_> = (0..=40).map(|i| (20.0 + i as f64 * 8.0, y0 + 30.0 * (i as f64 * 0.25).sin())).collect();
-        let pointer = |kind, (x, y)| vectorcraft_tools::PointerEvent::new(kind, x, y);
-        let newest = |app: &VectorcraftApp| {
+        let pointer = |kind, (x, y)| add_vector_tools::PointerEvent::new(kind, x, y);
+        let newest = |app: &AddVectorApp| {
             let doc = &app.session.doc().unwrap().doc;
             doc.layers[0].children().unwrap().last().unwrap().path_data().unwrap().subpaths[0].anchors.to_vec()
         };
-        crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Down, pts[0]), view);
+        crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Down, pts[0]), view);
         for p in &pts[1..] {
-            crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Drag, *p), view);
+            crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Drag, *p), view);
         }
         let drawing = newest(app);
-        crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Up, pts[40]), view);
+        crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Up, pts[40]), view);
         (drawing, newest(app))
     };
-    let corners = |anchors: &[vectorcraft_geom::Anchor]| anchors.iter().all(|a| a.h_in == a.p && a.h_out == a.p);
+    let corners = |anchors: &[add_vector_geom::Anchor]| anchors.iter().all(|a| a.h_in == a.p && a.h_out == a.p);
     // On by default.
     assert_eq!(app.session.tool_options_of("pencil")["liveFit"].as_bool(), Some(true));
     let (drawing, on) = draw(&mut app, 100.0);
@@ -258,17 +258,17 @@ fn a_new_fidelity_changes_what_the_pencil_draws() {
     let mut app = app();
     // The anchors of a wave drawn around height `y0`, with nothing selected (a stroke starting
     // at the end of a selected path would continue it).
-    let anchors = |app: &mut VectorcraftApp, y0: f64| {
+    let anchors = |app: &mut AddVectorApp, y0: f64| {
         app.run("select.set", json!({"ids": []})).unwrap();
         app.select_tool("pencil");
         let view = app.view_info();
         let pts: Vec<_> = (0..=40).map(|i| (20.0 + i as f64 * 8.0, y0 + 30.0 * (i as f64 * 0.25).sin())).collect();
-        let pointer = |kind, (x, y)| vectorcraft_tools::PointerEvent::new(kind, x, y);
-        crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Down, pts[0]), view);
+        let pointer = |kind, (x, y)| add_vector_tools::PointerEvent::new(kind, x, y);
+        crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Down, pts[0]), view);
         for p in &pts[1..] {
-            crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Drag, *p), view);
+            crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Drag, *p), view);
         }
-        crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Up, pts[40]), view);
+        crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Up, pts[40]), view);
         let doc = &app.session.doc().unwrap().doc;
         doc.layers[0].children().unwrap().last().unwrap().path_data().map_or(0, |p| p.subpaths.iter().map(|s| s.anchors.len()).sum::<usize>())
     };
@@ -284,17 +284,17 @@ fn a_new_fidelity_changes_what_the_pencil_draws() {
 fn a_new_fidelity_changes_what_the_blob_brush_draws() {
     let mut app = app();
     // The anchors of the blob a jittery wave paints around height `y0`.
-    let anchors = |app: &mut VectorcraftApp, y0: f64| {
+    let anchors = |app: &mut AddVectorApp, y0: f64| {
         app.select_tool("blobBrush");
         let view = app.view_info();
         let jitter = |i: i32| if i % 2 == 0 { 1.0 } else { -1.0 };
         let pts: Vec<_> = (0..=40).map(|i| (20.0 + f64::from(i) * 8.0, y0 + 30.0 * (f64::from(i) * 0.25).sin() + jitter(i))).collect();
-        let pointer = |kind, (x, y)| vectorcraft_tools::PointerEvent::new(kind, x, y);
-        crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Down, pts[0]), view);
+        let pointer = |kind, (x, y)| add_vector_tools::PointerEvent::new(kind, x, y);
+        crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Down, pts[0]), view);
         for p in &pts[1..] {
-            crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Drag, *p), view);
+            crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Drag, *p), view);
         }
-        crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Up, pts[40]), view);
+        crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Up, pts[40]), view);
         let doc = &app.session.doc().unwrap().doc;
         doc.layers[0].children().unwrap().last().unwrap().path_data().map_or(0, |p| p.subpaths.iter().map(|s| s.anchors.len()).sum::<usize>())
     };
@@ -311,15 +311,15 @@ fn a_new_fidelity_changes_what_the_blob_brush_draws() {
 fn the_new_path_is_selected_only_with_keep_selected_on() {
     let mut app = app();
     // A stroke of `tool` along height `y0`; the ids selected afterwards and the new path's id.
-    let stroke = |app: &mut VectorcraftApp, tool: &str, y0: f64| {
+    let stroke = |app: &mut AddVectorApp, tool: &str, y0: f64| {
         app.select_tool(tool);
         let view = app.view_info();
-        let pointer = |kind, x| vectorcraft_tools::PointerEvent::new(kind, x, y0);
-        crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Down, 20.0), view);
+        let pointer = |kind, x| add_vector_tools::PointerEvent::new(kind, x, y0);
+        crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Down, 20.0), view);
         for x in [60.0, 100.0, 140.0] {
-            crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Drag, x), view);
+            crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Drag, x), view);
         }
-        crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Up, 180.0), view);
+        crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Up, 180.0), view);
         let st = app.session.doc().unwrap();
         (st.selection.objects.clone(), st.doc.layers[0].children().unwrap().last().unwrap().id)
     };
@@ -344,22 +344,22 @@ fn the_new_path_is_selected_only_with_keep_selected_on() {
 fn the_blob_brush_options_set_what_a_stroke_merges_with_and_selects() {
     let mut app = app();
     // A Blob Brush stroke across the canvas at height 100; the ids selected afterwards.
-    let stroke = |app: &mut VectorcraftApp| {
+    let stroke = |app: &mut AddVectorApp| {
         app.select_tool("blobBrush");
         let view = app.view_info();
-        let pointer = |kind, x| vectorcraft_tools::PointerEvent::new(kind, x, 100.0);
-        crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Down, 20.0), view);
+        let pointer = |kind, x| add_vector_tools::PointerEvent::new(kind, x, 100.0);
+        crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Down, 20.0), view);
         for x in [80.0, 140.0, 200.0, 260.0] {
-            crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Drag, x), view);
+            crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Drag, x), view);
         }
-        crate::canvas::dispatch(app, &pointer(vectorcraft_tools::PointerKind::Up, 300.0), view);
+        crate::canvas::dispatch(app, &pointer(add_vector_tools::PointerKind::Up, 300.0), view);
         app.session.doc().unwrap().selection.objects.clone()
     };
-    let ids = |app: &VectorcraftApp| app.session.doc().unwrap().doc.layers[0].children().unwrap().iter().map(|n| n.id).collect::<Vec<_>>();
+    let ids = |app: &AddVectorApp| app.session.doc().unwrap().doc.layers[0].children().unwrap().iter().map(|n| n.id).collect::<Vec<_>>();
     // Two blobs the stroke crosses, drawn with the same color.
-    let blob = |app: &mut VectorcraftApp, x: f64| {
+    let blob = |app: &mut AddVectorApp, x: f64| {
         let r = app.run("path.blob", json!({"points": [[x, 60], [x, 140]], "size": 20})).unwrap();
-        vectorcraft_doc::NodeId(r["id"].as_u64().unwrap())
+        add_vector_doc::NodeId(r["id"].as_u64().unwrap())
     };
     let (a, b) = (blob(&mut app, 100.0), blob(&mut app, 240.0));
     // Both are off by default.
@@ -391,7 +391,7 @@ fn the_blob_brush_and_eraser_size_can_follow_the_pen_pressure() {
 }
 
 /// The names and values the window's access tree shows.
-fn shown_text(app: &mut VectorcraftApp) -> String {
+fn shown_text(app: &mut AddVectorApp) -> String {
     crate::dialogs::tests::settle(app);
     let out = crate::dialogs::tests::frame(app, vec![]);
     let update = out.platform_output.accesskit_update.expect("an accessibility tree");

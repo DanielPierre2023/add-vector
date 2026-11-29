@@ -1,9 +1,9 @@
+use add_vector_engine::Prefs;
 use craft::behavior::{CanvasView, ZoomScheme};
 use craft::ui::canvas::{NavigationOptions, ViewCommands, ViewRequest, WheelScheme};
 use serde_json::Value;
-use vectorcraft_engine::Prefs;
 
-use super::{VectorcraftApp, View, ViewInfo, panels};
+use super::{AddVectorApp, View, ViewInfo, panels};
 use crate::state::ViewMove;
 
 /// The canvas's navigation options for `p`: the wheel, Animated Zoom, the trackpad and touch gestures.
@@ -36,7 +36,7 @@ pub(crate) fn fits_window(command: ViewCommands) -> Option<bool> {
     }
 }
 
-impl VectorcraftApp {
+impl AddVectorApp {
     /// Keep `views` aligned with the session's documents (a new one starts at its saved view, and
     /// opens in a floating window while Open Documents As Tabs is cleared). The views Window › New
     /// Window opened go with their documents.
@@ -100,7 +100,7 @@ impl VectorcraftApp {
     }
 
     /// The active document's uid, how many times the tool has started afresh
-    /// ([`vectorcraft_engine::Session::tool_resets`]) and the artboards the Artboard tool has
+    /// ([`add_vector_engine::Session::tool_resets`]) and the artboards the Artboard tool has
     /// selected (null with another tool), which [`Self::follow_artboard_tool`] compares before and
     /// after a command.
     pub(super) fn artboard_tool_state(&self) -> (Option<u64>, u64, Value) {
@@ -148,9 +148,9 @@ impl VectorcraftApp {
 
     /// The zero point shown by rulers and position fields: the document's with global rulers, the
     /// active artboard's with artboard rulers. Command coordinates stay absolute.
-    pub(crate) fn ruler_origin(&self) -> vectorcraft_geom::Point {
+    pub(crate) fn ruler_origin(&self) -> add_vector_geom::Point {
         let artboard = self.view().map_or(0, |v| v.artboard);
-        self.session.active().map_or(vectorcraft_geom::Point::ZERO, |d| d.doc.ruler_origin_for(artboard))
+        self.session.active().map_or(add_vector_geom::Point::ZERO, |d| d.doc.ruler_origin_for(artboard))
     }
 
     /// The screen points an inch takes at 100% zoom with Display Print Size at 100% Zoom on, for
@@ -336,7 +336,7 @@ impl VectorcraftApp {
 
     /// Ask the active view's canvas to run `request` in its next pass; `bounds` are the layers' bounds
     /// for Fit Layers.
-    pub(crate) fn request_view(&mut self, request: ViewRequest, bounds: Option<vectorcraft_geom::Rect>) {
+    pub(crate) fn request_view(&mut self, request: ViewRequest, bounds: Option<add_vector_geom::Rect>) {
         if let Some(v) = self.view_mut() {
             v.request = Some((request, bounds));
         }
@@ -353,7 +353,7 @@ impl VectorcraftApp {
     /// Runs `command` on the active view at once, in the canvas its last pass laid out, and eases the canvas there;
     /// `bounds` are the layers' bounds for Fit Layers. Without a window, or before the canvas was laid out, the canvas
     /// runs it in its next pass.
-    pub(crate) fn view_now(&mut self, command: ViewCommands, bounds: Option<vectorcraft_geom::Rect>) {
+    pub(crate) fn view_now(&mut self, command: ViewCommands, bounds: Option<add_vector_geom::Rect>) {
         let (Some(ctx), Some(win), Some(_)) = (self.ui_ctx.clone(), crate::doc_windows::current(self), self.canvas_view()) else {
             return self.request_view(ViewRequest::Command(command), bounds);
         };
@@ -441,12 +441,12 @@ impl VectorcraftApp {
     }
 }
 
-impl VectorcraftApp {
+impl AddVectorApp {
     /// The selection's bounding box, rotated with rotated objects ([`Session::transform_box`]); with
     /// anchors selected with Direct Selection, the box around them square to the page, which
     /// `object.setBounds` then edits (#1824). The canvas and the transform fields read it every
     /// frame: it is measured once per revision.
-    pub fn selection_box(&mut self) -> Option<vectorcraft_doc::OrientedBox> {
+    pub fn selection_box(&mut self) -> Option<add_vector_doc::OrientedBox> {
         let st = self.session.active()?;
         let measure = self.session.bounds_measure();
         let key = (st.uid, st.revision, measure);
@@ -455,8 +455,8 @@ impl VectorcraftApp {
         {
             return b;
         }
-        let b = match vectorcraft_effects::preview::anchor_bounds_with(&st.selection, &st.doc, measure) {
-            Some(r) => Some(vectorcraft_doc::OrientedBox::aligned(r)),
+        let b = match add_vector_effects::preview::anchor_bounds_with(&st.selection, &st.doc, measure) {
+            Some(r) => Some(add_vector_doc::OrientedBox::aligned(r)),
             None => self.session.transform_box(&st.selection.objects),
         };
         self.canvas.selection_box = Some((key, b));
@@ -466,7 +466,7 @@ impl VectorcraftApp {
     /// The selection's visual bounds (strokes included, effects left out), square to the page:
     /// measured once per revision, as the canvas reads it every frame (a traced photo selects a
     /// group of hundreds of thousands of paths).
-    pub fn selection_bounds(&mut self) -> Option<vectorcraft_geom::Rect> {
+    pub fn selection_bounds(&mut self) -> Option<add_vector_geom::Rect> {
         let st = self.session.active()?;
         let key = (st.uid, st.revision);
         if let Some((k, b)) = self.canvas.selection_bounds
@@ -481,7 +481,7 @@ impl VectorcraftApp {
 
     /// The art and the artboards together, the span of the canvas's scroll bars: measured once
     /// per revision, as the canvas reads it every frame.
-    pub fn content_bounds(&mut self) -> Option<vectorcraft_geom::Rect> {
+    pub fn content_bounds(&mut self) -> Option<add_vector_geom::Rect> {
         let st = self.session.active()?;
         let key = (st.uid, st.revision);
         if let Some((k, b)) = self.canvas.content_bounds
@@ -490,7 +490,7 @@ impl VectorcraftApp {
             return b;
         }
         let boards = st.doc.artboards.iter().map(|a| a.rect).reduce(|r, a| r.union(a));
-        let b = vectorcraft_geom::union_opt(st.doc.art_bounds(), boards);
+        let b = add_vector_geom::union_opt(st.doc.art_bounds(), boards);
         self.canvas.content_bounds = Some((key, b));
         b
     }

@@ -32,7 +32,7 @@ fn headless_opens_pdf_ai_and_templates() {
     let dir = TempFolder::new("fileio-open");
     let mut h = two_boards();
     let pdf = h.call("engine.execute", json!({"command": "document.serialize", "params": {"format": "pdf"}})).unwrap();
-    let pdf = vectorcraft_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
+    let pdf = add_vector_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
     for name in ["x.pdf", "x.ai"] {
         let path = tmp(&dir, name);
         std::fs::write(&path, &pdf).unwrap();
@@ -133,7 +133,7 @@ fn export_is_the_same_call_in_the_app_and_headless() {
     // Headless runs that very call: artboard 1 (40 pt wide) at scale 2.
     let mut h = two_boards();
     let r = text(&call_tool(&mut h, "export", &args));
-    let png = vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
+    let png = add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
     assert_eq!(&png[16..20], 80u32.to_be_bytes(), "IHDR width");
     let direct = h.call("engine.execute", seen[0]["params"].clone()).unwrap();
     assert_eq!(direct["dataBase64"], r["dataBase64"]);
@@ -162,13 +162,13 @@ fn exporting_native_keeps_the_document_path() {
     assert_eq!(h.session.doc().unwrap().path.as_deref(), Some(doc.as_str()));
     // PDF range through the tool: one page.
     let pdf = text(&call_tool(&mut h, "export", &json!({"format": "pdf", "range": "2"})));
-    let pdf = vectorcraft_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
+    let pdf = add_vector_format::base64_decode(pdf["dataBase64"].as_str().unwrap()).unwrap();
     assert_eq!(pdf_pages(&pdf), 1);
     // An .ai export holds every artboard by default and one artboard with a range, and the document keeps its path.
     for (args, pages) in [(json!({"format": "ai"}), 2), (json!({"format": "ai", "range": "2"}), 1)] {
         let ai = text(&call_tool(&mut h, "export", &args));
         assert_eq!(ai["format"], "ai");
-        assert_eq!(pdf_pages(&vectorcraft_format::base64_decode(ai["dataBase64"].as_str().unwrap()).unwrap()), pages, "{args}");
+        assert_eq!(pdf_pages(&add_vector_format::base64_decode(ai["dataBase64"].as_str().unwrap()).unwrap()), pages, "{args}");
     }
     assert_eq!(h.session.doc().unwrap().path.as_deref(), Some(doc.as_str()));
 }
@@ -201,8 +201,8 @@ fn save_file_takes_the_native_save_options() {
     let v3: Value = serde_json::from_slice(&saved_with(&mut h, &dir, "v3.vectorcraft", json!({"version": 3, "preview": null}))).unwrap();
     assert_eq!(v3["version"], 3);
     let shown = saved_with(&mut h, &dir, "preview.vectorcraft", json!({"preview": true}));
-    assert!(vectorcraft_format::preview(&shown).is_some(), "a preview");
-    assert!(vectorcraft_format::preview(&plain).is_none(), "off by default");
+    assert!(add_vector_format::preview(&shown).is_some(), "a preview");
+    assert!(add_vector_format::preview(&plain).is_none(), "off by default");
     // `precision` rounds the path coordinates of that save only.
     let mut p = Headless::new();
     p.call("engine.execute", json!({"command": "file.new", "params": {"width": 100, "height": 100}})).unwrap();
@@ -378,7 +378,7 @@ fn readonly_save_file_keeps_the_stable_error_prefix() {
         fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
             assert_eq!(method, "app.save");
             assert_eq!(params.get("wait").and_then(Value::as_bool), self.0.then_some(true));
-            Err(vectorcraft_engine::EngineError::ReadOnlyLocation("Poster.svg: injected refusal".into()).to_string())
+            Err(add_vector_engine::EngineError::ReadOnlyLocation("Poster.svg: injected refusal".into()).to_string())
         }
         fn has_ui(&self) -> bool {
             self.0
@@ -396,7 +396,7 @@ fn readonly_save_file_keeps_the_stable_error_prefix() {
 
 fn pdf_pages(pdf: &[u8]) -> usize {
     let mut h = Headless::new();
-    h.call("engine.execute", json!({"command": "document.open", "params": {"name": "p.pdf", "dataBase64": vectorcraft_format::base64_encode(pdf)}}))
+    h.call("engine.execute", json!({"command": "document.open", "params": {"name": "p.pdf", "dataBase64": add_vector_format::base64_encode(pdf)}}))
         .unwrap();
     h.session.doc().unwrap().doc.artboards.len()
 }

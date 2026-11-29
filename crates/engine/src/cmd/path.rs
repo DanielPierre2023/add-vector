@@ -3,9 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
+use add_vector_doc::{AnchorRef, Document, Node, NodeId, NodeKind, Scaling, SegmentRef, Selection};
+use add_vector_geom::{Anchor, AnchorKind, Anchors, PathData, Point, SubPath, Vec2};
 use serde_json::{Value, json};
-use vectorcraft_doc::{AnchorRef, Document, Node, NodeId, NodeKind, Scaling, SegmentRef, Selection};
-use vectorcraft_geom::{Anchor, AnchorKind, Anchors, PathData, Point, SubPath, Vec2};
 
 use super::create::anchor_from_json;
 use super::draw2::usize_opt;
@@ -156,7 +156,7 @@ pub fn specs() -> Vec<CommandSpec> {
     ]
 }
 
-pub(super) fn path_mut(d: &mut vectorcraft_doc::Document, id: NodeId) -> Result<&mut PathData> {
+pub(super) fn path_mut(d: &mut add_vector_doc::Document, id: NodeId) -> Result<&mut PathData> {
     let n = d.node_mut(id).ok_or(EngineError::NoNode(id))?;
     match &mut n.kind {
         NodeKind::Path { path, live, .. } => {
@@ -274,7 +274,7 @@ fn move_selected(s: &mut Session, p: &Value, bend: bool) -> Result<Value> {
     let sc = Scaling { patterns: super::object::transform_patterns(s, p, &sel.whole())?, ..Scaling::default() };
     let interpolate = interpolates_handles(s, p, C)?;
     s.edit(if bends.is_empty() { "Move" } else { "Reshape" }, |doc, _| {
-        transform_selected(doc, &sel, vectorcraft_geom::Affine::translate(d), sc, interpolate)?;
+        transform_selected(doc, &sel, add_vector_geom::Affine::translate(d), sc, interpolate)?;
         for &(id, si, seg) in &bends {
             if let Some(sp) = path_mut(doc, id)?.subpaths.get_mut(si) {
                 sp.nudge_segment(seg, d);
@@ -287,7 +287,7 @@ fn move_selected(s: &mut Session, p: &Value, bend: bool) -> Result<Value> {
     let st = s.doc_mut()?;
     if !held && st.interaction.is_none() && (d.x != 0.0 || d.y != 0.0) {
         let options = json!({ "copy": false, "patterns": sc.patterns, "interpolate": interpolate });
-        st.last_transform = Some(crate::LastTransform::Matrix(vectorcraft_geom::Affine::translate(d), options));
+        st.last_transform = Some(crate::LastTransform::Matrix(add_vector_geom::Affine::translate(d), options));
         st.last_perspective = None;
     }
     ok()
@@ -331,7 +331,7 @@ pub(crate) fn interpolates_handles(s: &mut Session, p: &Value, cmd: &str) -> Res
 /// [`transform_selected`] on the active document's selection, as one undo step `label`. A
 /// transform other than a move also transforms the selected ruler guides
 /// ([`Document::transform_ruler_guides`]). Returns the ids of the guide paths that adds.
-pub(crate) fn transform_anchors(s: &mut Session, label: &str, xf: vectorcraft_geom::Affine, sc: Scaling, interpolate: bool) -> Result<Vec<NodeId>> {
+pub(crate) fn transform_anchors(s: &mut Session, label: &str, xf: add_vector_geom::Affine, sc: Scaling, interpolate: bool) -> Result<Vec<NodeId>> {
     let sel = s.doc()?.selection.clone();
     // As [`transform_selected`] tells a move apart, which moves the guides itself.
     let c = xf.as_coeffs();
@@ -347,11 +347,11 @@ pub(crate) fn transform_anchors(s: &mut Session, label: &str, xf: vectorcraft_ge
 /// another selected object, such as a path in a selected group, moves once, with that object.
 /// When `xf` is a move and `interpolate` is on, the handles of each segment with one moved end
 /// are re-mapped ([`move_interpolating_handles`]).
-fn transform_selected(doc: &mut Document, sel: &Selection, xf: vectorcraft_geom::Affine, sc: Scaling, interpolate: bool) -> Result<()> {
+fn transform_selected(doc: &mut Document, sel: &Selection, xf: add_vector_geom::Affine, sc: Scaling, interpolate: bool) -> Result<()> {
     let ids = super::edit::outermost(doc, sel.objects.clone());
     let c = xf.as_coeffs();
     let is_translation = (c[0] - 1.0).abs() < 1e-9 && c[1].abs() < 1e-9 && c[2].abs() < 1e-9 && (c[3] - 1.0).abs() < 1e-9;
-    let delta = vectorcraft_geom::Vec2::new(c[4], c[5]);
+    let delta = add_vector_geom::Vec2::new(c[4], c[5]);
     for id in &ids {
         match sel.anchors.get(id) {
             Some(set) => {
@@ -704,14 +704,14 @@ fn move_anchor(s: &mut Session, p: &Value) -> Result<Value> {
     let pos = Point::new(f64_req(p, "x", "path.moveAnchor")?, f64_req(p, "y", "path.moveAnchor")?);
     // An anchor already at (x, y) changes nothing and records no undo step.
     if let Some(a) = anchor_of(s, id, si, ai)?
-        && a.transform(vectorcraft_geom::Affine::translate(pos - a.p)) == a
+        && a.transform(add_vector_geom::Affine::translate(pos - a.p)) == a
     {
         return ok();
     }
     s.edit("Move", |d, _| {
         let path = path_mut(d, id)?;
         let a = path.anchor_mut(si, ai).ok_or_else(|| EngineError::Other("no such anchor".into()))?;
-        *a = a.transform(vectorcraft_geom::Affine::translate(pos - a.p));
+        *a = a.transform(add_vector_geom::Affine::translate(pos - a.p));
         // A pixel-aligned path, or the pixel-aligned compound path that holds it, snaps to the
         // pixel grid again.
         let top = compound_or_self(d, id);
@@ -811,7 +811,7 @@ fn selected_paths(s: &Session) -> Result<Vec<NodeId>> {
 }
 
 /// The paths in the subtrees of `ids` (in groups and compound paths too), each once.
-pub(super) fn paths_in(d: &vectorcraft_doc::Document, ids: &[NodeId]) -> Vec<NodeId> {
+pub(super) fn paths_in(d: &add_vector_doc::Document, ids: &[NodeId]) -> Vec<NodeId> {
     let mut out = BTreeSet::new();
     for n in ids.iter().filter_map(|id| d.node(*id)) {
         n.walk(&mut |c| {
@@ -851,7 +851,7 @@ fn reverse(s: &mut Session, p: &Value) -> Result<Value> {
             if flip.contains(&true)
                 && let Some(n) = d.node_mut(c)
             {
-                vectorcraft_doc::blend::reverse_stroke_records(n, &flip);
+                add_vector_doc::blend::reverse_stroke_records(n, &flip);
             }
         }
         let mut changed = 0;
@@ -863,7 +863,7 @@ fn reverse(s: &mut Session, p: &Value) -> Result<Value> {
             }
             // The stroke's width profile and pen recordings turn with the path, read before it turns.
             if let Some(n) = d.node_mut(*id) {
-                vectorcraft_doc::blend::reverse_stroke_records(n, &flip);
+                add_vector_doc::blend::reverse_stroke_records(n, &flip);
             }
             let path = path_mut(d, *id)?;
             for (sp, f) in path.subpaths.iter_mut().zip(flip) {
@@ -1688,13 +1688,13 @@ fn convert_anchors(s: &mut Session, p: &Value) -> Result<Value> {
             let Some(NodeKind::Blend { children, spec }) = d.node_mut(*id).map(|n| &mut n.kind) else { continue };
             // A spine from Replace Spine keeps its points and its keys spread along it: only the
             // handles change, and the keys are not pinned to points.
-            if vectorcraft_doc::live::blend_spine(children, spec).is_some_and(|(_, anchors)| anchors.is_none()) {
+            if add_vector_doc::live::blend_spine(children, spec).is_some_and(|(_, anchors)| anchors.is_none()) {
                 if let Some(sp) = spec.spine.as_mut().and_then(|p| p.subpaths.first_mut()) {
                     convert(sp);
                 }
                 continue;
             }
-            let Some((mut path, anchors)) = vectorcraft_doc::live::pin_spine(children, spec) else { continue };
+            let Some((mut path, anchors)) = add_vector_doc::live::pin_spine(children, spec) else { continue };
             let pinned = path.clone();
             let Some(sp) = path.subpaths.first_mut() else { continue };
             convert(sp);
@@ -1943,7 +1943,7 @@ pub(super) fn without_segments(sp: SubPath, removed: &BTreeSet<usize>) -> Vec<Su
     result
 }
 
-fn open_run(mut anchors: Vec<vectorcraft_geom::Anchor>) -> Option<SubPath> {
+fn open_run(mut anchors: Vec<add_vector_geom::Anchor>) -> Option<SubPath> {
     if anchors.len() < 2 {
         return None;
     }
@@ -2192,9 +2192,9 @@ fn reshape(s: &mut Session, p: &Value) -> Result<Value> {
         let total = pos.last().copied().unwrap_or(0.0);
         // The default reach of the earlier rule: half the diagonal of the subpath's bounding box.
         let r = radius.unwrap_or_else(|| {
-            let mut bp = vectorcraft_geom::BezPath::new();
+            let mut bp = add_vector_geom::BezPath::new();
             sp.to_bezpath_into(&mut bp);
-            let b = vectorcraft_geom::Shape::bounding_box(&bp);
+            let b = add_vector_geom::Shape::bounding_box(&bp);
             (b.width().hypot(b.height()) / 2.0).max(1.0)
         });
         let from = pos.get(grabbed).copied().unwrap_or(0.0);
@@ -2329,7 +2329,7 @@ mod tests {
             guides: vec![NodeId(93)],
             key_guide: Some(NodeId(93)),
             key_anchor: Some((NodeId(90), (0, 3))),
-            symbol_part: Some(vectorcraft_doc::SymbolPart { instance: NodeId(94), path: vec![0, 2] }),
+            symbol_part: Some(add_vector_doc::SymbolPart { instance: NodeId(94), path: vec![0, 2] }),
             on_path_member: Some(NodeId(95)),
             new_art: Arc::new([NodeId(90), NodeId(97)].into()),
         }

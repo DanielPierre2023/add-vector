@@ -14,7 +14,7 @@ use super::{
     Upright, Walked, clipped, contains, fold_stop_opacity, function_paint, gradient_shape, is_rectangle, luminance, mask_spec, shading_gradient,
 };
 use crate::import_fonts::program_facts;
-use vectorcraft_text::{FileFontInfo, FileGlyph};
+use add_vector_text::{FileFontInfo, FileGlyph};
 
 /// The most lines of type kept for a text-showing operator's stroke pass ([`Builder::park_text`]):
 /// beyond them the oldest is finished, and strokes over its glyphs come in as type of their own.
@@ -40,7 +40,7 @@ const MAX_HELD: usize = 4096;
 /// the stroke before it goes over.
 const MAX_REPLAY_WORK: usize = 1 << 20;
 
-fn is_colour_face(face: &vectorcraft_text::FontFace) -> bool {
+fn is_colour_face(face: &add_vector_text::FontFace) -> bool {
     use skrifa::Tag;
     use skrifa::raw::TableProvider;
     let Ok(font) = skrifa::FontRef::new(face.file_data()) else {
@@ -209,7 +209,7 @@ impl<'p> Builder<'p> {
         // The interpreter drew another number of paths than the file was read to paint: which
         // of them overprint can't be trusted.
         if self.scan.overprints && self.paint_at != self.scan.paints.len() {
-            children.iter_mut().for_each(vectorcraft_doc::overprint::clear_overprints);
+            children.iter_mut().for_each(add_vector_doc::overprint::clear_overprints);
             self.warn(OVERPRINT_UNREAD);
         }
         let groups = std::mem::take(&mut self.root_groups);
@@ -891,7 +891,7 @@ impl<'p> Builder<'p> {
         true
     }
 
-    /// Convert a hayro paint to a VectorCraft paint and opacity (`stroke`: for a stroke; `walked`:
+    /// Convert a hayro paint to a ADD Vector paint and opacity (`stroke`: for a stroke; `walked`:
     /// what it paints in the page's walk, which names its ink).
     pub(super) fn paint(&mut self, p: &craft::pdf::interpret::Paint<'_>, stroke: bool, walked: Option<Walked>) -> (Paint, f32) {
         let pattern = matches!(p, craft::pdf::interpret::Paint::Pattern(_));
@@ -1149,7 +1149,7 @@ impl<'p> Builder<'p> {
     /// Mesh shadings filling `region` (document space): gradient meshes, clipped to the region
     /// when they reach past it, or always (`clip`: a stroke's outline, which a mesh can lie
     /// within the box of without filling it).
-    pub(super) fn draw_meshes(&mut self, meshes: Vec<vectorcraft_doc::live::GradientMesh>, region: &BezPath, opacity: f32, clip: bool) {
+    pub(super) fn draw_meshes(&mut self, meshes: Vec<add_vector_doc::live::GradientMesh>, region: &BezPath, opacity: f32, clip: bool) {
         let nodes: Vec<Arc<Node>> = meshes.into_iter().map(|m| Arc::new(Node::new(self.id(), NodeKind::Mesh(m)))).collect();
         let Some(art) = bounds(&nodes) else { return };
         let mut content = match <[Arc<Node>; 1]>::try_from(nodes) {
@@ -1189,7 +1189,7 @@ impl<'p> Builder<'p> {
             Some((tag, rest)) if tag.len() == 6 && tag.chars().all(|c| c.is_ascii_uppercase()) => rest.to_string(),
             _ => n.to_string(),
         });
-        let installed = ps.as_deref().and_then(|ps| vectorcraft_text::FontDb::global().find_postscript(ps));
+        let installed = ps.as_deref().and_then(|ps| add_vector_text::FontDb::global().find_postscript(ps));
         let n = match (installed, name) {
             (Some(face), _) => FontInfo { family: face.family.clone(), style: face.style.clone(), face: Some(face) },
             (None, Some(name)) => {
@@ -1201,7 +1201,7 @@ impl<'p> Builder<'p> {
                 FontInfo { family, style, face: None }
             }
             (None, None) => {
-                let d = vectorcraft_doc::CharStyle::default();
+                let d = add_vector_doc::CharStyle::default();
                 FontInfo { family: d.font_family, style: d.font_style, face: None }
             }
         };
@@ -1235,7 +1235,7 @@ impl<'p> Builder<'p> {
             Some((tag, rest)) if tag.len() == 6 && tag.chars().all(|c| c.is_ascii_uppercase()) => rest.to_string(),
             _ => n.to_string(),
         });
-        let installed = ps.as_deref().and_then(|ps| vectorcraft_text::FontDb::global().find_postscript(ps));
+        let installed = ps.as_deref().and_then(|ps| add_vector_text::FontDb::global().find_postscript(ps));
         let n = match (installed, name) {
             (Some(face), _) => FontInfo { family: face.family.clone(), style: face.style.clone(), face: Some(face) },
             (None, Some(name)) => {
@@ -1244,11 +1244,11 @@ impl<'p> Builder<'p> {
                 if !found && !family.is_empty() && !self.missing_fonts.contains(&family) {
                     self.missing_fonts.push(family.clone());
                 }
-                let face = vectorcraft_text::FontDb::global().face(&family, &style);
+                let face = add_vector_text::FontDb::global().face(&family, &style);
                 FontInfo { family, style, face }
             }
             (None, None) => {
-                let d = vectorcraft_doc::CharStyle::default();
+                let d = add_vector_doc::CharStyle::default();
                 FontInfo { family: d.font_family, style: d.font_style, face: None }
             }
         };
@@ -1436,9 +1436,9 @@ impl<'p> Builder<'p> {
         }
         // A version of the family and style that the two alone don't resolve to: the type names it.
         // Kept per font once its face is decided (until then each glyph asks).
-        let named = |f: &Option<Arc<vectorcraft_text::FontFace>>| {
+        let named = |f: &Option<Arc<add_vector_text::FontFace>>| {
             let f = f.as_ref()?;
-            let default = vectorcraft_text::FontDb::global().face(&f.family, &f.style)?;
+            let default = add_vector_text::FontDb::global().face(&f.family, &f.style)?;
             (default.version != f.version).then(|| f.version.clone())
         };
         let version = match self.versions.get(&key) {
@@ -1569,7 +1569,7 @@ impl<'p> Builder<'p> {
         let carried = self.embedded_fonts && self.fonts.get(&key).is_some_and(|f| f.embedded) && o.font_data().is_none_or(|d| d.embedded);
         let installed = self.font_names.get(&key).is_some_and(|i| i.face.is_some());
         let available =
-            || vectorcraft_text::FontDb::global().resolve(&look.family, &look.style).is_some_and(|(_, m)| m == vectorcraft_text::FontMatch::Exact);
+            || add_vector_text::FontDb::global().resolve(&look.family, &look.style).is_some_and(|(_, m)| m == add_vector_text::FontMatch::Exact);
         let font = (carried && !installed && !look.family.trim().is_empty() && !available()).then(|| {
             let data = o.font_data();
             let (fs_type, metrics) = data.as_ref().map_or((None, None), |d| program_facts(d.data.as_ref().as_ref(), d.index));
@@ -1615,7 +1615,7 @@ fn visual_glyph_text(text: String) -> String {
     if text.chars().nth(1).is_none() {
         return text;
     }
-    let Some((order, _)) = vectorcraft_text::logical_order(&text) else { return text };
+    let Some((order, _)) = add_vector_text::logical_order(&text) else { return text };
     let chars: Vec<char> = text.chars().collect();
     order.iter().filter_map(|&i| chars.get(i)).collect()
 }

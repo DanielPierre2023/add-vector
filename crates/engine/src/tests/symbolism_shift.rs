@@ -2,9 +2,9 @@
 //! order, the Symbol Sizer keeping the set's density, and the Symbol Stainer and Symbol Styler
 //! keeping their amount while the color or style changes.
 
+use add_vector_doc::{Document, Node, NodeKind};
+use add_vector_geom::Point;
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, Node, NodeKind};
-use vectorcraft_geom::Point;
 
 use crate::*;
 
@@ -144,7 +144,7 @@ fn shift_with_the_stainer_keeps_the_amount_and_changes_the_color() {
     s.edit("Add fill", |d, _| {
         let n = d.node_mut(a).unwrap();
         let lower = n.appearance.fill().unwrap().clone();
-        n.appearance.items.insert(0, vectorcraft_doc::AppearanceItem::Fill(vectorcraft_doc::FillLayer { opacity: 0.5, ..lower }));
+        n.appearance.items.insert(0, add_vector_doc::AppearanceItem::Fill(add_vector_doc::FillLayer { opacity: 0.5, ..lower }));
         Ok(())
     })
     .unwrap();
@@ -209,13 +209,13 @@ fn shift_with_the_styler_keeps_the_amount_and_changes_the_style() {
 /// the new paint at once, at any strength, and keeps its amount.
 #[test]
 fn shift_changes_a_paint_that_has_no_form_in_between() {
-    use vectorcraft_color::Paint;
+    use add_vector_color::Paint;
     let mut s = session();
     let a = dot(&mut s, 100.0, 150.0);
     s.edit("Pattern fill", |d, _| {
-        let mut f = vectorcraft_doc::FillLayer::new(Paint::Pattern { pattern: "Tile".into(), xf: Default::default() });
+        let mut f = add_vector_doc::FillLayer::new(Paint::Pattern { pattern: "Tile".into(), xf: Default::default() });
         f.opacity = 0.4;
-        d.node_mut(a).unwrap().appearance.items.insert(0, vectorcraft_doc::AppearanceItem::Fill(f));
+        d.node_mut(a).unwrap().appearance.items.insert(0, add_vector_doc::AppearanceItem::Fill(f));
         Ok(())
     })
     .unwrap();
@@ -232,7 +232,7 @@ fn shift_changes_a_paint_that_has_no_form_in_between() {
 /// one, as no name does, and the stain's amount stays.
 #[test]
 fn the_styler_takes_the_first_style_for_a_name_the_document_lacks() {
-    use vectorcraft_color::{Color, Paint};
+    use add_vector_color::{Color, Paint};
     let styled = |style: Option<&str>| {
         let mut s = session();
         let a = dot(&mut s, 100.0, 150.0);

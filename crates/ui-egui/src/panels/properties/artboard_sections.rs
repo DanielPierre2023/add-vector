@@ -1,6 +1,8 @@
 //! The Properties panel's Edit Artboards sections (the Artboard tool) and the artboard size controls
 //! the Control bar and Artboard Options share.
 
+use add_vector_color::Color;
+use add_vector_engine::cmd::newdoc;
 use craft::behavior::{IconId, Mixed};
 use craft::color_ui::ui::{Paint, PaintChip};
 use craft::keymap::CommandRef;
@@ -16,11 +18,9 @@ use craft::ui::primitives::IconSpec;
 use craft::ui::text::TextField;
 use egui::Ui;
 use serde_json::json;
-use vectorcraft_color::Color;
-use vectorcraft_engine::cmd::newdoc;
 
 use super::object_sections::HALVES;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::page_glyphs::PageGlyph;
 use crate::panels::{artboards, transform};
 
@@ -30,7 +30,7 @@ use crate::panels::{artboards, transform};
 /// Artboards section with its name (edited to rename it), the Artboard Options icon, its Fill
 /// (also for every selected artboard), New Artboard and Delete Artboard; and Quick Actions:
 /// Rearrange All and Exit back to the Selection tool.
-pub(super) fn artboard_sections(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub(super) fn artboard_sections(app: &mut AddVectorApp, ui: &mut Ui) {
     let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
     let i = artboards::selected(app, n);
     let ab = app.session.active().and_then(|d| d.doc.artboards.get(i)).cloned();
@@ -102,7 +102,7 @@ fn turned(landscape: bool, pw: f64, ph: f64) -> (f64, f64) {
 /// bar. A preset sizes each selected artboard in its own orientation; an orientation swaps the
 /// width and height of each selected artboard that is not square and not already in it. Each
 /// top-left corner stays put.
-pub(crate) fn artboard_size_row(app: &mut VectorcraftApp, ui: &mut Ui, i: usize, w: f64, h: f64) {
+pub(crate) fn artboard_size_row(app: &mut AddVectorApp, ui: &mut Ui, i: usize, w: f64, h: f64) {
     let (Some(choice), _) = artboard_size_controls(ui, &artboard_presets(app), w, h, None) else { return };
     let scale_art = artboards::scale_art(app);
     let indices = artboards::resized_with(app, i);
@@ -132,7 +132,7 @@ impl ArtboardSizeChoice {
 
 /// The presets the size menu lists, by category: New Document's lists without Recent (it holds
 /// documents made, not presets) and without empty ones.
-pub(crate) fn artboard_presets(app: &VectorcraftApp) -> Vec<(&'static str, Vec<newdoc::DocSettings>)> {
+pub(crate) fn artboard_presets(app: &AddVectorApp) -> Vec<(&'static str, Vec<newdoc::DocSettings>)> {
     newdoc::category_names()
         .filter(|c| !c.eq_ignore_ascii_case("Recent"))
         .filter_map(|c| Some((c, newdoc::category(&app.session, c)?)))
@@ -204,7 +204,7 @@ pub(crate) fn artboard_size_controls(
 /// Artboard `i`'s Fill, its background `color`: the chip shows it (the None paint when the artboard
 /// has none) and a click on it opens the Color Picker for the artboard. The list sets None, White or
 /// Black (in the document's color mode) or opens the Color Picker.
-fn artboard_fill_row(app: &mut VectorcraftApp, ui: &mut Ui, i: usize, color: Option<Color>) {
+fn artboard_fill_row(app: &mut AddVectorApp, ui: &mut Ui, i: usize, color: Option<Color>) {
     let fills = artboards::fill_colors(app);
     let shown = artboards::fill_name(app, color);
     let mut entries: Vec<Entry<usize>> = artboards::FILLS.iter().enumerate().map(|(k, name)| Entry::new(k, *name)).collect();
@@ -245,7 +245,7 @@ mod tests {
     use crate::tests::panel_harness::Panel;
     use craft::ui::contract::Role;
 
-    fn draw(app: &mut VectorcraftApp, ui: &mut Ui) {
+    fn draw(app: &mut AddVectorApp, ui: &mut Ui) {
         crate::panels::properties::show(app, ui);
         crate::tests::picks::dialogs(app, ui);
     }
@@ -253,7 +253,7 @@ mod tests {
     #[test]
     fn artboard_name_keyboard_drafts_cancel_or_commit_once() {
         for commit in [egui::Key::Enter, egui::Key::Tab] {
-            let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+            let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
             app.run("file.new", json!({"width": 200, "height": 100, "artboards": 3, "colorMode": "rgb"})).unwrap();
             app.select_tool("artboard");
             artboards::select(&mut app, 0);
@@ -294,7 +294,7 @@ mod tests {
     /// once to the selected artboards; Color Picker likewise opens only after a committed pick.
     #[test]
     fn artboard_fill_keyboard_proposals_wait_for_a_committed_choice() {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         app.run("file.new", json!({"width": 200, "height": 100, "artboards": 3, "colorMode": "rgb"})).unwrap();
         app.select_tool("artboard");
         artboards::select(&mut app, 0);

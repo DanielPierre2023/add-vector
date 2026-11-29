@@ -233,7 +233,7 @@ impl Renderer {
         ctx.reset_paint_transform();
         ctx.set_paint(vello_cpu::Image { image: vello_cpu::ImageSource::Pixmap(s.image.clone()), sampler });
         ctx.fill_rect(&Rect::new(0.0, 0.0, w, h));
-        ctx.set_blend_mode(blend_mode(vectorcraft_doc::color::BlendMode::Normal));
+        ctx.set_blend_mode(blend_mode(add_vector_doc::color::BlendMode::Normal));
         ctx.set_transform(Affine::IDENTITY);
     }
 
@@ -472,7 +472,7 @@ impl Renderer {
     /// the art standing for the object's silhouette.
     pub(crate) fn draw_object_fx(&mut self, ctx: &mut RenderContext, f: &Frame, a: &Arc<Node>, cache: bool) {
         let opacity = self.opacity_of(a);
-        if !f.opts.outline && (opacity < 1.0 || a.blend != vectorcraft_doc::color::BlendMode::Normal || a.isolate) {
+        if !f.opts.outline && (opacity < 1.0 || a.blend != add_vector_doc::color::BlendMode::Normal || a.isolate) {
             let blends = self.blends_through(a);
             let bounds = if blends { self.frame_bounds_of(f, a) } else { None };
             let comp = crate::group::Composite { blend: a.blend, opacity, isolated: a.isolate, blends, bounds, ..Default::default() };
@@ -590,7 +590,7 @@ impl Renderer {
         let NodeKind::SymbolInstance { symbol, .. } = &a.kind else { return true };
         let count = symbols.symbol(symbol).map_or(0, |s| s.art.count() as u64);
         let mut used = self.symbol_nodes;
-        let room = vectorcraft_doc::charge_symbol_art(&mut used, count, || ((), count)).is_some();
+        let room = add_vector_doc::charge_symbol_art(&mut used, count, || ((), count)).is_some();
         self.symbol_nodes = used;
         room
     }
@@ -749,7 +749,7 @@ impl Renderer {
         art.isolate = false;
         // One element: its pieces never knock each other out (a group's members still do as its
         // knockout setting says).
-        art.knockout = if container { a.knockout } else { vectorcraft_doc::Knockout::Off };
+        art.knockout = if container { a.knockout } else { add_vector_doc::Knockout::Off };
         let art = Arc::new(art);
         if three_d {
             // A renderer that only measures (an export, Fit to Artwork Bounds) ends no frame: what
@@ -783,7 +783,7 @@ impl Renderer {
     /// `art` with the colour adjustments inside it applied, then `outer` (its object's own) on
     /// everything ([`effects::adjust`]), with `doc`'s swatches. Embedded images become recoloured
     /// copies, cached with the decoded images under a key naming the adjustment.
-    fn adjusted_art(&mut self, doc: &vectorcraft_doc::Document, mut art: Node, outer: Option<&effects::ColorMap>) -> Node {
+    fn adjusted_art(&mut self, doc: &add_vector_doc::Document, mut art: Node, outer: Option<&effects::ColorMap>) -> Node {
         art.appearance.effects.retain(|e| !effects::is_adjustment(&e.id));
         let mut wanted: Vec<(String, String, u64, effects::ColorMap)> = vec![];
         // shortcut: art kept by `fx_arts` isn't made again when only a swatch's kind (spot or
@@ -1089,14 +1089,14 @@ pub(super) fn carried(n: &Node, carry: &effects::Carry) -> Option<Arc<Node>> {
 mod tests {
     use super::*;
     use crate::RenderOptions;
-    use vectorcraft_color::Color;
-    use vectorcraft_doc::{Document, color::BlendMode};
+    use add_vector_color::Color;
+    use add_vector_doc::{Document, color::BlendMode};
 
     /// The node a path is painted from hides a Transform effect left out past the effect budget,
     /// so the drop shadow before it is drawn with its own offset and blur, as the art stays.
     #[test]
     fn a_path_paints_from_the_transforms_that_moved_it() {
-        use vectorcraft_geom::{Anchor, PathData, Point, SubPath};
+        use add_vector_geom::{Anchor, PathData, Point, SubPath};
         let anchors = (0..=30_000)
             .map(|i| {
                 let x = 2.0 * f64::from(i);
@@ -1105,17 +1105,13 @@ mod tests {
             .collect();
         let path = PathData::single(SubPath::new(anchors, true));
         let mut n = Node::path(
-            vectorcraft_doc::NodeId(1),
+            add_vector_doc::NodeId(1),
             path.clone(),
-            vectorcraft_doc::Appearance::basic(vectorcraft_color::Paint::solid(Color::rgb(1.0, 0.0, 0.0)), vectorcraft_color::Paint::None, 0.0),
+            add_vector_doc::Appearance::basic(add_vector_color::Paint::solid(Color::rgb(1.0, 0.0, 0.0)), add_vector_color::Paint::None, 0.0),
         );
         n.appearance.effects = vec![
-            vectorcraft_doc::Effect { id: "stylize.dropShadow".into(), params: serde_json::json!({"x": 10, "y": 5, "blur": 4}), visible: true },
-            vectorcraft_doc::Effect {
-                id: "distort.transform".into(),
-                params: serde_json::json!({"scaleH": 100000, "scaleV": 100000}),
-                visible: true,
-            },
+            add_vector_doc::Effect { id: "stylize.dropShadow".into(), params: serde_json::json!({"x": 10, "y": 5, "blur": 4}), visible: true },
+            add_vector_doc::Effect { id: "distort.transform".into(), params: serde_json::json!({"scaleH": 100000, "scaleV": 100000}), visible: true },
         ];
         let doc = Document::new(100.0, 100.0);
         let bp = path.to_bezpath();

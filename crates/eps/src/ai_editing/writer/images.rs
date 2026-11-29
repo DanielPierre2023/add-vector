@@ -7,9 +7,9 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{FillLayer, ImageBlob, ImageObject, LinkInfo};
-use vectorcraft_geom::{Affine, FillRule, PathData, Rect, Shape};
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{FillLayer, ImageBlob, ImageObject, LinkInfo};
+use add_vector_geom::{Affine, FillRule, PathData, Rect, Shape};
 
 use super::{Writer, Xy};
 use crate::{ai_ops, ps};

@@ -1,7 +1,7 @@
 use super::*;
 use crate::testutil::*;
-use vectorcraft_doc::{Appearance, Document, Node, Selection};
-use vectorcraft_geom::{ParamCurve, PathData};
+use add_vector_doc::{Appearance, Document, Node, Selection};
+use add_vector_geom::{ParamCurve, PathData};
 
 /// The Curvature tool has its own cursor, not the Pen's start-a-path one.
 #[test]

@@ -1,6 +1,6 @@
+use add_vector_geom::hit::fill_contains;
+use add_vector_geom::{Anchor, FillRule, PathData, SubPath, shapes};
 use kurbo::{Point, Rect};
-use vectorcraft_geom::hit::fill_contains;
-use vectorcraft_geom::{Anchor, FillRule, PathData, SubPath, shapes};
 
 use super::*;
 

@@ -1,9 +1,9 @@
 [package]
-name = "vectorcraft-geom"
+name = "add-vector-geom"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft geom"
+description = "ADD Vector geom"
 
 [lints]
 workspace = true
@@ -13,6 +13,6 @@ kurbo = { workspace = true }
 serde = { workspace = true }
 
 [dev-dependencies]
-vectorcraft-testkit = { workspace = true }
+add-vector-testkit = { workspace = true }
 proptest = { workspace = true }
 serde_json = { workspace = true }

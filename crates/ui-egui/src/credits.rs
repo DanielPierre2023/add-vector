@@ -4,7 +4,7 @@
 
 use craft::ui::patterns::form_dialogs::{self as about, AboutInfo, AboutLink, Credits, HostedAbout, ModelCredit};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Contributor {
@@ -59,36 +59,24 @@ pub fn credits() -> Credits {
     Credits::new(contributors, models, TOTAL_COMMITS)
 }
 
-/// The URL of the community Discord, or empty when the command gives none.
-pub(crate) fn discord_url(app: &mut VectorcraftApp) -> String {
-    let reply = app.session.execute("help.discord", &serde_json::json!({})).unwrap_or_default();
-    reply["url"].as_str().unwrap_or_default().to_string()
-}
-
 /// The About tab's contents.
-pub fn about_info(app: &mut VectorcraftApp) -> AboutInfo {
-    let discord = discord_url(app);
+pub fn about_info(app: &mut AddVectorApp) -> AboutInfo {
     let links = crate::community::link_urls(app).map(|(label, url)| AboutLink::new(tl!(label), url));
-    let mut built_with =
-        tl!("Part of ArtCraft. MIT OR Apache-2.0. Fonts: Source Sans 3, Inter, JetBrains Mono (OFL). Icons: Lucide (ISC) + VectorCraft.").to_string();
+    let mut built_with = tl!("MIT OR Apache-2.0. Fonts: Source Sans 3, Inter, JetBrains Mono (OFL). Icons: Lucide (ISC) + ADD Vector.").to_string();
     // The GPU the window renders with, for bug reports (Preferences › Performance picks it).
     if let Some(adapter) = &app.graphics_adapter {
         built_with.push('\n');
         built_with.push_str(&crate::i18n::fmt(tl!("Graphics: {adapter}"), &[("adapter", adapter.as_str())]));
     }
-    let mut info = AboutInfo::new(crate::os_window::name(), tl!("Open-source vector illustration in pure Rust."), crate::os_window::version())
+    AboutInfo::new(crate::os_window::name(), tl!("Open-source vector illustration in pure Rust."), crate::os_window::version())
         .links(links)
         .built_with(built_with)
-        .icon(crate::brand::image());
-    if !discord.is_empty() {
-        info = info.community(AboutLink::new(tl!("Join our Discord"), discord));
-    }
-    info
+        .icon(crate::brand::image())
 }
 
 /// Help › About: opens the dialog on the window's host unless it is open. Before the window's first
 /// frame there is no host and nothing opens.
-pub fn open(app: &mut VectorcraftApp) {
+pub fn open(app: &mut AddVectorApp) {
     let (Some(host), Some(ctx)) = (app.dialogs(), app.ui_ctx.clone()) else { return };
     let dialog = HostedAbout::new(about_info(app), credits());
     // An open About stays as it is: a second request has nothing to add.
@@ -96,7 +84,7 @@ pub fn open(app: &mut VectorcraftApp) {
 }
 
 /// Opens the link the user activated in the About dialog, once. Only browsable URLs open.
-pub fn open_taken_link(app: &mut VectorcraftApp) {
+pub fn open_taken_link(app: &mut AddVectorApp) {
     let Some(host) = app.dialogs() else { return };
     let link = host.with(|h| h.get_mut::<HostedAbout>().and_then(HostedAbout::take_link));
     if let Some(url) = link

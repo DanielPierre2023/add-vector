@@ -5,6 +5,8 @@
 
 // PLAN: assumed import paths of the framework items below through the `craft_ui` facade (it re-exports the dialog
 // host, the standard prompt, the colour picker dialog, `Bind`, `SaveKey` and the preferences pattern).
+use add_vector_engine::Prefs;
+use add_vector_engine::cmd::prefscmds::{PREF_CATEGORIES, PREF_GROUPS, spec};
 use craft::color_ui::ui::ColorPickerDialog;
 use craft::host::{PickRequest, Picked};
 use craft::ui::contract::Bind;
@@ -12,10 +14,8 @@ use craft::ui::dialog::{DialogHost, DialogId, PromptChoice, StandardPrompt};
 use craft::ui::patterns::preferences::{PreferencesDraft as _, PreferencesState, PreferencesWindow, SettingsDraft};
 use craft::ui::runtime::memory::SaveKey;
 use serde_json::{Map, Value, json};
-use vectorcraft_engine::Prefs;
-use vectorcraft_engine::cmd::prefscmds::{PREF_CATEGORIES, PREF_GROUPS, spec};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::file_asks::{self, Owner};
 use crate::i18n::LangExt as _;
 
@@ -35,7 +35,7 @@ pub const UI_FIELDS: &[(&str, &str, &str)] = &[
     ("__taskBar", "General", "Enable Contextual Task Bar"),
 ];
 
-/// Whether User Interface shows VectorCraft Title Bar on Every Desktop (`appTitleBar`): Linux and the
+/// Whether User Interface shows ADD Vector Title Bar on Every Desktop (`appTitleBar`): Linux and the
 /// BSDs, where the desktop may draw the window's frame. macOS and Windows never read it.
 const APP_TITLE_BAR_SHOWN: bool = cfg!(not(any(target_arch = "wasm32", target_os = "macos", target_os = "windows")));
 
@@ -137,7 +137,7 @@ impl PrefsWindow {
 
     /// Reads the draft's text and choice values again, after any write to the draft.
     fn sync_strings(&mut self) {
-        use vectorcraft_engine::cmd::prefscmds::{PREF_SPECS, PrefKind};
+        use add_vector_engine::cmd::prefscmds::{PREF_SPECS, PrefKind};
         self.strings = PREF_SPECS
             .iter()
             .filter(|s| matches!(s.kind, PrefKind::Text | PrefKind::Choice(_)))
@@ -181,7 +181,7 @@ fn is_known(key: &str) -> bool {
 /// Opens the window on `category` (matched ignoring case; General when it names none). OK writes only the rows
 /// changed in the window: a setting changed some other way while it is open (a command, a panel menu, a script)
 /// keeps its new value.
-pub fn open(app: &mut VectorcraftApp, category: Option<&str>) {
+pub fn open(app: &mut AddVectorApp, category: Option<&str>) {
     crate::original_editor::open(app);
     let mut draft = SettingsDraft::default();
     // One key per preference or group (the flattener presets have commands of their own).
@@ -228,14 +228,14 @@ pub fn open(app: &mut VectorcraftApp, category: Option<&str>) {
 }
 
 /// One pass of the window, while it is open. The window leaves `app` for the pass so its model can use the app.
-pub fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut egui::Ui) {
     let Some(mut w) = app.prefs.take() else { return };
     // Rows drawn by `PathSetting` edit the draft directly.
     w.sync_strings();
     let mut state = std::mem::take(&mut w.state);
     let out = {
         let mut live = Live { app: &mut *app, w: &mut w };
-        PreferencesWindow::new(Bind::bound(&mut state)).remember(SaveKey::new("vectorcraft.preferences")).show(ui, &mut live)
+        PreferencesWindow::new(Bind::bound(&mut state)).remember(SaveKey::new("add_vector.preferences")).show(ui, &mut live)
     };
     w.state = state;
     if let Some(request) = out.pick_color {
@@ -248,7 +248,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
 
 /// OK: validate and apply every preference in the window, then close it. On error nothing changes and the window
 /// stays open.
-pub fn confirm(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn confirm(app: &mut AddVectorApp) -> Result<Value, String> {
     let Some(mut w) = app.prefs.take() else { return Err("no dialog open".into()) };
     match (Live { app: &mut *app, w: &mut w }).apply() {
         Ok(()) => Ok(Value::Null),
@@ -260,25 +260,25 @@ pub fn confirm(app: &mut VectorcraftApp) -> Result<Value, String> {
 }
 
 /// Cancel: drops the draft and closes the window.
-pub(crate) fn cancel(app: &mut VectorcraftApp) {
+pub(crate) fn cancel(app: &mut AddVectorApp) {
     if let Some(mut w) = app.prefs.take() {
         (Live { app: &mut *app, w: &mut w }).cancel();
     }
 }
 
 /// Whether the window is open.
-pub(crate) fn is_open(app: &VectorcraftApp) -> bool {
+pub(crate) fn is_open(app: &AddVectorApp) -> bool {
     app.prefs.is_some()
 }
 
 /// The English name of the category the window shows.
 #[cfg(test)]
-pub(crate) fn page(app: &VectorcraftApp) -> Option<&str> {
+pub(crate) fn page(app: &AddVectorApp) -> Option<&str> {
     app.prefs.as_ref().map(|w| w.state.selected.as_str())
 }
 
 /// The language the draft chooses, so a change shows before OK; `None` while the window is closed.
-pub(crate) fn draft_language(app: &VectorcraftApp) -> Option<crate::i18n::Lang> {
+pub(crate) fn draft_language(app: &AddVectorApp) -> Option<crate::i18n::Lang> {
     let code = app.prefs.as_ref()?.draft.get::<String>("interfaceLanguage")?;
     Some(crate::i18n::Lang::from_pref(&code))
 }
@@ -286,7 +286,7 @@ pub(crate) fn draft_language(app: &VectorcraftApp) -> Option<crate::i18n::Lang> 
 /// The draft as JSON, plus `__category`, `__search` and General › Script File Access's rows and error
 /// (`__scriptAccess`, `__scriptAccessError`, each script and path named as `script.grants` names it to the request
 /// being served); `None` while the window is closed.
-pub(crate) fn fields(app: &VectorcraftApp) -> Option<Map<String, Value>> {
+pub(crate) fn fields(app: &AddVectorApp) -> Option<Map<String, Value>> {
     let w = app.prefs.as_ref()?;
     let mut fields = w.draft.to::<Map<String, Value>>().unwrap_or_default();
     fields.insert("__category".into(), json!(w.state.selected));
@@ -297,7 +297,7 @@ pub(crate) fn fields(app: &VectorcraftApp) -> Option<Map<String, Value>> {
 
 /// Sets one field as the user editing it would (`ui.dialog.set`). `Err` while the window is closed, for an unknown
 /// key or a value of the wrong kind.
-pub(crate) fn set_field(app: &mut VectorcraftApp, key: &str, value: Value) -> Result<(), String> {
+pub(crate) fn set_field(app: &mut AddVectorApp, key: &str, value: Value) -> Result<(), String> {
     let w = app.prefs.as_mut().ok_or("no dialog open")?;
     match key {
         "__category" => {
@@ -317,7 +317,7 @@ pub(crate) fn set_field(app: &mut VectorcraftApp, key: &str, value: Value) -> Re
 /// Asks whether to reset the preferences, as the Reset Preferences button does. OK puts every default in the
 /// draft; nothing is applied until OK in Preferences.
 #[cfg(test)]
-pub(crate) fn ask_reset(app: &mut VectorcraftApp) {
+pub(crate) fn ask_reset(app: &mut AddVectorApp) {
     if let Some(w) = app.prefs.as_mut() {
         ask(w);
     }
@@ -336,7 +336,7 @@ fn ask(w: &mut PrefsWindow) {
 }
 
 /// Answers the Reset question as the button `choice` would; false when the question is not asked.
-pub(crate) fn answer_reset(app: &mut VectorcraftApp, choice: PromptChoice) -> bool {
+pub(crate) fn answer_reset(app: &mut AddVectorApp, choice: PromptChoice) -> bool {
     let Some(ctx) = app.ui_ctx.clone() else { return false };
     let Some(mut w) = app.prefs.take() else { return false };
     let asked = w.reset_asked;
@@ -356,11 +356,11 @@ pub(crate) fn answer_reset(app: &mut VectorcraftApp, choice: PromptChoice) -> bo
 }
 
 /// The file name Export Preferences… suggests.
-const PREFS_FILE_NAME: &str = "VectorCraft Preferences.json";
+const PREFS_FILE_NAME: &str = "ADD Vector Preferences.json";
 
 /// Export Preferences…: the applied preferences (`prefs.export`) go to a file picked in a save
 /// dialog (the web downloads it). Changes in the window not yet applied with OK are not in it.
-fn export_preferences(app: &mut VectorcraftApp) {
+fn export_preferences(app: &mut AddVectorApp) {
     // PLAN: assumed fl.A21 `save_command_output_named(app, id, name, params, then)` returning `Result<Value, String>`.
     let r = crate::io::save_command_output_named(app, "prefs.export", PREFS_FILE_NAME, json!({}), |_, _| Ok(Value::Null));
     if let Err(e) = r
@@ -372,7 +372,7 @@ fn export_preferences(app: &mut VectorcraftApp) {
 
 /// Import Preferences…: the preferences in a file picked in an open dialog are applied (`prefs.import`), and the
 /// window shows them ([`imported`]). On an error nothing changes and the status bar says why.
-fn import_preferences(app: &mut VectorcraftApp) {
+fn import_preferences(app: &mut AddVectorApp) {
     let request = PickRequest::open("preferences").filter("Preferences", &["json"]);
     file_asks::ask(app, request, Owner::Free, |app, picked| {
         let params = match picked {
@@ -402,7 +402,7 @@ fn import_preferences(app: &mut VectorcraftApp) {
 /// After `prefs.import`: the preferences are saved with the UI state, Enable Touch Workspace takes
 /// effect when the import changed it from `touch_workspace`, and an open Preferences window shows
 /// the imported values.
-pub(crate) fn imported(app: &mut VectorcraftApp, touch_workspace: bool) {
+pub(crate) fn imported(app: &mut AddVectorApp, touch_workspace: bool) {
     snapshot(app);
     app.prefs_changed = true;
     if app.session.prefs.touch_workspace != touch_workspace {
@@ -425,7 +425,7 @@ fn default_ui_fields(ui: &crate::UiState) -> [(&'static str, bool); 3] {
 /// After `prefs.reset`, alone or as a batch step, of every category or of one: the UI-only rows ([`UI_FIELDS`]) and
 /// the Edit Original app of the categories it reset take their defaults too, and an open Preferences window shows
 /// the reset values. Returns whether any reset was pending.
-pub(crate) fn apply_prefs_resets(app: &mut VectorcraftApp) -> bool {
+pub(crate) fn apply_prefs_resets(app: &mut AddVectorApp) -> bool {
     let mut w = app.prefs.take();
     let any = apply_prefs_resets_to(app, w.as_deref_mut());
     if app.prefs.is_none() {
@@ -435,7 +435,7 @@ pub(crate) fn apply_prefs_resets(app: &mut VectorcraftApp) -> bool {
 }
 
 /// [`apply_prefs_resets`] with the open window `w`, which is out of `app` while it draws or applies.
-fn apply_prefs_resets_to(app: &mut VectorcraftApp, mut w: Option<&mut PrefsWindow>) -> bool {
+fn apply_prefs_resets_to(app: &mut AddVectorApp, mut w: Option<&mut PrefsWindow>) -> bool {
     let resets = app.session.take_prefs_resets();
     if resets.is_empty() {
         return false;

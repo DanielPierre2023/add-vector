@@ -7,11 +7,11 @@
 // Integration tests: unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
+use add_vector_doc::{NodeId, NodeKind};
+use add_vector_engine::cmd::fileio;
+use add_vector_engine::{EngineError, Session};
+use add_vector_plugins::wat::{self as tpl, Given};
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, NodeKind};
-use vectorcraft_engine::cmd::fileio;
-use vectorcraft_engine::{EngineError, Session};
-use vectorcraft_plugins::wat::{self as tpl, Given};
 
 /// An importer's output: a red rectangle "A" from (10, 20) to (110, 70) under a line "B" from
 /// (10, 20) to (60, 20), and a warning.
@@ -31,12 +31,12 @@ fn placing(id: &str, extensions: &str) -> String {
 /// Installs the plug-in written in WAT `src` → its `plugin.list` entry.
 fn install(s: &mut Session, src: &str) -> Value {
     let wasm = wat::parse_str(src).unwrap_or_else(|e| panic!("bad test WAT: {e}"));
-    s.execute("plugin.install", &json!({"dataBase64": vectorcraft_format::base64_encode(&wasm)})).unwrap()
+    s.execute("plugin.install", &json!({"dataBase64": add_vector_format::base64_encode(&wasm)})).unwrap()
 }
 
 /// `file.place` of a file `name` holding `bytes`, with more params `extra`.
 fn place(s: &mut Session, name: &str, bytes: &[u8], extra: Value) -> Result<Value, EngineError> {
-    let mut p = json!({"name": name, "dataBase64": vectorcraft_format::base64_encode(bytes)});
+    let mut p = json!({"name": name, "dataBase64": add_vector_format::base64_encode(bytes)});
     if let (Some(p), Some(extra)) = (p.as_object_mut(), extra.as_object()) {
         p.extend(extra.clone());
     }
@@ -133,9 +133,9 @@ fn placing_follows_rect_template_and_replace() {
     assert_eq!(d.position(id).map(|(p, i, _)| (p, i)), Some((parent, index)));
     assert_eq!(object(&s, id.0).2, (360.0, 80.0, 460.0, 130.0));
 
-    let info = s.execute("file.place.info", &json!({"name": "d.tpw", "dataBase64": vectorcraft_format::base64_encode(b"?")})).unwrap();
+    let info = s.execute("file.place.info", &json!({"name": "d.tpw", "dataBase64": add_vector_format::base64_encode(b"?")})).unwrap();
     assert_eq!((&info["format"], &info["width"], &info["height"]), (&json!("plugin.test.place.ways"), &json!(100.0), &json!(50.0)));
-    let q = s.execute("file.place.queue", &json!({"files": [{"name": "e.tpw", "dataBase64": vectorcraft_format::base64_encode(b"?")}]})).unwrap();
+    let q = s.execute("file.place.queue", &json!({"files": [{"name": "e.tpw", "dataBase64": add_vector_format::base64_encode(b"?")}]})).unwrap();
     assert_eq!((&q["count"], &q["files"][0]["format"], &q["skipped"]), (&json!(1), &json!("plugin.test.place.ways"), &json!([])));
 }
 
@@ -148,7 +148,7 @@ fn guides_are_left_out_of_what_is_placed() {
     let r = place(&mut s, "a.tpg", b"?", json!({"at": [300, 400]})).unwrap();
     let (_, kids, bounds) = object(&s, r["ids"][0].as_u64().unwrap());
     assert_eq!((kids, bounds), (vec![Some("A".to_string())], (250.0, 375.0, 350.0, 425.0)));
-    let info = s.execute("file.place.info", &json!({"name": "b.tpg", "dataBase64": vectorcraft_format::base64_encode(b"?")})).unwrap();
+    let info = s.execute("file.place.info", &json!({"name": "b.tpg", "dataBase64": add_vector_format::base64_encode(b"?")})).unwrap();
     assert_eq!((&info["width"], &info["height"]), (&json!(100.0), &json!(50.0)));
 
     let guides = r#"{"objects":[{"type":"path","guide":true,"path":{"subpaths":[{"closed":false,"anchors":[{"p":[0,0]},{"p":[100,0]}]}]}}]}"#;
@@ -169,7 +169,7 @@ fn the_importer_is_told_it_places() {
     for (i, needle) in [r#""mode":"place""#, r#""extension":"tpm""#, r#""name":"Shapes""#, r#""density":10.0"#].into_iter().enumerate() {
         // ART when the parameters hold the needle; the file, which isn't JSON, otherwise.
         let wasm = wat::parse_str(tpl::when_given(&manifest, Given::Params, needle, ART)).unwrap();
-        s.execute("plugin.install", &json!({"dataBase64": vectorcraft_format::base64_encode(&wasm), "replace": i > 0})).unwrap();
+        s.execute("plugin.install", &json!({"dataBase64": add_vector_format::base64_encode(&wasm), "replace": i > 0})).unwrap();
         let r = place(&mut s, "Shapes.tpm", b"not json", json!({"params": {"density": 12}}));
         assert_eq!(r.map(|r| r["format"].clone()).map_err(|e| e.to_string()), Ok(json!("plugin.test.place.mode")), "{needle}");
     }
@@ -195,7 +195,7 @@ fn built_in_formats_and_open_only_importers_keep_their_files() {
 
     let before = state(&mut s);
     let e = place(&mut s, "d.tpx", b"?", json!({})).unwrap_err().to_string();
-    assert!(e.contains("not a format VectorCraft reads"), "{e}");
+    assert!(e.contains("not a format ADD Vector reads"), "{e}");
     let e = place(&mut s, "d.tpx", b"?", json!({"importer": "plugin.test.place.openonly"})).unwrap_err().to_string();
     assert!(e.contains("doesn't place them") && e.contains("Test test.place.openonly"), "{e}");
     let e = place(&mut s, "d.tpx", b"?", json!({"importer": "plugin.test.place.svg"})).unwrap_err().to_string();
@@ -204,7 +204,7 @@ fn built_in_formats_and_open_only_importers_keep_their_files() {
     assert!(e.contains("`importer` must be"), "{e}");
     assert_eq!(state(&mut s), before);
     // The open-only importer still opens its files.
-    let r = s.execute("document.open", &json!({"name": "d.tpx", "dataBase64": vectorcraft_format::base64_encode(b"?")})).unwrap();
+    let r = s.execute("document.open", &json!({"name": "d.tpx", "dataBase64": add_vector_format::base64_encode(b"?")})).unwrap();
     assert_eq!(r["format"], "plugin.test.place.openonly");
 }
 
@@ -261,9 +261,9 @@ fn failures_place_nothing() {
     }
     assert!(place(&mut s, "x.tpf", b"?", json!({"importer": "plugin.test.place.fail.traps"})).is_err());
     assert_eq!(state(&mut s), before, "trapped");
-    let token = vectorcraft_doc::cancel::CancelToken::new();
+    let token = add_vector_doc::cancel::CancelToken::new();
     token.cancel();
-    let r = vectorcraft_doc::cancel::scope(&token, None, || place(&mut s, "x.tpf", b"?", json!({"importer": "plugin.test.place.fail.spins"})));
+    let r = add_vector_doc::cancel::scope(&token, None, || place(&mut s, "x.tpf", b"?", json!({"importer": "plugin.test.place.fail.spins"})));
     assert!(matches!(r, Err(EngineError::Cancelled)), "{r:?}");
     assert_eq!(state(&mut s), before, "canceled");
 
@@ -272,7 +272,7 @@ fn failures_place_nothing() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let big = dir.join("big.tpf");
-    std::fs::File::create(&big).unwrap().set_len(vectorcraft_plugins::import::MAX_INPUT_BYTES as u64 + 1).unwrap();
+    std::fs::File::create(&big).unwrap().set_len(add_vector_plugins::import::MAX_INPUT_BYTES as u64 + 1).unwrap();
     let e = s.execute("file.place", &json!({"path": big.to_string_lossy(), "importer": "plugin.test.place.fail.declines"})).unwrap_err().to_string();
     assert!(e.contains("can't place `big.tpf`") && e.contains("larger than"), "{e}");
     let e = s.execute("file.place", &json!({"path": big.to_string_lossy()})).unwrap_err().to_string();
@@ -291,7 +291,7 @@ fn a_named_importer_refuses_a_large_file_before_reading_it() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let big = dir.join("big.tpu");
-    std::fs::File::create(&big).unwrap().set_len(vectorcraft_plugins::import::MAX_INPUT_BYTES as u64 + 1).unwrap();
+    std::fs::File::create(&big).unwrap().set_len(add_vector_plugins::import::MAX_INPUT_BYTES as u64 + 1).unwrap();
     // Unix: no read permission. Windows: another handle that shares nothing.
     #[cfg(unix)]
     {

@@ -1,9 +1,9 @@
 [package]
-name = "vectorcraft-text"
+name = "add-vector-text"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft text: font database, shaping, layout, glyph outlines"
+description = "ADD Vector text: font database, shaping, layout, glyph outlines"
 
 [lints]
 workspace = true
@@ -13,8 +13,8 @@ workspace = true
 # with the platform's font service (CoreText, DirectWrite, fontconfig) listing the system's fonts.
 # PLAN: the workspace's `craft` dependency (root Cargo.toml) is hub-w1's to add.
 craft = { workspace = true, features = ["font-catalog-system"] }
-vectorcraft-geom = { workspace = true }
-vectorcraft-doc = { workspace = true }
+add-vector-geom = { workspace = true }
+add-vector-doc = { workspace = true }
 kurbo = { workspace = true }
 skrifa = { workspace = true }
 harfrust = { workspace = true }
@@ -60,8 +60,8 @@ default = ["bundled-fonts"]
 # The OFL fonts of `assets/fonts` (Source Sans 3, Source Serif 4, Inter, JetBrains Mono) compiled
 # in: 3.4 MB of the binary. Off, the font database starts without them (craft-fonts and system
 # fonts are unaffected), for an embedder that adds its own with `FontDb::add_font` and would ship
-# these twice. vectorcraft-engine turns it on by default (its `bundled-fonts` feature), and
-# vectorcraft-ui-egui and vectorcraft-mcp by default through the engine.
+# these twice. add-vector-engine turns it on by default (its `bundled-fonts` feature), and
+# add-vector-ui-egui and add-vector-mcp by default through the engine.
 bundled-fonts = []
-# `vectorcraft_text::test_fonts` for other crates' tests (dev-dependencies only).
+# `add_vector_text::test_fonts` for other crates' tests (dev-dependencies only).
 test-fonts = []

@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
+use add_vector_cad::{ColorDepth, DxfOptions, DxfPreset, DxfVersion, Preserve, RasterFormat};
+use add_vector_doc::{Document, Unit};
+use add_vector_geom::Rect;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use vectorcraft_cad::{ColorDepth, DxfOptions, DxfPreset, DxfVersion, Preserve, RasterFormat};
-use vectorcraft_doc::{Document, Unit};
-use vectorcraft_geom::Rect;
 
 use super::super::{CommandSpec, Result, Session, bad, cmd, has_doc};
 use super::{ArtboardPick, Encoded, FormatOption};
@@ -98,7 +98,7 @@ pub struct Unsupported {
     pub hint: &'static str,
 }
 
-/// Formats people ask for that VectorCraft doesn't read or write. Append-only.
+/// Formats people ask for that ADD Vector doesn't read or write. Append-only.
 pub const UNSUPPORTED: &[Unsupported] = &[
     Unsupported {
         id: "dwg",
@@ -168,8 +168,8 @@ fn parse(p: &Value) -> Result<(DxfOptions, ArtboardPick)> {
     // The options a preset sets are the defaults of those `p` leaves out.
     let d = choice("dxfPreset", q.dxf_preset, DxfPreset::from_id, DxfPreset::Custom, "custom or cnc")?.options();
     let scale = q.scale.unwrap_or(d.scale);
-    if !(scale.is_finite() && vectorcraft_cad::SCALE_RANGE.contains(&scale)) {
-        return Err(bad(C, format!("DXF scale must be a positive number up to {}, not {scale}", vectorcraft_cad::SCALE_RANGE.end())));
+    if !(scale.is_finite() && add_vector_cad::SCALE_RANGE.contains(&scale)) {
+        return Err(bad(C, format!("DXF scale must be a positive number up to {}, not {scale}", add_vector_cad::SCALE_RANGE.end())));
     }
     let opts = DxfOptions {
         version: choice(
@@ -227,7 +227,7 @@ pub(super) fn encode(doc: &Document, p: &Value, use_artboards: Option<bool>) -> 
         }
     };
     let regions: Vec<(Rect, bool)> = drawings.iter().map(|&(_, region, crop)| (region, crop)).collect();
-    let outs = vectorcraft_cad::export_drawings(doc, &opts, &regions).map_err(|e| bad(C, e))?;
+    let outs = add_vector_cad::export_drawings(doc, &opts, &regions).map_err(|e| bad(C, e))?;
     let mut enc = Encoded::default();
     for ((board, _, _), out) in drawings.into_iter().zip(outs) {
         enc.files.push((board, out.bytes));
@@ -239,7 +239,7 @@ pub(super) fn encode(doc: &Document, p: &Value, use_artboards: Option<bool>) -> 
         enc.add_setting_notes(out.setting_notes);
         for img in out.images {
             if !enc.linked.iter().any(|l| l.name == img.name) {
-                enc.linked.push(vectorcraft_svg::LinkedImage { name: img.name, bytes: Arc::new(img.bytes) });
+                enc.linked.push(add_vector_svg::LinkedImage { name: img.name, bytes: Arc::new(img.bytes) });
             }
         }
     }

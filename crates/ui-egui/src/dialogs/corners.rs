@@ -9,23 +9,23 @@
 
 use std::collections::BTreeSet;
 
+use add_vector_engine::doc::{LiveCorners, NodeId};
+use add_vector_geom::shapes::CornerKind;
 use craft::ui::contract::Bind;
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use craft::ui::runtime::env::{LengthUnits, UnitKind};
 use serde_json::{Value, json};
-use vectorcraft_engine::doc::{LiveCorners, NodeId};
-use vectorcraft_geom::shapes::CornerKind;
 
 use super::host::open_held;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::canvas::general_lengths;
 
 /// The dialog kind of Corners (the corner widgets' double-click).
-pub const KIND: &str = vectorcraft_tools::corners::DIALOG;
+pub const KIND: &str = add_vector_tools::corners::DIALOG;
 
 /// Open Corners for `{id?, corners?}`: the path `id` (default: the selected one) and its
 /// `corners` (default: the selected corners), filled in with their kind and radius.
-pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document")?;
     let id = match p.get("id") {
         Some(v) => NodeId(v.as_u64().ok_or_else(|| format!("object ids are non-negative integers, not {v}"))?),
@@ -111,7 +111,7 @@ fn json_field(fields: &DialogFields, key: &str) -> Value {
 }
 
 /// OK: sets the corners' kind and radius; a mixed field is absent from the answer and stays as it is.
-fn ok(app: &mut VectorcraftApp, result: &ParamResult) -> Result<(), String> {
+fn ok(app: &mut AddVectorApp, result: &ParamResult) -> Result<(), String> {
     let f = &result.fields;
     let relative = f.text("radii") == Some("relative");
     let mut p = json!({"id": json_field(f, "id"), "corners": json_field(f, "corners"), "relativeRadii": relative});
@@ -168,59 +168,59 @@ fn ok(app: &mut VectorcraftApp, result: &ParamResult) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use add_vector_engine::Session;
+    use add_vector_engine::doc::{LiveShape, NodeKind};
+    use add_vector_tools::corners::CornerWidgets;
+    use add_vector_tools::{PointerEvent, PointerKind};
     use craft::ui::dialog::{DialogHost, dialog_id};
-    use vectorcraft_engine::Session;
-    use vectorcraft_engine::doc::{LiveShape, NodeKind};
-    use vectorcraft_tools::corners::CornerWidgets;
-    use vectorcraft_tools::{PointerEvent, PointerKind};
 
     /// A selected 100 pt live square at (100, 100).
-    fn app() -> (VectorcraftApp, u64) {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    fn app() -> (AddVectorApp, u64) {
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app = crate::testing::windowed(app); // PLAN: assumed path of sh.SH4
         app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
         let id = app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
         (app, id)
     }
 
-    fn live(app: &VectorcraftApp, id: u64) -> LiveShape {
+    fn live(app: &AddVectorApp, id: u64) -> LiveShape {
         let Some(NodeKind::Path { live: Some(l), .. }) = app.session.active().unwrap().doc.node(NodeId(id)).map(|n| n.kind.clone()) else {
             panic!("not live")
         };
         *l
     }
 
-    fn corners(app: &VectorcraftApp, id: u64) -> ([f64; 4], [CornerKind; 4]) {
+    fn corners(app: &AddVectorApp, id: u64) -> ([f64; 4], [CornerKind; 4]) {
         let LiveShape::Rectangle { radii, kinds, .. } = live(app, id) else { panic!("not a rectangle") };
         (radii, kinds)
     }
 
     /// The radius the Properties panel's Corner Radius field shows.
-    fn panel_radius(app: &VectorcraftApp, id: u64) -> Option<f64> {
+    fn panel_radius(app: &AddVectorApp, id: u64) -> Option<f64> {
         let n = app.session.active().unwrap().doc.node(NodeId(id)).unwrap().clone();
         crate::panels::corner_radius(app, &n)
     }
 
-    fn with<R>(app: &VectorcraftApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
+    fn with<R>(app: &AddVectorApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
         app.dialogs().unwrap().with(f)
     }
 
     /// The open dialog's fields; panics when Corners is closed.
-    fn fields(app: &VectorcraftApp) -> DialogFields {
+    fn fields(app: &AddVectorApp) -> DialogFields {
         with(app, |h| h.get_by_id::<HostedParamDialog>(dialog_id(KIND)).map(|d| d.fields().clone())).expect("Corners is open")
     }
 
-    fn is_open(app: &VectorcraftApp) -> bool {
+    fn is_open(app: &AddVectorApp) -> bool {
         with(app, |h| h.get_by_id::<HostedParamDialog>(dialog_id(KIND)).is_some())
     }
 
-    fn set(app: &VectorcraftApp, key: &str, value: Value) {
+    fn set(app: &AddVectorApp, key: &str, value: Value) {
         let ctx = app.ui_ctx.clone().unwrap();
         with(app, |h| h.set_json_field(&ctx, dialog_id(KIND), key, value)).unwrap();
     }
 
     /// Presses OK; the app's frames then run the held answer and close the dialog on it.
-    fn confirm(app: &mut VectorcraftApp) {
+    fn confirm(app: &mut AddVectorApp) {
         let ctx = app.ui_ctx.clone().unwrap();
         with(app, |h| h.confirm_by_id(&ctx, dialog_id(KIND)));
         for _ in 0..2 {
@@ -318,14 +318,14 @@ mod tests {
         let (mut app, _) = app();
         let id = app.run("shape.star", json!({"cx": 200, "cy": 200, "radius1": 60, "radius2": 30})).unwrap()["id"].as_u64().unwrap();
         app.run("object.setLiveShape", json!({"id": id, "radius": 1})).unwrap();
-        let lc = |app: &VectorcraftApp| {
+        let lc = |app: &AddVectorApp| {
             let n = app.session.active().unwrap().doc.node(NodeId(id)).unwrap().clone();
             let c = LiveCorners::of(&n).unwrap();
             (c.radii_relative(), c.radius(0), c.radius(1), c.corner(0).unwrap().max_radius(), c.corner(1).unwrap().max_radius())
         };
         let (_, _, _, max0, max1) = lc(&app);
         assert!((max0 - max1).abs() > 1.0, "the corners' maximums differ: {max0} and {max1}");
-        let steps = |app: &VectorcraftApp| app.session.doc().unwrap().history.undo.len();
+        let steps = |app: &AddVectorApp| app.session.doc().unwrap().history.undo.len();
         let n = steps(&app);
         app.run("ui.corners", json!({"id": id, "corners": [0, 1]})).unwrap();
         set(&app, "radii", json!("relative"));

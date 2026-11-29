@@ -1,8 +1,8 @@
 //! Object › Objects on Path (#2545): objects attached to a path, spread along it and turned to
 //! follow it, kept there while the path is edited. Driven through `Session::execute`.
 
+use add_vector_geom::{Point, Rect};
 use serde_json::{Value, json};
-use vectorcraft_geom::{Point, Rect};
 
 use crate::tests_clip::{id_of, select};
 use crate::*;
@@ -242,7 +242,7 @@ fn editing_the_path_moves_the_objects_and_undo_takes_it_back() {
     s.execute("edit.undo", &json!({})).unwrap();
     assert_eq!(center(&s, middle), Point::new(130.0, 10.0));
     let d = &s.doc().unwrap().doc;
-    assert!(d.layers.iter().all(|l| l.children().unwrap().iter().all(|c| !vectorcraft_doc::objects_on_path::is_objects_on_path(c))));
+    assert!(d.layers.iter().all(|l| l.children().unwrap().iter().all(|c| !add_vector_doc::objects_on_path::is_objects_on_path(c))));
 }
 
 #[test]
@@ -326,7 +326,7 @@ fn the_group_saves_and_reopens_live_and_exports_as_plain_art() {
         let data = s.execute("document.export", &json!({"format": format})).unwrap()["dataBase64"].clone();
         let mut o = Session::new();
         o.execute("document.open", &json!({"name": format!("objects.{format}"), "dataBase64": data})).unwrap();
-        let r = vectorcraft_render::Renderer::new().render(&o.doc().unwrap().doc, 400, 400, vectorcraft_geom::Affine::IDENTITY, &Default::default());
+        let r = add_vector_render::Renderer::new().render(&o.doc().unwrap().doc, 400, 400, add_vector_geom::Affine::IDENTITY, &Default::default());
         let c = bounds(&s, middle).center();
         assert!(r.pixel(c.x as u32, c.y as u32 - 4)[3] > 128, "{format}: the square is drawn where it is attached");
         assert!(r.pixel(130, 10)[3] < 10, "{format}: not where it was drawn");
@@ -753,7 +753,7 @@ fn detach_on_a_closed_path_spreads_the_others_all_the_way_round_again() {
     s.execute("object.objectsOnPath.detach", &json!({"member": ids[1].0})).unwrap();
     assert_eq!(orders(&s, g).0, [ids[0], ids[2], ids[3]]);
     let data = s.doc().unwrap().doc.node(ring).unwrap().path_data().unwrap().clone();
-    let stops = vectorcraft_doc::objects_on_path::stops(&data, 3, None, 0.0).unwrap();
+    let stops = add_vector_doc::objects_on_path::stops(&data, 3, None, 0.0).unwrap();
     for (id, (p, _)) in [ids[0], ids[2], ids[3]].iter().zip(stops) {
         let c = center(&s, *id);
         assert!((c.x - p.x).abs() < 1e-3 && (c.y - p.y).abs() < 1e-3, "a third of the way round apart: {c:?} {p:?}");

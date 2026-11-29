@@ -9,7 +9,7 @@ use crate::icon_data::{DC_ARROW_FILL, ICONS};
 const FILLS: &[(&str, &[u8], [u8; 4])] = &[("dc-selection", DC_ARROW_FILL, [0, 0, 0, 255]), ("dc-direct", DC_ARROW_FILL, [255, 255, 255, 255])];
 
 /// The app's icons, for `register_app_icons`.
-pub static APP_ICONS: AppIcons = AppIcons::new("vectorcraft", Some(1.6), ICONS).with_fills(FILLS);
+pub static APP_ICONS: AppIcons = AppIcons::new("add-vector", Some(1.6), ICONS).with_fills(FILLS);
 
 /// Map tool-catalogue icon names to the names of icons that resolve.
 pub fn tool_icon(name: &str) -> &'static str {
@@ -121,7 +121,7 @@ pub fn tool_icon(name: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use craft::ui::primitives::{has_icon, register_app_icons};
-    // PLAN: assumed the `craft` facade is a dependency of vectorcraft-ui-egui (Cargo.toml is not in this set's files; craft-ui does not re-export IconId)
+    // PLAN: assumed the `craft` facade is a dependency of add-vector-ui-egui (Cargo.toml is not in this set's files; craft-ui does not re-export IconId)
     use craft::behavior::IconId;
 
     use super::*;
@@ -242,7 +242,7 @@ mod tests {
 
     /// These tools used general-purpose library icons whose picture did not show the tool (a tornado
     /// for Spiral, waves for Warp, a printer for Print Tiling). Each has an icon drawn for
-    /// VectorCraft that no other tool uses.
+    /// ADD Vector that no other tool uses.
     #[test]
     fn tools_with_drawn_icons_do_not_fall_back_to_library_icons() {
         let tools = [
@@ -260,11 +260,11 @@ mod tests {
             "tangentCircle",
         ];
         for id in tools {
-            let name = tool_icon(vectorcraft_tools::tool_info(id).unwrap_or_else(|| panic!("{id} is a tool")).icon);
+            let name = tool_icon(add_vector_tools::tool_info(id).unwrap_or_else(|| panic!("{id} is a tool")).icon);
             assert!(name.starts_with("dc-"), "{id} maps to {name}, a library icon");
             assert!(resolves(name), "{id} maps to {name}, which isn't an icon");
             let shared: Vec<&str> =
-                vectorcraft_tools::catalog::all_tools().filter(|t| t.id != id && tool_icon(t.icon) == name).map(|t| t.id).collect();
+                add_vector_tools::catalog::all_tools().filter(|t| t.id != id && tool_icon(t.icon) == name).map(|t| t.id).collect();
             assert!(shared.is_empty(), "{id} shares {name} with {shared:?}");
         }
     }
@@ -294,16 +294,16 @@ mod tests {
         assert_ne!(add, delete, "plus and minus differ");
     }
 
-    /// The seven type tools each have an icon of their own, drawn for VectorCraft (the vertical
+    /// The seven type tools each have an icon of their own, drawn for ADD Vector (the vertical
     /// Area and Path tools used to borrow the horizontal ones' icons).
     #[test]
     fn every_type_tool_has_its_own_icon_with_the_same_t() {
         let tools = ["type", "areaType", "typeOnPath", "verticalType", "verticalAreaType", "verticalTypeOnPath", "touchType"];
-        let names: Vec<&'static str> = tools.iter().map(|id| tool_icon(vectorcraft_tools::catalog::tool_info(id).unwrap().icon)).collect();
+        let names: Vec<&'static str> = tools.iter().map(|id| tool_icon(add_vector_tools::catalog::tool_info(id).unwrap().icon)).collect();
         let unique: std::collections::BTreeSet<_> = names.iter().collect();
         assert_eq!(unique.len(), tools.len(), "{names:?}");
         for name in &names {
-            assert!(name.starts_with("dc-"), "{name} is drawn for VectorCraft");
+            assert!(name.starts_with("dc-"), "{name} is drawn for ADD Vector");
             assert!(resolves(name), "{name}");
         }
     }
@@ -313,7 +313,7 @@ mod tests {
     #[test]
     fn every_tool_has_an_icon_no_other_tool_uses() {
         let mut users: std::collections::BTreeMap<&str, Vec<&str>> = std::collections::BTreeMap::new();
-        for tool in vectorcraft_tools::catalog::all_tools() {
+        for tool in add_vector_tools::catalog::all_tools() {
             let name = tool_icon(tool.icon);
             assert!(resolves(name) && name != "rect_dashed", "{} maps to {name}, which isn't an icon of its own", tool.id);
             users.entry(name).or_default().push(tool.id);
@@ -326,7 +326,7 @@ mod tests {
     /// icon: this is what notices either.
     #[test]
     fn every_name_tool_icon_returns_resolves_and_no_app_icon_is_refused() {
-        for tool in vectorcraft_tools::catalog::all_tools() {
+        for tool in add_vector_tools::catalog::all_tools() {
             let name = tool_icon(tool.icon);
             assert!(resolves(name), "{} maps to {name}, which no icon set has", tool.icon);
         }

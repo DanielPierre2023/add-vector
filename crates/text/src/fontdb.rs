@@ -15,7 +15,7 @@ use skrifa::{GlyphId, MetadataProvider, Tag};
 
 use crate::GlyphImage;
 use crate::colr::ColourContent;
-use vectorcraft_doc::color::Color;
+use add_vector_doc::color::Color;
 
 mod added;
 mod alternates;
@@ -102,7 +102,7 @@ pub struct FontDb {
     /// ([`FontDb::catalog`]). Lookups by family name wait for its first scan, so what they find
     /// never depends on what ran before them.
     catalog: Arc<Catalog>,
-    /// Fonts files carried for their type ([`vectorcraft_doc::FileFonts`]): apart from the faces,
+    /// Fonts files carried for their type ([`add_vector_doc::FileFonts`]): apart from the faces,
     /// so no family name, font menu, fallback or PostScript name lookup finds them.
     pub(super) file_faces: RwLock<FileFaces>,
     /// Keeps [`FontDb::canonical`]'s answers for names other than the loaded and installed
@@ -127,7 +127,7 @@ pub struct FontDb {
     /// Composite fonts (Type › Composite Fonts…) by lowercased name ([`FontDb::set_composite_font`]):
     /// type naming one as its family is set in its parts' fonts. A thread's guards can lend others
     /// in their place ([`FontDb::lend_composite_fonts`]).
-    composites: RwLock<HashMap<String, Arc<vectorcraft_doc::CompositeFont>>>,
+    composites: RwLock<HashMap<String, Arc<add_vector_doc::CompositeFont>>>,
     /// The lookups of the custom character sets of the composite fonts held or lent, each built
     /// when first used.
     custom_classes: Mutex<composite::CustomClasses>,
@@ -362,7 +362,7 @@ mod image_cache_tests {
         // Images as large as a font may make them: no test font has enough of those to fill the
         // budget, so they're made here.
         let image = || {
-            let blob = vectorcraft_doc::ImageBlob::png(vec![0; crate::bitmap::MAX_PNG_BYTES]);
+            let blob = add_vector_doc::ImageBlob::png(vec![0; crate::bitmap::MAX_PNG_BYTES]);
             Some(Arc::new(GlyphImage { blob, width: 1, height: 1, xf: kurbo::Affine::IDENTITY }))
         };
         let mut cache = GlyphCache::default();

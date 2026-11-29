@@ -13,6 +13,7 @@
 //! In a frame automation drives with read roots in force, the list names a file outside them by
 //! its file name alone, as `svgInteractivity.info` does; `selected` keeps the file as linked.
 
+use add_vector_engine::cmd::links::shown_script;
 use craft::behavior::{Selection, keyed};
 use craft::host::{PickId, PickRequest, Picked};
 use craft::ui::buttons::Button;
@@ -26,9 +27,8 @@ use craft::ui::primitives::Revision;
 use craft::ui::sections::{DialogRole, FooterButton};
 use egui::{Context, Ui};
 use serde_json::{Value, json};
-use vectorcraft_engine::cmd::links::shown_script;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::svg_interactivity::caption;
 
 /// The key the dialog is known by: its id on the dialog stack, and the name `ui.javascriptFilesDialog`
@@ -37,7 +37,7 @@ const KEY: &str = "javascriptFiles";
 
 /// Names the file selected in an open JavaScript Files dialog, in `ui.inspect`'s list of open `dialogs`, as
 /// `svgInteractivity.info` names the active document's linked files: outside the read roots, by its file name alone.
-pub(crate) fn show_selected(app: &VectorcraftApp, dialogs: &mut Value) {
+pub(crate) fn show_selected(app: &AddVectorApp, dialogs: &mut Value) {
     let (Some(st), Some(open)) = (app.session.active(), dialogs.as_array_mut()) else { return };
     let id = dialog_id(KEY).value().to_string();
     for dialog in open.iter_mut().filter(|d| d["id"] == id.as_str()) {
@@ -136,7 +136,7 @@ impl StackDialog for JavaScriptFiles {
 }
 
 /// Open JavaScript Files for the active document; an open one stays as it is.
-pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     if app.session.active().is_none() {
         return Err("no document open".into());
     }
@@ -149,7 +149,7 @@ pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
 
 /// Pushes the document's linked files into the open dialog and runs the Add or Remove its body asked
 /// for. A dialog that closed leaves only an empty answer, which is dropped.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &Context) {
     let Some(dialogs) = app.dialogs() else { return };
     let open = dialogs.with(|host| {
         let _ = host.take::<JavaScriptFiles>();
@@ -182,7 +182,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &Context) {
 
 /// The active document's linked files, each as it is linked and as the list shows it
 /// ([`shown_script`]).
-fn listed(app: &VectorcraftApp) -> Vec<(String, String)> {
+fn listed(app: &AddVectorApp) -> Vec<(String, String)> {
     app.session.active().map_or_else(Vec::new, |st| st.doc.svg_scripts.iter().map(|f| (f.clone(), shown_script(st, f).into_owned())).collect())
 }
 
@@ -261,16 +261,16 @@ mod tests {
     use std::rc::Rc;
     use std::sync::Arc;
 
+    use add_vector_engine::Session;
     use craft::host::{AppInfo, Host, ScriptedFiles};
     use craft::ui::testing::Fixture;
     use egui::{Key, Modifiers};
-    use vectorcraft_engine::Session;
 
     use super::*;
     use crate::tests::panel_harness::Panel;
 
     /// The window's dialog host and the pump, as a frame of the app runs them.
-    fn draw(app: &mut VectorcraftApp, ui: &mut Ui) {
+    fn draw(app: &mut AddVectorApp, ui: &mut Ui) {
         if let Some(dialogs) = app.dialogs() {
             dialogs.with(|host| host.run(ui));
         }
@@ -289,7 +289,7 @@ mod tests {
 
     #[test]
     fn opens_on_the_documents_linked_files() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         assert!(open(&mut app).is_err(), "no document");
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         app.session.execute("svgInteractivity.addFile", &json!({"file": "scripts/menu.js"})).unwrap();
@@ -311,7 +311,7 @@ mod tests {
 
     #[test]
     fn arrow_navigation_changes_which_javascript_file_remove_unlinks() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
         for file in ["scripts/first.js", "scripts/second.js"] {
             app.run("svgInteractivity.addFile", json!({"file": file})).unwrap();
@@ -342,7 +342,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("in")).unwrap();
         let outside = base.join("outside").join("menu.js").to_string_lossy().into_owned();
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         app.session.execute("svgInteractivity.addFile", &json!({ "file": outside })).unwrap();
         let mut panel = Panel::new(app, draw);
@@ -352,10 +352,10 @@ mod tests {
         panel.frame();
         assert!(panel.shows(&outside), "the person's list");
         assert_eq!(json_selected(&panel), json!(outside), "the person's");
-        let roots = vectorcraft_engine::file_access::AutomationRoots::new(&[&base.join("in")], &[]).unwrap();
+        let roots = add_vector_engine::file_access::AutomationRoots::new(&[&base.join("in")], &[]).unwrap();
         // The pump pushes the list after the shell pass (wg.A18): the second frame under the roots draws what the first
         // one pushed.
-        vectorcraft_engine::file_access::confine(roots.as_ref(), || {
+        add_vector_engine::file_access::confine(roots.as_ref(), || {
             panel.frame();
             panel.frame();
         });
@@ -364,7 +364,7 @@ mod tests {
         // A row keeps the file as linked, so a click selects it by its whole path, which stays
         // selected in the person's list; a name a request gives selects it too.
         let app = panel.app();
-        let rows = vectorcraft_engine::file_access::confine(roots.as_ref(), || listed(&app));
+        let rows = add_vector_engine::file_access::confine(roots.as_ref(), || listed(&app));
         assert_eq!(rows, [(outside.clone(), "menu.js".to_string())]);
         assert_eq!((selected_row(&rows, &outside), selected_row(&rows, "menu.js")), (Some(0), Some(0)));
         // A name two rows show selects neither.
@@ -374,7 +374,7 @@ mod tests {
         drop(app);
         // Remove sends the selected name.
         let removed =
-            vectorcraft_engine::file_access::confine(roots.as_ref(), || panel.app().run("svgInteractivity.removeFile", json!({"file": "menu.js"})));
+            add_vector_engine::file_access::confine(roots.as_ref(), || panel.app().run("svgInteractivity.removeFile", json!({"file": "menu.js"})));
         assert!(removed.is_ok(), "{removed:?}");
         assert!(panel.app().session.active().is_some_and(|st| st.doc.svg_scripts.is_empty()));
         let _ = std::fs::remove_dir_all(base);

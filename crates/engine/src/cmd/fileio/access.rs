@@ -61,7 +61,7 @@ pub(crate) fn shown_link<'a>(stored: &'a str, resolved: Option<&str>) -> std::bo
     if shown(resolved.unwrap_or(stored)) {
         return std::borrow::Cow::Borrowed(stored);
     }
-    let name = stored.rsplit(vectorcraft_doc::links::path_separators(stored)).next().unwrap_or_default();
+    let name = stored.rsplit(add_vector_doc::links::path_separators(stored)).next().unwrap_or_default();
     std::borrow::Cow::Borrowed(if matches!(name, "." | "..") { "" } else { name })
 }
 
@@ -136,7 +136,7 @@ pub fn check_linked_scripts(cmd: &str, format: &str, st: &crate::DocState, p: &V
 
 /// `doc`, saved at `doc_path`, may be written by `cmd` in a file that names its linked JavaScript
 /// files when `names` says so: as [`check_linked_scripts`] allows it.
-pub(crate) fn check_scripts_of(cmd: &str, doc: &vectorcraft_doc::Document, doc_path: Option<&str>, names: impl FnOnce() -> bool) -> Result<()> {
+pub(crate) fn check_scripts_of(cmd: &str, doc: &add_vector_doc::Document, doc_path: Option<&str>, names: impl FnOnce() -> bool) -> Result<()> {
     if crate::file_access::current().is_none() || !doc.svg_scripts.iter().any(|f| crate::cmd::links::script_hidden(f, doc_path)) || !names() {
         return Ok(());
     }
@@ -160,7 +160,7 @@ pub(crate) fn names_linked_scripts(cmd: &str, format: &str, p: &Value, artboards
     let art_page = || super::encode::use_artboards(cmd, p).is_ok_and(|u| u == Some(false));
     match format {
         "svg" | "svgz" | "vectorcraft" | "template" | "eps" => true,
-        _ if vectorcraft_plugins::export::plugin_id(format).is_some() => true,
+        _ if add_vector_plugins::export::plugin_id(format).is_some() => true,
         "ai" | "ait" => {
             let legacy = super::format(format).is_some_and(|f| super::legacy_ai::wanted(cmd, f, p).unwrap_or(false));
             !legacy && !(format == "ai" && art_page()) && every_artboard()
@@ -189,13 +189,13 @@ pub(crate) const IMAGE_OUTSIDE: &str = "a linked image file is outside the read 
 /// placed document, and of the symbols, patterns and brushes that art uses; with
 /// Preserve Editing Capabilities, the native document the file carries names every linked file, the relative paths kept of them
 /// and each data set's image. The error names no file or folder.
-pub fn check_linked_images(cmd: &str, format: &str, st: &crate::DocState, d: &vectorcraft_doc::Document, p: &Value) -> Result<()> {
+pub fn check_linked_images(cmd: &str, format: &str, st: &crate::DocState, d: &add_vector_doc::Document, p: &Value) -> Result<()> {
     check_images_in(cmd, format, d, crate::cmd::links::LinkBase::of(st), p)
 }
 
 /// [`check_linked_images`] for `d`, a document whose links are looked for from `base` (the
 /// objects on the clipboard, looked for from the document they came from).
-pub(crate) fn check_images_in(cmd: &str, format: &str, d: &vectorcraft_doc::Document, base: crate::cmd::links::LinkBase, p: &Value) -> Result<()> {
+pub(crate) fn check_images_in(cmd: &str, format: &str, d: &add_vector_doc::Document, base: crate::cmd::links::LinkBase, p: &Value) -> Result<()> {
     if crate::file_access::current().is_none() {
         return Ok(());
     }
@@ -214,7 +214,7 @@ pub(crate) fn check_images_in(cmd: &str, format: &str, d: &vectorcraft_doc::Docu
     };
     // The opacity-mask and symbol editing layers are never written.
     let d = &*d.without_edit_modes();
-    let names = |d: &vectorcraft_doc::Document| crate::cmd::links::svg_names_hidden_image(d, base, link, hidden, tiny);
+    let names = |d: &add_vector_doc::Document| crate::cmd::links::svg_names_hidden_image(d, base, link, hidden, tiny);
     // The SVG draws the objects with effects it has no filters for as images of them, as the
     // encoder and the clipboard prepare them.
     let drawing_names = || {
@@ -236,13 +236,7 @@ pub(crate) fn check_images_in(cmd: &str, format: &str, d: &vectorcraft_doc::Docu
 /// outside them ([`crate::cmd::links::names_hidden_file`]: a linked image or placed file, the
 /// relative path kept of one taken from `base`, a data set's image, or stored brushes that can't be
 /// read). The error names no file or folder.
-pub(crate) fn check_native_images(
-    cmd: &str,
-    format: &str,
-    d: &vectorcraft_doc::Document,
-    base: crate::cmd::links::LinkBase,
-    p: &Value,
-) -> Result<()> {
+pub(crate) fn check_native_images(cmd: &str, format: &str, d: &add_vector_doc::Document, base: crate::cmd::links::LinkBase, p: &Value) -> Result<()> {
     let carried =
         crate::file_access::current().is_some() && !matches!(format, "svg" | "svgz") && names_linked_scripts(cmd, format, p, d.artboards.len());
     if carried && crate::cmd::links::names_hidden_file(d, base) { Err(bad(cmd, IMAGE_OUTSIDE)) } else { Ok(()) }
@@ -251,7 +245,7 @@ pub(crate) fn check_native_images(
 /// `doc` as a file written for the request being served carries it: without an Export for Screens
 /// `folder` outside the read roots ([`super::screens::leave_out_unreadable_settings_folder`]). The
 /// open document keeps it.
-pub(crate) fn with_readable_settings_folder(doc: &vectorcraft_doc::Document) -> std::borrow::Cow<'_, vectorcraft_doc::Document> {
+pub(crate) fn with_readable_settings_folder(doc: &add_vector_doc::Document) -> std::borrow::Cow<'_, add_vector_doc::Document> {
     let settings = super::screens::leave_out_unreadable_settings_folder(doc.export_settings.clone());
     if settings.len() == doc.export_settings.len() {
         return std::borrow::Cow::Borrowed(doc);
@@ -294,17 +288,17 @@ pub(crate) fn read_file_head(path: &str, max: usize) -> Result<Vec<u8>> {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn write_file(path: &str, bytes: &[u8]) -> Result<()> {
     // Work that stops early for a cancel can leave a truncated result: none of it is written.
-    vectorcraft_doc::cancel::check()?;
+    add_vector_doc::cancel::check()?;
     may_write(path)?;
     // Never a half-written file: see [`write_atomic`].
     write_atomic(std::path::Path::new(path), bytes).map_err(|e| write_error(path, e))
 }
 
 /// The error writing `path` failed with: [`EngineError::Cancelled`] for work canceled before the
-/// file was put in place ([`vectorcraft_format::write_atomic_with`]), otherwise the path and the reason.
+/// file was put in place ([`add_vector_format::write_atomic_with`]), otherwise the path and the reason.
 #[cfg(not(target_arch = "wasm32"))]
 fn write_error(path: &str, error: std::io::Error) -> EngineError {
-    if error.get_ref().is_some_and(|e| e.is::<vectorcraft_doc::cancel::Cancelled>()) {
+    if error.get_ref().is_some_and(|e| e.is::<add_vector_doc::cancel::Cancelled>()) {
         return EngineError::Cancelled;
     }
     EngineError::Other(format!("{path}: {error}"))
@@ -313,9 +307,9 @@ fn write_error(path: &str, error: std::io::Error) -> EngineError {
 /// [`write_file`] with what `fill` writes into the file (a save streamed into it).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn write_file_with(path: &str, fill: &mut dyn FnMut(&mut dyn std::io::Write) -> std::io::Result<()>) -> Result<()> {
-    vectorcraft_doc::cancel::check()?;
+    add_vector_doc::cancel::check()?;
     may_write(path)?;
-    vectorcraft_format::write_atomic_with(std::path::Path::new(path), |f| fill(f)).map_err(|e| write_error(path, e))
+    add_vector_format::write_atomic_with(std::path::Path::new(path), |f| fill(f)).map_err(|e| write_error(path, e))
 }
 
 /// The save commands' writer: preserves a filesystem location refusal as a typed error. Other
@@ -327,14 +321,14 @@ pub fn write_save_file(path: &str, bytes: &[u8]) -> Result<()> {
 /// [`write_save_file`] for a streamed save.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn write_save_file_with(path: &str, fill: &mut dyn FnMut(&mut dyn std::io::Write) -> std::io::Result<()>) -> Result<()> {
-    vectorcraft_doc::cancel::check()?;
+    add_vector_doc::cancel::check()?;
     may_write(path)?;
-    vectorcraft_format::write_atomic_with(std::path::Path::new(path), |f| fill(f)).map_err(|e| save_write_error(path, e))
+    add_vector_format::write_atomic_with(std::path::Path::new(path), |f| fill(f)).map_err(|e| save_write_error(path, e))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn save_write_error(path: &str, error: std::io::Error) -> EngineError {
-    if !vectorcraft_format::read_only_location(&error) {
+    if !add_vector_format::read_only_location(&error) {
         return write_error(path, error);
     }
     EngineError::ReadOnlyLocation(format!("{path}: {error}"))
@@ -359,7 +353,7 @@ pub(crate) fn write_new_file(path: &str, bytes: &[u8]) -> Result<()> {
     may_write(path)?;
     let err = |e: std::io::Error| EngineError::Other(format!("{path}: {e}"));
     let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(path).map_err(err)?;
-    let written = f.write_all(bytes).and_then(|()| vectorcraft_format::sync_file(&f));
+    let written = f.write_all(bytes).and_then(|()| add_vector_format::sync_file(&f));
     drop(f);
     written.map_err(|e| {
         // Best effort: the partly written file is all there is to clean up.

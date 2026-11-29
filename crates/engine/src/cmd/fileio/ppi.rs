@@ -3,19 +3,19 @@
 //! header's HDpi and VDpi, JP2 capture and display resolution boxes, or a HEIF image's EXIF
 //! resolution tags. Place
 //! sizes an image by it (72 ppi when the file has none); images converted to PNG on import keep it
-//! as a `pHYs` chunk. The formats the image decoder reads are read by [`vectorcraft_doc::ppi`].
+//! as a `pHYs` chunk. The formats the image decoder reads are read by [`add_vector_doc::ppi`].
 
-pub(super) use vectorcraft_doc::ppi::png_chunks;
-use vectorcraft_doc::ppi::tiff;
-pub use vectorcraft_doc::ppi::with_png_resolution;
+pub(super) use add_vector_doc::ppi::png_chunks;
+use add_vector_doc::ppi::tiff;
+pub use add_vector_doc::ppi::with_png_resolution;
 
 const INCH_M: f64 = 0.0254;
 
 /// The resolution a file declares as (horizontal, vertical) ppi; `None` when it declares none (or
 /// only an aspect ratio).
 pub fn resolution(bytes: &[u8]) -> Option<(f64, f64)> {
-    if vectorcraft_doc::ppi::reads(bytes) {
-        return vectorcraft_doc::ppi::resolution(bytes);
+    if add_vector_doc::ppi::reads(bytes) {
+        return add_vector_doc::ppi::resolution(bytes);
     }
     let r = if super::jxlread::is_jxl(bytes) {
         jxl(bytes)
@@ -239,7 +239,7 @@ mod tests {
     /// resolution is written as EXIF instead and this reader still finds it (#3084).
     #[test]
     fn a_cmyk_jpeg_keeps_its_resolution_without_jfif() {
-        use vectorcraft_render::encode::jpeg::{self, ColorModel, JpegOptions};
+        use add_vector_render::encode::jpeg::{self, ColorModel, JpegOptions};
         let o = JpegOptions { color_model: ColorModel::Cmyk, ..Default::default() };
         let jpg = jpeg::encode(&[0; 4 * 4], 2, 2, 90, Some(240.0), &o).unwrap();
         assert!(!jpg.windows(5).any(|w| w == b"JFIF\0"), "no JFIF on a CMYK file");

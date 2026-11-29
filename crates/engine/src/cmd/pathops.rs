@@ -1,17 +1,17 @@
 //! Pathfinder panel (`object.pathfinder.*`) and Object → Path commands backed by
-//! `vectorcraft-pathops`: Offset Path, Outline Stroke, Simplify, Add Anchor Points, Split Into Grid,
+//! `add-vector-pathops`: Offset Path, Outline Stroke, Simplify, Add Anchor Points, Split Into Grid,
 //! Clean Up and Divide Objects Below.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use add_vector_color::BlendMode;
+use add_vector_doc::appearance::{AppearanceItem, StrokeLayer};
+use add_vector_doc::{AnchorRef, Appearance, Document, Node, NodeId, NodeKind, SegmentRef, TextObject};
+use add_vector_geom::{FillRule, PathData, SubPath};
+use add_vector_pathops as po;
+use add_vector_pathops::{BoolOp, PathfinderOp};
 use serde_json::{Value, json};
-use vectorcraft_color::BlendMode;
-use vectorcraft_doc::appearance::{AppearanceItem, StrokeLayer};
-use vectorcraft_doc::{AnchorRef, Appearance, Document, Node, NodeId, NodeKind, SegmentRef, TextObject};
-use vectorcraft_geom::{FillRule, PathData, SubPath};
-use vectorcraft_pathops as po;
-use vectorcraft_pathops::{BoolOp, PathfinderOp};
 
 use super::edit::{selected_roots, selection_roots};
 use super::expand::{fill_shape, reshaped, seeded};
@@ -213,7 +213,7 @@ pub(crate) fn num_param(p: &Value, key: &str) -> Option<f64> {
 /// points).
 pub(crate) fn len_param(p: &Value, key: &str) -> Option<f64> {
     match p.get(key)? {
-        Value::String(s) => vectorcraft_doc::Unit::Points.parse(s).filter(|v| v.is_finite()).or_else(|| num_param(p, key)),
+        Value::String(s) => add_vector_doc::Unit::Points.parse(s).filter(|v| v.is_finite()).or_else(|| num_param(p, key)),
         _ => num_param(p, key),
     }
 }
@@ -234,13 +234,13 @@ pub(crate) fn number_given(p: &Value, key: &str, cmd: &str) -> Result<Option<f64
 }
 
 /// The distance `p` gives `cmd` for `key`, or `None` when `p` leaves it out or gives null. A string
-/// counts only when all of it is a length that [`vectorcraft_doc::Unit::parse`] reads (`"5 mm"`) or a
+/// counts only when all of it is a length that [`add_vector_doc::Unit::parse`] reads (`"5 mm"`) or a
 /// number. Any other value, such as `"20abc"`, is an error, as [`number_given`] gives it.
 pub(crate) fn length_given(p: &Value, key: &str, cmd: &str) -> Result<Option<f64>> {
     match p.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(v) => match v {
-            Value::String(s) => vectorcraft_doc::Unit::Points.parse(s).filter(|v| v.is_finite()).or_else(|| whole_number(s)),
+            Value::String(s) => add_vector_doc::Unit::Points.parse(s).filter(|v| v.is_finite()).or_else(|| whole_number(s)),
             _ => num_param(p, key),
         }
         .map(Some)
@@ -333,7 +333,7 @@ pub(crate) fn node_path(n: &Node) -> Option<(PathData, FillRule)> {
 
 /// Glyph outlines of a text object in document coordinates.
 pub(crate) fn text_outline(t: &TextObject) -> PathData {
-    let lay = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), t);
+    let lay = add_vector_text::layout(add_vector_text::FontDb::global(), t);
     PathData::from_bezpath(&lay.to_bezpath()).transformed(t.xf)
 }
 
@@ -370,8 +370,8 @@ fn each_leaf(n: &Node, f: &mut impl FnMut(&Node)) {
 pub(crate) fn pf_leaves(d: &Document, n: &Node, out: &mut Vec<Node>) {
     match &n.kind {
         NodeKind::Group { children, .. } | NodeKind::Layer { children, .. } => {
-            let hook = |c: &Node| vectorcraft_render::effects::outline_object(Some(d), c);
-            match vectorcraft_render::effects::compound_shape_art(Some(d), n, Some(&hook)) {
+            let hook = |c: &Node| add_vector_render::effects::outline_object(Some(d), c);
+            match add_vector_render::effects::compound_shape_art(Some(d), n, Some(&hook)) {
                 Some(art) => out.push(art),
                 None => children.iter().for_each(|c| pf_leaves(d, c, out)),
             }
@@ -381,7 +381,7 @@ pub(crate) fn pf_leaves(d: &Document, n: &Node, out: &mut Vec<Node>) {
 }
 
 /// The region a clip group's members show through: its clipping path's outline
-/// ([`vectorcraft_render::effects::clip_outline`]), cut by the clip groups around it.
+/// ([`add_vector_render::effects::clip_outline`]), cut by the clip groups around it.
 struct Clip {
     path: PathData,
     rule: FillRule,
@@ -406,8 +406,8 @@ fn clipped_pf_leaves(d: &Document, n: &Node, clip: Option<&Arc<Clip>>, precision
         out.extend(lv.into_iter().map(|l| (l, clip.cloned())));
         return Ok(());
     };
-    let hook = |c: &Node| vectorcraft_render::effects::outline_object(Some(d), c);
-    if let Some(art) = vectorcraft_render::effects::compound_shape_art(Some(d), n, Some(&hook)) {
+    let hook = |c: &Node| add_vector_render::effects::outline_object(Some(d), c);
+    if let Some(art) = add_vector_render::effects::compound_shape_art(Some(d), n, Some(&hook)) {
         out.push((art, clip.cloned()));
         return Ok(());
     }
@@ -415,7 +415,7 @@ fn clipped_pf_leaves(d: &Document, n: &Node, clip: Option<&Arc<Clip>>, precision
         return children.iter().try_for_each(|c| clipped_pf_leaves(d, c, clip, precision, out));
     }
     let Some((first, rest)) = children.split_first() else { return Ok(()) };
-    let mut region = match vectorcraft_render::effects::clip_outline(first) {
+    let mut region = match add_vector_render::effects::clip_outline(first) {
         Some((outline, rule)) => Clip { path: PathData::from_bezpath(&outline), rule },
         None => Clip { path: PathData::default(), rule: FillRule::NonZero },
     };
@@ -459,7 +459,7 @@ fn clipped(path: PathData, rule: FillRule, clip: &Clip, lines: bool, precision: 
         // line crosses between two samples, can be missed.
         let step = (within.width().min(within.height()) / 16.0).max(precision);
         let outline = clip.path.to_bezpath();
-        let outside = |q| !vectorcraft_geom::hit::fill_contains(&outline, clip.rule, q);
+        let outside = |q| !add_vector_geom::hit::fill_contains(&outline, clip.rule, q);
         match super::draw2::erase_outline(&open, step, &outside) {
             Some(pieces) => subs.extend(pieces.into_iter().flat_map(|p| p.subpaths)),
             None => subs.extend(open.subpaths),
@@ -483,7 +483,7 @@ pub fn shape_count(n: &Node) -> usize {
                 }
             }
             NodeKind::SymbolInstance { .. } if in_shape => *total += 1,
-            _ if in_shape && vectorcraft_doc::live::is_live(n) => *total += 1,
+            _ if in_shape && add_vector_doc::live::is_live(n) => *total += 1,
             _ => each_leaf(n, &mut |_| *total += 1),
         }
     }
@@ -611,7 +611,7 @@ impl Default for PathfinderOptions {
 }
 
 /// The range of Pathfinder Options › Precision (pt), which a Pathfinder effect's `precision` shares.
-pub const PATHFINDER_PRECISION_RANGE: std::ops::RangeInclusive<f64> = vectorcraft_render::effects::PATHFINDER_EFFECT_PRECISION;
+pub const PATHFINDER_PRECISION_RANGE: std::ops::RangeInclusive<f64> = add_vector_render::effects::PATHFINDER_EFFECT_PRECISION;
 
 impl PathfinderOptions {
     /// These options with those `p` names (`precision` in pt or a string with a unit), or why `p`
@@ -897,10 +897,10 @@ fn run_pf(s: &mut Session, p: &Value, op: PathfinderOp) -> Result<Value> {
 
 // ---------- Trap ----------
 
-/// Pathfinder panel › Trap ([`vectorcraft_render::effects::trap`]): the traps between the selected
+/// Pathfinder panel › Trap ([`add_vector_render::effects::trap`]): the traps between the selected
 /// objects' leaf shapes, as one group of overprinting paths above the topmost selected object.
 fn trap(s: &mut Session, p: &Value) -> Result<Value> {
-    use vectorcraft_render::effects::trap::{TRAP_LABEL, TrapOptions, TrapSource, trap_appearance, try_traps};
+    use add_vector_render::effects::trap::{TRAP_LABEL, TrapOptions, TrapSource, trap_appearance, try_traps};
     const ID: &str = "object.pathfinder.trap";
     let mut q = p.clone();
     if let Some(t) = length_given(p, "thickness", ID)? {
@@ -942,7 +942,7 @@ fn trap(s: &mut Session, p: &Value) -> Result<Value> {
         let Some(made) = try_traps(&sources, &options) else {
             return Err(EngineError::Other(format!(
                 "Trap: more than {} pairs of objects lie close enough to trap, or too many objects share a horizontal range; trap fewer objects at a time",
-                vectorcraft_render::effects::trap::MAX_NEAR_PAIRS
+                add_vector_render::effects::trap::MAX_NEAR_PAIRS
             )));
         };
         if made.is_empty() {
@@ -1176,13 +1176,13 @@ fn has_outlinable_stroke(n: &Node, kept: &[NodeId]) -> bool {
                 let AppearanceItem::Stroke(st) = i else { return false };
                 // Brushes, arrowheads, profiles and geometry effects can make a point paint.
                 outlinable(st)
-                    && (st.cap != vectorcraft_doc::LineCap::Butt
+                    && (st.cap != add_vector_doc::LineCap::Butt
                         || st.brush.is_some()
                         || st.start_arrow.is_some()
                         || st.end_arrow.is_some()
                         || st.profile.is_some()
-                        || vectorcraft_render::effects::has_geometry(&n.appearance.effects)
-                        || vectorcraft_render::effects::has_geometry(&st.effects)
+                        || add_vector_render::effects::has_geometry(&n.appearance.effects)
+                        || add_vector_render::effects::has_geometry(&st.effects)
                         || *geometry)
             })
         }
@@ -1220,13 +1220,13 @@ pub(crate) fn with_transparency(d: &mut Document, mut n: Node, opacity: f32, ble
 /// like the outline). `None` when it paints nothing.
 pub(crate) fn outlined_stroke(
     d: &mut Document,
-    brushes: &[vectorcraft_brush::Brush],
+    brushes: &[add_vector_brush::Brush],
     path: &PathData,
     rule: FillRule,
     st: &StrokeLayer,
 ) -> Option<Node> {
     if let Some(b) = st.brush.as_deref().and_then(|name| brushes.iter().find(|b| b.name == name)) {
-        let mut pieces = vectorcraft_brush::stroke_pieces(d, b, &path.to_bezpath(), st);
+        let mut pieces = add_vector_brush::stroke_pieces(d, b, &path.to_bezpath(), st);
         let art = match pieces.len() {
             0 => return None,
             1 => pieces.remove(0),
@@ -1234,7 +1234,7 @@ pub(crate) fn outlined_stroke(
         };
         let art = d.reid(&art);
         let mut art = with_transparency(d, art, st.opacity, st.blend);
-        let raster = vectorcraft_render::effects::without_geometry(&st.effects);
+        let raster = add_vector_render::effects::without_geometry(&st.effects);
         if !raster.is_empty() {
             if !art.appearance.effects.is_empty() {
                 art = Node::group(d.alloc_id(), vec![Arc::new(art)]);
@@ -1243,13 +1243,13 @@ pub(crate) fn outlined_stroke(
         }
         return Some(art);
     }
-    let outline = vectorcraft_render::effects::stroke::outline_region(path, rule, st);
+    let outline = add_vector_render::effects::stroke::outline_region(path, rule, st);
     if outline.is_empty() {
         return None;
     }
     if let Some(g) = st.path_gradient() {
         // A gradient along or across the stroke: gradient meshes clipped to its outline.
-        let meshes = vectorcraft_render::effects::stroke::gradient_meshes(&path.to_bezpath(), rule, st, &g.gradient);
+        let meshes = add_vector_render::effects::stroke::gradient_meshes(&path.to_bezpath(), rule, st, &g.gradient);
         let mut clip = shape_node(d, outline, None);
         super::object::as_clipping_path(&mut clip).ok()?;
         let meshes: Vec<Node> = meshes.into_iter().map(|m| Node::new(d.alloc_id(), NodeKind::Mesh(m))).collect();
@@ -1260,12 +1260,12 @@ pub(crate) fn outlined_stroke(
         return Some(art);
     }
     let mut n = shape_node(d, outline, None);
-    let fill = vectorcraft_doc::appearance::FillLayer {
+    let fill = add_vector_doc::appearance::FillLayer {
         opacity: st.opacity,
         blend: st.blend,
         effects: st.effects.clone(),
         overprint: st.overprint,
-        ..vectorcraft_doc::appearance::FillLayer::new(st.paint.stroke_as_fill())
+        ..add_vector_doc::appearance::FillLayer::new(st.paint.stroke_as_fill())
     };
     n.appearance = Appearance { items: vec![AppearanceItem::Fill(fill)], ..Default::default() }.into();
     Some(n)
@@ -1283,8 +1283,8 @@ pub(crate) fn outlined_stroke(
 /// from the object's id, so these effects give the outline the values the canvas drew. When the
 /// geometry effects leave nothing to paint, an empty group takes the path's place.
 /// `None` when `l` has no stroke to outline.
-pub(crate) fn outline_strokes(d: &mut Document, brushes: &[vectorcraft_brush::Brush], l: &Node) -> Option<Node> {
-    use vectorcraft_render::effects::{GeomContext, apply_geometry_carrying, has_geometry, has_transform_art, reshape, without_geometry};
+pub(crate) fn outline_strokes(d: &mut Document, brushes: &[add_vector_brush::Brush], l: &Node) -> Option<Node> {
+    use add_vector_render::effects::{GeomContext, apply_geometry_carrying, has_geometry, has_transform_art, reshape, without_geometry};
     if !l.appearance.items.iter().any(|i| matches!(i, AppearanceItem::Stroke(st) if outlinable(st))) {
         return None;
     }
@@ -1349,7 +1349,7 @@ pub(crate) fn outline_strokes(d: &mut Document, brushes: &[vectorcraft_brush::Br
 }
 
 /// Outline the strokes of every member of group `n`, however deep ([`outline_strokes`]).
-fn outline_member_strokes(d: &mut Document, brushes: &[vectorcraft_brush::Brush], n: &mut Node) {
+fn outline_member_strokes(d: &mut Document, brushes: &[add_vector_brush::Brush], n: &mut Node) {
     let Some(children) = n.children_mut() else { return };
     for c in children.iter_mut() {
         if let Some(o) = outline_strokes(d, brushes, c) {
@@ -1395,7 +1395,7 @@ pub(crate) fn assemble(d: &mut Document, l: &Node, mut parts: Vec<Node>) -> Opti
 
 /// Outline the strokes of every path under `root` in place: → (the id now standing for `root`,
 /// how many paths changed).
-pub(crate) fn outline_strokes_under(d: &mut Document, brushes: &[vectorcraft_brush::Brush], root: NodeId) -> Result<(NodeId, usize)> {
+pub(crate) fn outline_strokes_under(d: &mut Document, brushes: &[add_vector_brush::Brush], root: NodeId) -> Result<(NodeId, usize)> {
     replace_leaves(d, root, |d, l| if matches!(l.kind, NodeKind::Text(_)) { None } else { outline_strokes(d, brushes, l) })
 }
 
@@ -1429,7 +1429,7 @@ fn outline_stroke(s: &mut Session, _: &Value) -> Result<Value> {
         let lifted = super::dimension::lift(d, &roots);
         let kept = !lifted.is_empty();
         let ended = super::dimension::end_links(d, &roots);
-        let brushes = vectorcraft_brush::library(d);
+        let brushes = add_vector_brush::library(d);
         let mut new_sel = vec![];
         let mut changed = 0;
         for root in &roots {
@@ -1674,7 +1674,7 @@ fn split_into_grid(s: &mut Session, p: &Value) -> Result<Value> {
     let (row_gutter, height) = grid_axis(p, rows, ["height", "rowGutter", "totalHeight"], b.height());
     let (col_gutter, width) = grid_axis(p, cols, ["width", "columnGutter", "totalWidth"], b.width());
     let (rows, cols) = (rows as usize, cols as usize);
-    let cells = po::split_into_grid(vectorcraft_geom::Rect::new(b.x0, b.y0, b.x0 + width, b.y0 + height), rows, cols, (row_gutter, col_gutter));
+    let cells = po::split_into_grid(add_vector_geom::Rect::new(b.x0, b.y0, b.x0 + width, b.y0 + height), rows, cols, (row_gutter, col_gutter));
     if cells.is_empty() {
         return Err(too_small());
     }
@@ -1698,7 +1698,7 @@ fn split_into_grid(s: &mut Session, p: &Value) -> Result<Value> {
             out.push(d.insert(par, idx + k, node)?);
         }
         for &(vertical, pos) in &edges {
-            d.add_ruler_guide(&vectorcraft_doc::Guide { layer, ..vectorcraft_doc::Guide::new(vertical, pos) });
+            d.add_ruler_guide(&add_vector_doc::Guide { layer, ..add_vector_doc::Guide::new(vertical, pos) });
         }
         sel.set(out.iter().copied());
         Ok(out)

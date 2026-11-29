@@ -4,12 +4,12 @@
 
 use std::sync::Arc;
 
+use add_vector_color::{Color, Paint, Swatch};
+use add_vector_doc::{ColorMode, Document, ImageBlob, ImageObject, Node, NodeKind};
+use add_vector_geom::Affine;
+use add_vector_testkit::pdf::{PdfPage, first_extra, pdf_with};
 use craft::pdf::syntax::Pdf;
 use craft::pdf::syntax::object::{Array, Name, Object, Stream};
-use vectorcraft_color::{Color, Paint, Swatch};
-use vectorcraft_doc::{ColorMode, Document, ImageBlob, ImageObject, Node, NodeKind};
-use vectorcraft_geom::Affine;
-use vectorcraft_testkit::pdf::{PdfPage, first_extra, pdf_with};
 
 use crate::*;
 
@@ -158,7 +158,7 @@ fn an_overprinting_colorized_image_sets_overprint() {
 /// Registration prints on every plate: the process inks and the document's spot inks.
 #[test]
 fn registration_writes_the_image_in_every_ink() {
-    let reg = Paint::Solid { color: Color::cmyk(1.0, 1.0, 1.0, 1.0), swatch: Some(vectorcraft_color::swatch::REGISTRATION.into()), tint: 1.0 };
+    let reg = Paint::Solid { color: Color::cmyk(1.0, 1.0, 1.0, 1.0), swatch: Some(add_vector_color::swatch::REGISTRATION.into()), tint: 1.0 };
     let found = images(&pdf(&doc(ColorMode::Cmyk, Some(reg.clone()))));
     let all = ["Cyan", "Magenta", "Yellow", "Black", "Ink"].map(String::from).to_vec();
     assert!(found.contains(&("DeviceN".into(), all, true)), "{found:?}");
@@ -166,7 +166,7 @@ fn registration_writes_the_image_in_every_ink() {
     // A spot swatch in a color group is one of the document's inks too.
     let mut d = doc(ColorMode::Cmyk, Some(reg));
     let grouped = Swatch { name: "Grouped Ink".into(), paint: Paint::solid(Color::cmyk(1.0, 0.0, 1.0, 0.0)), global: true, spot: true };
-    d.swatch_groups.push(vectorcraft_color::SwatchGroup { name: "Group".into(), swatches: vec![grouped] });
+    d.swatch_groups.push(add_vector_color::SwatchGroup { name: "Group".into(), swatches: vec![grouped] });
     let found = images(&pdf(&d));
     let all = ["Cyan", "Magenta", "Yellow", "Black", "Ink", "Grouped Ink"].map(String::from).to_vec();
     assert!(found.contains(&("DeviceN".into(), all, true)), "{found:?}");
@@ -291,8 +291,8 @@ fn a_colorized_warped_image_is_written_once_for_all_its_pieces() {
         let mut n = Node::new(d.alloc_id(), NodeKind::Image(Box::new(im.clone())));
         n.extras_mut().colorize = Some(Box::new(Paint::solid(Color::rgb(0.0, 0.0, 1.0))));
         // 0.5 to 1.5 times as wide from left to right.
-        let stretch = |p: vectorcraft_geom::Point| vectorcraft_geom::Point::new(p.x * (0.5 + p.x / 144.0), p.y);
-        let warped = vectorcraft_doc::live::mesh_warp_image(&n, &im, &stretch, 4, false, false);
+        let stretch = |p: add_vector_geom::Point| add_vector_geom::Point::new(p.x * (0.5 + p.x / 144.0), p.y);
+        let warped = add_vector_doc::live::mesh_warp_image(&n, &im, &stretch, 4, false, false);
         d.insert(d.default_layer(), 0, warped).unwrap();
         let settings: PdfSettings = serde_json::from_value(serde_json::json!({ "compression": compression })).unwrap();
         let out = export_with_report(&d, &PdfOptions { settings, ..Default::default() }).unwrap().bytes;
@@ -366,7 +366,7 @@ fn separations_hide_an_overprinting_image_on_plates_without_its_ink() {
     let id = d.layers[0].children().unwrap()[0].id;
     let n = d.node_mut(id).unwrap();
     n.extras_mut().colorize_overprint = true;
-    n.appearance.effects.push(vectorcraft_doc::Effect { id: "stylize.dropShadow".into(), params: serde_json::json!({}), visible: true });
+    n.appearance.effects.push(add_vector_doc::Effect { id: "stylize.dropShadow".into(), params: serde_json::json!({}), visible: true });
     let settings: PrintSettings = serde_json::from_value(serde_json::json!({"output": {"mode": "separations"}})).unwrap();
     let job = plan(&d, &PrintOptions { settings, postscript: true, ..Default::default() }).unwrap();
     for p in &job.plates {
@@ -419,7 +419,7 @@ fn separations_show_an_overprinting_image_whose_pixels_refuse_its_color() {
     let spot = Paint::Solid { color: Color::cmyk(0.0, 1.0, 1.0, 0.0), swatch: Some("Ink".into()), tint: 1.0 };
     for postscript in [true, false] {
         let mut d = doc(ColorMode::Cmyk, Some(spot.clone()));
-        let preview = Arc::new(vectorcraft_doc::links::missing_placeholder().unwrap());
+        let preview = Arc::new(add_vector_doc::links::missing_placeholder().unwrap());
         d.images.insert(
             "pic".into(),
             ImageBlob { mime: "image/png".into(), bytes: preview.clone(), proxy: Some(preview), file_font: Default::default() },
@@ -450,13 +450,13 @@ fn separations_print_a_color_masked_image_as_it_shows() {
     let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
     d.images.insert("shown".into(), ImageBlob::png(png));
     let id = d.layers[0].children().unwrap()[0].id;
-    d.node_mut(id).unwrap().extras_mut().color_mask = Some(Box::new(vectorcraft_doc::color_mask::ColorMask {
+    d.node_mut(id).unwrap().extras_mut().color_mask = Some(Box::new(add_vector_doc::color_mask::ColorMask {
         key: "shown".into(),
         from: "pic".into(),
-        background: vectorcraft_doc::color_mask::MaskBackground::Colors,
+        background: add_vector_doc::color_mask::MaskBackground::Colors,
         colors: vec![[0, 0, 0]],
         contiguous: false,
-        measure: vectorcraft_doc::color_mask::MaskMatch::Distance,
+        measure: add_vector_doc::color_mask::MaskMatch::Distance,
         tolerance: 0.0,
         softness: 0.0,
     }));
@@ -476,7 +476,7 @@ fn separations_print_a_color_masked_image_as_it_shows() {
 fn separations_colorize_masked_pixels_whose_own_pixels_are_a_preview() {
     let spot = Paint::Solid { color: Color::cmyk(0.0, 1.0, 1.0, 0.0), swatch: Some("Ink".into()), tint: 1.0 };
     let mut d = doc(ColorMode::Cmyk, Some(spot));
-    let preview = Arc::new(vectorcraft_doc::links::missing_placeholder().unwrap());
+    let preview = Arc::new(add_vector_doc::links::missing_placeholder().unwrap());
     d.images
         .insert("pic".into(), ImageBlob { mime: "image/png".into(), bytes: preview.clone(), proxy: Some(preview), file_font: Default::default() });
     let img =
@@ -485,13 +485,13 @@ fn separations_colorize_masked_pixels_whose_own_pixels_are_a_preview() {
     let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
     d.images.insert("shown".into(), ImageBlob::png(png));
     let id = d.layers[0].children().unwrap()[0].id;
-    d.node_mut(id).unwrap().extras_mut().color_mask = Some(Box::new(vectorcraft_doc::color_mask::ColorMask {
+    d.node_mut(id).unwrap().extras_mut().color_mask = Some(Box::new(add_vector_doc::color_mask::ColorMask {
         key: "shown".into(),
         from: "pic".into(),
-        background: vectorcraft_doc::color_mask::MaskBackground::Colors,
+        background: add_vector_doc::color_mask::MaskBackground::Colors,
         colors: vec![[0, 0, 0]],
         contiguous: false,
-        measure: vectorcraft_doc::color_mask::MaskMatch::Distance,
+        measure: add_vector_doc::color_mask::MaskMatch::Distance,
         tolerance: 0.0,
         softness: 0.0,
     }));
@@ -513,7 +513,7 @@ fn separations_colorize_masked_pixels_whose_own_pixels_are_a_preview() {
 fn a_colorized_missing_link_placeholder_is_written_in_its_own_colors() {
     let placeholder = || {
         let mut d = doc(ColorMode::Cmyk, None);
-        let bytes = Arc::new(vectorcraft_doc::links::missing_placeholder().unwrap());
+        let bytes = Arc::new(add_vector_doc::links::missing_placeholder().unwrap());
         d.images
             .insert("pic".into(), ImageBlob { mime: "image/png".into(), bytes: bytes.clone(), proxy: Some(bytes), file_font: Default::default() });
         d

@@ -15,17 +15,17 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
+use add_vector_color::{BlendMode, Paint};
+use add_vector_doc::{Appearance, AppearanceItem, ColorMode, DEFAULT_GRAPHIC_STYLE, Document, FillLayer, GraphicStyle, Node, NodeKind, StrokeLayer};
+use add_vector_tools::PaintDefaults;
 use serde_json::{Value, json};
-use vectorcraft_color::{BlendMode, Paint};
-use vectorcraft_doc::{Appearance, AppearanceItem, ColorMode, DEFAULT_GRAPHIC_STYLE, Document, FillLayer, GraphicStyle, Node, NodeKind, StrokeLayer};
-use vectorcraft_tools::PaintDefaults;
 
 /// The object new art takes its appearance from, with that appearance
 /// ([`Session::new_art_source`]).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct NewArtSource {
     doc: u64,
-    id: vectorcraft_doc::NodeId,
+    id: add_vector_doc::NodeId,
     appearance: Appearance,
     opacity: f32,
     blend: BlendMode,
@@ -112,7 +112,7 @@ impl NewArt {
 
     /// Give new object `n` (in `d`) this look: its placed gradients land relative to its bounds, and
     /// it links to the style (type keeps its own transparency).
-    pub(crate) fn apply(&self, d: &mut vectorcraft_doc::Document, n: &mut Node) {
+    pub(crate) fn apply(&self, d: &mut add_vector_doc::Document, n: &mut Node) {
         n.appearance = self.appearance.clone().into();
         if self.unit_box
             && n.appearance.has_placed_gradient()

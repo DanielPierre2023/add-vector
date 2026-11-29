@@ -1,17 +1,21 @@
-//! VectorCraft's egui frontend: menus, tools, panels and dialogs over `vectorcraft-engine`.
+//! ADD Vector's egui frontend: menus, tools, panels and dialogs over `add-vector-engine`.
 //!
-//! The UI is thin: every action goes through [`VectorcraftApp::run`], which dispatches UI commands
+//! The UI is thin: every action goes through [`AddVectorApp::run`], which dispatches UI commands
 //! (view/window) here and everything else to the engine. The same entry point serves menus,
 //! shortcuts, the command palette ([`palette`], Help › Search Commands…) and the control channel ([`control`]).
 #![forbid(unsafe_code)]
 
-/// VectorCraft as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
+/// ADD Vector as craft-update knows it, with its 128 px icon and accent colour: the update
+/// prompt shows both, and an AppImage's menu entry gets the icon. craft-libs' suite lists the
+/// upstream app (`suite::VECTORCRAFT`, storytold/vectorcraft); this fork updates from its own
+/// releases, under its own name and package identity.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.vectorcraft.png")),
-    accent: Some([0xe8, 0x57, 0x3f]),
-    ..craft::update::suite::VECTORCRAFT
+    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/com.addindividualsolutions.add-vector.png")),
+    accent: Some([0x05, 0x04, 0xaa]),
+    developer: "ADD Individual Solutions Ltd",
+    bundle_id_override: Some("com.addindividualsolutions.add-vector"),
+    ..craft::update::app::App::new("add-vector", "ADD Vector", "Vector illustration", "DanielPierre2023/add-vector")
 };
 
 /// Translate a UI string literal into the language the UI is drawn in (see [`i18n`]).
@@ -109,13 +113,13 @@ use std::collections::HashMap;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 
+use add_vector_engine::cmd::fileio;
+use add_vector_engine::file_access::{self, AutomationRoots};
+use add_vector_engine::{Session, UndoScope, ViewInfo};
 use craft::automation::{ControlChannel, ControlRequest};
 use craft::behavior::GestureId;
 use craft::host::Host;
 use craft::ui::runtime::overlay::{self, OpenFilter};
-use vectorcraft_engine::cmd::fileio;
-use vectorcraft_engine::file_access::{self, AutomationRoots};
-use vectorcraft_engine::{Session, UndoScope, ViewInfo};
 
 pub use settings::{AppSettings, from_app, parse_legacy};
 pub use state::{UiState, View};
@@ -131,12 +135,12 @@ pub(crate) use services::browsable_url;
 pub use services::{DownloadFn, ExistsFn, Inbox, ReadFn, SaveStreamFn, SaveWriteFn, ScreenDensity, ScreenPpi, Services, WriteFn};
 pub use ui_fonts::ui_fonts;
 
-pub struct VectorcraftApp {
+pub struct AddVectorApp {
     pub session: Session,
     pub ui: UiState,
     pub views: Vec<View>,
-    /// The document ([`vectorcraft_engine::DocState::uid`]) each of `views` belonged to at the last
-    /// [`VectorcraftApp::sync_views`], which puts the views back with their documents after
+    /// The document ([`add_vector_engine::DocState::uid`]) each of `views` belonged to at the last
+    /// [`AddVectorApp::sync_views`], which puts the views back with their documents after
     /// `document.move` reorders them (#5663).
     pub(crate) view_uids: Vec<u64>,
     /// The thread that checks the system clipboard for `system_paste` ([`Services::clipboard_probe`]).
@@ -191,25 +195,25 @@ pub struct VectorcraftApp {
     /// The status bar's frame rate ([`frame_rate`]).
     frame_rate: frame_rate::FrameRate,
     /// Hover position in document coordinates.
-    pub hover_doc: Option<vectorcraft_geom::Point>,
+    pub hover_doc: Option<add_vector_geom::Point>,
     /// Text to copy to the system clipboard next (`flush_clipboard_out`) and what came with a
     /// paste (a Paste event's text, a picture or file the host read: [`Self::paste_from_host`]).
     clipboard_out: Option<String>,
     /// The text of the latest copy the fallback clipboard took (no host clipboard: tests, the web before its host
     /// sets one); it goes out through egui ([`Self::flush_clipboard_out`]).
     fallback_copy: Arc<Mutex<Option<String>>>,
-    pub(crate) clipboard_in: Option<vectorcraft_engine::cmd::clipboard::Flavour>,
+    pub(crate) clipboard_in: Option<add_vector_engine::cmd::clipboard::Flavour>,
     /// The Copy or Cut whose formats go to the system clipboard ([`Self::publish_clipboard`]).
     clipboard_publishing: sysclip::Publishing,
     /// A URL to open through egui in the next frame's tick.
     pending_url: Option<String>,
-    /// `VECTORCRAFT_TITLEBAR` chose this window's frame (Linux and the BSDs), so Preferences › User
-    /// Interface › System Title Bar and VectorCraft Title Bar on Every Desktop do not apply while
+    /// `ADD_VECTOR_TITLEBAR` chose this window's frame (Linux and the BSDs), so Preferences › User
+    /// Interface › System Title Bar and ADD Vector Title Bar on Every Desktop do not apply while
     /// it is set. `false` unless the host sets it.
     pub titlebar_from_env: bool,
-    /// Linux and the BSDs: `VECTORCRAFT_TITLEBAR` is unset and the desktop would draw the window's
+    /// Linux and the BSDs: `ADD_VECTOR_TITLEBAR` is unset and the desktop would draw the window's
     /// frame on this session with Preferences › User Interface › System Title Bar on or off while
-    /// VectorCraft Title Bar on Every Desktop is off, so the dialog says so under System Title Bar.
+    /// ADD Vector Title Bar on Every Desktop is off, so the dialog says so under System Title Bar.
     /// Set by the desktop app from the frame decision when it opens the window; `false` elsewhere.
     pub desktop_keeps_frame: bool,
     /// The graphics adapter the window renders with ("name (backend)"), as the host reports it:
@@ -372,7 +376,7 @@ pub struct VectorcraftApp {
     pub(crate) held_tool: Vec<shortcuts::HeldTool>,
 }
 
-impl VectorcraftApp {
+impl AddVectorApp {
     /// Whether a layer that takes the keys (a modal dialog, a popup) showed in the last pass, or a
     /// modal dialog opened since: a command or a canvas gesture waits while one does. A modeless
     /// dialog blocks nothing, and the job progress window does not count (its layer has the

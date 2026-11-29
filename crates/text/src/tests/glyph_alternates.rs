@@ -3,8 +3,8 @@
 //! letters still touch. Read from a font built in code (and, when it is installed, the owner's
 //! Kufi Murabba PIIIX).
 
+use add_vector_doc::{CharStyle, TextRun};
 use kurbo::Point;
-use vectorcraft_doc::{CharStyle, TextRun};
 
 use crate::test_fonts::{JOINING_ALTERNATES_FAMILY, JOINING_LETTERS, joining_alternates_font, source_sans_gid};
 use crate::*;

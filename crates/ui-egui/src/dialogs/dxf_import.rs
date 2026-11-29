@@ -12,6 +12,8 @@
 
 use std::sync::Arc;
 
+use add_vector_doc::Unit;
+use add_vector_engine::cmd::fileio;
 use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, FieldRefusal, HeldAnswer, HeldOk, HoldsOk, StackDialog, dialog_id};
 use craft::ui::display::{Picture, PictureSize, Text};
@@ -25,12 +27,10 @@ use craft::ui::runtime::overlay::CloseReason;
 use craft::ui::text::NumberField;
 use egui::{Color32, ColorImage, Ui};
 use serde_json::{Value, json};
-use vectorcraft_doc::Unit;
-use vectorcraft_engine::cmd::fileio;
 
 use super::host::open_held;
 use super::import_pdf::{DialogFile, other_place_params, place_source, render_preview, with_file};
-use crate::{VectorcraftApp, io};
+use crate::{AddVectorApp, io};
 
 pub const KIND: &str = "dxfImport";
 
@@ -98,7 +98,7 @@ pub struct DxfImportDialog {
 
 impl DxfImportDialog {
     /// The dialog for `file`'s `info`, starting from `choices`.
-    fn new(placing: bool, file: Arc<DialogFile>, info: &vectorcraft_cad::DxfInfo, choices: DxfChoices) -> Self {
+    fn new(placing: bool, file: Arc<DialogFile>, info: &add_vector_cad::DxfInfo, choices: DxfChoices) -> Self {
         let text = |v: Value| match v {
             Value::String(s) => s,
             other => other.to_string(),
@@ -149,7 +149,7 @@ impl StackDialog for DxfImportDialog {
         };
         let picture = || image.as_ref().map_or_else(|| ColorImage::filled([1, 1], Color32::TRANSPARENT), |i| ColorImage::clone(i));
         let declared = format!("DXF {} · {}", self.version, self.units);
-        let (token, scale_range) = (self.file.token, *vectorcraft_cad::SCALE_RANGE.start()..=*vectorcraft_cad::SCALE_RANGE.end());
+        let (token, scale_range) = (self.file.token, *add_vector_cad::SCALE_RANGE.start()..=*add_vector_cad::SCALE_RANGE.end());
         let shown = craft::ui::patterns::form_dialogs::FormDialog::new(title, Bind::bound(&mut self.choices))
             .opening(self.opening.clone())
             .accept_stays_open(true)
@@ -289,9 +289,7 @@ impl StackDialog for DxfImportDialog {
         match field {
             "layout" => c.layout = value.as_str().ok_or_else(rejected)?.to_owned(),
             "unit" => c.unit = value.as_str().and_then(Unit::named).ok_or_else(rejected)?,
-            "scale" => {
-                c.scale = value.as_f64().ok_or_else(rejected)?.clamp(*vectorcraft_cad::SCALE_RANGE.start(), *vectorcraft_cad::SCALE_RANGE.end())
-            }
+            "scale" => c.scale = value.as_f64().ok_or_else(rejected)?.clamp(*add_vector_cad::SCALE_RANGE.start(), *add_vector_cad::SCALE_RANGE.end()),
             "fit" => c.fit = flag()?,
             "scaleLineweights" => c.scale_lineweights = flag()?,
             "center" => c.center = flag()?,
@@ -322,11 +320,11 @@ impl HoldsOk for DxfImportDialog {
 
 /// Open `bytes` (or place them with the `file.place` params `place`) through the dialog when they
 /// are a DXF drawing; false when they aren't (or can't be read: the loader then says why).
-pub fn offer(app: &mut VectorcraftApp, name: &str, bytes: &[u8], path: Option<String>, place: Option<&Value>) -> bool {
+pub fn offer(app: &mut AddVectorApp, name: &str, bytes: &[u8], path: Option<String>, place: Option<&Value>) -> bool {
     if fileio::detect(name, bytes).is_none_or(|f| f.id != "dxf") {
         return false;
     }
-    let Ok(info) = vectorcraft_cad::info(bytes) else { return false };
+    let Ok(info) = add_vector_cad::info(bytes) else { return false };
     let mut choices = DxfChoices {
         layout: info.layouts.first().cloned().unwrap_or_else(|| "Model".into()),
         unit: info.unit,
@@ -349,7 +347,7 @@ pub fn offer(app: &mut VectorcraftApp, name: &str, bytes: &[u8], path: Option<St
 
 /// `file.place` with params `p` asks first (true) when they name a `.dxf` drawing and no `dxf`
 /// options.
-pub fn offer_place(app: &mut VectorcraftApp, p: &Value) -> bool {
+pub fn offer_place(app: &mut AddVectorApp, p: &Value) -> bool {
     let named = p.get("path").or_else(|| p.get("name")).and_then(Value::as_str).map(fileio::extension);
     if p.get("dxf").is_some() || named.as_deref() != Some("dxf") {
         return false;
@@ -361,7 +359,7 @@ pub fn offer_place(app: &mut VectorcraftApp, p: &Value) -> bool {
 /// The `dxf` options a drawing `file.place` params `p` name is placed with when Show Import Options
 /// is off: the choices confirmed last (fit, lineweights, centring, layers), the drawing at 1:1 in
 /// its own unit. `None` when `p` names no `.dxf` drawing or already gives `dxf` options.
-pub fn last_options(app: &VectorcraftApp, p: &Value) -> Option<Value> {
+pub fn last_options(app: &AddVectorApp, p: &Value) -> Option<Value> {
     let named = p.get("path").or_else(|| p.get("name")).and_then(Value::as_str).map(fileio::extension);
     if p.get("dxf").is_some() || named.as_deref() != Some("dxf") {
         return None;
@@ -371,7 +369,7 @@ pub fn last_options(app: &VectorcraftApp, p: &Value) -> Option<Value> {
 
 /// The `dxf` options of the choices confirmed last (fit, lineweights, centring, layers; `{}` when
 /// none was).
-pub fn remembered(app: &VectorcraftApp) -> Value {
+pub fn remembered(app: &AddVectorApp) -> Value {
     let last = app.ui.dxf_import.as_object();
     Value::Object(REMEMBERED.iter().filter_map(|k| last?.get(*k).filter(|v| v.is_boolean()).map(|v| (k.to_string(), v.clone()))).collect())
 }
@@ -393,7 +391,7 @@ fn options(c: &DxfChoices) -> Value {
 }
 
 /// OK: open or place the drawing with the choices; an error keeps the dialog open.
-fn confirm(app: &mut VectorcraftApp, source: &Source, choices: &DxfChoices) -> Result<(), String> {
+fn confirm(app: &mut AddVectorApp, source: &Source, choices: &DxfChoices) -> Result<(), String> {
     let dxf = options(choices);
     app.ui.dxf_import = Value::Object(REMEMBERED.iter().map(|k| (k.to_string(), dxf[*k].clone())).collect());
     match &source.place {
@@ -408,15 +406,15 @@ fn confirm(app: &mut VectorcraftApp, source: &Source, choices: &DxfChoices) -> R
 
 /// Renders the picture of the layout the open dialog wants, once per layout. A layout that can't be
 /// read gets an empty picture, so it isn't read again.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     let Some(windows) = app.dialogs() else { return };
     let wanted = windows.with(|h| {
         let dialog = h.get::<DxfImportDialog>()?;
         Some((dialog.wanted_preview()?, dialog.file.clone(), dialog.choices.layout.clone()))
     });
     let Some((key, file, layout)) = wanted else { return };
-    let o = vectorcraft_cad::ImportOptions { layout: Some(layout), fit: true, ..Default::default() };
-    let image = vectorcraft_cad::import(&file.bytes, &o)
+    let o = add_vector_cad::ImportOptions { layout: Some(layout), fit: true, ..Default::default() };
+    let image = add_vector_cad::import(&file.bytes, &o)
         .ok()
         .and_then(|imported| render_preview(app, ctx, &imported.document))
         .unwrap_or_else(|| Arc::new(ColorImage::filled([1, 1], Color32::TRANSPARENT)));
@@ -430,9 +428,9 @@ pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use crate::tests::panel_harness::Panel;
+    use add_vector_engine::doc::NodeKind;
     use craft::ui::contract::Role;
     use egui::{Key, Modifiers};
-    use vectorcraft_engine::doc::NodeKind;
 
     use super::super::text_import::test_support as host;
     use super::*;
@@ -464,7 +462,7 @@ mod tests {
         pairs.iter().map(|(c, v)| format!("{c:>3}\n{v}\n")).collect::<String>().into_bytes()
     }
 
-    fn set(app: &VectorcraftApp, k: &str, v: Value) {
+    fn set(app: &AddVectorApp, k: &str, v: Value) {
         host::set(app, KIND, k, v);
     }
 
@@ -601,7 +599,7 @@ mod tests {
     fn placing_a_drawing_asks_then_places_one_group() {
         let mut app = host::app();
         app.run("file.new", json!({"width": 600, "height": 400})).unwrap();
-        let p = json!({"name": "plan.dxf", "dataBase64": vectorcraft_format::base64_encode(&drawing()), "template": false});
+        let p = json!({"name": "plan.dxf", "dataBase64": add_vector_format::base64_encode(&drawing()), "template": false});
         crate::place::run(&mut app, &p).unwrap();
         assert_eq!(host::fields(&app, KIND)["mode"], "place");
         set(&app, "fit", json!(true));

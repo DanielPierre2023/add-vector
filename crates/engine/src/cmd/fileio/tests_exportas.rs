@@ -12,7 +12,7 @@ fn session(width: f64, height: f64, artboards: usize) -> Session {
 }
 
 fn b64(v: &Value) -> Vec<u8> {
-    vectorcraft_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
+    add_vector_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
 }
 
 fn rgba(bytes: &[u8]) -> image::RgbaImage {
@@ -65,7 +65,7 @@ fn use_artboards_writes_one_file_per_artboard_in_the_range() {
     let r = s.execute("document.export", &json!({"format": "webp", "useArtboards": true, "artboards": [3]})).unwrap();
     assert!(r.get("files").is_none() && !b64(&r).is_empty(), "{r}");
     let r = s.execute("document.export", &json!({"format": "pdf", "useArtboards": true, "range": "2-4"})).unwrap();
-    assert_eq!(vectorcraft_pdf::import(&b64(&r)).unwrap().artboards.len(), 3);
+    assert_eq!(add_vector_pdf::import(&b64(&r)).unwrap().artboards.len(), 3);
     // Without Use Artboards a raster export holds one artboard.
     assert!(s.execute("document.export", &json!({"format": "png", "range": "1-2"})).is_err());
     let _ = std::fs::remove_dir_all(dir);
@@ -115,7 +115,7 @@ fn without_artboards_the_export_covers_the_visible_art() {
         (220, 130)
     );
     // A PDF takes the art's bounds too (SVG has its own `useArtboards` option).
-    let pdf = vectorcraft_pdf::import(&b64(&s.execute("document.export", &json!({"format": "pdf", "useArtboards": false})).unwrap())).unwrap();
+    let pdf = add_vector_pdf::import(&b64(&s.execute("document.export", &json!({"format": "pdf", "useArtboards": false})).unwrap())).unwrap();
     let page = pdf.artboards[0].rect;
     assert_eq!((page.width().round(), page.height().round()), (110.0, 65.0));
     let mut empty = session(50.0, 50.0, 1);
@@ -209,7 +209,7 @@ fn an_option_only_another_format_reads_gets_a_note() {
     let r = s.execute("document.export", &json!({"format": "pdf", "preserveEditing": false, "range": "1"})).unwrap();
     assert!(notes(&r).is_empty(), "{r}");
     let r = s.execute("document.export", &json!({"format": "vectorcraft", "artboard": 0})).unwrap();
-    assert_eq!(notes(&r), ["`artboard` was not used: VectorCraft files don't read it"], "{r}");
+    assert_eq!(notes(&r), ["`artboard` was not used: ADD Vector files don't read it"], "{r}");
 }
 
 /// A legacy `.ai` file reads its own options and the artboards to write, not the other `.ai`
@@ -262,7 +262,7 @@ fn an_export_notes_the_options_that_only_a_save_reads() {
     let (mut s, notes) = (with_art(), unused);
     let r = s.execute("document.export", &json!({"format": "ai", "separateArtboards": true, "range": "1"})).unwrap();
     assert_eq!(notes(&r), ["`separateArtboards` was not used: PDF-compatible .ai files don't read it"], "{r}");
-    for (format, label) in [("vectorcraft", "VectorCraft"), ("template", "VectorCraft Template")] {
+    for (format, label) in [("vectorcraft", "ADD Vector"), ("template", "ADD Vector Template")] {
         let r = s.execute("document.export", &json!({"format": format, "separateArtboards": true, "range": "1", "compress": true})).unwrap();
         assert_eq!(
             notes(&r),
@@ -343,7 +343,7 @@ fn a_save_notes_the_ai_options_its_file_does_not_read() {
 fn a_save_notes_an_option_beside_the_path_that_only_another_save_format_takes() {
     let (mut s, notes) = (with_art(), unused);
     let r = s.execute("file.saveCopy", &json!({"format": "vectorcraft", "marks": {"trim": true}, "svg": {"minify": true}})).unwrap();
-    assert_eq!(notes(&r), ["`marks` was not used: VectorCraft files don't read it", "`svg` was not used: VectorCraft files don't read it"], "{r}");
+    assert_eq!(notes(&r), ["`marks` was not used: ADD Vector files don't read it", "`svg` was not used: ADD Vector files don't read it"], "{r}");
 }
 
 /// The `.ai` options a save's file doesn't read keep the values the document's last save in that

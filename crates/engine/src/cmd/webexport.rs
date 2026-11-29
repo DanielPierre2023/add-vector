@@ -10,16 +10,16 @@
 
 use std::collections::HashSet;
 
+use add_vector_doc::slices::SliceArea;
+use add_vector_doc::{CellAlign, CellVAlign, Document, NodeId, NodeKind, SliceKind};
+use add_vector_geom::Rect;
+use add_vector_render::AntiAlias;
+use add_vector_render::encode::quantize::{self, Dither, Indexed, PaletteOptions, Reduction};
+use add_vector_render::encode::web::{self, ColorSort};
+use add_vector_render::encode::{gif, jpeg, png};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
-use vectorcraft_doc::slices::SliceArea;
-use vectorcraft_doc::{CellAlign, CellVAlign, Document, NodeId, NodeKind, SliceKind};
-use vectorcraft_geom::Rect;
-use vectorcraft_render::AntiAlias;
-use vectorcraft_render::encode::quantize::{self, Dither, Indexed, PaletteOptions, Reduction};
-use vectorcraft_render::encode::web::{self, ColorSort};
-use vectorcraft_render::encode::{gif, jpeg, png};
 
 use super::{CommandSpec, Result, Session, always, bad, bool_or, cmd, f64_or, has_doc, str_param, text_param, unique_name_from};
 
@@ -260,7 +260,7 @@ impl WebMetadata {
         }
     }
 
-    /// Whether File Info entry `keyword` (as [`vectorcraft_doc::Metadata::png_text`] names it) goes in.
+    /// Whether File Info entry `keyword` (as [`add_vector_doc::Metadata::png_text`] names it) goes in.
     fn keeps(self, keyword: &str) -> bool {
         match self {
             WebMetadata::None => false,
@@ -398,7 +398,7 @@ impl ColorTable {
 
     /// `h` as RGB; `None` when it is not a color such as `#ff8800`.
     fn rgb(h: &str) -> Option<[u8; 3]> {
-        vectorcraft_color::Color::from_hex(h).filter(|_| !super::hex_with_alpha(h)).map(|c| {
+        add_vector_color::Color::from_hex(h).filter(|_| !super::hex_with_alpha(h)).map(|c| {
             let [r, g, b, _] = c.to_rgba8(1.0);
             [r, g, b]
         })
@@ -648,7 +648,7 @@ pub fn region(doc: &Document, s: &WebSettings) -> std::result::Result<(Rect, f64
         let slices = if s.slices == SliceScope::None { vec![] } else { doc.slice_layout() };
         slices
             .iter()
-            .fold(vectorcraft_render::encode::art_bounds(doc), |acc, a| vectorcraft_geom::union_opt(acc, Some(a.rect)))
+            .fold(add_vector_render::encode::art_bounds(doc), |acc, a| add_vector_geom::union_opt(acc, Some(a.rect)))
             .ok_or("nothing to save: the document has no visible art")?
     };
     let scale = match (s.width, s.height, s.percent) {
@@ -657,7 +657,7 @@ pub fn region(doc: &Document, s: &WebSettings) -> std::result::Result<(Rect, f64
         (None, None, Some(p)) => p / 100.0,
         _ => 1.0,
     };
-    vectorcraft_render::raster_size(r, scale)?;
+    add_vector_render::raster_size(r, scale)?;
     Ok((r, scale))
 }
 
@@ -678,8 +678,8 @@ pub struct WebRender {
 pub fn render(doc: &Document, s: &WebSettings) -> std::result::Result<WebRender, String> {
     let doc = doc.without_edit_modes();
     let (region, scale) = region(&doc, s)?;
-    let page = (doc.setup.background == vectorcraft_doc::Background::White).then_some([255; 4]);
-    let opts = vectorcraft_render::RenderOptions {
+    let page = (doc.setup.background == add_vector_doc::Background::White).then_some([255; 4]);
+    let opts = add_vector_render::RenderOptions {
         background: page,
         skip_templates: true,
         anti_alias: s.anti_alias,
@@ -687,7 +687,7 @@ pub fn render(doc: &Document, s: &WebSettings) -> std::result::Result<WebRender,
         supersample: true,
         ..Default::default()
     };
-    let img = vectorcraft_render::Renderer::new().render_region_with(&doc, region, scale, &opts);
+    let img = add_vector_render::Renderer::new().render_region_with(&doc, region, scale, &opts);
     Ok(WebRender { rgba: img.to_straight(), width: img.width, height: img.height, region, scale })
 }
 
@@ -730,7 +730,7 @@ impl Optimized {
 
 /// `#rrggbb`.
 pub fn hex([r, g, b]: [u8; 3]) -> String {
-    vectorcraft_color::Color::rgb8(r, g, b).to_hex()
+    add_vector_color::Color::rgb8(r, g, b).to_hex()
 }
 
 /// `rgba` (straight, `w`×`h`) flattened on `matte`.
@@ -1234,12 +1234,12 @@ fn export(s: &mut Session, p: &Value) -> Result<Value> {
         None => super::fileio::safe_file_name(&super::fileio::file_stem(&st.doc.title)),
     };
     let stem = if stem.trim().is_empty() { "Untitled".to_string() } else { stem };
-    let failed = vectorcraft_render::decode_failures();
+    let failed = add_vector_render::decode_failures();
     let (files, (width, height)) = export_files(&st.doc, &selected, &settings, &stem).map_err(|e| bad(C, e))?;
     let warnings = undecoded(failed);
     let total: usize = files.iter().map(|f| f.bytes.len()).sum();
     let Some(path) = path else {
-        let rows: Vec<Value> = files.iter().map(|f| json!({ "name": f.name, "dataBase64": vectorcraft_format::base64_encode(&f.bytes) })).collect();
+        let rows: Vec<Value> = files.iter().map(|f| json!({ "name": f.name, "dataBase64": add_vector_format::base64_encode(&f.bytes) })).collect();
         return Ok(json!({ "files": rows, "bytes": total, "width": width, "height": height, "warnings": warnings }));
     };
     // Siblings keep the path's own separators.
@@ -1290,7 +1290,7 @@ fn preview(s: &mut Session, p: &Value) -> Result<Value> {
         out["mappedToTransparent"] = o.mapped.iter().map(|c| json!(hex(*c))).collect();
     }
     if bool_or(p, "image", false) {
-        out["dataBase64"] = json!(vectorcraft_format::base64_encode(&o.bytes));
+        out["dataBase64"] = json!(add_vector_format::base64_encode(&o.bytes));
     }
     Ok(out)
 }
@@ -1315,7 +1315,7 @@ fn shown(s: &mut Session, settings: &WebSettings, p: &Value, cmd: &str, count_im
     };
     let st = s.doc()?;
     let doc = &st.doc;
-    let failed = vectorcraft_render::decode_failures();
+    let failed = add_vector_render::decode_failures();
     let r = render(doc, settings).map_err(|e| bad(cmd, e))?;
     let warnings = undecoded(failed);
     let areas = doc.slice_layout();
@@ -1452,7 +1452,7 @@ fn save_color_table(s: &mut Session, p: &Value) -> Result<Value> {
             super::fileio::write_file(&path, &bytes)?;
             out["path"] = json!(path);
         }
-        None => out["dataBase64"] = json!(vectorcraft_format::base64_encode(&bytes)),
+        None => out["dataBase64"] = json!(add_vector_format::base64_encode(&bytes)),
     }
     Ok(out)
 }
@@ -1749,7 +1749,7 @@ fn optimize_to_file_size(s: &mut Session, p: &Value) -> Result<Value> {
     let settings = s.web_settings(p).map_err(|e| bad(O, e))?;
     let st = s.doc()?;
     let doc = &st.doc;
-    let failed = vectorcraft_render::decode_failures();
+    let failed = add_vector_render::decode_failures();
     let r = render(doc, &settings).map_err(|e| bad(O, e))?;
     let warnings = undecoded(failed);
     let areas = doc.slice_layout();

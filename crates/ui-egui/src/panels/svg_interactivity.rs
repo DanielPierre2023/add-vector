@@ -8,6 +8,7 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+use add_vector_doc::{NodeId, SVG_EVENTS};
 use craft::behavior::{IconId, Selection, SelectionChange, keyed};
 use craft::keymap::CommandRef;
 use craft::ui::contract::{
@@ -25,10 +26,9 @@ use craft::ui::sections::{FooterAction, FooterBar};
 use craft::ui::text::TextField;
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, SVG_EVENTS};
 
 use super::selection_len;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 pub const ID: &str = "svgInteractivity";
 
@@ -61,20 +61,20 @@ pub(crate) fn caption(label: &'static str) -> &'static str {
     crate::i18n::t(label).trim_end_matches(':')
 }
 
-fn sel_key(app: &VectorcraftApp) -> Option<SelKey> {
+fn sel_key(app: &AddVectorApp) -> Option<SelKey> {
     let st = app.session.active()?;
     let sel = &st.selection.objects;
     Some(((st.uid, st.reverts), st.revision, sel.len(), sel.first().copied(), sel.last().copied()))
 }
 
 /// The memoized [`Info`] when it was read for the current document and selection.
-fn cached(app: &VectorcraftApp) -> Option<&Info> {
+fn cached(app: &AddVectorApp) -> Option<&Info> {
     let key = sel_key(app)?;
     app.canvas.svg_info.as_ref().filter(|(k, _)| *k == key).map(|(_, v)| v)
 }
 
 /// `svgInteractivity.info`, read again only when the document or the selection changes.
-pub(crate) fn info(app: &mut VectorcraftApp) -> Info {
+pub(crate) fn info(app: &mut AddVectorApp) -> Info {
     if let Some(v) = cached(app) {
         return v.clone();
     }
@@ -94,12 +94,12 @@ pub(crate) fn info(app: &mut VectorcraftApp) -> Info {
 }
 
 /// The event picked in the panel (the first of [`SVG_EVENTS`] until one is).
-fn picked(app: &VectorcraftApp) -> &'static str {
+fn picked(app: &AddVectorApp) -> &'static str {
     let e = app.ui.svg_interactivity_panel.event.as_str();
     SVG_EVENTS.iter().find(|n| **n == e).copied().unwrap_or(SVG_EVENTS[0])
 }
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let info = info(app);
     let event = picked(app);
     let events = info.events.as_deref().unwrap_or_default();
@@ -214,13 +214,13 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// The panel (≡) menu's rows: Clear Events.
-pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_app: &AddVectorApp) -> Vec<PanelRow> {
     vec![PanelRow::Command(CommandRef::new(CLEAR_EVENTS))]
 }
 
 /// Clear Events is on while the objects have events. The panel reads the events each frame it shows; a
 /// panel that is not shown leaves the row off.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     // (Where the objects' events differ, some of them have events.)
     let any = cached(app).is_some_and(|info| info.has && info.events.as_ref().is_none_or(|l| !l.is_empty()));
     states.set(CommandRef::new(CLEAR_EVENTS), CommandState::new().enabled(any));
@@ -228,12 +228,12 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 
 /// The panel's own `ui.svgInteractivity.*` commands: it has none, because its menu row is the engine
 /// command `svgInteractivity.clearEvents`.
-pub(crate) fn run(_app: &mut VectorcraftApp, _id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(_app: &mut AddVectorApp, _id: &str, _params: &Value) -> Option<Result<Value, String>> {
     None
 }
 
 /// `ui.javascriptFilesDialog {}`: open the JavaScript Files dialog for the active document.
-pub(crate) fn files_dialog(app: &mut VectorcraftApp, _p: &Value) -> Result<Value, String> {
+pub(crate) fn files_dialog(app: &mut AddVectorApp, _p: &Value) -> Result<Value, String> {
     crate::dialogs::javascript_files::open(app)
 }
 
@@ -241,11 +241,11 @@ pub(crate) fn files_dialog(app: &mut VectorcraftApp, _p: &Value) -> Result<Value
 mod tests {
     use super::*;
     use crate::tests::panel_harness::Panel;
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
     #[test]
     fn script_draft_does_not_follow_the_editor_to_other_artwork() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         for name in ["First", "Second"] {
             app.run("file.new", json!({ "name": name, "width": 100, "height": 100 })).unwrap();
             run(&mut app, "shape.rectangle", json!({ "x": 0, "y": 0, "width": 50, "height": 50 }));
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(panel.value_role(field, multiline).as_deref(), Some("3;"));
     }
 
-    fn run(app: &mut VectorcraftApp, id: &str, p: Value) -> Value {
+    fn run(app: &mut AddVectorApp, id: &str, p: Value) -> Value {
         app.session.execute(id, &p).unwrap()
     }
 
@@ -297,13 +297,13 @@ mod tests {
             }
         }
         for frame_without_selection in [false, true] {
-            let mut app = VectorcraftApp::new(Session::new(), Default::default());
+            let mut app = AddVectorApp::new(Session::new(), Default::default());
             app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
             let id = app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap();
             let saved_script = "saved();\nreturn true;";
             app.run("svgInteractivity.setEvent", json!({"event": SVG_EVENTS[0], "script": saved_script})).unwrap();
             let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-            let dir = std::env::temp_dir().join(format!("vectorcraft-svg-revert-{}-{stamp}-{frame_without_selection}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("add-vector-svg-revert-{}-{stamp}-{frame_without_selection}", std::process::id()));
             std::fs::create_dir(&dir).unwrap();
             let saved_file = SavedDrawing(dir);
             let path = saved_file.0.join("saved.vectorcraft");
@@ -363,7 +363,7 @@ mod tests {
 
     #[test]
     fn enter_applies_the_event_script_and_shift_enter_adds_a_line() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
         run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50}));
         let mut panel = Panel::new(app, show);
@@ -372,7 +372,7 @@ mod tests {
         panel.type_text("1;");
         panel.key(egui::Key::Enter, egui::Modifiers::SHIFT);
         panel.type_text("2;");
-        let events = |app: &mut VectorcraftApp| run(app, "svgInteractivity.info", json!({}))["events"].clone();
+        let events = |app: &mut AddVectorApp| run(app, "svgInteractivity.info", json!({}))["events"].clone();
         assert_eq!(events(&mut panel.app()), json!([]), "the script is still a draft");
 
         panel.key(egui::Key::Enter, egui::Modifiers::NONE);
@@ -383,7 +383,7 @@ mod tests {
     // alongside change the language the labels are drawn in.)
     #[test]
     fn panel_lists_the_selections_events() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
         let mut panel = Panel::new(app, show);
         panel.frame();
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn keyboard_selection_edits_and_removes_the_chosen_event() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
         run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50}));
         run(&mut app, "svgInteractivity.setEvent", json!({"event": "onclick", "script": "1;"}));
@@ -462,7 +462,7 @@ mod tests {
 
     #[test]
     fn picking_an_event_reveals_its_row_in_a_short_panel() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         run(&mut app, "file.new", json!({ "width": 100, "height": 100 }));
         run(&mut app, "shape.rectangle", json!({ "x": 0, "y": 0, "width": 50, "height": 50 }));
         for (i, event) in SVG_EVENTS.into_iter().enumerate() {

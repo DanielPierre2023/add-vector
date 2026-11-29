@@ -1,8 +1,8 @@
 //! Transform panel › Align to Pixel Grid (`object.setPixelAligned`): a pixel-aligned path keeps its
 //! horizontal and vertical segments on the pixel grid through transforms.
 
+use add_vector_doc::{NodeId, NodeKind};
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, NodeKind};
 
 use crate::Session;
 
@@ -278,12 +278,12 @@ fn a_stroke_without_paint_snaps_to_whole_points() {
     let id = path(&mut s, "M10.3 20.6 L40.7 20.6 L40.7 30.3 L10.3 30.3 Z", 1.0);
     // An imported file can hold a stroke item without paint that keeps its weight.
     let n = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc).node_mut(NodeId(id)).unwrap();
-    let Some(vectorcraft_doc::AppearanceItem::Stroke(st)) =
-        n.appearance.items.iter_mut().find(|i| matches!(i, vectorcraft_doc::AppearanceItem::Stroke(_)))
+    let Some(add_vector_doc::AppearanceItem::Stroke(st)) =
+        n.appearance.items.iter_mut().find(|i| matches!(i, add_vector_doc::AppearanceItem::Stroke(_)))
     else {
         panic!("no stroke");
     };
-    st.paint = vectorcraft_color::Paint::None;
+    st.paint = add_vector_color::Paint::None;
     assert_eq!(st.width, 1.0);
     s.execute("object.setPixelAligned", &json!({})).unwrap();
     assert_eq!(points(&s, id), [(10.0, 21.0), (41.0, 21.0), (41.0, 30.0), (10.0, 30.0)]);
@@ -318,7 +318,7 @@ fn a_path_with_live_corners_snaps_its_inner_edges() {
     let base = |s: &Session| {
         let n = s.doc().unwrap().doc.node(NodeId(id)).unwrap().clone();
         let NodeKind::Path { live: Some(live), .. } = &n.kind else { panic!("no Live Corners") };
-        let vectorcraft_doc::LiveShape::Path { base, .. } = &**live else { panic!("not a path with Live Corners") };
+        let add_vector_doc::LiveShape::Path { base, .. } = &**live else { panic!("not a path with Live Corners") };
         base.anchors().map(|(_, _, a)| (a.p.x, a.p.y)).collect::<Vec<_>>()
     };
     assert!(base(&s).iter().any(|p| close(*p, (40.0, 20.3))));
@@ -410,7 +410,7 @@ fn a_linked_opacity_mask_follows_a_snap() {
     s.execute("object.setPixelAligned", &json!({"ids": [o]})).unwrap();
     let to = s.doc().unwrap().doc.node(NodeId(o)).unwrap().geometric_bounds().unwrap();
     assert_eq!(points(&s, o), [(10.0, 21.0), (41.0, 21.0), (41.0, 30.0), (10.0, 30.0)]);
-    let at = |r: vectorcraft_geom::Rect, x: f64, y: f64| ((x - r.x0) / r.width(), (y - r.y0) / r.height());
+    let at = |r: add_vector_geom::Rect, x: f64, y: f64| ((x - r.x0) / r.width(), (y - r.y0) / r.height());
     let after = mask_bounds(&s);
     assert!(close(at(to, after.x0, after.y0), at(from, mask.x0, mask.y0)), "{after:?} from {mask:?}");
     assert!(close(at(to, after.x1, after.y1), at(from, mask.x1, mask.y1)), "{after:?} from {mask:?}");
@@ -506,7 +506,7 @@ fn type_and_images_cannot_be_aligned() {
     let before = points(&s, p);
     let text = s.execute("text.create", &json!({"x": 10, "y": 100, "text": "Hi"})).unwrap()["id"].as_u64().unwrap();
     let png = crate::tests_links::png(4, 4, [255, 0, 0]);
-    s.execute("file.place", &json!({"name": "red.png", "dataBase64": vectorcraft_format::base64_encode(&png), "link": false})).unwrap();
+    s.execute("file.place", &json!({"name": "red.png", "dataBase64": add_vector_format::base64_encode(&png), "link": false})).unwrap();
     let image = {
         let st = s.doc().unwrap();
         let id = st.selection.objects[0];
@@ -535,7 +535,7 @@ fn the_property_is_saved_and_read_back() {
     let b = path(&mut s, "M110.3 20.6 L140.7 20.6 L140.7 30.3 L110.3 30.3 Z", 2.0);
     s.execute("object.setPixelAligned", &json!({"ids": [a]})).unwrap();
     let d = &s.doc().unwrap().doc;
-    let back = vectorcraft_format::load(&vectorcraft_format::save(d, false)).unwrap();
+    let back = add_vector_format::load(&add_vector_format::save(d, false)).unwrap();
     assert!(back.node(NodeId(a)).unwrap().extras().pixel_aligned);
     assert!(!back.node(NodeId(b)).unwrap().extras().pixel_aligned);
     let plain: Value = serde_json::to_value(d.node(NodeId(b)).unwrap()).unwrap();
@@ -599,7 +599,7 @@ fn the_art_of_a_linked_opacity_mask_keeps_it_aligned() {
 /// The start point of path object `id`'s placed gradient fill.
 fn gradient_start(s: &Session, id: u64) -> (f64, f64) {
     let n = s.doc().unwrap().doc.node(NodeId(id)).unwrap().clone();
-    let Some(vectorcraft_color::Paint::Gradient(g)) = n.appearance.paint_at(None, true) else { panic!("no gradient fill") };
+    let Some(add_vector_color::Paint::Gradient(g)) = n.appearance.paint_at(None, true) else { panic!("no gradient fill") };
     let p = g.geom.expect("a placed gradient").start;
     (p.x, p.y)
 }
@@ -613,8 +613,8 @@ fn placed_gradients_follow_the_snapped_path() {
     {
         let n = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc).node_mut(NodeId(id)).unwrap();
         let bounds = n.geometric_bounds().unwrap();
-        let Some(vectorcraft_doc::AppearanceItem::Fill(f)) = n.appearance.items.iter_mut().find(|i| i.is_fill()) else { panic!("no fill") };
-        let vectorcraft_color::Paint::Gradient(g) = &mut f.paint else { panic!("no gradient fill") };
+        let Some(add_vector_doc::AppearanceItem::Fill(f)) = n.appearance.items.iter_mut().find(|i| i.is_fill()) else { panic!("no fill") };
+        let add_vector_color::Paint::Gradient(g) = &mut f.paint else { panic!("no gradient fill") };
         g.pin(bounds);
     }
     s.execute("object.setPixelAligned", &json!({"ids": [id]})).unwrap();
@@ -633,7 +633,7 @@ fn strokes(s: &Session, id: u64) -> Vec<(usize, f64)> {
         .iter()
         .enumerate()
         .filter_map(|(i, it)| match it {
-            vectorcraft_doc::AppearanceItem::Stroke(st) => Some((i, st.width)),
+            add_vector_doc::AppearanceItem::Stroke(st) => Some((i, st.width)),
             _ => None,
         })
         .collect()
@@ -735,7 +735,7 @@ fn patterns_follow_the_snap_with_transform_patterns() {
     s.execute("object.setPixelAligned", &json!({"ids": [a]})).unwrap();
     let tiles = |s: &Session| {
         let n = s.doc().unwrap().doc.node(NodeId(a)).unwrap().clone();
-        let vectorcraft_color::Paint::Pattern { xf, .. } = n.appearance.fill_paint() else { panic!("no pattern fill") };
+        let add_vector_color::Paint::Pattern { xf, .. } = n.appearance.fill_paint() else { panic!("no pattern fill") };
         xf.as_coeffs()
     };
     let (before, xf) = (points(&s, a), tiles(&s));
@@ -880,16 +880,16 @@ fn align_new_objects_is_saved_and_read_back() {
     let mut s = new_doc();
     let off = serde_json::to_value(&s.doc().unwrap().doc.setup).unwrap();
     assert!(off.get("alignNewObjectsToPixelGrid").is_none(), "{off}");
-    let back = vectorcraft_format::load(&vectorcraft_format::save(&s.doc().unwrap().doc, false)).unwrap();
+    let back = add_vector_format::load(&add_vector_format::save(&s.doc().unwrap().doc, false)).unwrap();
     assert!(!back.setup.align_new_objects_to_pixel_grid);
     s.execute("document.setup", &json!({"alignNewObjectsToPixelGrid": true})).unwrap();
     let on = serde_json::to_value(&s.doc().unwrap().doc.setup).unwrap();
     assert_eq!(on["alignNewObjectsToPixelGrid"], true);
-    let back = vectorcraft_format::load(&vectorcraft_format::save(&s.doc().unwrap().doc, false)).unwrap();
+    let back = add_vector_format::load(&add_vector_format::save(&s.doc().unwrap().doc, false)).unwrap();
     assert!(back.setup.align_new_objects_to_pixel_grid);
     let mut older = on;
     older.as_object_mut().unwrap().remove("alignNewObjectsToPixelGrid");
-    assert!(!serde_json::from_value::<vectorcraft_doc::DocSetup>(older).unwrap().align_new_objects_to_pixel_grid);
+    assert!(!serde_json::from_value::<add_vector_doc::DocSetup>(older).unwrap().align_new_objects_to_pixel_grid);
 }
 
 fn selected_ids(s: &Session) -> Vec<u64> {
@@ -995,7 +995,7 @@ fn not_aligned_to_pixel_grid_leaves_out_images_symbol_instances_and_type() {
     let mut s = new_doc();
     let p = path(&mut s, "M10.3 20.6 L40.7 20.6 L40.7 30.3 L10.3 30.3 Z", 1.0);
     let png = crate::tests_links::png(4, 4, [255, 0, 0]);
-    s.execute("file.place", &json!({"name": "red.png", "dataBase64": vectorcraft_format::base64_encode(&png), "link": false})).unwrap();
+    s.execute("file.place", &json!({"name": "red.png", "dataBase64": add_vector_format::base64_encode(&png), "link": false})).unwrap();
     let image = s.doc().unwrap().selection.objects[0].0;
     let art = path(&mut s, "M60.5 60 L80 60 L80 80 L60.5 80 Z", 1.0);
     let made = s.execute("symbol.new", &json!({"name": "Mark", "ids": [art]})).unwrap()["id"].as_u64().unwrap();
@@ -1119,14 +1119,14 @@ fn not_aligned_to_pixel_grid_leaves_out_meshes_placed_documents_and_guides_but_t
     let mesh = s.execute("object.mesh.create", &json!({"ids": [filled], "rows": 2, "cols": 2})).unwrap()["ids"][0].as_u64().unwrap();
     let dir = crate::tests_links::Folder::new("pixelalign-placed");
     let file = dir.file("placed.vectorcraft");
-    let mut d = vectorcraft_doc::Document::new(50.0, 50.0);
+    let mut d = add_vector_doc::Document::new(50.0, 50.0);
     let layer = d.layers[0].id;
     let id = d.alloc_id();
-    let rect = vectorcraft_geom::shapes::rectangle(vectorcraft_geom::Rect::new(0.5, 0.5, 40.0, 40.0));
-    let paint = vectorcraft_color::Paint::solid(vectorcraft_color::Color::rgb8(20, 20, 230));
-    let look = vectorcraft_doc::Appearance::basic(paint, vectorcraft_color::Paint::None, 0.0);
-    d.insert(Some(layer), 0, vectorcraft_doc::Node::path(id, rect, look)).unwrap();
-    crate::tests_links::write(&file, &vectorcraft_format::save_file(&d));
+    let rect = add_vector_geom::shapes::rectangle(add_vector_geom::Rect::new(0.5, 0.5, 40.0, 40.0));
+    let paint = add_vector_color::Paint::solid(add_vector_color::Color::rgb8(20, 20, 230));
+    let look = add_vector_doc::Appearance::basic(paint, add_vector_color::Paint::None, 0.0);
+    d.insert(Some(layer), 0, add_vector_doc::Node::path(id, rect, look)).unwrap();
+    crate::tests_links::write(&file, &add_vector_format::save_file(&d));
     let placed = s.execute("file.place", &json!({"path": file, "at": [200, 200]})).unwrap()["ids"][0].as_u64().unwrap();
     let guide = path(&mut s, "M0 300.5 L400 300.5", 1.0);
     s.execute("view.guides.make", &json!({})).unwrap();
@@ -1177,7 +1177,7 @@ fn placed_points(s: &Session, inst: u64) -> Vec<(f64, f64)> {
 }
 
 /// The transform of symbol instance `inst`.
-fn instance_xf(s: &Session, inst: u64) -> vectorcraft_geom::Affine {
+fn instance_xf(s: &Session, inst: u64) -> add_vector_geom::Affine {
     match &s.doc().unwrap().doc.node(NodeId(inst)).unwrap().kind {
         NodeKind::SymbolInstance { xf, .. } => *xf,
         _ => panic!("{inst} is not a symbol instance"),
@@ -1255,7 +1255,7 @@ fn symbol_options_align_to_pixel_grid_snaps_instances_at_actual_size() {
     assert!(s.doc().unwrap().doc.symbol_pixel_aligned("Grid"));
     assert!(!s.doc().unwrap().doc.symbol_pixel_aligned("Px"));
     s.execute("symbol.delete", &json!({"names": ["Grid", "Px copy"]})).unwrap();
-    assert!(s.doc().unwrap().doc.unknown.get(vectorcraft_doc::SYMBOL_PIXEL_ALIGNED).is_none());
+    assert!(s.doc().unwrap().doc.unknown.get(add_vector_doc::SYMBOL_PIXEL_ALIGNED).is_none());
 
     path(&mut s, "M10 10 L20 10 L20 20 L10 20 Z", 1.0);
     assert!(s.execute("symbol.new", &json!({"alignToPixelGrid": "yes"})).is_err());
@@ -1311,7 +1311,7 @@ fn mask_art_in_a_pixel_aligned_symbol_snaps() {
     {
         let d = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc);
         let art = d.remove(NodeId(m)).unwrap();
-        d.node_mut(NodeId(r)).unwrap().extras_mut().mask = Some(Box::new(vectorcraft_doc::OpacityMask::new((*art).clone(), true)));
+        d.node_mut(NodeId(r)).unwrap().extras_mut().mask = Some(Box::new(add_vector_doc::OpacityMask::new((*art).clone(), true)));
     }
     s.execute("select.set", &json!({"ids": [r]})).unwrap();
     let inst = s.execute("symbol.new", &json!({"name": "Px", "alignToPixelGrid": true})).unwrap()["id"].as_u64().unwrap();
@@ -1345,11 +1345,11 @@ fn unlinked_mask_art_in_a_pixel_aligned_symbol_snaps_at_natural_size() {
     {
         let d = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc);
         let art = d.remove(NodeId(m)).unwrap();
-        d.node_mut(NodeId(r)).unwrap().extras_mut().mask = Some(Box::new(vectorcraft_doc::OpacityMask::new((*art).clone(), false)));
+        d.node_mut(NodeId(r)).unwrap().extras_mut().mask = Some(Box::new(add_vector_doc::OpacityMask::new((*art).clone(), false)));
     }
     s.execute("select.set", &json!({"ids": [r]})).unwrap();
     let inst = s.execute("symbol.new", &json!({"name": "Px"})).unwrap()["id"].as_u64().unwrap();
-    assert_ne!(s.doc().unwrap().doc.symbol_natural_xf("Px"), vectorcraft_geom::Affine::IDENTITY);
+    assert_ne!(s.doc().unwrap().doc.symbol_natural_xf("Px"), add_vector_geom::Affine::IDENTITY);
     {
         let d = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc);
         let sym = d.symbols.iter_mut().find(|x| x.name == "Px").unwrap();
@@ -1390,7 +1390,7 @@ fn mask_art_on_a_compound_paths_path_in_a_pixel_aligned_symbol_snaps() {
         let d = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc);
         let art = d.remove(NodeId(m)).unwrap();
         let first = d.node(NodeId(c)).unwrap().children().unwrap()[0].id;
-        d.node_mut(first).unwrap().extras_mut().mask = Some(Box::new(vectorcraft_doc::OpacityMask::new((*art).clone(), true)));
+        d.node_mut(first).unwrap().extras_mut().mask = Some(Box::new(add_vector_doc::OpacityMask::new((*art).clone(), true)));
     }
     s.execute("select.set", &json!({"ids": [c]})).unwrap();
     let inst = s.execute("symbol.new", &json!({"name": "Px", "alignToPixelGrid": true})).unwrap()["id"].as_u64().unwrap();
@@ -1426,7 +1426,7 @@ fn an_instance_in_an_opacity_mask_snaps_with_its_symbol() {
     {
         let d = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc);
         let inst = d.remove(NodeId(b)).unwrap();
-        d.node_mut(NodeId(r)).unwrap().extras_mut().mask = Some(Box::new(vectorcraft_doc::OpacityMask::new((*inst).clone(), true)));
+        d.node_mut(NodeId(r)).unwrap().extras_mut().mask = Some(Box::new(add_vector_doc::OpacityMask::new((*inst).clone(), true)));
     }
     s.execute("symbol.options", &json!({"name": "Px", "alignToPixelGrid": true})).unwrap();
     let d = &s.doc().unwrap().doc;
@@ -1448,7 +1448,7 @@ fn an_instance_snapped_to_the_grid_moves_its_linked_mask() {
         let m = path(s, "M80.25 180.5 L160.25 180.5 L160.25 240.5 L80.25 240.5 Z", 1.0);
         let d = std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc);
         let art = d.remove(NodeId(m)).unwrap();
-        let mask = vectorcraft_doc::OpacityMask { linked, ..vectorcraft_doc::OpacityMask::new((*art).clone(), true) };
+        let mask = add_vector_doc::OpacityMask { linked, ..add_vector_doc::OpacityMask::new((*art).clone(), true) };
         d.node_mut(NodeId(inst)).unwrap().extras_mut().mask = Some(Box::new(mask));
         inst
     };

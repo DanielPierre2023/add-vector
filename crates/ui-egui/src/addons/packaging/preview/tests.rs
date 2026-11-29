@@ -3,23 +3,23 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
+use add_vector_engine::Session;
+use add_vector_three_d::fold::raster::{Image, MAX_PIXELS, MAX_SIDE};
 use craft::egui::{Event, Key, Modifiers, PointerButton, Pos2, Vec2, vec2};
 use craft::ui::testing::fixture::Fixture;
 use craft::ui::testing::frames::Frames;
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
-use vectorcraft_three_d::fold::raster::{Image, MAX_PIXELS, MAX_SIDE};
 
 use super::{PrintKey, Settings, Shown, View, inside_color, show, status};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::thumb_worker::SETTLE_SECS;
 
 /// An app with a tray blank (a 100 pt base at x 140 to 240, y 140 to 240, and a 40 pt wall on each
 /// side) and a red square printed on the base, nothing selected → (app, the red square's id).
-fn app() -> (VectorcraftApp, u64) {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app() -> (AddVectorApp, u64) {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
-    let path = |app: &mut VectorcraftApp, d: &str| app.run("path.create", json!({ "d": d })).unwrap()["id"].as_u64().unwrap();
+    let path = |app: &mut AddVectorApp, d: &str| app.run("path.create", json!({ "d": d })).unwrap()["id"].as_u64().unwrap();
     let outline = path(&mut app, "M140 100 L240 100 L240 140 L280 140 L280 240 L240 240 L240 280 L140 280 L140 240 L100 240 L100 140 L140 140 Z");
     let creases = [
         path(&mut app, "M140 140 L240 140"),
@@ -63,7 +63,7 @@ impl Window {
         Window { frames, room }
     }
 
-    fn frame(&mut self, app: &mut VectorcraftApp) {
+    fn frame(&mut self, app: &mut AddVectorApp) {
         let room = self.room;
         self.frames.frame(vec![], |ui| {
             ui.allocate_ui(room, |ui| show(app, ui));
@@ -71,7 +71,7 @@ impl Window {
     }
 
     /// Frames until the print of the document as it is has been rendered and drawn.
-    fn settle(&mut self, app: &mut VectorcraftApp) -> Shown {
+    fn settle(&mut self, app: &mut AddVectorApp) -> Shown {
         for _ in 0..SETTLE_FRAMES {
             tick(app);
             self.frame(app);
@@ -97,26 +97,26 @@ const TICK_SECS: f64 = 1.0;
 
 /// Moves the app's clock on by [`TICK_SECS`], so the next frame finds a document that changed
 /// before it settled.
-fn tick(app: &mut VectorcraftApp) {
+fn tick(app: &mut AddVectorApp) {
     app.now_override = Some(app.now() + TICK_SECS);
 }
 
 /// Whether the print shown is the one of the document and Show Fold Lines setting as they are.
-fn print_ready(app: &VectorcraftApp) -> bool {
+fn print_ready(app: &AddVectorApp) -> bool {
     let view = &app.addon_panels.fold_view;
     let wanted = (app.session.active().map(|st| st.revision), app.ui.fold_preview.show_fold_lines);
     view.pending.is_none() && view.print.as_ref().map(|(k, _)| (Some(k.revision), k.fold_lines)) == Some(wanted)
 }
 
 /// Waits until the queued print has rendered, so the next frame takes it in.
-fn finish_print(app: &VectorcraftApp) {
+fn finish_print(app: &AddVectorApp) {
     if let Some(queue) = &app.addon_panels.fold_view.prints {
         assert!(queue.finish(Duration::MAX), "the print queue finishes its work");
     }
 }
 
 /// Draws the window in a 520 × 440 room and settles it.
-fn drawn(app: &mut VectorcraftApp) -> Shown {
+fn drawn(app: &mut AddVectorApp) -> Shown {
     Window::new(1.0, vec2(520.0, 440.0)).settle(app)
 }
 
@@ -219,7 +219,7 @@ fn a_changed_document_is_printed_again_once_it_has_settled_on_the_app_clock() {
     let mut window = Window::new(1.0, vec2(520.0, 440.0));
     app.run("ui.foldPreview", json!({"amount": 0, "view": "front"})).unwrap();
     window.settle(&mut app);
-    let printed = |app: &VectorcraftApp| app.addon_panels.fold_view.print.as_ref().map(|(k, _)| k.revision);
+    let printed = |app: &AddVectorApp| app.addon_panels.fold_view.print.as_ref().map(|(k, _)| k.revision);
     let before = printed(&app);
     app.run("shape.rectangle", json!({"x": 350, "y": 350, "width": 10, "height": 10})).unwrap();
     // The frame that sees the change, and a frame before the clock has moved on by the settle time,
@@ -334,7 +334,7 @@ fn saved_settings_out_of_range_are_brought_into_range() {
 
 /// The app showing the tray flat from the front, in a [`Fixture`] 520 × 440 points big.
 struct Rig {
-    app: Rc<RefCell<VectorcraftApp>>,
+    app: Rc<RefCell<AddVectorApp>>,
     fx: Fixture,
 }
 
@@ -533,8 +533,8 @@ fn the_view_is_folded_and_drawn_again_only_when_something_changes() {
 #[test]
 fn a_print_of_another_blank_or_setting_is_not_drawn_while_the_new_one_renders() {
     let key = PrintKey { uid: 1, revision: 5, fold_lines: false, region: [0, 0, 10, 10], width: 1, height: 1 };
-    let region = vectorcraft_geom::Rect::new(0.0, 0.0, 10.0, 10.0);
-    let print = vectorcraft_three_d::fold::raster::Print::new(region, 1, 1, vec![255; 4]).expect("a print");
+    let region = add_vector_geom::Rect::new(0.0, 0.0, 10.0, 10.0);
+    let print = add_vector_three_d::fold::raster::Print::new(region, 1, 1, vec![255; 4]).expect("a print");
     let view = View { print: Some((key, Arc::new(print))), ..Default::default() };
     assert!(view.print_for(&PrintKey { revision: 6, ..key }).is_some(), "a newer revision of the same blank keeps the last print");
     for other in [PrintKey { uid: 2, ..key }, PrintKey { fold_lines: true, ..key }, PrintKey { region: [0, 0, 20, 10], ..key }] {
@@ -544,7 +544,7 @@ fn a_print_of_another_blank_or_setting_is_not_drawn_while_the_new_one_renders() 
 
 #[test]
 fn the_status_line_reports_open_joints_crossing_panels_and_other_blanks() {
-    use vectorcraft_three_d::fold::{Blank, Folded, FoldedHinge};
+    use add_vector_three_d::fold::{Blank, Folded, FoldedHinge};
     let hinge = |tree, closes, gap| FoldedHinge { a: 0, b: 1, angle: 90.0, tree, closes, gap };
     let f = Folded {
         base: 0,

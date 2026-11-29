@@ -3,6 +3,8 @@
 
 use std::ops::RangeInclusive;
 
+use add_vector_doc::{LiveShape, Node, NodeKind};
+use add_vector_geom::shapes::CornerKind;
 use craft::behavior::Mixed;
 use craft::ui::buttons::Button;
 use craft::ui::contract::{Bind, Bracket, Props as _, Show as _, ShowContainer as _};
@@ -13,10 +15,8 @@ use craft::ui::text::{NumberField, link_toggle};
 use craft::ui::value_drag::Slider;
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_doc::{LiveShape, Node, NodeKind};
-use vectorcraft_geom::shapes::CornerKind;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::canvas::rulers::general_lengths;
 use crate::edits::{EditPath, apply_edits};
 use crate::panels::{corner_entries, corner_radius_field, corner_radius_row, corner_style};
@@ -37,7 +37,7 @@ const SIDES_SLIDER: RangeInclusive<f64> = 3.0..=20.0;
 /// first three the Contextual Task Bar). `headed` adds the Rectangle and Polygon Properties headings; an ellipse's
 /// and a line's heading always show. Returns false, drawing nothing, for other live shapes, and for a line unless
 /// every selected object is one.
-pub(crate) fn live_shape_rows(app: &mut VectorcraftApp, ui: &mut Ui, n: &Node, live: &LiveShape, headed: bool) -> bool {
+pub(crate) fn live_shape_rows(app: &mut AddVectorApp, ui: &mut Ui, n: &Node, live: &LiveShape, headed: bool) -> bool {
     match live {
         LiveShape::Rectangle { .. } => under_heading(ui, headed.then(|| tl!("Rectangle Properties:")), |ui| {
             angle_row(app, ui, live, "rectangleAngle");
@@ -65,14 +65,14 @@ fn under_heading(ui: &mut Ui, heading: Option<&'static str>, mut rows: impl FnMu
 }
 
 /// Runs `object.setLiveShape` with `params`, reporting a refusal in the status bar.
-fn set_live_shape(app: &mut VectorcraftApp, params: Value) {
+fn set_live_shape(app: &mut AddVectorApp, params: Value) {
     if let Err(e) = app.run("object.setLiveShape", params) {
         app.status(e);
     }
 }
 
 /// One labelled number field whose edits send `params(number)` to `object.setLiveShape`; a scrub is one undo step.
-fn number_row(app: &mut VectorcraftApp, ui: &mut Ui, label: &'static str, value: Option<f64>, quantity: Quantity, params: impl Fn(f64) -> Value) {
+fn number_row(app: &mut AddVectorApp, ui: &mut Ui, label: &'static str, value: Option<f64>, quantity: Quantity, params: impl Fn(f64) -> Value) {
     let mut edit = None;
     Field::new(label).show(ui, |ui, _| {
         let bind = Bind::given(value);
@@ -95,7 +95,7 @@ fn number_row(app: &mut VectorcraftApp, ui: &mut Ui, label: &'static str, value:
 /// A live rectangle's, ellipse's or polygon's Angle row (counterclockwise): the angle the selected shapes of its
 /// kind share, blank when they differ. `key` is the `object.setLiveShape` param an edit sets, which turns each of
 /// them about its own center.
-fn angle_row(app: &mut VectorcraftApp, ui: &mut Ui, live: &LiveShape, key: &'static str) {
+fn angle_row(app: &mut AddVectorApp, ui: &mut Ui, live: &LiveShape, key: &'static str) {
     let angle = shared_shape_angle(app, live);
     number_row(app, ui, tl!("Angle"), angle, Quantity::Degrees, |a| json!({ key: a }));
 }
@@ -103,7 +103,7 @@ fn angle_row(app: &mut VectorcraftApp, ui: &mut Ui, live: &LiveShape, key: &'sta
 /// The angle ([`LiveShape::shape_angle`]) every selected live shape of `live`'s kind shares, `None` when they
 /// differ. Measured once per (document uid, revision) and kind: the panels read it every frame, and Select All can
 /// select hundreds of thousands of shapes.
-fn shared_shape_angle(app: &mut VectorcraftApp, live: &LiveShape) -> Option<f64> {
+fn shared_shape_angle(app: &mut AddVectorApp, live: &LiveShape) -> Option<f64> {
     let st = app.session.active()?;
     let key = (st.uid, st.revision, std::mem::discriminant(live));
     if let Some((k, angle)) = &app.canvas.shape_angle
@@ -133,7 +133,7 @@ fn shared_shape_angle(app: &mut VectorcraftApp, live: &LiveShape) -> Option<f64>
 }
 
 /// Whether every selected object is a live line (and one is selected).
-fn only_lines_selected(app: &VectorcraftApp) -> bool {
+fn only_lines_selected(app: &AddVectorApp) -> bool {
     let Some(st) = app.session.active() else { return false };
     let line = |n: &Node| matches!(&n.kind, NodeKind::Path { live: Some(l), .. } if matches!(**l, LiveShape::Line { .. }));
     !st.selection.objects.is_empty() && st.selection.objects.iter().all(|o| st.doc.node(*o).is_some_and(line))
@@ -143,7 +143,7 @@ fn only_lines_selected(app: &VectorcraftApp) -> bool {
 /// 3 o'clock, from its first end to its second). A new length keeps each selected line's first end in place, and a
 /// new angle turns each one about its midpoint. Returns false, drawing nothing, unless every selected object is a
 /// live line.
-fn line_rows(app: &mut VectorcraftApp, ui: &mut Ui, live: &LiveShape) -> bool {
+fn line_rows(app: &mut AddVectorApp, ui: &mut Ui, live: &LiveShape) -> bool {
     if !only_lines_selected(app) {
         return false;
     }
@@ -157,7 +157,7 @@ fn line_rows(app: &mut VectorcraftApp, ui: &mut Ui, live: &LiveShape) -> bool {
 /// An ellipse's Pie Start and End Angle (degrees, counterclockwise from 3 o'clock; 0 to 360 is the whole
 /// ellipse), the Constrain Pie Angle link beside them, and Invert Pie, which shows the other part of it. With the
 /// link on, a typed angle moves the other one by as much, so each selected ellipse keeps its span.
-fn pie_rows(app: &mut VectorcraftApp, ui: &mut Ui, pie: (f64, f64)) {
+fn pie_rows(app: &mut AddVectorApp, ui: &mut Ui, pie: (f64, f64)) {
     let constrain = app.ui.constrain_pie_angle;
     // The link sits halfway between the two fields, with no bracket drawn to them.
     Row::new().bracket(Bracket::Unlinked).show(ui, |ui, _| {
@@ -177,7 +177,7 @@ fn pie_rows(app: &mut VectorcraftApp, ui: &mut Ui, pie: (f64, f64)) {
 
 /// A live polygon's Polygon Properties: its side count (a field and a slider), angle (counterclockwise), corner
 /// type and radius, radius (center to vertex) and side length, and Make Sides Equal, which an uneven scale enables.
-fn polygon_rows(app: &mut VectorcraftApp, ui: &mut Ui, n: &Node, live: &LiveShape) {
+fn polygon_rows(app: &mut AddVectorApp, ui: &mut Ui, n: &Node, live: &LiveShape) {
     let LiveShape::Polygon { sides, .. } = live else { return };
     let radius = live.polygon_radius();
     let side = radius.map(|r| 2.0 * r * (std::f64::consts::PI / f64::from((*sides).max(3))).sin());
@@ -196,7 +196,7 @@ fn polygon_rows(app: &mut VectorcraftApp, ui: &mut Ui, n: &Node, live: &LiveShap
 /// over [`SIDES_SLIDER`]. A typed count is one undo step. A slider drag previews the count and its release records
 /// one undo step; Escape during the drag puts the count back. A click on the rail or an arrow key sets the count in
 /// one undo step. A count above 20 puts the thumb at the rail's right end, and screen readers read the real count.
-fn sides_row(app: &mut VectorcraftApp, ui: &mut Ui, sides: u32) {
+fn sides_row(app: &mut AddVectorApp, ui: &mut Ui, sides: u32) {
     let label = tl!("Sides");
     let count = f64::from(sides);
     let (mut typed, mut slid) = (None, None);
@@ -230,7 +230,7 @@ fn sides_row(app: &mut VectorcraftApp, ui: &mut Ui, sides: u32) {
 }
 
 /// The polygon's Corner type select, blank while `kind` is `None` (the corners differ).
-fn corner_kind_row(app: &mut VectorcraftApp, ui: &mut Ui, kind: Option<CornerKind>) {
+fn corner_kind_row(app: &mut AddVectorApp, ui: &mut Ui, kind: Option<CornerKind>) {
     let entries = corner_entries();
     let mut edit = None;
     Field::new(tl!("Corner")).show(ui, |ui, _| {

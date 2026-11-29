@@ -15,11 +15,11 @@ pub type ReadHeadFn = Box<dyn Fn(&str, usize) -> Result<Vec<u8>, String>>;
 pub type WriteFn = Box<dyn FnMut(&str, &[u8]) -> Result<(), String>>;
 
 /// A save writer that keeps typed filesystem failures, on either the UI or background thread.
-pub type SaveWriteFn = Arc<dyn Fn(&str, &[u8]) -> vectorcraft_engine::Result<()> + Send + Sync>;
+pub type SaveWriteFn = Arc<dyn Fn(&str, &[u8]) -> add_vector_engine::Result<()> + Send + Sync>;
 
 /// A typed save writer for native files encoded directly into the output.
 pub type SaveStreamFn =
-    Arc<dyn Fn(&str, &mut dyn FnMut(&mut dyn std::io::Write) -> std::io::Result<()>) -> vectorcraft_engine::Result<()> + Send + Sync>;
+    Arc<dyn Fn(&str, &mut dyn FnMut(&mut dyn std::io::Write) -> std::io::Result<()>) -> add_vector_engine::Result<()> + Send + Sync>;
 
 /// Shared, so Background Save and Export can check from a worker thread too.
 pub type ExistsFn = Arc<dyn Fn(&str) -> bool + Send + Sync>;
@@ -101,10 +101,10 @@ pub struct Services {
     /// Open a file (or a folder) in the system's default app for it (desktop: Edit Original, Show
     /// Package). Without it (the web) those answer with an error.
     pub open_file: Option<RevealFn>,
-    /// Open a file in PhotoCraft where it is installed (desktop: Edit Original of a raster image
+    /// Open a file in ADD Photo where it is installed (desktop: Edit Original of a raster image
     /// with Preferences › File Handling › Use System Defaults for Edit Original off); `Ok(false)`
     /// when it isn't. Without it Edit Original uses `open_file`.
-    pub open_in_photocraft: Option<OpenInFn>,
+    pub open_in_add_photo: Option<OpenInFn>,
     /// Validate a native-picked application before keeping it as the raster editor.
     pub check_application: Option<CheckApplicationFn>,
     /// Launch a native-picked application with one file argument; false only when absent.
@@ -114,8 +114,8 @@ pub struct Services {
     /// once where there are no threads, and a module is checked on the page.
     pub plugin_workers: Option<Box<dyn crate::plugin_runs::Workers>>,
     /// Where Data Recovery keeps its copies when not in a folder (the web's browser storage;
-    /// tests): installed into the session ([`vectorcraft_engine::cmd::recovery`]).
-    pub recovery_store: Option<std::sync::Arc<dyn vectorcraft_engine::cmd::recovery::RecoveryStore>>,
+    /// tests): installed into the session ([`add_vector_engine::cmd::recovery`]).
+    pub recovery_store: Option<std::sync::Arc<dyn add_vector_engine::cmd::recovery::RecoveryStore>>,
     /// File → Print: the system's printers and print queue (desktop), the browser's print dialog
     /// (web). Without it Print saves the job as a PDF.
     pub print: Option<Box<dyn print::PrintService>>,

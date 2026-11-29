@@ -225,7 +225,7 @@ fn batch_folder(s: &mut Session, cmd: &str, p: &Value, override_open: bool, run:
         let ext = super::extension(path);
         let base = source_stem(std::path::Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or(""));
         let own = place.as_ref().filter(|(_, own)| *own).map(|(name, _)| name.clone());
-        let pick = |doc: &vectorcraft_doc::Document| {
+        let pick = |doc: &add_vector_doc::Document| {
             let outputs = dataset_output_extensions(&run, doc, &ext);
             picker.pick(&base, |stem| output_names(run.dest_folder, stem, &outputs, doc), own.as_deref())
         };
@@ -299,7 +299,7 @@ fn source_stem(stem: &str) -> String {
 /// The names in lower case of the files and folders that a source with the stem `stem` writes
 /// into the destination folder ([`dataset_output_paths`]), artboard files included.
 #[cfg(not(target_arch = "wasm32"))]
-fn output_names(folder: Option<&str>, stem: &str, outputs: &[DatasetOutput], doc: &vectorcraft_doc::Document) -> Vec<String> {
+fn output_names(folder: Option<&str>, stem: &str, outputs: &[DatasetOutput], doc: &add_vector_doc::Document) -> Vec<String> {
     dataset_output_paths(folder, stem, outputs, doc)
         .iter()
         .filter_map(|path| path.file_name().and_then(|name| name.to_str()).map(str::to_lowercase))
@@ -385,7 +385,7 @@ pub(crate) fn action_step(index: usize, id: &str, reason: &str) -> String {
     if id.is_empty() {
         format!("action step {n} failed: {reason}")
     } else {
-        format!("action step {n} (`{}`) failed: {reason}", vectorcraft_apischema::shown_key(id))
+        format!("action step {n} (`{}`) failed: {reason}", add_vector_apischema::shown_key(id))
     }
 }
 
@@ -407,7 +407,7 @@ fn process_one_file(
     places: &[usize],
     path: &str,
     ext: &str,
-    stem_for: impl FnOnce(&vectorcraft_doc::Document) -> String,
+    stem_for: impl FnOnce(&add_vector_doc::Document) -> String,
 ) -> Result<Value> {
     s.execute("document.open", &json!({"path": path}))?;
     let stem = stem_for(&s.doc()?.doc);
@@ -463,7 +463,7 @@ fn finish_destination(s: &mut Session, run: &Run<'_>, stem: &str, ext: &str, sou
 /// suffixes when a stem was used earlier or its output already exists in a folder the batch may
 /// read and write.
 #[cfg(not(target_arch = "wasm32"))]
-fn dataset_stems(names: &[String], doc_stem: &str, naming: &str, run: &Run<'_>, doc: &vectorcraft_doc::Document) -> Result<Vec<String>> {
+fn dataset_stems(names: &[String], doc_stem: &str, naming: &str, run: &Run<'_>, doc: &add_vector_doc::Document) -> Result<Vec<String>> {
     use super::screens::{file_part, safe_file_name};
 
     if !matches!(naming, "fileNumber" | "fileDataSetName" | "dataSetName") {
@@ -521,12 +521,12 @@ struct DatasetOutput {
 }
 
 /// Lists step output extensions and reserves artboard file names for saves with any artboard or
-/// exports with multiple artboards. Per-artboard names count for vectorcraft, template, AI and AIT
+/// exports with multiple artboards. Per-artboard names count for add-vector, template, AI and AIT
 /// saves and SVG, SVGZ, EPS, raster, DXF, EMF, WMF and AI exports. An Export for Screens or Export
 /// Assets step reserves the folder `{stem}` ([`rewrite_paths`]). A step without a format and the
-/// Folder destination write `default_ext` (`vectorcraft` when it is empty).
+/// Folder destination write `default_ext` (`add-vector` when it is empty).
 #[cfg(not(target_arch = "wasm32"))]
-fn dataset_output_extensions(run: &Run<'_>, doc: &vectorcraft_doc::Document, default_ext: &str) -> Vec<DatasetOutput> {
+fn dataset_output_extensions(run: &Run<'_>, doc: &add_vector_doc::Document, default_ext: &str) -> Vec<DatasetOutput> {
     let default_ext = if default_ext.is_empty() { "vectorcraft" } else { default_ext };
     let mut outputs = Vec::new();
     if run.destination == "folder" {
@@ -584,7 +584,7 @@ fn dataset_output_extensions(run: &Run<'_>, doc: &vectorcraft_doc::Document, def
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn dataset_output_exists(folder: Option<&str>, stem: &str, outputs: &[DatasetOutput], doc: &vectorcraft_doc::Document) -> bool {
+fn dataset_output_exists(folder: Option<&str>, stem: &str, outputs: &[DatasetOutput], doc: &add_vector_doc::Document) -> bool {
     let Some(folder) = folder else { return false };
     if super::may_read(folder).is_err() || super::may_write(folder).is_err() {
         return false;
@@ -596,7 +596,7 @@ fn dataset_output_exists(folder: Option<&str>, stem: &str, outputs: &[DatasetOut
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn dataset_output_paths(folder: Option<&str>, stem: &str, outputs: &[DatasetOutput], doc: &vectorcraft_doc::Document) -> Vec<std::path::PathBuf> {
+fn dataset_output_paths(folder: Option<&str>, stem: &str, outputs: &[DatasetOutput], doc: &add_vector_doc::Document) -> Vec<std::path::PathBuf> {
     let Some(folder) = folder else { return Vec::new() };
     let boards: Vec<_> = (0..doc.artboards.len()).collect();
     let mut parts = super::artboard_file_names(doc, &boards);
@@ -1565,7 +1565,7 @@ mod tests {
             dest_folder: None,
             dataset_file_naming: "fileDataSetName",
         };
-        let stems = dataset_stems(&names, "source", "fileNumber", &run, &vectorcraft_doc::Document::new(100.0, 80.0)).unwrap();
+        let stems = dataset_stems(&names, "source", "fileNumber", &run, &add_vector_doc::Document::new(100.0, 80.0)).unwrap();
         for n in [1, 2, 10, 100, 500] {
             assert_eq!(stems[n - 1], format!("source{n:03}"));
         }
@@ -1813,7 +1813,7 @@ mod tests {
         };
         crate::file_access::confine(Some(&roots), || {
             assert_eq!(
-                dataset_stems(&["Alpha".into()], "source", "dataSetName", &run, &vectorcraft_doc::Document::new(100.0, 80.0)).unwrap(),
+                dataset_stems(&["Alpha".into()], "source", "dataSetName", &run, &add_vector_doc::Document::new(100.0, 80.0)).unwrap(),
                 ["Alpha"]
             );
             let mut s = with_data_sets(&["Alpha"]);
@@ -1851,7 +1851,7 @@ mod tests {
                 dataset_file_naming: "fileDataSetName",
             };
             assert_eq!(
-                dataset_stems(&["Alpha".into()], "source", "dataSetName", &run, &vectorcraft_doc::Document::new(100.0, 80.0))
+                dataset_stems(&["Alpha".into()], "source", "dataSetName", &run, &add_vector_doc::Document::new(100.0, 80.0))
                     .unwrap_or_else(|e| panic!("{format}: {e}")),
                 ["Alpha"],
                 "{format}"
@@ -1878,13 +1878,10 @@ mod tests {
             dataset_file_naming: "fileDataSetName",
         };
         assert_eq!(
-            dataset_stems(&[".".into(), "..".into()], ".", "dataSetName", &run, &vectorcraft_doc::Document::new(100.0, 80.0)).unwrap(),
+            dataset_stems(&[".".into(), "..".into()], ".", "dataSetName", &run, &add_vector_doc::Document::new(100.0, 80.0)).unwrap(),
             ["Untitled001", "Untitled002"]
         );
-        assert_eq!(
-            dataset_stems(&["Alpha".into()], "..", "fileNumber", &run, &vectorcraft_doc::Document::new(100.0, 80.0)).unwrap(),
-            ["Untitled001"]
-        );
+        assert_eq!(dataset_stems(&["Alpha".into()], "..", "fileNumber", &run, &add_vector_doc::Document::new(100.0, 80.0)).unwrap(), ["Untitled001"]);
         let output = root.join("named");
         let mut s = with_data_sets(&[".", ".."]);
         let r = named_batch(&mut s, &output, Some("dataSetName"));
@@ -1903,7 +1900,7 @@ mod tests {
             Some(&folder),
             "../outside",
             &[DatasetOutput { ext: "svg".into(), artboards: false, joiner: "-", folder: false }],
-            &vectorcraft_doc::Document::new(100.0, 80.0),
+            &add_vector_doc::Document::new(100.0, 80.0),
         ));
     }
 

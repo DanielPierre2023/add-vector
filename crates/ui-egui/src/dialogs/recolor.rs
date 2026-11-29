@@ -120,6 +120,13 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::sync::{Arc, Weak};
 
+use add_vector_color::harmony::{self, Harmony, move_on_wheel};
+use add_vector_color::recolor::{ColorKey, GlobalAdjust, Method};
+use add_vector_color::{Color, keep_model};
+use add_vector_doc::Selection as ArtworkSelection;
+use add_vector_engine::cmd::color_value;
+use add_vector_engine::cmd::fileio::builtin_open_filters;
+use add_vector_engine::cmd::swatchlib;
 use craft::behavior::edit_history::{EditHistory, Step};
 use craft::behavior::{ColumnKey, ColumnWidth, EditEvent, IconId, Mixed, Selection, SelectionChange, keyed};
 use craft::color_ui::ui::{ChannelRow, ChannelUnit, ColorPanelMode, DiscRadius, patch_at};
@@ -148,17 +155,10 @@ use craft::ui::tabs::{Tab, TabKind, TabStrip};
 use craft::ui::text::{HexField, TextField};
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_color::harmony::{self, Harmony, move_on_wheel};
-use vectorcraft_color::recolor::{ColorKey, GlobalAdjust, Method};
-use vectorcraft_color::{Color, keep_model};
-use vectorcraft_doc::Selection as ArtworkSelection;
-use vectorcraft_engine::cmd::color_value;
-use vectorcraft_engine::cmd::fileio::builtin_open_filters;
-use vectorcraft_engine::cmd::swatchlib;
 
 use super::host::{HeldOptions, open_held_with};
 use super::preview::LivePreview;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::color::{color_of_values, working_rgb};
 use crate::panels::library_panel;
 use crate::panels::swatches::{DOCUMENT_SWATCHES, colour_libraries, limit_key};
@@ -233,7 +233,7 @@ impl Fields {
     pub(crate) fn f64(&self, k: &str, d: f64) -> f64 {
         match self.fields.get(k) {
             Some(Value::Number(n)) => n.as_f64().unwrap_or(d),
-            Some(Value::String(s)) => vectorcraft_doc::Unit::Points.parse(s).unwrap_or(d),
+            Some(Value::String(s)) => add_vector_doc::Unit::Points.parse(s).unwrap_or(d),
             _ => d,
         }
     }
@@ -267,7 +267,7 @@ pub(crate) struct Open {
 }
 
 impl Open {
-    fn owns_preview(&self, app: &VectorcraftApp) -> bool {
+    fn owns_preview(&self, app: &AddVectorApp) -> bool {
         let Some(selection) = &self.preview_selection else { return false };
         app.session.active().is_some_and(|state| {
             (state.uid, state.reverts) == (self.document, self.reverts)
@@ -275,7 +275,7 @@ impl Open {
         })
     }
 
-    fn problem(&self, app: &VectorcraftApp) -> Option<&'static str> {
+    fn problem(&self, app: &AddVectorApp) -> Option<&'static str> {
         let Some(state) = app.session.active().filter(|state| state.uid == self.document) else {
             return Some("Return to the document where Recolor Artwork opened.");
         };
@@ -293,7 +293,7 @@ impl Open {
         std::mem::take(&mut self.preview)
     }
 
-    fn cancel(&mut self, app: &mut VectorcraftApp) {
+    fn cancel(&mut self, app: &mut AddVectorApp) {
         let owns_preview = self.owns_preview(app);
         let preview = self.take_preview();
         if owns_preview {
@@ -308,7 +308,7 @@ impl Open {
 /// is a count (an n-colour job) or the new colours to assign (without art or a group they are the
 /// rows, which OK saves as a new colour group); `library` limits to a library or "document" (""
 /// picks the first library). With `preset: true` the Recolor with Preset dialog opens first.
-pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     match p.get("preset") {
         None | Some(Value::Bool(false)) => {}
         Some(Value::Bool(true)) => return super::recolor_preset::open(app, p),
@@ -386,7 +386,7 @@ pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 
 /// Recolor Artwork closed with Cancel: its preview goes and its record with it, unless a Recolor
 /// Artwork opened over it holds the record now.
-fn cancelled(app: &mut VectorcraftApp) {
+fn cancelled(app: &mut AddVectorApp) {
     if app.dialogs().is_some_and(|dialogs| dialogs.with(|host| host.is_open::<RecolorDialog>())) {
         return;
     }
@@ -403,7 +403,7 @@ fn key(c: &Color) -> Value {
 const NEW_GROUP: &str = "Color Group";
 
 /// Ends an open Recolor Artwork as Cancel ends it: its preview is rolled back and it closes.
-pub(super) fn cancel_open(app: &mut VectorcraftApp) {
+pub(super) fn cancel_open(app: &mut AddVectorApp) {
     let Some(mut old) = app.color_dialogs.recolor.take() else { return };
     let id = old.id;
     old.cancel(app);
@@ -414,14 +414,14 @@ pub(super) fn cancel_open(app: &mut VectorcraftApp) {
     }
 }
 
-fn first_library(app: &VectorcraftApp) -> Option<String> {
+fn first_library(app: &AddVectorApp) -> Option<String> {
     colour_libraries(app).into_iter().next().map(|l| l.id)
 }
 
 /// Limit to Library's choices: the key `limitTo` takes and the name the menu shows. None, the
 /// document's swatches, then the colour libraries: the built-in ones translated, those the user
 /// saved or loaded by their names.
-pub(super) fn library_choices(app: &VectorcraftApp) -> Vec<(String, String)> {
+pub(super) fn library_choices(app: &AddVectorApp) -> Vec<(String, String)> {
     let libs = colour_libraries(app);
     let fixed = [("", tl!("None")), (swatchlib::DOCUMENT_SWATCHES, tl!(DOCUMENT_SWATCHES))].map(|(k, n)| (k.to_owned(), n.to_owned()));
     let named = libs.iter().map(|l| (l.id.clone(), library_panel::library_name(&l.id, &l.name).to_owned()));
@@ -430,7 +430,7 @@ pub(super) fn library_choices(app: &VectorcraftApp) -> Vec<(String, String)> {
 
 /// The `limitTo` key of `ui.recolorDialog`'s `library`: none without it or for null, the first
 /// library for ""; a `library` that is not a string is an error.
-pub(super) fn library_param(app: &VectorcraftApp, p: &Value) -> Result<String, String> {
+pub(super) fn library_param(app: &AddVectorApp, p: &Value) -> Result<String, String> {
     match p.get("library") {
         Some(Value::String(l)) if l.is_empty() => Ok(first_library(app).unwrap_or_default()),
         Some(Value::String(l)) => limit_key(app, l),
@@ -450,7 +450,7 @@ fn reduce_params(d: &Fields) -> Value {
 
 /// Reduce the art's colours into rows again when the count, preserve flags or library changed
 /// (assigning a group's colours or the opener's colours as the new colours).
-fn sync(app: &mut VectorcraftApp, d: &mut Fields) {
+fn sync(app: &mut AddVectorApp, d: &mut Fields) {
     const DONE: &str = REDUCED;
     let sig = reduce_params(d);
     if !d.bool("__art") || d.fields.get(DONE) == Some(&sig) {
@@ -516,7 +516,7 @@ const SHARES_OF: &str = "__sharesOf";
 const SAVE_GROUP: &str = "__saveGroup";
 
 /// Cancel the preview, so commands read the art's own colors; the pump runs it again afterwards.
-fn cancel_preview(app: &mut VectorcraftApp) {
+fn cancel_preview(app: &mut AddVectorApp) {
     if let Some(mut open) = app.color_dialogs.recolor.take() {
         open.cancel(app);
         app.color_dialogs.recolor = Some(open);
@@ -526,7 +526,7 @@ fn cancel_preview(app: &mut VectorcraftApp) {
 /// With art: when `weights` changed, move the rows' current colors toward them
 /// (`recolor.weigh`); when the rows' current colors changed, read each row's share of the art's
 /// uses again.
-fn sync_weights(app: &mut VectorcraftApp, d: &mut Fields) {
+fn sync_weights(app: &mut AddVectorApp, d: &mut Fields) {
     if !d.bool("__art") {
         return;
     }
@@ -581,7 +581,7 @@ fn prominent_parts(d: &Fields, rows: &[Value]) -> Vec<(usize, f64)> {
 /// The colors a new color group takes from rows `rs`: each row's new color with the Global Adjust,
 /// snapped to Limit to Library, as `recolor.apply` gives them to a group; a row without a new color
 /// gives its first current color, which the art keeps.
-fn group_colors<'a>(app: &VectorcraftApp, d: &Fields, rs: impl Iterator<Item = &'a Value>) -> Vec<Value> {
+fn group_colors<'a>(app: &AddVectorApp, d: &Fields, rs: impl Iterator<Item = &'a Value>) -> Vec<Value> {
     let adjust = global_adjust(adjust_values(d));
     let limit = d.str("limitTo");
     let palette = Some(limit).filter(|l| !l.is_empty()).and_then(|l| swatchlib::limit_palette(&app.session, &l));
@@ -600,7 +600,7 @@ fn group_colors<'a>(app: &VectorcraftApp, d: &Fields, rs: impl Iterator<Item = &
 /// hold current colors or were added on the Edit tab (Save All Colors, in row order) or of the
 /// Prominent Colors bar (Save Prominent Colors, in its order) as a new color group, a step of its
 /// own (`swatch.newGroup`). Either way a row whose new color was removed gives none.
-fn save_group(app: &mut VectorcraftApp, d: &mut Fields, which: &str) -> Result<(), String> {
+fn save_group(app: &mut AddVectorApp, d: &mut Fields, which: &str) -> Result<(), String> {
     let rs = rows(d);
     let order: Vec<usize> = match which {
         "prominent" => prominent_parts(d, &rs).into_iter().map(|p| p.0).filter(|&i| to_color(&rs[i]).is_some()).collect(),
@@ -616,7 +616,7 @@ fn save_group(app: &mut VectorcraftApp, d: &mut Fields, which: &str) -> Result<(
 }
 
 /// The colors of the document's color groups, by name, in the Swatches panel's order.
-fn doc_groups(app: &VectorcraftApp) -> Vec<(String, Vec<Color>)> {
+fn doc_groups(app: &AddVectorApp) -> Vec<(String, Vec<Color>)> {
     let Some(st) = app.session.active() else { return vec![] };
     st.doc.swatch_groups.iter().map(|g| (g.name.clone(), g.swatches.iter().filter_map(|w| w.paint.color()).collect())).collect()
 }
@@ -637,7 +637,7 @@ fn check_group(want: &Value, has: impl Fn(&str) -> bool) -> Result<(), String> {
 /// colors, which become their new colors (as [`open`] does); without art the rows are its colors.
 /// A name no color group has is refused ([`check_group`]), and the field goes back to the group
 /// being edited.
-fn select_group(app: &mut VectorcraftApp, d: &mut Fields) -> Result<(), String> {
+fn select_group(app: &mut AddVectorApp, d: &mut Fields) -> Result<(), String> {
     let want = d.fields.get("group").cloned().unwrap_or(Value::Null);
     let loaded = d.fields.get(GROUP_LOADED).cloned().unwrap_or(Value::Null);
     if want == loaded {
@@ -711,7 +711,7 @@ fn select_group(app: &mut VectorcraftApp, d: &mut Fields) -> Result<(), String> 
 /// name in `groupName`; `new` saves the new colors of the rows that aren't excluded as a new group;
 /// `delete` removes the selected group and its swatches. Each is an undo step of its own on the
 /// document, not on the preview, which runs again afterwards.
-fn group_action(app: &mut VectorcraftApp, d: &mut Fields, action: &Value) -> Result<(), String> {
+fn group_action(app: &mut AddVectorApp, d: &mut Fields, action: &Value) -> Result<(), String> {
     check_group_action(d, action, |g| holds_other_paints(app, g))?;
     let group = d.fields.get("group").and_then(Value::as_str).map(str::to_owned);
     // The rows as OK reads them (a group just selected reduces the art again).
@@ -860,7 +860,7 @@ fn group_action(app: &mut VectorcraftApp, d: &mut Fields, action: &Value) -> Res
 
 /// The color Save Changes gives the group's swatch for `row`: `null` when the row's color was
 /// removed, which removes the swatch as OK does, otherwise its new color as OK gives it.
-fn saved_color(app: &VectorcraftApp, d: &Fields, row: &Value) -> Option<Value> {
+fn saved_color(app: &AddVectorApp, d: &Fields, row: &Value) -> Option<Value> {
     if color_removed(row) { Some(Value::Null) } else { group_colors(app, d, std::iter::once(row)).into_iter().next() }
 }
 
@@ -872,7 +872,7 @@ fn saved_color(app: &VectorcraftApp, d: &Fields, row: &Value) -> Option<Value> {
 /// that row's new color and exclusion (art the save left as it was keeps its recolor); the rest
 /// are excluded too. A row that lists only `gone` colors (those of swatches the save removed) is
 /// left out: its art keeps its colors, and the row gives the group no color.
-fn reread_rows(app: &mut VectorcraftApp, d: &mut Fields, old: &[Value], before: &[Vec<Value>], gone: &[Value]) {
+fn reread_rows(app: &mut AddVectorApp, d: &mut Fields, old: &[Value], before: &[Vec<Value>], gone: &[Value]) {
     let given: Vec<Value> =
         art_colors(app).iter().zip(before).flat_map(|(now, was)| now.iter().zip(was).filter(|(n, w)| n != w).map(|(n, _)| n.clone())).collect();
     // A swatch whose color the save gave the art is found by that color again: the row its old
@@ -917,7 +917,7 @@ fn zero_adjust() -> Value {
 
 /// Give each row's new color the Global Adjust (and Limit to Library) as OK would, and set the
 /// Global Adjust back to 0%; nothing changes when it is 0%.
-fn bake_adjust(app: &VectorcraftApp, d: &mut Fields) {
+fn bake_adjust(app: &AddVectorApp, d: &mut Fields) {
     if global_adjust(adjust_values(d)).is_identity() {
         return;
     }
@@ -935,7 +935,7 @@ fn bake_adjust(app: &VectorcraftApp, d: &mut Fields) {
 
 /// After Save Changes with art: until the rows or the Global Adjust change, OK and the preview
 /// leave the selected group's colors as they were saved.
-fn mark_saved(app: &VectorcraftApp, d: &mut Fields) {
+fn mark_saved(app: &AddVectorApp, d: &mut Fields) {
     let group = d.fields.get("group").and_then(Value::as_str).map(str::to_owned);
     let saved: Vec<Value> =
         doc_groups(app).into_iter().find(|(n, _)| group.as_deref() == Some(n.as_str())).map(|g| g.1.iter().map(key).collect()).unwrap_or_default();
@@ -954,7 +954,7 @@ fn unchanged_since_save(d: &Fields) -> bool {
 const SAVED_ADJUST: &str = "__savedAdjust";
 
 /// The colors of each selected object and what is inside it, as row keys, in paint order.
-fn art_colors(app: &VectorcraftApp) -> Vec<Vec<Value>> {
+fn art_colors(app: &AddVectorApp) -> Vec<Vec<Value>> {
     let Some(st) = app.session.active() else { return vec![] };
     st.selection
         .objects
@@ -962,7 +962,7 @@ fn art_colors(app: &VectorcraftApp) -> Vec<Vec<Value>> {
         .map(|id| {
             let mut cs = vec![];
             if let Some(n) = st.doc.node(*id) {
-                vectorcraft_doc::swatches::node_colors(n, &mut |c, _| cs.push(key(c)));
+                add_vector_doc::swatches::node_colors(n, &mut |c, _| cs.push(key(c)));
             }
             cs
         })
@@ -1017,19 +1017,19 @@ fn check_group_action(d: &Fields, action: &Value, other_paints: impl Fn(&str) ->
 
 /// The color groups with a swatch that is not a color, in the document as it is without the
 /// preview (which can rewrite or rename the group being edited).
-fn other_paint_groups(app: &VectorcraftApp) -> Vec<String> {
+fn other_paint_groups(app: &AddVectorApp) -> Vec<String> {
     let Some(st) = app.session.active() else { return vec![] };
     let doc = st.interaction.as_ref().map_or(&st.doc, |it| &it.doc);
     doc.swatch_groups.iter().filter(|g| g.swatches.iter().any(|w| w.paint.color().is_none())).map(|g| g.name.clone()).collect()
 }
 
 /// Whether color group `group` has a swatch that is not a color ([`other_paint_groups`]).
-fn holds_other_paints(app: &VectorcraftApp, group: &str) -> bool {
+fn holds_other_paints(app: &AddVectorApp, group: &str) -> bool {
     other_paint_groups(app).iter().any(|g| g == group)
 }
 
 /// Run the button of the Color Groups list that `groupAction` holds, if any.
-fn run_group_action(app: &mut VectorcraftApp, d: &mut Fields) -> Result<(), String> {
+fn run_group_action(app: &mut AddVectorApp, d: &mut Fields) -> Result<(), String> {
     match d.fields.remove(GROUP_ACTION) {
         Some(a) => group_action(app, d, &a),
         None => Ok(()),
@@ -1046,7 +1046,7 @@ const THEME_DONE: &str = "__themePicked";
 /// current colors or were added on the Edit tab the palette of the art picked (`recolor.pickTheme`, as many colors as those
 /// rows), in row order; with fewer colors than rows, the colors repeat. Picks that touch no art
 /// leave the rows as they are.
-fn sync_theme(app: &mut VectorcraftApp, d: &mut Fields) {
+fn sync_theme(app: &mut AddVectorApp, d: &mut Fields) {
     let picks = d.fields.get(THEME_PICKS).cloned().unwrap_or(Value::Null);
     if !picks.as_array().is_some_and(|a| !a.is_empty()) || d.fields.get(THEME_DONE) == Some(&picks) {
         return;
@@ -1079,7 +1079,7 @@ fn sync_theme(app: &mut VectorcraftApp, d: &mut Fields) {
 const MAX_PICKS: usize = 256;
 
 /// With Limit to Library, the rows' new colours snap to the library's nearest colours.
-fn snap(app: &VectorcraftApp, d: &Fields, rows: &mut [Value]) {
+fn snap(app: &AddVectorApp, d: &Fields, rows: &mut [Value]) {
     let Some(palette) = Some(d.str("limitTo")).filter(|l| !l.is_empty()).and_then(|l| swatchlib::limit_palette(&app.session, &l)) else { return };
     for r in rows {
         if let Some(c) = to_color(r) {
@@ -1230,7 +1230,7 @@ fn apply_params(d: &Fields) -> Value {
 }
 
 /// The Find button's field, and the tint of its current color that the art of the rows that
-/// aren't selected shows while it is on (VectorCraft's own amount: [`Color::tinted`]).
+/// aren't selected shows while it is on (ADD Vector's own amount: [`Color::tinted`]).
 const FIND: &str = "findColors";
 const FIND_DIM: f32 = 0.25;
 /// The tints tried when a dimmed color is one a selected row lists: [`FIND_DIM`] and each lighter
@@ -1351,7 +1351,7 @@ const STEP_FIELDS: [&str; 11] =
 /// The fields that record which reduction, picks and weights the rows already took, restored with
 /// [`STEP_FIELDS`] so that the restored rows are not reduced, picked or weighed again.
 const STEP_MARKS: [&str; 4] = [REDUCED, THEME_DONE, WEIGHED, PRESERVED];
-/// VectorCraft's own limit on the bytes of JSON the steps of Undo Changes keep; the oldest go first.
+/// ADD Vector's own limit on the bytes of JSON the steps of Undo Changes keep; the oldest go first.
 const MAX_STEP_BYTES: usize = 4 << 20;
 
 type Snapshot = serde_json::Map<String, Value>;
@@ -1377,7 +1377,7 @@ fn restart_history(d: &mut Fields) {
 /// Before the first step: when fields were set after the dialog opened (with `ui.dialog.set`, before
 /// a frame read the art), the fields it `opened` with, as they read the art, are the step Undo
 /// Changes goes back to. `None` when nothing was set.
-fn seed(app: &mut VectorcraftApp, d: &Fields, opened: &Snapshot) -> Option<Snapshot> {
+fn seed(app: &mut AddVectorApp, d: &Fields, opened: &Snapshot) -> Option<Snapshot> {
     if snapshot(d) == *opened {
         return None;
     }
@@ -1506,7 +1506,7 @@ struct RowFeed {
 }
 
 impl RowFeed {
-    fn of(app: &VectorcraftApp, d: &Fields, row: &Value) -> RowFeed {
+    fn of(app: &AddVectorApp, d: &Fields, row: &Value) -> RowFeed {
         let to = to_color(row);
         let spot = to.filter(|_| d.bool("__art")).and_then(|c| spot_of(app, d, &c));
         RowFeed { shown: new_shown(app, d, row), linked: linked(app, to.unwrap_or_default()), spot }
@@ -1531,7 +1531,7 @@ struct Feed {
 }
 
 impl Feed {
-    fn of(app: &VectorcraftApp, d: &Fields) -> Feed {
+    fn of(app: &AddVectorApp, d: &Fields) -> Feed {
         let libraries = library_choices(app);
         Feed {
             // The colour libraries follow None and the document's swatches.
@@ -1557,7 +1557,7 @@ struct Work {
 impl Work {
     /// Reads the art for fields set since the last frame, as the next frame would; the first time,
     /// the steps start ([`seed`]).
-    fn begin(&mut self, app: &mut VectorcraftApp) {
+    fn begin(&mut self, app: &mut AddVectorApp) {
         let baseline = self.steps.opened.take().map(|opened| seed(app, &self.fields, &opened));
         sync(app, &mut self.fields);
         sync_theme(app, &mut self.fields);
@@ -1569,7 +1569,7 @@ impl Work {
 
     /// One frame of the dialog's work: the group picked, the art read again, what the last passes
     /// asked for, and the change as a step once no gesture runs. Returns the Color Picker asked for.
-    fn run(&mut self, app: &mut VectorcraftApp) -> Option<(usize, bool)> {
+    fn run(&mut self, app: &mut AddVectorApp) -> Option<(usize, bool)> {
         let d = &mut self.fields;
         if let Err(e) = select_group(app, d) {
             app.status(e);
@@ -1617,7 +1617,7 @@ impl Work {
 
 /// Randomly change the rows' color order, or (`sb`) their saturation and brightness
 /// (`recolor.randomize`), from the next seed. A shuffle moves each tint with its color.
-fn randomize(app: &mut VectorcraftApp, d: &mut Fields, sb: bool) {
+fn randomize(app: &mut AddVectorApp, d: &mut Fields, sb: bool) {
     let seed = next_seed(d);
     d.fields.insert("__seed".into(), json!(seed));
     let rs = rows(d);
@@ -1635,7 +1635,7 @@ fn randomize(app: &mut VectorcraftApp, d: &mut Fields, sb: bool) {
 
 /// Other Library…: import a library (.ase, .acb, .gpl, .vcswatches or a document's swatches) and
 /// limit to it.
-fn pick_library(app: &mut VectorcraftApp, opening: Arc<()>) {
+fn pick_library(app: &mut AddVectorApp, opening: Arc<()>) {
     // A loaded library belongs to the session. The Limit to Library choice belongs to the opening that asked.
     let _ = crate::panels::library_panel::pick_library_file(app, None, builtin_open_filters().collect(), move |app, source| {
         let r = app.run("swatch.library.load", source)?;
@@ -1670,7 +1670,7 @@ pub(super) fn limit_to(dialogs: &craft::ui::shell::WindowDialogs, parent: Dialog
 }
 
 /// Runs the open dialog's live preview with `(on, command, params)`.
-fn run_preview(app: &mut VectorcraftApp, (on, cmd, params): (bool, &'static str, Value)) {
+fn run_preview(app: &mut AddVectorApp, (on, cmd, params): (bool, &'static str, Value)) {
     let Some(mut open) = app.color_dialogs.recolor.take() else { return };
     if open.problem(app).is_none() {
         if !open.owns_preview(app) {
@@ -1691,7 +1691,7 @@ fn run_preview(app: &mut VectorcraftApp, (on, cmd, params): (bool, &'static str,
 /// the Color Picker over a row's new colour, gives the row the colour that picker answered and
 /// previews its recolour: once a frame, after the window's dialog host ran.
 // PLAN: hub-w2 adds the line `recolor::pump(app, ctx)` to `dialogs::host::pump` (co.A6 names this pump).
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(open) = app.color_dialogs.recolor.as_ref() else { return };
     let id = open.id;
     let Some(dialogs) = app.dialogs() else { return };
@@ -1747,7 +1747,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
 
 /// Undo Changes (`ui.recolorUndo`, `back`) or Redo Changes (`ui.recolorRedo`) in the open Recolor
 /// Artwork dialog → {changed, canUndo, canRedo}.
-pub(crate) fn step(app: &mut VectorcraftApp, back: bool) -> Result<Value, String> {
+pub(crate) fn step(app: &mut AddVectorApp, back: bool) -> Result<Value, String> {
     const NOT_OPEN: &str = "Recolor Artwork is not open";
     let open = app.color_dialogs.recolor.as_ref().ok_or(NOT_OPEN)?;
     if let Some(reason) = open.problem(app) {
@@ -1778,13 +1778,13 @@ pub(crate) fn step(app: &mut VectorcraftApp, back: bool) -> Result<Value, String
 }
 
 /// Whether Undo Changes (`back`) or Redo Changes can run: Recolor Artwork is open with a step to go to.
-pub(crate) fn can_step(app: &VectorcraftApp, back: bool) -> bool {
+pub(crate) fn can_step(app: &AddVectorApp, back: bool) -> bool {
     app.color_dialogs.recolor.as_ref().is_some_and(|open| open.problem(app).is_none())
         && app.dialogs().is_some_and(|dialogs| dialogs.with(|host| host.get::<RecolorDialog>().is_some_and(|d| d.steps.can(&d.fields, back))))
 }
 
 /// Row `i`'s new colour set to `c` (the Color Picker's OK), snapped to Limit to Library.
-pub(super) fn with_new_color(app: &VectorcraftApp, d: &mut RecolorDialog, i: usize, c: Color) {
+pub(super) fn with_new_color(app: &AddVectorApp, d: &mut RecolorDialog, i: usize, c: Color) {
     let before = rows(&d.fields);
     let mut rs = before.clone();
     if let Some(r) = rs.get_mut(i) {
@@ -1798,7 +1798,7 @@ pub(super) fn with_new_color(app: &VectorcraftApp, d: &mut RecolorDialog, i: usi
 /// OK: keep the previewed recolour as one undo step (or apply it, e.g. to a colour group only; or
 /// save colours opened alone as a new colour group). The dialog closes once this answers `Ok`; an
 /// `Err` keeps it open with the reason.
-fn confirm(app: &mut VectorcraftApp, fields: &Fields) -> Result<(), String> {
+fn confirm(app: &mut AddVectorApp, fields: &Fields) -> Result<(), String> {
     let open = app.color_dialogs.recolor.as_ref().ok_or("Recolor Artwork is not open")?;
     if let Some(reason) = open.problem(app) {
         return Err(crate::i18n::msg(reason));
@@ -1865,7 +1865,7 @@ pub(crate) struct RecolorDialog {
 }
 
 impl RecolorDialog {
-    fn new(app: &VectorcraftApp, fields: Fields) -> Self {
+    fn new(app: &AddVectorApp, fields: Fields) -> Self {
         RecolorDialog {
             id: dialog_id(KIND),
             opening: Arc::new(()),
@@ -2487,19 +2487,19 @@ fn row_tint(row: &Value) -> f32 {
 
 /// Spot color `c` as art linked to it shows it: a Lab spot color is the active document's
 /// working-CMYK equivalent while the Spot Colors options use CMYK values
-/// ([`vectorcraft_doc::Document::linked_color`]).
-fn linked(app: &VectorcraftApp, c: Color) -> Color {
+/// ([`add_vector_doc::Document::linked_color`]).
+fn linked(app: &AddVectorApp, c: Color) -> Color {
     app.session.active().map_or(c, |st| st.doc.linked_color(c, true))
 }
 
 /// Tint `t` (0..1) of spot color `c` as art linked to it shows it ([`linked`]): its inks scale.
-fn spot_tinted(app: &VectorcraftApp, c: Color, t: f32) -> Color {
+fn spot_tinted(app: &AddVectorApp, c: Color, t: f32) -> Color {
     linked(app, c).tinted(t)
 }
 
 /// The color row `row`'s new color chip shows: what the art takes, at the row's tint (a spot color
 /// of the library as [`spot_tinted`] shows it).
-fn new_shown(app: &VectorcraftApp, d: &Fields, row: &Value) -> Color {
+fn new_shown(app: &AddVectorApp, d: &Fields, row: &Value) -> Color {
     let to = to_color(row).unwrap_or_default();
     // Only a Lab spot color can show another color; the library lookup is skipped for the rest.
     if matches!(to, Color::Lab { .. }) && d.bool("__art") && spot_of(app, d, &to).is_some() {
@@ -2584,7 +2584,7 @@ fn track(mode: ColorPanelMode, comps: &[f32], n: usize, lo: f64, hi: f64) -> Vec
 
 /// The name of the library swatch (Limit to Library) that `recolor.apply` gives new color `c`, when
 /// it is a spot color: the first swatch of the library color nearest `c`.
-fn spot_of(app: &VectorcraftApp, d: &Fields, c: &Color) -> Option<String> {
+fn spot_of(app: &AddVectorApp, d: &Fields, c: &Color) -> Option<String> {
     let lib = d.str("limitTo");
     if lib.is_empty() {
         return None;
@@ -3254,7 +3254,7 @@ fn apply_rule(rows: &mut [Value], rule: Harmony, base: usize, b: Color, active: 
 mod tests {
     use super::fixture::Recolor;
     use super::*;
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
     fn real_key(rc: &mut Recolor, key: egui::Key) {
         for pressed in [true, false] {
@@ -3637,14 +3637,14 @@ mod tests {
     }
 
     /// An app with a new `width` by 100 document.
-    fn app(width: u32) -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    fn app(width: u32) -> AddVectorApp {
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": width, "height": 100})).unwrap();
         app
     }
 
     /// Recolor Artwork opened on `app` with `params`.
-    fn opened(app: VectorcraftApp, params: Value) -> Recolor {
+    fn opened(app: AddVectorApp, params: Value) -> Recolor {
         let rc = Recolor::new(app);
         rc.app().run("ui.recolorDialog", params).unwrap();
         rc
@@ -3785,7 +3785,7 @@ mod tests {
             app.run("file.revert", json!({"confirmed": true})).unwrap();
             let state = app.session.active().unwrap();
             assert_eq!((state.uid, state.reverts), (uid, reverts + 1));
-            assert!(state.doc.node(vectorcraft_doc::NodeId(shape)).is_some());
+            assert!(state.doc.node(add_vector_doc::NodeId(shape)).is_some());
             app.run("select.set", json!({"ids": [shape]})).unwrap();
         }
         assert_eq!(fill_hex(&rc, shape), "#ff0000");
@@ -4290,7 +4290,7 @@ mod tests {
         rc.rows().iter().map(|r| r["to"].clone()).collect()
     }
 
-    fn undo_len(app: &VectorcraftApp) -> usize {
+    fn undo_len(app: &AddVectorApp) -> usize {
         app.session.doc().unwrap().history.undo.len()
     }
 
@@ -4304,7 +4304,7 @@ mod tests {
     #[test]
     fn double_clicking_a_new_color_picks_it_in_its_own_model() {
         use craft::color_ui::ui::ColorPickerDialog;
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 100, "height": 100, "colorMode": "cmyk"})).unwrap();
         let mut ids = vec![];
         for (n, c) in [json!({"c": 0, "m": 100, "y": 100, "k": 0}), json!({"c": 100, "m": 0, "y": 0, "k": 0})].into_iter().enumerate() {
@@ -4326,7 +4326,7 @@ mod tests {
             let doc = &app.session.doc().unwrap().doc;
             let original = |id: u64| if id == ids[0] { Color::cmyk(0.0, 1.0, 1.0, 0.0) } else { Color::cmyk(1.0, 0.0, 0.0, 0.0) };
             let id = *ids.iter().find(|id| from.contains(&original(**id))).expect("a rectangle for the row");
-            doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.fill().and_then(|f| f.paint.color())
+            doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.fill().and_then(|f| f.paint.color())
         };
         rc.settled();
         let all = rc.rows();
@@ -4364,7 +4364,7 @@ mod tests {
     }
 
     /// A 15 pt square at (`x`, 10) filled with `fill`, without a stroke.
-    fn square(app: &mut VectorcraftApp, x: f64, fill: &str) -> u64 {
+    fn square(app: &mut AddVectorApp, x: f64, fill: &str) -> u64 {
         let id = app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 15, "height": 15})).unwrap()["id"].as_u64().unwrap();
         app.run("paint.setFill", json!({"ids": [id], "color": fill})).unwrap();
         app.run("paint.setStroke", json!({"ids": [id], "none": true})).unwrap();
@@ -4375,7 +4375,7 @@ mod tests {
     fn fill_hex(rc: &Recolor, id: u64) -> String {
         let app = rc.app();
         let doc = &app.session.doc().unwrap().doc;
-        doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.fill().and_then(|f| f.paint.color()).unwrap().to_hex()
+        doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.fill().and_then(|f| f.paint.color()).unwrap().to_hex()
     }
 
     /// Red and blue squares selected, and green and yellow squares beside them; Recolor Artwork
@@ -4565,7 +4565,7 @@ mod tests {
     }
 
     /// The colors of the last color group, as hex.
-    fn last_group(app: &VectorcraftApp) -> Vec<String> {
+    fn last_group(app: &AddVectorApp) -> Vec<String> {
         let doc = &app.session.doc().unwrap().doc;
         doc.swatch_groups.last().unwrap().swatches.iter().map(|w| w.paint.color().unwrap().to_hex()).collect()
     }
@@ -4817,7 +4817,7 @@ mod tests {
     /// In a CMYK document colors opened alone are saved as a new color group in their own model.
     #[test]
     fn a_new_group_from_colors_keeps_their_model_in_a_cmyk_document() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 100, "height": 100, "colorMode": "cmyk"})).unwrap();
         let mut rc = opened(app, json!({"colors": ["#ff8000"]}));
         rc.confirm().unwrap();
@@ -4826,13 +4826,13 @@ mod tests {
         assert_eq!(g.swatches.iter().filter_map(|w| w.paint.color()).collect::<Vec<_>>(), [Color::rgb8(255, 128, 0)]);
     }
 
-    fn group_hex(app: &VectorcraftApp, name: &str) -> Option<Vec<String>> {
+    fn group_hex(app: &AddVectorApp, name: &str) -> Option<Vec<String>> {
         let doc = &app.session.doc().unwrap().doc;
         doc.swatch_groups.iter().find(|g| g.name == name).map(|g| g.swatches.iter().filter_map(|w| w.paint.color()).map(|c| c.to_hex()).collect())
     }
 
     /// An app whose document has the color groups `groups` (name and colors), without art.
-    fn groups_app(groups: &[(&str, &[&str])]) -> VectorcraftApp {
+    fn groups_app(groups: &[(&str, &[&str])]) -> AddVectorApp {
         let mut app = app(100);
         for (name, colors) in groups {
             app.run("swatch.newGroup", json!({"name": name, "colors": colors, "keepModel": true})).unwrap();
@@ -4892,7 +4892,7 @@ mod tests {
     }
 
     /// The colors of the last color group that are colors, as hex.
-    fn last_group_colors(app: &VectorcraftApp) -> Vec<String> {
+    fn last_group_colors(app: &AddVectorApp) -> Vec<String> {
         let doc = &app.session.doc().unwrap().doc;
         doc.swatch_groups.last().unwrap().swatches.iter().filter_map(|w| w.paint.color()).map(|c| c.to_hex()).collect()
     }
@@ -5017,9 +5017,9 @@ mod tests {
     }
 
     /// A gradient swatch, for a color group.
-    fn fade_swatch() -> vectorcraft_color::Swatch {
-        let paint = vectorcraft_color::Paint::Gradient(Box::new(vectorcraft_color::GradientPaint::new(Default::default())));
-        vectorcraft_color::Swatch { name: "Fade".into(), paint, global: false, spot: false }
+    fn fade_swatch() -> add_vector_color::Swatch {
+        let paint = add_vector_color::Paint::Gradient(Box::new(add_vector_color::GradientPaint::new(Default::default())));
+        add_vector_color::Swatch { name: "Fade".into(), paint, global: false, spot: false }
     }
 
     /// The refusal of Save Changes on a group with a swatch that is not a color.
@@ -5161,7 +5161,7 @@ mod tests {
         let fine = Color::cmyk(0.123_456, 0.654_321, 0.0, 0.010_101);
         let doc = std::sync::Arc::make_mut(&mut app.session.doc_mut().unwrap().doc);
         let g = doc.swatch_groups.iter_mut().find(|g| g.name == "Linked").unwrap();
-        g.swatches.push(vectorcraft_color::Swatch { name: "Fine".into(), paint: vectorcraft_color::Paint::solid(fine), global: false, spot: false });
+        g.swatches.push(add_vector_color::Swatch { name: "Fine".into(), paint: add_vector_color::Paint::solid(fine), global: false, spot: false });
         let mut rc = opened(app, json!({"group": "Linked"}));
         rc.set("method", json!(Method::Exact.id())).unwrap();
         rc.frame();
@@ -5270,7 +5270,7 @@ mod tests {
 
     /// The colors `d`'s OK gives the selected group, as hex, `"keep"` read as the color the swatch
     /// at its place has.
-    fn sent_by(app: &VectorcraftApp, d: &Fields) -> Vec<String> {
+    fn sent_by(app: &AddVectorApp, d: &Fields) -> Vec<String> {
         let own = group_hex(app, &d.str("group")).unwrap_or_default();
         let p = apply_params(d);
         let hex = |(i, k): (usize, &Value)| if *k == json!("keep") { own.get(i).cloned() } else { color_value(k).map(|c| c.to_hex()) };

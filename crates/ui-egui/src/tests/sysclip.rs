@@ -4,16 +4,16 @@
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use add_vector_doc::{Node, NodeKind};
+use add_vector_engine::Session;
+use add_vector_engine::cmd::clipboard::{BITMAP, Flavour, PDF, PNG, SVG, TEXT};
+use add_vector_geom::Point;
+use add_vector_tools::{PointerEvent, PointerKind};
 use craft::platform::clipboard::{ClipboardBackend, ClipboardError, ClipboardImage, EventClipboard, Flavor, RGBA8};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Node, NodeKind};
-use vectorcraft_engine::Session;
-use vectorcraft_engine::cmd::clipboard::{BITMAP, Flavour, PDF, PNG, SVG, TEXT};
-use vectorcraft_geom::Point;
-use vectorcraft_tools::{PointerEvent, PointerKind};
 
 use crate::sysclip::engine_flavour;
-use crate::{Services, VectorcraftApp, background};
+use crate::{AddVectorApp, Services, background};
 
 /// The fake clipboard's contents: what the app wrote, or what "another app" copied.
 #[derive(Default)]
@@ -132,16 +132,16 @@ pub(super) fn fake() -> (Fake, Arc<Mutex<Board>>) {
 }
 
 /// Services with a fake system clipboard, for a test elsewhere that reads what a Copy wrote
-/// through [`VectorcraftApp::written_clipboard_text`].
+/// through [`AddVectorApp::written_clipboard_text`].
 pub(crate) fn fake_clipboard_services() -> Services {
     Services { clipboard: Some(Box::new(fake().0)), ..Default::default() }
 }
 
 /// An app with a document and a fake system clipboard, the view centred on (250, 180).
-pub(super) fn app() -> (VectorcraftApp, Arc<Mutex<Board>>) {
+pub(super) fn app() -> (AddVectorApp, Arc<Mutex<Board>>) {
     let (fake, board) = fake();
     let services = Services { clipboard: Some(Box::new(fake)), ..Default::default() };
-    let mut app = VectorcraftApp::new(Session::new(), services);
+    let mut app = AddVectorApp::new(Session::new(), services);
     run(&mut app, "file.new", json!({"width": 400, "height": 300}));
     let v = app.view_mut().unwrap();
     (v.center, v.fitted) = (Point::new(250.0, 180.0), true);
@@ -187,11 +187,11 @@ pub(super) fn copy_during_next_write(board: &Arc<Mutex<Board>>, mime: &'static s
     b.race_with_our_formats = our_formats;
 }
 
-pub(super) fn run(app: &mut VectorcraftApp, id: &str, p: Value) -> Value {
+pub(super) fn run(app: &mut AddVectorApp, id: &str, p: Value) -> Value {
     app.run(id, p).unwrap_or_else(|e| panic!("{id}: {e}"))
 }
 
-pub(super) fn copy_rect(app: &mut VectorcraftApp) {
+pub(super) fn copy_rect(app: &mut AddVectorApp) {
     let id = run(app, "shape.rectangle", json!({"x": 10, "y": 10, "width": 40, "height": 20}))["id"].clone();
     run(app, "paint.setFill", json!({"color": "#ff0000"}));
     run(app, "select.set", json!({"ids": [id]}));
@@ -208,13 +208,13 @@ pub(super) fn written(board: &Arc<Mutex<Board>>) -> Vec<&'static str> {
 }
 
 /// The objects the last paste selected.
-pub(super) fn pasted(app: &VectorcraftApp) -> Vec<Node> {
+pub(super) fn pasted(app: &AddVectorApp) -> Vec<Node> {
     let st = app.session.active().unwrap();
     st.selection.objects.iter().map(|id| st.doc.node(*id).unwrap().clone()).collect()
 }
 
 /// The objects on the first layer (its ruler guides left out).
-pub(super) fn count(app: &VectorcraftApp) -> usize {
+pub(super) fn count(app: &AddVectorApp) -> usize {
     app.session.active().unwrap().doc.layers[0].children().unwrap().iter().filter(|c| !c.is_ruler_guide()).count()
 }
 
@@ -310,7 +310,7 @@ pub(crate) fn blue_png() -> Vec<u8> {
 /// One headless frame of the app delivering `events` (its tick, then its pass: shortcuts too, from
 /// the second frame on), then the commands the frame fired, which the window runs before its next
 /// frame; in the test's one context (in a new one the app starts its fonts over).
-pub(super) fn frame(app: &mut VectorcraftApp, events: Vec<egui::Event>) -> egui::FullOutput {
+pub(super) fn frame(app: &mut AddVectorApp, events: Vec<egui::Event>) -> egui::FullOutput {
     thread_local! {
         static CTX: egui::Context = crate::testing::ui_context();
     }
@@ -328,7 +328,7 @@ fn key(key: egui::Key, pressed: bool, modifiers: egui::Modifiers) -> egui::Event
 }
 
 /// [`app`] with the background worker of a host that writes from any thread, as the desktop app's.
-fn app_with_worker() -> (VectorcraftApp, Arc<Mutex<Board>>) {
+fn app_with_worker() -> (AddVectorApp, Arc<Mutex<Board>>) {
     let (mut app, board) = app();
     app.services.write_shared = Some(Arc::new(|_: &str, _: &[u8]| Err("no files are written here".into())));
     (app, board)
@@ -336,7 +336,7 @@ fn app_with_worker() -> (VectorcraftApp, Arc<Mutex<Board>>) {
 
 /// [`app_with_worker`], its worker busy with a job labeled `label` (none: another Copy's formats)
 /// until the sender is dropped.
-pub(super) fn app_with_busy_worker(label: &str) -> (VectorcraftApp, Arc<Mutex<Board>>, Sender<()>) {
+pub(super) fn app_with_busy_worker(label: &str) -> (AddVectorApp, Arc<Mutex<Board>>, Sender<()>) {
     let (mut app, board) = app_with_worker();
     let hold = hold_worker(&mut app, label);
     (app, board, hold)
@@ -345,7 +345,7 @@ pub(super) fn app_with_busy_worker(label: &str) -> (VectorcraftApp, Arc<Mutex<Bo
 /// Start a job labeled `label` that holds the worker until the sender is dropped (also when the
 /// test panics). No time limit: a test slowed past one by a loaded machine would see the held
 /// work run early.
-fn hold_worker(app: &mut VectorcraftApp, label: &str) -> Sender<()> {
+fn hold_worker(app: &mut AddVectorApp, label: &str) -> Sender<()> {
     let (hold, held) = channel::<()>();
     let work = move |_: background::Writer| {
         let _ = held.recv();
@@ -358,7 +358,7 @@ fn hold_worker(app: &mut VectorcraftApp, label: &str) -> Sender<()> {
 /// One headless frame of the whole window (app logic, then layout), in a context this test thread
 /// keeps for these frames; `copy`: text copied through egui in it, as a text field or the Type
 /// tool copies.
-fn window_frame(app: &mut VectorcraftApp, copy: Option<&str>) {
+fn window_frame(app: &mut AddVectorApp, copy: Option<&str>) {
     thread_local! {
         static CTX: egui::Context = crate::testing::ui_context();
     }
@@ -411,7 +411,7 @@ fn closed_paths_svg() -> String {
 }
 
 /// Paste the objects of [`closed_paths_svg`] from another app and select them all → their count.
-fn paste_closed_paths(app: &mut VectorcraftApp, board: &Arc<Mutex<Board>>) -> usize {
+fn paste_closed_paths(app: &mut AddVectorApp, board: &Arc<Mutex<Board>>) -> usize {
     copy_elsewhere(board, vec![(SVG, closed_paths_svg().into_bytes())]);
     run(app, "edit.paste", json!({}));
     run(app, "select.all", json!({}));
@@ -597,7 +597,7 @@ fn copy_says_in_the_status_bar_when_an_image_could_not_be_decoded() {
         background::wait_all(&mut app);
         assert_eq!((app.ui.status.as_str(), &app.ui.status_notes), ("Ready", &None), "worker {worker}: no note");
         for (id, said) in [("edit.copy", "Copied"), ("artboard.copy", "Copied"), ("edit.cut", "Cut")] {
-            vectorcraft_testkit::fixtures::place_cut_png(&mut app.session, &png, json!({}));
+            add_vector_testkit::fixtures::place_cut_png(&mut app.session, &png, json!({}));
             app.status("Ready");
             let p = if id == "artboard.copy" { json!({"index": 0}) } else { json!({}) };
             run(&mut app, id, p);
@@ -633,7 +633,7 @@ fn copy_notes_are_counted_and_kept_in_order() {
 #[test]
 fn a_copy_note_does_not_replace_a_newer_message() {
     let (mut app, board, hold) = app_with_busy_worker("");
-    vectorcraft_testkit::fixtures::place_cut_png(&mut app.session, &cut_short_png(), json!({}));
+    add_vector_testkit::fixtures::place_cut_png(&mut app.session, &cut_short_png(), json!({}));
     app.status("Ready");
     run(&mut app, "edit.copy", json!({}));
     app.status("Saved /out/a.vectorcraft");
@@ -649,7 +649,7 @@ fn a_copy_note_does_not_replace_a_newer_message() {
 fn a_copy_note_does_not_replace_a_message_with_the_same_text() {
     for then in ["status", "file.new"] {
         let (mut app, board, hold) = app_with_busy_worker("");
-        vectorcraft_testkit::fixtures::place_cut_png(&mut app.session, &cut_short_png(), json!({}));
+        add_vector_testkit::fixtures::place_cut_png(&mut app.session, &cut_short_png(), json!({}));
         app.status("");
         run(&mut app, "edit.copy", json!({}));
         if then == "status" {
@@ -673,7 +673,7 @@ fn a_copy_without_notes_clears_an_earlier_copys_notes() {
     for worker in [false, true] {
         for (then, kept) in [(None, ""), (Some("Ready"), "Ready"), (Some(earlier.as_str()), earlier.as_str())] {
             let (mut app, _) = if worker { app_with_worker() } else { app() };
-            vectorcraft_testkit::fixtures::place_cut_png(&mut app.session, &cut_short_png(), json!({}));
+            add_vector_testkit::fixtures::place_cut_png(&mut app.session, &cut_short_png(), json!({}));
             run(&mut app, "edit.copy", json!({}));
             background::wait_all(&mut app);
             assert_eq!(app.ui.status, earlier, "worker {worker}, {then:?}");
@@ -803,12 +803,12 @@ fn a_paste_chord_into_type_waits_for_the_formats() {
     let (mut app, board) = app_with_worker();
     frame(&mut app, vec![]);
     frame(&mut app, vec![]);
-    let texts = |app: &VectorcraftApp| -> Vec<String> {
+    let texts = |app: &AddVectorApp| -> Vec<String> {
         let layer = &app.session.active().unwrap().doc.layers[0];
         layer.children().unwrap().iter().filter_map(|n| if let NodeKind::Text(t) = &n.kind { Some(t.plain_text()) } else { None }).collect()
     };
     let read = || vec![egui::Event::Paste("Words another app copied".into())];
-    let paste_into_new_type = |app: &mut VectorcraftApp, y: f64, frames: Vec<Vec<egui::Event>>| {
+    let paste_into_new_type = |app: &mut AddVectorApp, y: f64, frames: Vec<Vec<egui::Event>>| {
         app.select_tool("type");
         let view = app.view_info();
         for kind in [PointerKind::Down, PointerKind::Up] {
@@ -872,15 +872,15 @@ fn the_worker_makes_the_formats_the_session_makes() {
     // Copy the selection, then compare the formats the worker wrote with the session's. A PDF is
     // dated to the second it is made in, so when formats with a PDF differ and the clock has moved
     // to another second since the Copy, they are compared again after another Copy.
-    let check = |app: &mut VectorcraftApp, what: &str, mimes: &[&str]| {
+    let check = |app: &mut AddVectorApp, what: &str, mimes: &[&str]| {
         for _ in 0..100 {
-            let second = vectorcraft_doc::metadata::output_time();
+            let second = add_vector_doc::metadata::output_time();
             run(app, "edit.copy", json!({}));
             assert_eq!(app.background.jobs.len(), 1, "{what}: made on the worker");
             background::wait_all(app);
             assert_eq!(written(&board), mimes, "{what}");
             let session = app.session.clipboard_flavours();
-            let dated = mimes.contains(&PDF) && vectorcraft_doc::metadata::output_time() != second;
+            let dated = mimes.contains(&PDF) && add_vector_doc::metadata::output_time() != second;
             if board.lock().unwrap().flavours == session || !dated {
                 assert_eq!(board.lock().unwrap().flavours, session, "{what}");
                 return;
@@ -900,7 +900,7 @@ fn the_worker_makes_the_formats_the_session_makes() {
     run(&mut app, "effect.apply", json!({"effect": "stylize.dropShadow", "params": {"x": 3}}));
     run(&mut app, "object.setProps", json!({"opacity": 50}));
     check(&mut app, "a group", &[TEXT, SVG, PNG]);
-    run(&mut app, "clipboard.importImage", json!({"dataBase64": vectorcraft_format::base64_encode(&blue_png())}));
+    run(&mut app, "clipboard.importImage", json!({"dataBase64": add_vector_format::base64_encode(&blue_png())}));
     run(&mut app, "edit.paste", json!({}));
     check(&mut app, "an embedded image", &[TEXT, SVG, PNG]);
     let t = run(&mut app, "text.create", json!({"x": 20, "y": 250, "text": "Words"}))["id"].clone();
@@ -1005,9 +1005,9 @@ fn keyboard_paste_of_a_bitmap_without_a_paste_event() {
 }
 
 /// An app on a host that reads its clipboard only inside a paste event (the web).
-fn web_app() -> VectorcraftApp {
+fn web_app() -> AddVectorApp {
     let clipboard = EventClipboard::new(|| 0, |_| Ok(0));
-    VectorcraftApp::new(Session::new(), Services { clipboard: Some(Box::new(clipboard)), ..Default::default() })
+    AddVectorApp::new(Session::new(), Services { clipboard: Some(Box::new(clipboard)), ..Default::default() })
 }
 
 #[test]

@@ -116,7 +116,7 @@ impl Serialize for Node {
 
 /// Most objects [`with_node_budget`] lets a document read: 4M (about 1 GB of the smallest
 /// objects), 512K in the web build. Paths have their own anchor budget
-/// ([`vectorcraft_geom::path::MAX_READ_ANCHORS`]); this one bounds the objects themselves.
+/// ([`add_vector_geom::path::MAX_READ_ANCHORS`]); this one bounds the objects themselves.
 pub const MAX_READ_NODES: usize = if cfg!(target_arch = "wasm32") { 512 << 10 } else { 4 << 20 };
 
 std::thread_local! {
@@ -244,7 +244,7 @@ pub(super) struct NodeWire {
     #[serde(default)]
     objects_on_path: Option<Box<crate::objects_on_path::ObjectsOnPath>>,
     #[serde(default)]
-    colorize: Option<Box<vectorcraft_color::Paint>>,
+    colorize: Option<Box<add_vector_color::Paint>>,
     #[serde(default)]
     colorize_overprint: bool,
     #[serde(default)]
@@ -264,7 +264,7 @@ pub(super) struct NodeWire {
     #[serde(default)]
     clip_pieces: bool,
     #[serde(default, deserialize_with = "image_corners")]
-    image_quad: Option<Box<[vectorcraft_geom::Point; 4]>>,
+    image_quad: Option<Box<[add_vector_geom::Point; 4]>>,
 }
 
 /// A distorted image's corners as a file holds them: a list of exactly four points, else none (the
@@ -272,10 +272,10 @@ pub(super) struct NodeWire {
 /// is not a list, or a list with an entry that is not a point, is none too. Values that are not
 /// taken are skipped as they are read, without being kept in memory, and at most four entries of a
 /// longer list are decoded.
-fn image_corners<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Box<[vectorcraft_geom::Point; 4]>>, D::Error> {
+fn image_corners<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Box<[add_vector_geom::Point; 4]>>, D::Error> {
+    use add_vector_geom::Point;
     use serde::de::{Deserializer, Error, IgnoredAny, MapAccess, SeqAccess, Visitor};
     use std::fmt::{Formatter, Result as FmtResult};
-    use vectorcraft_geom::Point;
 
     /// Skips the rest of a list; true when it held another entry.
     fn rest_of_list<'de, A: SeqAccess<'de>>(mut seq: A) -> Result<bool, A::Error> {

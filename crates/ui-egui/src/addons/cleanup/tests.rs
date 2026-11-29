@@ -1,12 +1,12 @@
+use add_vector_engine::Session;
 use serde_json::json;
-use vectorcraft_engine::Session;
 
 use super::{check, current, fix};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// An app with a rectangle and a stray point (a path of one anchor), nothing selected.
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 40, "height": 40})).unwrap();
     app.run("path.create", json!({"anchors": [{"x": 80, "y": 80}]})).unwrap();

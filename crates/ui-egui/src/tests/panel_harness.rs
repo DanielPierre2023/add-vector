@@ -1,6 +1,6 @@
 //! The panel harness: one panel drawn in the framework `Fixture`, its controls found by accessible name.
 //!
-//! Each frame takes the app's frame input as the hosts give it ([`VectorcraftApp::frame_input`]): the commands the
+//! Each frame takes the app's frame input as the hosts give it ([`AddVectorApp::frame_input`]): the commands the
 //! frames before fired run first, and the runtime gets the app's command catalog, states and host, so a control bound
 //! to a command shows the command's label and a click here reaches the app as it does in production.
 
@@ -18,7 +18,7 @@ use craft::ui::testing::{Fixture, Target};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Ui, Vec2, pos2, vec2};
 use serde_json::json;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The room every panel is drawn in: narrow like a docked panel, tall enough for its last section.
 pub(crate) const ROOM: Vec2 = vec2(300.0, 1600.0);
@@ -26,12 +26,12 @@ pub(crate) const ROOM: Vec2 = vec2(300.0, 1600.0);
 /// One panel (or a few drawn together) over an app, driven by accessible names.
 pub(crate) struct Panel {
     fixture: Fixture,
-    app: Rc<RefCell<VectorcraftApp>>,
+    app: Rc<RefCell<AddVectorApp>>,
 }
 
 impl Panel {
     /// Draws `draw` over `app` and settles its first frames.
-    pub(crate) fn new(app: VectorcraftApp, draw: fn(&mut VectorcraftApp, &mut Ui)) -> Self {
+    pub(crate) fn new(app: AddVectorApp, draw: fn(&mut AddVectorApp, &mut Ui)) -> Self {
         let app = Rc::new(RefCell::new(app));
         let shown = Rc::clone(&app);
         let mut fixture = Fixture::new(move |ui| draw(&mut shown.borrow_mut(), ui));
@@ -49,7 +49,7 @@ impl Panel {
     }
 
     /// The app. Drop the borrow before the next driver call: the panel borrows the app to draw.
-    pub(crate) fn app(&self) -> RefMut<'_, VectorcraftApp> {
+    pub(crate) fn app(&self) -> RefMut<'_, AddVectorApp> {
         self.app.borrow_mut()
     }
 
@@ -477,7 +477,7 @@ impl Shown {
 /// Panel `panel` of `app` shown at `place` in the whole app window (1440 by 900 pt), drawn in `lang`, with the catalog
 /// strings `names` as `lang` shows them. The test sets `app` up before the call. A floating panel's body is the tab
 /// panel at the left edge the float asked for; a docked panel's body is the tab panel that shows every one of `names`.
-pub(crate) fn floated(mut app: VectorcraftApp, panel: &str, lang: &str, place: Place, names: &[&str]) -> Shown {
+pub(crate) fn floated(mut app: AddVectorApp, panel: &str, lang: &str, place: Place, names: &[&str]) -> Shown {
     use egui::accesskit::{Node, NodeId, Role};
     const AT: f32 = 520.0;
     app.session.prefs.interface_language = lang.into();

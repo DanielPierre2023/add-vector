@@ -1,9 +1,9 @@
-//! Metafiles read back: VectorCraft's own EMF and WMF round-trip, hand-built records of other
+//! Metafiles read back: ADD Vector's own EMF and WMF round-trip, hand-built records of other
 //! writers play as they draw, and damaged files fail or import partly without a panic.
 
-use vectorcraft_color::{Gradient, GradientPaint, Paint};
-use vectorcraft_doc::{AppearanceItem, Dash, Document, Node, NodeKind, TextObject};
-use vectorcraft_geom::{Affine, Rect, shapes};
+use add_vector_color::{Gradient, GradientPaint, Paint};
+use add_vector_doc::{AppearanceItem, Dash, Document, Node, NodeKind, TextObject};
+use add_vector_geom::{Affine, Rect, shapes};
 
 use crate::bytes::Out;
 use crate::tests::*;
@@ -93,7 +93,7 @@ fn wmf_output_round_trips() {
 fn symbol_art_effects_are_written_where_they_draw() {
     let moved = |rect: Rect| {
         let mut art = path(shapes::rectangle(rect), red(), Paint::None, 0.0);
-        art.appearance.effects.push(vectorcraft_doc::Effect {
+        art.appearance.effects.push(add_vector_doc::Effect {
             id: "distort.transform".into(),
             params: [("moveH", 100.0)].into_iter().collect(),
             visible: true,
@@ -106,12 +106,12 @@ fn symbol_art_effects_are_written_where_they_draw() {
         (Rect::new(10.0, 30.0, 20.0, 40.0), Affine::scale_non_uniform(2.0, 1.0), Some(blue()), Rect::new(120.0, 30.0, 140.0, 40.0), [0, 0, 255]),
     ];
     for (square, xf, stain, want, rgb) in cases {
-        let mut inst = Node::new(vectorcraft_doc::NodeId(0), NodeKind::SymbolInstance { symbol: "Moved".into(), xf });
+        let mut inst = Node::new(add_vector_doc::NodeId(0), NodeKind::SymbolInstance { symbol: "Moved".into(), xf });
         if let Some(p) = stain {
-            inst.appearance = vectorcraft_doc::Appearance::basic(p, Paint::None, 0.0).into();
+            inst.appearance = add_vector_doc::Appearance::basic(p, Paint::None, 0.0).into();
         }
         let mut d = doc_with(200.0, 100.0, vec![inst]);
-        d.symbols.push(vectorcraft_doc::Symbol { dynamic: false, name: "Moved".into(), art: std::sync::Arc::new(moved(square)) });
+        d.symbols.push(add_vector_doc::Symbol { dynamic: false, name: "Moved".into(), art: std::sync::Arc::new(moved(square)) });
         for kind in [Kind::Emf, Kind::Wmf] {
             let back = import(&export(&d, d.artboards[0].rect, kind).unwrap().bytes).unwrap();
             let drawn: Vec<(Option<Rect>, Option<[u8; 3]>)> = paths(&back.document).iter().map(|n| (n.geometric_bounds(), fill_rgb(n))).collect();
@@ -124,7 +124,7 @@ fn symbol_art_effects_are_written_where_they_draw() {
 
 #[test]
 fn freeform_points_that_share_a_model_are_written_as_their_mix() {
-    use vectorcraft_color::{Color, Freeform, FreeformPoint, GradientKind};
+    use add_vector_color::{Color, Freeform, FreeformPoint, GradientKind};
     let mid = |a: Color, b: Color| {
         let p = |x, c| FreeformPoint::new(Point::new(x, 50.0), c);
         let mut g = GradientPaint::new(Gradient { kind: GradientKind::Freeform, ..Default::default() });
@@ -260,7 +260,7 @@ fn hand_built_emf_plays_like_gdi() {
     let back = import(&hand_emf(5000, 3000, &records)).unwrap();
     let mm = 72.0 / 25.4;
     assert!(near(back.document.artboards[0].rect, Rect::new(0.0, 0.0, 50.0 * mm, 30.0 * mm), 0.01));
-    assert_eq!(back.warnings, vec!["2 records of kinds VectorCraft doesn't read were skipped".to_string()]);
+    assert_eq!(back.warnings, vec!["2 records of kinds ADD Vector doesn't read were skipped".to_string()]);
     let layer = back.document.layers[0].children().unwrap().clone();
     // The rectangle outside the clip; the lines and the text in a clipping group.
     assert_eq!(layer.len(), 2);
@@ -349,13 +349,13 @@ fn hand_built_wmf_plays_like_gdi() {
     ];
     let back = import(&hand_wmf(1440, 1440, &records)).unwrap();
     assert!(near(back.document.artboards[0].rect, Rect::new(0.0, 0.0, 72.0, 72.0), 1e-9));
-    assert_eq!(back.warnings, vec!["1 record of kinds VectorCraft doesn't read was skipped".to_string()]);
+    assert_eq!(back.warnings, vec!["1 record of kinds ADD Vector doesn't read was skipped".to_string()]);
     let p = paths(&back.document);
     assert_eq!(p.len(), 2);
     assert_eq!(fill_rgb(&p[0]), Some([0, 0, 255]));
     assert!(near(p[0].geometric_bounds().unwrap(), Rect::new(0.0, 0.0, 72.0, 36.0), 1e-9));
     let st = p[0].appearance.stroke().unwrap();
-    assert!((st.width - 1.0).abs() < 1e-9 && st.cap == vectorcraft_doc::LineCap::Square);
+    assert!((st.width - 1.0).abs() < 1e-9 && st.cap == add_vector_doc::LineCap::Square);
     assert_eq!(fill_rgb(&p[1]), Some([0, 255, 0]), "the new brush took the freed slot");
 }
 
@@ -667,7 +667,7 @@ fn clips_nest_only_so_deep() {
         depth += 1;
         n = children.last().unwrap().clone();
     }
-    assert_eq!(depth, vectorcraft_doc::clipnest::MAX_NEST);
+    assert_eq!(depth, add_vector_doc::clipnest::MAX_NEST);
     assert!(back.warnings.iter().any(|w| w.contains("clips nested more than")), "{:?}", back.warnings);
     // A hostile count of clip records: each one used to nest a clipping group one level deeper,
     // past the stack. They make one clip.
@@ -784,12 +784,12 @@ fn source_sans_metrics() -> (f64, f64, f64) {
 
 /// The style of "Hi" drawn in an EMF in Source Sans 3 with a LOGFONT of `height` and `width`
 /// (hundredths of a millimeter).
-fn emf_font_style(height: i32, width: i32) -> vectorcraft_doc::CharStyle {
+fn emf_font_style(height: i32, width: i32) -> add_vector_doc::CharStyle {
     emf_font_style_in("Source Sans 3", height, width)
 }
 
 /// [`emf_font_style`] with the LOGFONT naming `family`.
-fn emf_font_style_in(family: &str, height: i32, width: i32) -> vectorcraft_doc::CharStyle {
+fn emf_font_style_in(family: &str, height: i32, width: i32) -> add_vector_doc::CharStyle {
     let mut text = vec![0; 16];
     text.extend(le(&[1, 0, 0]));
     text.extend(le(&[1000, 1500, 2, 76, 0, 0, 0, 0, 0, 0]));
@@ -1089,7 +1089,7 @@ fn opaque_backgrounds_fill_behind_the_character_cells() {
     assert_eq!(layer.len(), 2);
     assert_eq!(fill_rgb(&layer[0]), Some([0, 255, 0]));
     let NodeKind::Text(t) = &layer[1].kind else { panic!("text") };
-    let face = vectorcraft_text::FontDb::global().style_face(&t.runs[0].style).unwrap();
+    let face = add_vector_text::FontDb::global().style_face(&t.runs[0].style).unwrap();
     let (a, d) = face.win_ascent_descent().unwrap();
     let em = face.units_per_em();
     let b = layer[0].geometric_bounds().unwrap();
@@ -1101,7 +1101,7 @@ fn opaque_backgrounds_fill_behind_the_character_cells() {
         let b = layer[0].geometric_bounds().unwrap();
         assert!((b.y0 - top * mm).abs() < 0.01 && (b.height() - 10.0 * (a + d) / em * mm).abs() < 0.01, "{align}: {b:?}");
         let NodeKind::Text(t) = &layer[1].kind else { panic!("text") };
-        let baseline = (t.xf * vectorcraft_geom::Point::ZERO).y;
+        let baseline = (t.xf * add_vector_geom::Point::ZERO).y;
         assert!((baseline - (top + 10.0 * a / em) * mm).abs() < 0.01, "{align}: {baseline}");
     }
     // A leading NUL's advance is filled too: right aligned at 50 mm, "\0Hi" fills from 10 mm.
@@ -1138,7 +1138,7 @@ fn opaque_backgrounds_reach_as_far_as_the_advances() {
     // Two lines: a rectangle behind each, not one block over the space between them.
     let layer = opaque(arial(), "Hi\nHi", &[]);
     let NodeKind::Path { path, .. } = &layer[0].kind else { panic!("a path") };
-    let rects = path.to_bezpath().elements().iter().filter(|e| matches!(e, vectorcraft_geom::PathEl::MoveTo(_))).count();
+    let rects = path.to_bezpath().elements().iter().filter(|e| matches!(e, add_vector_geom::PathEl::MoveTo(_))).count();
     assert_eq!(rects, 2);
     // Without advances, one line's cells run across its glyphs' advances, trailing spaces
     // included: right aligned, they run from the "H" to the end of the space after the "i".
@@ -1167,11 +1167,11 @@ fn opaque_backgrounds_reach_as_far_as_the_advances() {
     let mut rects: Vec<(f64, f64, f64)> = Vec::new();
     for el in path.to_bezpath().elements() {
         let p = match el {
-            vectorcraft_geom::PathEl::MoveTo(p) => {
+            add_vector_geom::PathEl::MoveTo(p) => {
                 rects.push((p.x, p.x, p.y));
                 *p
             }
-            vectorcraft_geom::PathEl::LineTo(p) => *p,
+            add_vector_geom::PathEl::LineTo(p) => *p,
             _ => continue,
         };
         if let Some(r) = rects.last_mut() {
@@ -1179,7 +1179,7 @@ fn opaque_backgrounds_reach_as_far_as_the_advances() {
         }
     }
     rects.sort_by(|a, b| a.2.total_cmp(&b.2));
-    let laid = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), t);
+    let laid = add_vector_text::layout(add_vector_text::FontDb::global(), t);
     let spaces: Vec<(f64, f64)> =
         laid.glyphs.iter().filter(|g| g.line == 1).map(|g| ((t.xf * g.origin).x, (t.xf * g.origin).x + g.advance)).collect();
     let (from, to) = spaces.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), (x0, x1)| (a.min(*x0), b.max(*x1)));
@@ -1228,9 +1228,9 @@ fn first_text(d: &Document) -> TextObject {
 
 /// Where each glyph of `t` starts across the document (points), and where the last one ends.
 fn glyph_xs(t: &TextObject) -> (Vec<f64>, f64) {
-    let laid = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), t);
+    let laid = add_vector_text::layout(add_vector_text::FontDb::global(), t);
     let xs = laid.glyphs.iter().map(|g| (t.xf * g.origin).x).collect();
-    let end = laid.glyphs.last().map_or(0.0, |g| (t.xf * (g.origin + vectorcraft_geom::Vec2::new(g.advance, 0.0))).x);
+    let end = laid.glyphs.last().map_or(0.0, |g| (t.xf * (g.origin + add_vector_geom::Vec2::new(g.advance, 0.0))).x);
     (xs, end)
 }
 
@@ -1299,7 +1299,7 @@ fn text_is_spaced_by_its_advances() {
         let dx: Vec<i32> = (0..n).map(|i| if i + 1 == n { 1000 } else { 500 }).collect();
         let records = vec![(82, arial()), (37, le(&[2])), (84, text_out(1000, s, &dx))];
         let t = first_text(&import(&hand_emf(5000, 3000, &records)).unwrap().document);
-        let laid = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), &t);
+        let laid = add_vector_text::layout(add_vector_text::FontDb::global(), &t);
         let x = laid.glyphs.iter().find(|g| g.byte == s.len() - 1).map(|g| (t.xf * g.origin).x).unwrap();
         let want = 10.0 + 5.0 * (n - 1) as f64;
         assert!((x - want * mm).abs() < 0.01, "{s:?}: {x} {:?}", t.runs);
@@ -1331,7 +1331,7 @@ fn text_is_spaced_by_its_advances() {
     // the ligature forms at one tracking and breaks at the next: the "x" starts at 16.72 mm.
     let records = vec![(82, font_of("Source Serif 4", false)), (37, le(&[2])), (84, text_out(1000, "fix", &[364, 308, 526]))];
     let t = first_text(&import(&hand_emf(5000, 3000, &records)).unwrap().document);
-    let laid = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), &t);
+    let laid = add_vector_text::layout(add_vector_text::FontDb::global(), &t);
     let x = laid.glyphs.iter().find(|g| g.byte == 2).map(|g| (t.xf * g.origin).x).unwrap();
     let (_, end) = glyph_xs(&t);
     assert!((x - 16.72 * mm).abs() < 0.01 && (end - 21.98 * mm).abs() < 0.01, "{x} {end} {:?}", t.runs);
@@ -1361,7 +1361,7 @@ fn multiline_text_with_advances_aligns_each_line() {
         let mut at = vec![];
         for n in all(&back.document) {
             let NodeKind::Text(t) = n.kind else { continue };
-            let laid = vectorcraft_text::layout(vectorcraft_text::FontDb::global(), &t);
+            let laid = add_vector_text::layout(add_vector_text::FontDb::global(), &t);
             for g in laid.glyphs.iter().filter(|g| g.advance > 0.0) {
                 let p = t.xf * g.origin;
                 at.push(((p.x / mm * 100.0).round() / 100.0, (p.y / mm * 100.0).round() / 100.0));
@@ -1457,7 +1457,7 @@ fn split_type_keeps_its_underline_and_right_to_left_order() {
     let gaps: Vec<Node> = all(&back.document).into_iter().filter(|n| matches!(n.kind, NodeKind::Path { .. })).collect();
     assert_eq!(gaps.len(), 1);
     let NodeKind::Path { path, .. } = &gaps[0].kind else { panic!("a path") };
-    let rects = path.to_bezpath().elements().iter().filter(|e| matches!(e, vectorcraft_geom::PathEl::MoveTo(_))).count();
+    let rects = path.to_bezpath().elements().iter().filter(|e| matches!(e, add_vector_geom::PathEl::MoveTo(_))).count();
     assert_eq!(rects, 1);
     let b = gaps[0].geometric_bounds().unwrap();
     assert!(b.x0 > 20.0 * mm && (b.x1 - 140.0 * mm).abs() < 0.01, "{b:?}");

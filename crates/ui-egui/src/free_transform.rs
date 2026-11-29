@@ -18,7 +18,7 @@ use egui::{Ui, Vec2};
 use serde_json::{Value, json};
 use std::num::NonZeroU8;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The tool the widget belongs to.
 const TOOL: &str = "freeTransform";
@@ -33,7 +33,7 @@ fn modes() -> [(&'static str, &'static str, &'static str); 3] {
 }
 
 /// Show the widget at the top left of the canvas while the Free Transform tool is active.
-pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace) {
+pub(crate) fn show(app: &mut AddVectorApp, ui: &mut Ui, space: &CanvasSpace) {
     if app.session.tool_id() != TOOL {
         return;
     }

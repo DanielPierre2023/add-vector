@@ -5,9 +5,9 @@
 //! Entries compare as the colours they name, however each is written (`#F00`, `#ff0000`), as the
 //! engine reads them; the edits write lowercase `#rrggbb`.
 
+use add_vector_engine::cmd::webexport;
+use add_vector_render::encode::web::ColorSort;
 use serde_json::{Map, Value, json};
-use vectorcraft_engine::cmd::webexport;
-use vectorcraft_render::encode::web::ColorSort;
 
 use craft::ui::patterns::form_dialogs::{ColorTableEdit, TableMarks, TableOrder};
 
@@ -24,7 +24,7 @@ fn parse(s: &str) -> Option<[u8; 3]> {
     if matches!(digits.len(), 4 | 8) && digits.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
-    let [r, g, b, _] = vectorcraft_color::Color::from_hex(t)?.to_rgba8(1.0);
+    let [r, g, b, _] = add_vector_color::Color::from_hex(t)?.to_rgba8(1.0);
     Some([r, g, b])
 }
 

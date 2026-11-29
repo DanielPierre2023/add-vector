@@ -12,7 +12,7 @@ fn session(width: f64, height: f64, artboards: usize) -> Session {
 }
 
 fn b64(v: &Value) -> Vec<u8> {
-    vectorcraft_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
+    add_vector_format::base64_decode(v["dataBase64"].as_str().expect("dataBase64")).unwrap()
 }
 
 fn text(v: &Value) -> String {
@@ -76,10 +76,10 @@ fn the_cnc_preset_sets_the_options_that_are_not_given() {
     assert_eq!(
         (o.version, o.unit, o.colors, o.preserve, o.alter_paths, o.outline_text),
         (
-            vectorcraft_cad::DxfVersion::R2000,
-            vectorcraft_doc::Unit::Inches,
-            vectorcraft_cad::ColorDepth::Aci256,
-            vectorcraft_cad::Preserve::Editability,
+            add_vector_cad::DxfVersion::R2000,
+            add_vector_doc::Unit::Inches,
+            add_vector_cad::ColorDepth::Aci256,
+            add_vector_cad::Preserve::Editability,
             false,
             true
         )
@@ -89,7 +89,7 @@ fn the_cnc_preset_sets_the_options_that_are_not_given() {
     assert_eq!((given.include_images, given.include_hatches), (true, true), "the options given override it");
     let custom = dxf::options(&json!({})).unwrap();
     assert_eq!((custom.include_images, custom.include_hatches), (true, true), "Custom keeps both");
-    assert_eq!(dxf::options(&json!({})).unwrap().version, vectorcraft_cad::DxfVersion::R2018, "custom by default");
+    assert_eq!(dxf::options(&json!({})).unwrap().version, add_vector_cad::DxfVersion::R2018, "custom by default");
     let e = s.execute("document.exportDxf", &json!({"dxfPreset": "laser"})).unwrap_err().to_string();
     assert!(e.contains("custom or cnc"), "{e}");
 }
@@ -129,7 +129,7 @@ fn each_artboard_s_drawing_is_the_drawing_of_that_artboard_alone() {
     assert_eq!(files.len(), doc.artboards.len());
     assert_ne!(b64(&files[0]), b64(&files[1]));
     for (f, board) in files.iter().zip(&doc.artboards) {
-        let alone = vectorcraft_cad::export(doc, &vectorcraft_cad::DxfOptions { region: board.rect, crop: true, ..o.clone() }).unwrap();
+        let alone = add_vector_cad::export(doc, &add_vector_cad::DxfOptions { region: board.rect, crop: true, ..o.clone() }).unwrap();
         assert_eq!(b64(f), alone.bytes, "{}", f["name"]);
     }
 }
@@ -150,7 +150,7 @@ fn selected_only_exports_the_selection_in_its_layers() {
     // Other formats take it too.
     s.execute("select.set", &json!({"ids": [line]})).unwrap();
     let svg = s.execute("document.serialize", &json!({"format": "svg", "selectedOnly": true})).unwrap()["text"].as_str().unwrap().to_string();
-    assert_eq!((vectorcraft_testkit::svg_shapes(&svg), svg.matches("<line ").count()), (1, 1), "{svg}");
+    assert_eq!((add_vector_testkit::svg_shapes(&svg), svg.matches("<line ").count()), (1, 1), "{svg}");
     assert!(svg.contains("id=\"Top\"") && !svg.contains("Layer"), "{svg}");
 }
 
@@ -306,18 +306,16 @@ fn dwg_and_pagemaker_say_what_to_use_instead() {
     // PICT opens; it isn't written.
     let e = s.execute("document.export", &json!({"format": "pict"})).unwrap_err().to_string();
     assert!(e.contains("PICT files can be opened but not written"), "{e}");
-    let e = s
-        .execute("document.open", &json!({"name": "old.pct", "dataBase64": vectorcraft_format::base64_encode(&[0u8; 600])}))
-        .unwrap_err()
-        .to_string();
+    let e =
+        s.execute("document.open", &json!({"name": "old.pct", "dataBase64": add_vector_format::base64_encode(&[0u8; 600])})).unwrap_err().to_string();
     assert!(e.contains("not a PICT file"), "{e}");
     let e = s
-        .execute("document.open", &json!({"name": "site.dwg", "dataBase64": vectorcraft_format::base64_encode(b"AC1032\0\0")}))
+        .execute("document.open", &json!({"name": "site.dwg", "dataBase64": add_vector_format::base64_encode(b"AC1032\0\0")}))
         .unwrap_err()
         .to_string();
     assert!(e.contains("DWG is not available"), "{e}");
     let e = s
-        .execute("document.open", &json!({"name": "brochure.PMD", "dataBase64": vectorcraft_format::base64_encode(b"PageMaker")}))
+        .execute("document.open", &json!({"name": "brochure.PMD", "dataBase64": add_vector_format::base64_encode(b"PageMaker")}))
         .unwrap_err()
         .to_string();
     assert!(e.contains("brochure.PMD") && e.contains("PageMaker"), "{e}");

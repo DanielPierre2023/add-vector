@@ -12,6 +12,7 @@
 use std::cell::RefCell;
 
 // PLAN: `craft::color_ui` and `craft::theme` need the `craft` facade (feature `color-ui`) in ui-egui's Cargo.toml, which has only `craft-ui`; the owner of the craft-libs pin adds it.
+use add_vector_doc::{LAYER_COLORS, LayerColor, Node, NodeId, NodeKind};
 use craft::color_ui::ui::{ChosenColor, ColorChoice, NamedColor};
 use craft::theme::Srgba;
 use craft::theme::variant::Tone;
@@ -27,9 +28,8 @@ use craft::ui::runtime::overlay::CloseReason;
 use craft::ui::runtime::requests::ColorRequest;
 use craft::ui::text::{NumberField, TextField};
 use serde_json::{Value, json};
-use vectorcraft_doc::{LAYER_COLORS, LayerColor, Node, NodeId, NodeKind};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The key of the Layer Options dialog.
 const KEY: &str = "ui.layerOptions";
@@ -249,7 +249,7 @@ fn fields_of(n: &Node, xml_id: bool) -> LayerOptionsValue {
 }
 
 /// Opens the dialog on `value`.
-fn open_value(app: &mut VectorcraftApp, value: LayerOptionsValue) -> Result<Value, String> {
+fn open_value(app: &mut AddVectorApp, value: LayerOptionsValue) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let dialogs = app.dialogs().ok_or("no window")?;
     dialogs.with(|host| host.open(LayerOptionsDialog::new(st.uid, st.reverts, value)));
@@ -258,7 +258,7 @@ fn open_value(app: &mut VectorcraftApp, value: LayerOptionsValue) -> Result<Valu
 
 /// `ui.layerOptions {ids?|id?}`: open Layer Options for rows (default: the highlighted rows, else
 /// the current layer), filled in from the first.
-pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     // Rows given are used as given: a malformed or unknown id fails rather than being skipped or
     // the dialog opening on the highlighted rows instead.
@@ -289,7 +289,7 @@ pub fn open(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 /// `ui.newLayer {sublayer?}`: Layer Options for a new layer (or sublayer), with the name and
 /// colour it would get. In isolation mode a layer that would be outside the isolated art, where the
 /// Layers panel does not list it, is an error.
-pub fn open_new(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn open_new(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document open")?;
     let sublayer = crate::menus::opt_bool(p, "sublayer")?.unwrap_or(false);
     if crate::panels::layers::new_layer_unlisted(st, sublayer, false) {
@@ -306,7 +306,7 @@ pub fn open_new(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
         i += 1;
     }
     let name = format!("Layer {i}");
-    let name = if app.session.prefs.identify_objects_by == "xmlId" { vectorcraft_doc::xml_id::from_object_name(&name) } else { name };
+    let name = if app.session.prefs.identify_objects_by == "xmlId" { add_vector_doc::xml_id::from_object_name(&name) } else { name };
     let (color, custom) = chosen_of(LayerColor::Preset((layers.len() % LAYER_COLORS.len()) as u8));
     let v = LayerOptionsValue { name, color, custom, layer: true, mode: if sublayer { "newSublayer" } else { "new" }, ..Default::default() };
     open_value(app, v)
@@ -589,7 +589,7 @@ impl StackDialog for LayerOptionsDialog {
 
 /// Runs the OK Layer Options filed: the command, once the isolation check passes. A refusal keeps the dialog open; any
 /// other command error goes to the status line and closes it.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     let Some(dialogs) = app.dialogs() else { return };
     // The closed dialog's answer was run when OK was filed.
     let _ = dialogs.with(|host| host.take::<LayerOptionsDialog>());
@@ -633,42 +633,42 @@ pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
-    fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         app
     }
 
     /// The open dialog's id.
-    fn open_id(app: &VectorcraftApp) -> DialogId {
+    fn open_id(app: &AddVectorApp) -> DialogId {
         app.dialogs().unwrap().with(|host| host.open_dialogs().last().map(|d| d.id)).unwrap()
     }
 
     /// The open dialog's fields.
-    fn fields(app: &VectorcraftApp) -> Value {
+    fn fields(app: &AddVectorApp) -> Value {
         app.dialogs().unwrap().with(|host| host.open_dialogs().last().and_then(|d| d.fields.clone())).unwrap()
     }
 
     /// Sets a field as `ui.dialog.set` does.
-    fn set(app: &mut VectorcraftApp, field: &str, value: Value) {
+    fn set(app: &mut AddVectorApp, field: &str, value: Value) {
         try_set(app, field, value).unwrap();
     }
 
-    fn try_set(app: &mut VectorcraftApp, field: &str, value: Value) -> Result<(), String> {
+    fn try_set(app: &mut AddVectorApp, field: &str, value: Value) -> Result<(), String> {
         let ctx = app.ui_ctx.clone().unwrap();
         let id = open_id(app);
         app.dialogs().unwrap().with(|host| host.set_json_field(&ctx, id, field, value))
     }
 
     /// The command and params OK would run for the open dialog.
-    fn current_params(app: &VectorcraftApp) -> Value {
+    fn current_params(app: &AddVectorApp) -> Value {
         app.dialogs().unwrap().with(|host| params(&host.get::<LayerOptionsDialog>().unwrap().value).1)
     }
 
     /// Presses OK and runs the host pump, which runs the command; the second OK closes an accepted dialog.
-    fn ok(app: &mut VectorcraftApp) {
+    fn ok(app: &mut AddVectorApp) {
         let ctx = app.ui_ctx.clone().unwrap();
         let id = open_id(app);
         let dialogs = app.dialogs().unwrap();
@@ -906,7 +906,7 @@ mod tests {
             app.run("file.new", json!({"width": 160, "height": 160})).unwrap();
             let destination_id = app.session.active().unwrap().doc.layers[0].id;
             assert_eq!(destination_id, source_id, "the two documents reuse a layer ID");
-            let activate = |app: &mut VectorcraftApp, index| app.run("document.activate", json!({"index": index})).unwrap();
+            let activate = |app: &mut AddVectorApp, index| app.run("document.activate", json!({"index": index})).unwrap();
             activate(&mut app, 0);
             app.run(command, arguments).unwrap();
             set(&mut app, "name", json!("Source Draft"));
@@ -914,7 +914,7 @@ mod tests {
             let dialog = open_id(&app);
             app.dialogs().unwrap().with(|host| host.confirm_by_id(&ctx, dialog));
 
-            let layers = |app: &VectorcraftApp| {
+            let layers = |app: &AddVectorApp| {
                 let mut names = vec![];
                 app.session.active().unwrap().doc.walk(|node| {
                     if node.is_layer() {
@@ -942,7 +942,7 @@ mod tests {
 
     /// Two layers with different options, the first plain and the second green, locked, in
     /// outline view and dimmed to 30%.
-    fn two_layers(app: &mut VectorcraftApp) -> (NodeId, NodeId) {
+    fn two_layers(app: &mut AddVectorApp) -> (NodeId, NodeId) {
         let first = app.session.doc().unwrap().doc.layers[0].id;
         let p = json!({"color": "#00ff00", "locked": true, "preview": false, "dimImages": 30});
         let second = NodeId(app.session.execute("layer.new", &p).unwrap()["id"].as_u64().unwrap());
@@ -950,7 +950,7 @@ mod tests {
         (first, second)
     }
 
-    fn layer(app: &VectorcraftApp, id: NodeId) -> Node {
+    fn layer(app: &AddVectorApp, id: NodeId) -> Node {
         app.session.doc().unwrap().doc.node(id).unwrap().clone()
     }
 
@@ -1147,7 +1147,7 @@ mod tests {
 
     #[test]
     fn layer_options_refuses_a_stale_draft_after_confirmed_revert() {
-        let file = std::env::temp_dir().join(format!("vectorcraft-layer-options-revert-{}.vectorcraft", std::process::id()));
+        let file = std::env::temp_dir().join(format!("add-vector-layer-options-revert-{}.vectorcraft", std::process::id()));
         let path = file.to_string_lossy();
         let mut app = app();
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|err| err.to_string())));

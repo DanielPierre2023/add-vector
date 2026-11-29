@@ -1,44 +1,44 @@
 use std::path::Path;
 use std::time::Instant;
 
+use add_vector_engine::Session;
+use add_vector_engine::cmd::findfiles::Rules;
 use craft::ui::dialog::DialogHost;
-use vectorcraft_engine::Session;
-use vectorcraft_engine::cmd::findfiles::Rules;
 
 use super::*;
 use crate::tests_folder::Folder;
 
-fn host<R>(app: &VectorcraftApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
+fn host<R>(app: &AddVectorApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
     app.dialogs().expect("a window host").with(f)
 }
 
 /// One frame's pump of the dialogs.
-fn pump(app: &mut VectorcraftApp) {
+fn pump(app: &mut AddVectorApp) {
     let ctx = app.ui_ctx.clone().expect("a window context");
     crate::dialogs::host::pump(app, &ctx);
 }
 
-fn is_open<D: StackDialog>(app: &VectorcraftApp) -> bool {
+fn is_open<D: StackDialog>(app: &AddVectorApp) -> bool {
     host(app, |h| h.is_open::<D>())
 }
 
 /// The Missing Fonts dialog's fields, while it is open.
-fn fields(app: &VectorcraftApp) -> Option<Value> {
+fn fields(app: &AddVectorApp) -> Option<Value> {
     host(app, |h| h.open_dialogs().into_iter().find(|d| d.id == dialog_id(KIND)).and_then(|d| d.fields))
 }
 
 /// The family of the first missing font the open dialog lists.
-fn family(app: &VectorcraftApp) -> Option<String> {
+fn family(app: &AddVectorApp) -> Option<String> {
     fields(app).and_then(|f| f["fonts"][0]["family"].as_str().map(str::to_string))
 }
 
-fn set_field(app: &VectorcraftApp, field: &str, value: Value) -> Result<(), String> {
+fn set_field(app: &AddVectorApp, field: &str, value: Value) -> Result<(), String> {
     let ctx = app.ui_ctx.clone().expect("a window context");
     host(app, |h| h.set_json_field(&ctx, dialog_id(KIND), field, value))
 }
 
 /// OK on the dialog (Add Fonts, or what its fields ask), then the frame's pump.
-fn answer_ok(app: &mut VectorcraftApp) -> bool {
+fn answer_ok(app: &mut AddVectorApp) -> bool {
     let ctx = app.ui_ctx.clone().expect("a window context");
     let done = host(app, |h| h.confirm_by_id(&ctx, dialog_id(KIND)));
     pump(app);
@@ -46,14 +46,14 @@ fn answer_ok(app: &mut VectorcraftApp) -> bool {
 }
 
 /// Close on the dialog, then the frame's pump.
-fn answer_cancel(app: &mut VectorcraftApp) {
+fn answer_cancel(app: &mut AddVectorApp) {
     let ctx = app.ui_ctx.clone().expect("a window context");
     host(app, |h| h.cancel_by_id(&ctx, dialog_id(KIND)));
     pump(app);
 }
 
 /// Cancel the questions other than Missing Fonts (the linked files' question comes first).
-fn cancel_others(app: &mut VectorcraftApp) {
+fn cancel_others(app: &mut AddVectorApp) {
     let ctx = app.ui_ctx.clone().expect("a window context");
     host(app, |h| {
         for d in h.open_dialogs().into_iter().filter(|d| d.id != dialog_id(KIND)) {
@@ -64,13 +64,13 @@ fn cancel_others(app: &mut VectorcraftApp) {
 
 /// A fresh temporary folder (canonical, as a search reports it), removed when dropped.
 fn folder(tag: &str) -> Folder {
-    let dir = vectorcraft_testkit::temp_dir(&format!("missing-fonts-{tag}"));
-    Folder::adopt(vectorcraft_engine::cmd::findfiles::plain(std::fs::canonicalize(&dir).unwrap()))
+    let dir = add_vector_testkit::temp_dir(&format!("missing-fonts-{tag}"));
+    Folder::adopt(add_vector_engine::cmd::findfiles::plain(std::fs::canonicalize(&dir).unwrap()))
 }
 
 /// An app that reads files and whose searches may go anywhere in `root`, on two threads.
-fn app_for(root: &Path) -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app_for(root: &Path) -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.adopt_context(&crate::testing::ui_context());
     app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
     app.session.search_rules = Some(Rules { user_content: vec![root.to_path_buf()], ..Rules::default() });
@@ -120,7 +120,7 @@ fn png() -> Vec<u8> {
 
 /// Save a new document with type in `font` at `path`, with a linked image that is then deleted
 /// when `link`.
-fn save_doc(app: &mut VectorcraftApp, path: &Path, font: &str, link: bool) {
+fn save_doc(app: &mut AddVectorApp, path: &Path, font: &str, link: bool) {
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     let pic = path.with_extension("png");
     if link {
@@ -136,7 +136,7 @@ fn save_doc(app: &mut VectorcraftApp, path: &Path, font: &str, link: bool) {
     app.run("file.close", json!({})).unwrap();
 }
 
-fn open(app: &mut VectorcraftApp, path: &Path) {
+fn open(app: &mut AddVectorApp, path: &Path) {
     crate::io::open_path(app, &path.to_string_lossy()).unwrap();
 }
 
@@ -168,7 +168,7 @@ fn the_documents_fonts_folder_is_offered_and_searched_off_the_ui_thread() {
     let root = folder("package");
     let font = root.join("pkg").join("Fonts").join("sub").join("Findme.otf");
     std::fs::create_dir_all(font.parent().unwrap()).unwrap();
-    std::fs::write(&font, vectorcraft_testkit::fonts::renamed("Findme Sans 3")).unwrap();
+    std::fs::write(&font, add_vector_testkit::fonts::renamed("Findme Sans 3")).unwrap();
     let mut app = app_for(&root);
     let doc = root.join("pkg/doc.vectorcraft");
     save_doc(&mut app, &doc, "Findme Sans 3", false);
@@ -189,7 +189,7 @@ fn the_documents_fonts_folder_is_offered_and_searched_off_the_ui_thread() {
     let f = fields(&app).unwrap();
     assert_eq!((f["state"].clone(), &f["found"][0]["files"]), (json!("done"), &json!([font])));
     assert_eq!(f["chosen"], json!([font]), "the font's file is chosen");
-    // Adding needs VectorCraft's Fonts folder, which only the apps set.
+    // Adding needs ADD Vector's Fonts folder, which only the apps set.
     assert!(answer_ok(&mut app));
     assert!(app.ui.status.contains("isn't set here"), "{}", app.ui.status);
     assert!(is_open::<MissingFontsDialog>(&app), "a failed add keeps the dialog");
@@ -372,14 +372,14 @@ fn the_question_comes_back_after_a_dialog_that_took_its_place() {
     let doc = root.join("a.vectorcraft");
     save_doc(&mut app, &doc, "Alpha Missing Family", false);
     let pdf = || {
-        let page = || vectorcraft_testkit::pdf::PdfPage::new(100.0, 100.0, "0 g 0 0 10 10 re f");
-        vectorcraft_testkit::pdf::pdf(&[page(), page()], None)
+        let page = || add_vector_testkit::pdf::PdfPage::new(100.0, 100.0, "0 g 0 0 10 10 re f");
+        add_vector_testkit::pdf::pdf(&[page(), page()], None)
     };
     open(&mut app, &doc);
     pump(&mut app);
     assert_eq!(family(&app).as_deref(), Some("Alpha Missing Family"));
     crate::io::open_bytes(&mut app, "c.pdf", &pdf(), None).unwrap();
-    let open_keys = |app: &VectorcraftApp| host(app, |h| h.open_dialogs().into_iter().map(|d| (d.id, d.key)).collect::<Vec<_>>());
+    let open_keys = |app: &AddVectorApp| host(app, |h| h.open_dialogs().into_iter().map(|d| (d.id, d.key)).collect::<Vec<_>>());
     let stack = open_keys(&app);
     assert_eq!(stack.len(), 2, "{stack:?}");
     assert_eq!(stack[0].1.as_deref(), Some(KIND), "Missing Fonts stays under Import PDF");
@@ -478,7 +478,7 @@ fn files_go_with_their_fonts_by_name() {
 
 #[test]
 fn the_web_says_how_many_fonts_are_missing() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.run("text.create", json!({"x": 10, "y": 40, "text": "Gone", "font": "No Such Font Family"})).unwrap();
     app.ui.status.clear();

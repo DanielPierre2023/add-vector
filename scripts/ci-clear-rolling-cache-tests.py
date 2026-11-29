@@ -204,7 +204,7 @@ class AfterDeletion(unittest.TestCase):
             deleted.append(args[-1])
             return subprocess.CompletedProcess(args, 0, "", "")
 
-        env = {"GITHUB_REPOSITORY": "storytold/vectorcraft", "GITHUB_RUN_ID": "1", "GITHUB_RUN_ATTEMPT": "1"}
+        env = {"GITHUB_REPOSITORY": "DanielPierre2023/add-vector", "GITHUB_RUN_ID": "1", "GITHUB_RUN_ATTEMPT": "1"}
         with mock.patch.object(clear, "gh", gh), mock.patch.object(clear.subprocess, "run", run), mock.patch.object(clear.time, "sleep"), \
                 mock.patch.object(clear, "datetime", Clock), mock.patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()):
             status = clear.main()
@@ -231,7 +231,7 @@ class AfterDeletion(unittest.TestCase):
             deleted.append(args[-1])
             return subprocess.CompletedProcess(args, 0, "", "")
 
-        env = {"GITHUB_REPOSITORY": "storytold/vectorcraft", "GITHUB_RUN_ID": "1", "GITHUB_RUN_ATTEMPT": "1"}
+        env = {"GITHUB_REPOSITORY": "DanielPierre2023/add-vector", "GITHUB_RUN_ID": "1", "GITHUB_RUN_ATTEMPT": "1"}
         with mock.patch.object(clear, "gh", lambda url: {"jobs": ME + [late]}), mock.patch.object(clear.subprocess, "run", run), \
                 mock.patch.object(clear.time, "sleep"), mock.patch.object(clear, "datetime", Clock), mock.patch.dict(os.environ, env), \
                 contextlib.redirect_stdout(io.StringIO()):

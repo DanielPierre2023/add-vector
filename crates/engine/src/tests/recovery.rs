@@ -65,15 +65,15 @@ fn native_recovery_copies_leave_out_the_pdf() {
     let r = s.execute("file.recovery.save", &json!({})).unwrap();
     let file = format!("{}.vectorcraft", r["saved"][0]["file"].as_str().unwrap());
     let bytes = store.read(&file).unwrap();
-    assert!(vectorcraft_format::pdf_content(&bytes).is_none());
-    assert_eq!(vectorcraft_format::load(&bytes).unwrap().node_count(), s.doc().unwrap().doc.node_count());
+    assert!(add_vector_format::pdf_content(&bytes).is_none());
+    assert_eq!(add_vector_format::load(&bytes).unwrap().node_count(), s.doc().unwrap().doc.node_count());
 }
 
 const RECOVERY_FONT_FAMILY: &str = "Recovery Carried Font Regression";
 const RECOVERY_FONT_BYTES: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Regular.ttf");
 
-fn carried_font_copy() -> (Arc<MemoryStore>, vectorcraft_doc::NodeId) {
-    use vectorcraft_doc::{CharStyle, FILE_FONT_MIME, FileFont, FileFonts, ImageBlob, Node, NodeKind, TextObject};
+fn carried_font_copy() -> (Arc<MemoryStore>, add_vector_doc::NodeId) {
+    use add_vector_doc::{CharStyle, FILE_FONT_MIME, FileFont, FileFonts, ImageBlob, Node, NodeKind, TextObject};
 
     let (mut s, store) = session();
     let doc = Arc::make_mut(&mut s.doc_mut().unwrap().doc);
@@ -89,7 +89,7 @@ fn carried_font_copy() -> (Arc<MemoryStore>, vectorcraft_doc::NodeId) {
     doc.insert(Some(doc.layers[0].id), usize::MAX, Node::new(id, NodeKind::Text(Box::new(text)))).unwrap();
     let saved = s.execute("file.recovery.save", &json!({})).unwrap();
     let file = saved["saved"][0]["file"].as_str().unwrap();
-    let lean = vectorcraft_format::load(&store.read(&format!("{file}.vectorcraft")).unwrap()).unwrap();
+    let lean = add_vector_format::load(&store.read(&format!("{file}.vectorcraft")).unwrap()).unwrap();
     assert!(lean.images.is_empty(), "the font travels in the recovery store, not the document entry");
     drop(s);
     (store, id)
@@ -97,8 +97,8 @@ fn carried_font_copy() -> (Arc<MemoryStore>, vectorcraft_doc::NodeId) {
 
 #[test]
 fn recovered_carried_fonts_bind_after_their_resources_are_restored() {
-    use vectorcraft_doc::NodeKind;
-    use vectorcraft_text::FontDb;
+    use add_vector_doc::NodeKind;
+    use add_vector_text::FontDb;
 
     let (store, id) = carried_font_copy();
     let mut s = relaunch(&store);
@@ -110,7 +110,7 @@ fn recovered_carried_fonts_bind_after_their_resources_are_restored() {
     assert_eq!(doc.images["recovered-font"].bytes.as_slice(), RECOVERY_FONT_BYTES);
     let NodeKind::Text(text) = &doc.node(id).unwrap().kind else { panic!("text") };
     let db = FontDb::global();
-    let laid = vectorcraft_text::layout(db, text);
+    let laid = add_vector_text::layout(db, text);
     assert_eq!(laid.glyphs.len(), 1);
     let face = db.face_by_id(laid.glyphs[0].font_id).unwrap();
     assert_eq!(face.file_data(), RECOVERY_FONT_BYTES, "layout uses the recovered font's exact bytes");
@@ -135,8 +135,8 @@ fn recovered_missing_or_corrupt_carried_fonts_report_the_actual_refusal() {
             warnings.iter().any(|note| note.as_str().is_some_and(|note| note.contains(RECOVERY_FONT_FAMILY) && note.contains("substitute"))),
             "missing={missing}: {reply}"
         );
-        let vectorcraft_doc::NodeKind::Text(text) = &s.doc().unwrap().doc.node(id).unwrap().kind else { panic!("text") };
-        assert!(vectorcraft_text::FontDb::global().file_faces(text).is_empty(), "missing={missing}");
+        let add_vector_doc::NodeKind::Text(text) = &s.doc().unwrap().doc.node(id).unwrap().kind else { panic!("text") };
+        assert!(add_vector_text::FontDb::global().file_faces(text).is_empty(), "missing={missing}");
     }
 }
 
@@ -149,14 +149,14 @@ fn restored_recovery_copies_keep_the_original_pdf_preference() {
         s.execute("shape.ellipse", &json!({"x": 80, "y": 20, "width": 20, "height": 20})).unwrap();
         let copied = s.execute("file.recovery.save", &json!({})).unwrap();
         let file = format!("{}.vectorcraft", copied["saved"][0]["file"].as_str().unwrap());
-        assert!(vectorcraft_format::pdf_content(&store.read(&file).unwrap()).is_none());
+        assert!(add_vector_format::pdf_content(&store.read(&file).unwrap()).is_none());
         drop(s);
         let mut s = relaunch(&store);
         assert_eq!(restored(s.execute("file.recovery.restore", &json!({})).unwrap()), 1);
         assert_eq!(s.doc().unwrap().save_options.get("pdfCompatible"), Some(&json!(pdf)));
         let saved = s.execute("document.save", &json!({})).unwrap();
-        let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-        assert_eq!(vectorcraft_format::pdf_content(&bytes).is_some(), pdf);
+        let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+        assert_eq!(add_vector_format::pdf_content(&bytes).is_some(), pdf);
     }
 }
 
@@ -177,8 +177,8 @@ fn recovered_unsaved_documents_keep_inheriting_the_current_pdf_preference() {
     assert_eq!(restored(s.execute("file.recovery.restore", &json!({})).unwrap()), 1);
     assert!(s.doc().unwrap().save_options.get("pdfCompatible").is_none());
     let saved = s.execute("document.save", &json!({})).unwrap();
-    let bytes = vectorcraft_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
-    assert!(vectorcraft_format::pdf_content(&bytes).is_none());
+    let bytes = add_vector_format::base64_decode(saved["dataBase64"].as_str().unwrap()).unwrap();
+    assert!(add_vector_format::pdf_content(&bytes).is_none());
 }
 
 #[test]
@@ -192,7 +192,7 @@ fn recovery_save_writes_modified_documents_once() {
     assert_eq!(r["saved"][0]["file"], format!("{area}/Untitled-1-1"));
     assert_eq!(store.list().unwrap(), [format!("{area}/Untitled-1-1.json"), format!("{area}/Untitled-1-1.vectorcraft")]);
     let doc = store.read(&format!("{area}/Untitled-1-1.vectorcraft")).unwrap();
-    assert_eq!(vectorcraft_format::load(&doc).unwrap().node_count(), s.documents()[0].doc.node_count());
+    assert_eq!(add_vector_format::load(&doc).unwrap().node_count(), s.documents()[0].doc.node_count());
     // Unchanged since: nothing written again.
     let again = s.execute("file.recovery.save", &json!({})).unwrap();
     assert!(again["saved"].as_array().unwrap().is_empty());
@@ -274,8 +274,8 @@ fn a_restored_copy_keeps_continued_paragraphs_in_threaded_frames() {
     s.execute("select.set", &json!({"ids": [a, b]})).unwrap();
     s.execute("text.thread.create", &json!({})).unwrap();
     s.execute("text.setFormat", &json!({"ids": [a, b], "leftIndent": 0, "firstLineIndent": 24})).unwrap();
-    let continues = |s: &Session| match &s.doc().unwrap().doc.node(vectorcraft_doc::NodeId(b)).unwrap().kind {
-        vectorcraft_doc::NodeKind::Text(t) => t.first_para_continues,
+    let continues = |s: &Session| match &s.doc().unwrap().doc.node(add_vector_doc::NodeId(b)).unwrap().kind {
+        add_vector_doc::NodeKind::Text(t) => t.first_para_continues,
         _ => panic!("not text"),
     };
     assert!(continues(&s));
@@ -1348,12 +1348,12 @@ fn a_complex_documents_copy_left_behind_is_asked_for_once() {
     let dir = std::env::temp_dir().join(format!("vc-recovery-leftcomplex-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut a = other_app(&dir);
-    let mut d = vectorcraft_doc::Document::new(1000.0, 1000.0);
+    let mut d = add_vector_doc::Document::new(1000.0, 1000.0);
     let layer = d.layers[0].id;
     for i in 0..cmd::recovery::COMPLEX_OBJECTS {
         let id = d.alloc_id();
-        let r = vectorcraft_geom::Rect::new((i % 200) as f64, (i / 200) as f64, (i % 200) as f64 + 1.0, (i / 200) as f64 + 1.0);
-        let n = vectorcraft_doc::Node::path(id, vectorcraft_geom::shapes::rectangle(r), vectorcraft_doc::Appearance::default_art());
+        let r = add_vector_geom::Rect::new((i % 200) as f64, (i / 200) as f64, (i % 200) as f64 + 1.0, (i / 200) as f64 + 1.0);
+        let n = add_vector_doc::Node::path(id, add_vector_geom::shapes::rectangle(r), add_vector_doc::Appearance::default_art());
         d.insert(Some(layer), i, n).unwrap();
     }
     a.add_document(d, None);
@@ -1453,12 +1453,12 @@ fn complex_documents_are_skipped_when_the_preference_says() {
     let store = Arc::new(MemoryStore::default());
     let mut s = Session::new();
     s.recovery.set_store(store.clone());
-    let mut d = vectorcraft_doc::Document::new(1000.0, 1000.0);
+    let mut d = add_vector_doc::Document::new(1000.0, 1000.0);
     let layer = d.layers[0].id;
     for i in 0..cmd::recovery::COMPLEX_OBJECTS {
         let id = d.alloc_id();
-        let r = vectorcraft_geom::Rect::new((i % 200) as f64, (i / 200) as f64, (i % 200) as f64 + 1.0, (i / 200) as f64 + 1.0);
-        let n = vectorcraft_doc::Node::path(id, vectorcraft_geom::shapes::rectangle(r), vectorcraft_doc::Appearance::default_art());
+        let r = add_vector_geom::Rect::new((i % 200) as f64, (i / 200) as f64, (i % 200) as f64 + 1.0, (i / 200) as f64 + 1.0);
+        let n = add_vector_doc::Node::path(id, add_vector_geom::shapes::rectangle(r), add_vector_doc::Appearance::default_art());
         d.insert(Some(layer), i, n).unwrap();
     }
     s.add_document(d, None);
@@ -1557,7 +1557,7 @@ impl RecoveryStore for Counting {
 
 fn place_png(s: &mut Session, name: &str, rgb: [u8; 3]) -> Vec<u8> {
     let png = crate::tests_links::png(64, 48, rgb);
-    s.execute("file.place", &json!({"name": name, "dataBase64": vectorcraft_format::base64_encode(&png), "link": false})).unwrap();
+    s.execute("file.place", &json!({"name": name, "dataBase64": add_vector_format::base64_encode(&png), "link": false})).unwrap();
     png
 }
 
@@ -1579,7 +1579,7 @@ fn images_are_kept_apart_and_written_again_only_when_they_change() {
     let area = s.recovery.own_area().unwrap().to_string();
     // The document entry doesn't hold the image.
     let doc = store.read(&format!("{area}/Untitled-1-1.vectorcraft")).unwrap();
-    assert!(vectorcraft_format::load(&doc).unwrap().images.is_empty());
+    assert!(add_vector_format::load(&doc).unwrap().images.is_empty());
     // An edit that leaves the image alone: the copy is written again, its image isn't.
     s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 50, "height": 20})).unwrap();
     let r = s.execute("file.recovery.save", &json!({})).unwrap();
@@ -1647,29 +1647,29 @@ fn recovery_brush_links_keep_proxy_and_embedded_full_bytes() {
         {
             let d = Arc::make_mut(&mut s.doc_mut().unwrap().doc);
             let blob =
-                vectorcraft_doc::ImageBlob { proxy: Some(Arc::new(proxy.clone())), ..vectorcraft_doc::ImageBlob::new("image/jpeg", full.clone()) };
+                add_vector_doc::ImageBlob { proxy: Some(Arc::new(proxy.clone())), ..add_vector_doc::ImageBlob::new("image/jpeg", full.clone()) };
             d.images.insert("k".into(), blob);
-            let image = |link: Option<vectorcraft_doc::LinkInfo>| {
-                let im = vectorcraft_doc::ImageObject {
+            let image = |link: Option<add_vector_doc::LinkInfo>| {
+                let im = add_vector_doc::ImageObject {
                     key: "k".into(),
                     width: 4,
                     height: 4,
-                    xf: vectorcraft_geom::Affine::IDENTITY,
+                    xf: add_vector_geom::Affine::IDENTITY,
                     link,
                     placement: Default::default(),
                     pixels: None,
                 };
-                vectorcraft_doc::Node::new(NodeId(0), vectorcraft_doc::NodeKind::Image(Box::new(im)))
+                add_vector_doc::Node::new(NodeId(0), add_vector_doc::NodeKind::Image(Box::new(im)))
             };
-            let link = Some(vectorcraft_doc::LinkInfo::new("/work/k.jpg"));
+            let link = Some(add_vector_doc::LinkInfo::new("/work/k.jpg"));
             if !brush_linked {
                 let (mut n, layer) = (image(link.clone()), d.layers[0].id);
                 n.id = d.alloc_id();
                 d.insert(Some(layer), 0, n).unwrap();
             }
             let art = image(if brush_linked { link } else { None });
-            let scatter = vectorcraft_brush::Scatter { art, ..Default::default() };
-            vectorcraft_brush::store(d, &[vectorcraft_brush::Brush { name: "Dots".into(), kind: vectorcraft_brush::BrushKind::Scatter(scatter) }]);
+            let scatter = add_vector_brush::Scatter { art, ..Default::default() };
+            add_vector_brush::store(d, &[add_vector_brush::Brush { name: "Dots".into(), kind: add_vector_brush::BrushKind::Scatter(scatter) }]);
         }
         let r = s.execute("file.recovery.save", &json!({})).unwrap();
         let want = if brush_linked { proxy.len() } else { full.len() };
@@ -1683,10 +1683,10 @@ fn copies_from_before_images_were_kept_apart_still_restore() {
     // The document entry is a whole native file, images inside; the details say nothing of them.
     let mut s = session_in(&store);
     place_png(&mut s, "red.png", crate::tests_links::RED);
-    let d = vectorcraft_doc::Document::clone(&s.doc().unwrap().doc);
+    let d = add_vector_doc::Document::clone(&s.doc().unwrap().doc);
     let images = images_of(&s);
     drop(s);
-    store.write("1-1/Old-1.vectorcraft", &vectorcraft_format::save_file(&d)).unwrap();
+    store.write("1-1/Old-1.vectorcraft", &add_vector_format::save_file(&d)).unwrap();
     store.write("1-1/Old-1.json", br#"{"title": "Old", "format": "vectorcraft", "saved": 5}"#).unwrap();
     let mut s = relaunch(&store);
     assert_eq!(restored(s.execute("file.recovery.restore", &json!({})).unwrap()), 1);
@@ -1829,13 +1829,13 @@ fn a_crash_between_a_copys_document_and_its_details_keeps_a_scripts_change() {
     let source = "vc.run('shape.ellipse', {x: 80, y: 20, width: 20, height: 20});";
     s.execute("script.run", &json!({"source": source, "name": "t.js"})).unwrap();
     assert!(s.doc().unwrap().by_script.is_some(), "the script's command changed the document");
-    let doc = vectorcraft_doc::Document::clone(&s.doc().unwrap().doc);
+    let doc = add_vector_doc::Document::clone(&s.doc().unwrap().doc);
     s.recovery.set_store(Arc::new(DiesAfterDocument { inner: store.clone(), dead: Default::default() }));
     assert!(s.execute("file.recovery.save", &json!({})).is_err(), "the details weren't written");
     drop(s);
     let mut s = relaunch(&store);
     assert_eq!(restored(s.execute("file.recovery.restore", &json!({})).unwrap()), 1);
-    let count = |d: &vectorcraft_doc::Document| d.layers.iter().map(|l| l.count()).sum::<usize>();
+    let count = |d: &add_vector_doc::Document| d.layers.iter().map(|l| l.count()).sum::<usize>();
     assert_eq!(count(&s.doc().unwrap().doc), count(&doc), "the new document is in");
     assert!(s.doc().unwrap().by_script.is_some(), "restored as a document a script opened");
 }

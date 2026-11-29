@@ -1,6 +1,6 @@
 {
   "schema": "craft-nightly-release-policy/v3",
-  "repository": "storytold/vectorcraft",
+  "repository": "DanielPierre2023/add-vector",
   "repository_id": 1398097510,
   "producer_workflow_id": 430275079,
   "producer_workflow_path": ".github/workflows/nightly.yml",
@@ -19,8 +19,8 @@
   "max_age_seconds": 86400,
   "candidate_policy": {
     "schema": "craft-nightly-candidate-policy/v3",
-    "epoch": "vectorcraft-nightly-20261124",
-    "repository": "storytold/vectorcraft",
+    "epoch": "add-vector-nightly-20261124",
+    "repository": "DanielPierre2023/add-vector",
     "branch": "main",
     "required_workflows": [
       {
@@ -72,10 +72,10 @@
     ],
     "sonar": {
       "organization": "storytold",
-      "project": "storytold_vectorcraft",
+      "project": "storytold_add_vector",
       "app_id": 12526,
       "check_name": "SonarCloud Code Analysis",
-      "details_url": "https://sonarcloud.io/dashboard?id=storytold_vectorcraft&branch=main",
+      "details_url": "https://sonarcloud.io/dashboard?id=storytold_add_vector&branch=main",
       "issue_types": [
         "VULNERABILITY"
       ],

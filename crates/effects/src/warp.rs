@@ -5,12 +5,12 @@
 //! (x, y) ∈ [-1, 1]² (y down), [`warp_point`]. The path is split into short pieces whose control
 //! points are mapped (see `map_nonlinear`).
 
+use add_vector_geom::{PathData, Point, Rect};
 use serde_json::Value;
-use vectorcraft_geom::{PathData, Point, Rect};
 
 use crate::util::{map_nonlinear_within, num, text};
 
-pub use vectorcraft_doc::live::{WARP_NET, WarpNet, WarpStyle, uses_net, warp_point, warp_version};
+pub use add_vector_doc::live::{WARP_NET, WarpNet, WarpStyle, uses_net, warp_point, warp_version};
 
 /// The map version warp params `p` ask for: their `version`, 0 (the first map) when absent.
 pub fn map_version(p: &Value) -> u32 {

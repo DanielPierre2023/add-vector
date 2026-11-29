@@ -8,7 +8,7 @@
 //! `typography` never breaks, `ty-pog-ra-phy` breaks only where the hyphens mark. See
 //! [`set_hyphenation_exceptions`].
 //!
-//! Each run hyphenates in its own language ([`vectorcraft_doc::CharStyle::language`]). English
+//! Each run hyphenates in its own language ([`add_vector_doc::CharStyle::language`]). English
 //! uses the rules above; eleven Indian languages use bundled hyph-utf8 patterns; German, Polish,
 //! Portuguese, Italian, Bulgarian, Turkish and Russian use craft-proof's patterns and rules (German,
 //! Polish, Portuguese and Italian only in builds that embed their patterns). Other languages only
@@ -18,7 +18,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
-use vectorcraft_doc::HyphenationOptions;
+use add_vector_doc::HyphenationOptions;
 
 mod indic;
 mod proof;
@@ -195,7 +195,7 @@ fn onset_pair(a: char, b: char) -> bool {
     )
 }
 
-/// Whether text in `language` (a [`vectorcraft_doc::CharStyle::language`]: a BCP 47 tag, `None` for
+/// Whether text in `language` (a [`add_vector_doc::CharStyle::language`]: a BCP 47 tag, `None` for
 /// the default, English: USA) has break points of its own.
 pub fn language_has_patterns(language: Option<&str>) -> bool {
     match Language::from_tag(language) {

@@ -1,15 +1,15 @@
 //! SVG export/import properties: never panics, always re-imports, and plain art survives the round
 //! trip visually (render comparison with a perceptual tolerance).
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::Appearance;
+use add_vector_geom::{PathData, Rect, shapes};
+use add_vector_svg::{ExportOptions, ObjectIds, Styling, export, import};
+use add_vector_testkit::fixtures::{self, DocBuilder, art_nodes};
+use add_vector_testkit::invariants::check_document;
+use add_vector_testkit::raster::{assert_similar, render_artboard};
+use add_vector_testkit::strategies::{arb_closed_shape, arb_ops, arb_path_data};
 use proptest::prelude::*;
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::Appearance;
-use vectorcraft_geom::{PathData, Rect, shapes};
-use vectorcraft_svg::{ExportOptions, ObjectIds, Styling, export, import};
-use vectorcraft_testkit::fixtures::{self, DocBuilder, art_nodes};
-use vectorcraft_testkit::invariants::check_document;
-use vectorcraft_testkit::raster::{assert_similar, render_artboard};
-use vectorcraft_testkit::strategies::{arb_closed_shape, arb_ops, arb_path_data};
 
 fn all_options() -> Vec<ExportOptions> {
     let mut v = vec![];
@@ -115,8 +115,8 @@ proptest! {
 
 #[test]
 fn filled_ellipse_on_the_artboard_edge_survives_visually() {
-    use vectorcraft_geom::Point;
-    use vectorcraft_geom::path::{Anchor, AnchorKind, SubPath};
+    use add_vector_geom::Point;
+    use add_vector_geom::path::{Anchor, AnchorKind, SubPath};
     let a = |p: (f64, f64), i: (f64, f64), o: (f64, f64)| Anchor {
         p: Point::new(p.0, p.1),
         h_in: Point::new(i.0, i.1),

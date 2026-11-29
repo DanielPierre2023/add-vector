@@ -4,18 +4,18 @@
 //! spine, and Spacing, Orientation, Type, Ramp and Shift edit the selected blend through
 //! `object.blend.options`.
 
+use add_vector_doc::live::{BlendOrientation, BlendSpacing};
+use add_vector_doc::{BlendSpec, NodeId, NodeKind};
+use add_vector_engine::Session;
 use serde_json::{Value, json};
-use vectorcraft_doc::live::{BlendOrientation, BlendSpacing};
-use vectorcraft_doc::{BlendSpec, NodeId, NodeKind};
-use vectorcraft_engine::Session;
 
 use super::blend::show;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::tests::panel_harness::Panel;
 
 /// A document with two 20 pt squares 200 pt apart, both selected.
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20})).unwrap();
     app.run("shape.rectangle", json!({"x": 200, "y": 0, "width": 20, "height": 20})).unwrap();
@@ -24,21 +24,21 @@ fn app() -> VectorcraftApp {
 }
 
 /// [`app`] with the squares blended at Smooth Color; the blend is selected.
-fn blended() -> (VectorcraftApp, NodeId) {
+fn blended() -> (AddVectorApp, NodeId) {
     let mut app = app();
     let id = app.run("object.blend.make", json!({"smooth": true})).unwrap()["id"].as_u64().unwrap();
     (app, NodeId(id))
 }
 
 /// [`app`] with an Align to Path blend, which has a spine for Type and Ramp.
-fn pathed() -> (VectorcraftApp, NodeId) {
+fn pathed() -> (AddVectorApp, NodeId) {
     let mut app = app();
     let id = app.run("object.blend.make", json!({"smooth": true, "orientation": "path"})).unwrap()["id"].as_u64().unwrap();
     (app, NodeId(id))
 }
 
 /// Blends `a` (with a spine, Align to Path) and `b` (with `b_params`), both selected.
-fn two_blends(b_params: Value) -> (VectorcraftApp, NodeId, NodeId) {
+fn two_blends(b_params: Value) -> (AddVectorApp, NodeId, NodeId) {
     let mut app = app();
     let a = NodeId(app.run("object.blend.make", json!({"smooth": true, "orientation": "path"})).unwrap()["id"].as_u64().unwrap());
     let ids: Vec<Value> =
@@ -49,19 +49,19 @@ fn two_blends(b_params: Value) -> (VectorcraftApp, NodeId, NodeId) {
     (app, a, b)
 }
 
-fn spec(app: &VectorcraftApp, id: NodeId) -> BlendSpec {
+fn spec(app: &AddVectorApp, id: NodeId) -> BlendSpec {
     match &app.session.active().unwrap().doc.node(id).unwrap().kind {
         NodeKind::Blend { spec, .. } => (**spec).clone(),
         k => panic!("not a blend: {k:?}"),
     }
 }
 
-fn undo_depth(app: &VectorcraftApp) -> usize {
+fn undo_depth(app: &AddVectorApp) -> usize {
     app.session.active().unwrap().history.undo.len()
 }
 
 /// The top-level objects of the first layer.
-fn top(app: &VectorcraftApp) -> Vec<(NodeId, bool)> {
+fn top(app: &AddVectorApp) -> Vec<(NodeId, bool)> {
     let doc = &app.session.active().unwrap().doc;
     doc.layers[0].children().unwrap().iter().map(|n| (n.id, matches!(n.kind, NodeKind::Blend { .. }))).collect()
 }
@@ -162,7 +162,7 @@ fn panel_easing_type_ramp_and_shift_edit_the_blend_and_undo() {
     let mut p = Panel::new(app, show);
     p.click("Type:");
     p.click("Ease Out In");
-    assert_eq!(spec(&p.app(), id).ease.kind, vectorcraft_doc::BlendEaseType::OutIn);
+    assert_eq!(spec(&p.app(), id).ease.kind, add_vector_doc::BlendEaseType::OutIn);
     for (name, key) in [("Ramp:", "ramp"), ("Shift:", "colorShift")] {
         let (before, depth) = (info(&p)[key].clone(), undo_depth(&p.app()));
         p.type_into(name, "30");
@@ -246,7 +246,7 @@ fn ramp_and_reverse_spine_are_dimmed_while_a_selected_key_belongs_to_a_blend_wit
     // A key of each blend is selected, as Direct Selection does: the commands act on the keys'
     // blends, and the second has no spine, so Ramp and Reverse Spine are dimmed.
     let (mut app, a, b) = two_blends(json!({"smooth": true, "createSpine": "never"}));
-    let key = |app: &VectorcraftApp, blend: NodeId| match &app.session.active().unwrap().doc.node(blend).unwrap().kind {
+    let key = |app: &AddVectorApp, blend: NodeId| match &app.session.active().unwrap().doc.node(blend).unwrap().kind {
         NodeKind::Blend { children, .. } => children[0].id,
         k => panic!("not a blend: {k:?}"),
     };

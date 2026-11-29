@@ -2,10 +2,10 @@
 //! circles, or three or more each joined the same way to the others within reach and united where
 //! the bridges connect, replacing the circles or added above them.
 
+use add_vector_doc::{NodeId, NodeKind};
+use add_vector_geom::PathData;
+use add_vector_pathops::addons::pathtools as pt;
 use serde_json::{Value, json};
-use vectorcraft_doc::{NodeId, NodeKind};
-use vectorcraft_geom::PathData;
-use vectorcraft_pathops::addons::pathtools as pt;
 
 use super::super::super::pathops::{Beside, remove_each};
 use super::super::super::{CommandSpec, bad, checked_ids_or_selection, cmd, has_selection, switch_or};

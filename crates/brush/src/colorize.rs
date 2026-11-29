@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{AppearanceItem, Node, NodeKind};
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{AppearanceItem, Node, NodeKind};
 
 use crate::Colorization;
 
@@ -137,12 +137,12 @@ pub(crate) fn jitter_hues(copies: &mut [Node], amount: f64, seed: u64) {
 /// [`Color::complement_keep_model`] does), Lab by turning a and b. `None` for a color without a hue:
 /// white, black and grays, in their own model (Gray, CMYK with no C, M or Y ink).
 fn turned(c: &Color, degrees: f32) -> Option<Color> {
-    if !degrees.is_finite() || vectorcraft_color::recolor::Neutral::of(c).is_some() {
+    if !degrees.is_finite() || add_vector_color::recolor::Neutral::of(c).is_some() {
         return None;
     }
     let turn = |v: [f32; 3]| {
-        let [h, s, b] = vectorcraft_color::rgb_to_hsb(v);
-        (s > 0.0).then(|| vectorcraft_color::hsb_to_rgb([(h + degrees).rem_euclid(360.0), s, b]))
+        let [h, s, b] = add_vector_color::rgb_to_hsb(v);
+        (s > 0.0).then(|| add_vector_color::hsb_to_rgb([(h + degrees).rem_euclid(360.0), s, b]))
     };
     match *c {
         Color::Rgb { r, g, b } => turn([r, g, b]).map(|[r, g, b]| Color::rgb(r, g, b)),
@@ -204,8 +204,8 @@ fn strip_brushes(n: &mut Node) {
 }
 
 /// The Symbol Stainer's mix, an instance's stain and its stained art, from
-/// [`vectorcraft_doc::symbol_overrides`], which the effects that reshape an instance also read.
-pub use vectorcraft_doc::symbol_overrides::{instance_art, stain, tint_node};
+/// [`add_vector_doc::symbol_overrides`], which the effects that reshape an instance also read.
+pub use add_vector_doc::symbol_overrides::{instance_art, stain, tint_node};
 
 /// The solid colours of the fills and strokes under `nodes`, most used first (then in the order
 /// they first appear): the colours Brush Options offers as Hue Shift's key colour, the first being

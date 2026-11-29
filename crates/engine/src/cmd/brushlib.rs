@@ -3,21 +3,21 @@
 //! resources their art uses (patterns, symbols, swatches, graphic styles, images); saved, it is a
 //! native `.vectorcraft` file, which File › Open also opens. The built-in libraries are generated
 //! here ([`BUILTIN`]); User Defined ones are the `.vectorcraft` files in the user library folder
-//! ([`Libraries`]), and Other Library… loads the brushes of any document VectorCraft opens.
+//! ([`Libraries`]), and Other Library… loads the brushes of any document ADD Vector opens.
 //! `brush.addFromLibrary` copies brushes into the document; `brush.saveLibrary` writes the
 //! document's.
 
 use std::collections::HashSet;
 use std::sync::{Arc, LazyLock};
 
-use serde_json::{Value, json};
-use vectorcraft_brush::{
+use add_vector_brush::{
     self as brush, ArtBrush, ArtScale, Bristle, BristleShape, Brush, BrushKind, Calligraphic, Colorization, PatternBrush, PatternFit, Scatter,
     Variation,
 };
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, AppearanceItem, Document, FillLayer, ImageBlob, ImageObject, Node, NodeId, NodeKind, PatternDef, Symbol};
-use vectorcraft_geom::{Affine, FillRule, PathData, Point, Rect, SubPath, shapes};
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, AppearanceItem, Document, FillLayer, ImageBlob, ImageObject, Node, NodeId, NodeKind, PatternDef, Symbol};
+use add_vector_geom::{Affine, FillRule, PathData, Point, Rect, SubPath, shapes};
+use serde_json::{Value, json};
 
 use super::brushsym::{apply_brush, brush_targets, roots, stroke_paint};
 use super::clipboard::Clipboard;
@@ -28,7 +28,7 @@ use super::swatchlib::{FileData, LibraryFile, LibraryInfo, concealed_library_id,
 use super::{CommandSpec, Result, Session, always, bad, bool_or, cmd, has_doc, str_param};
 
 /// The extension of saved brush libraries: native documents.
-pub const BRUSHES_EXT: &str = vectorcraft_format::EXTENSION;
+pub const BRUSHES_EXT: &str = add_vector_format::EXTENSION;
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
@@ -73,7 +73,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Other Library…",
             ["Window", "Brush Libraries"],
             None,
-            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load the brushes of any document VectorCraft opens (see document.formats; one without brushes of its own has the default ones), a saved brush library included, for the library panel (Window → Brush Libraries lists it until the app quits; a file of the user library folder, or a file with the same bytes as one there, opens as that User Defined library) → {library: id, name, count}",
+            "{path? | data?: file text | dataBase64?, name?: file name (default: the path's)} load the brushes of any document ADD Vector opens (see document.formats; one without brushes of its own has the default ones), a saved brush library included, for the library panel (Window → Brush Libraries lists it until the app quits; a file of the user library folder, or a file with the same bytes as one there, opens as that User Defined library) → {library: id, name, count}",
             always,
             load
         ),
@@ -138,7 +138,7 @@ impl BrushLibrary {
 impl LibraryFile for BrushLibrary {
     const EXTS: &'static [&'static str] = &[BRUSHES_EXT];
     fn read(bytes: &[u8], stem: &str) -> std::result::Result<Self, String> {
-        let doc = vectorcraft_format::load(bytes).map_err(|e| e.to_string())?;
+        let doc = add_vector_format::load(bytes).map_err(|e| e.to_string())?;
         BrushLibrary::from_document(&doc, &[], stem.to_string())
     }
     fn name(&self) -> &str {
@@ -1336,7 +1336,7 @@ fn save(s: &mut Session, p: &Value) -> Result<Value> {
         return Err(bad(C, "the document has no brushes to save"));
     }
     let mut out = json!({ "count": lib.len() });
-    let bytes = vectorcraft_format::save_file(&lib.doc);
+    let bytes = add_vector_format::save_file(&lib.doc);
     s.brush_libraries.write(p, &lib.name, BRUSHES_EXT, FileData::Binary(bytes), &mut out, C)?;
     Ok(out)
 }

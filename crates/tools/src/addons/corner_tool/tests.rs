@@ -1,6 +1,6 @@
-use vectorcraft_doc::corners::set_corners;
-use vectorcraft_doc::{Appearance, Node, Selection};
-use vectorcraft_geom::{PathData, SubPath};
+use add_vector_doc::corners::set_corners;
+use add_vector_doc::{Appearance, Node, Selection};
+use add_vector_geom::{PathData, SubPath};
 
 use super::*;
 use crate::testutil::*;

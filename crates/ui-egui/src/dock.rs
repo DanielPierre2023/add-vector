@@ -4,11 +4,11 @@
 use egui::Ui;
 
 use crate::state::DockTab;
-use crate::{VectorcraftApp, panels};
+use crate::{AddVectorApp, panels};
 
 /// Panel `id`'s contents in the room its group gives it; content taller than the group scrolls in
 /// the group's body.
-pub(crate) fn panel_body(app: &mut VectorcraftApp, ui: &mut Ui, id: &str) {
+pub(crate) fn panel_body(app: &mut AddVectorApp, ui: &mut Ui, id: &str) {
     match DockTab::from_id(id) {
         Some(DockTab::Properties) => panels::properties::show(app, ui),
         Some(DockTab::Layers) => panels::layers::show(app, ui),

@@ -1,21 +1,21 @@
 //! The Color Wheel panel's box view drawn headless through the `Fixture`: the field's axes, the
 //! strip, `ui.colorWheel` and the saved settings.
 
+use add_vector_color::Color;
+use add_vector_color::cms;
+use add_vector_engine::Session;
 use egui::{Key, Modifiers};
 use serde_json::json;
-use vectorcraft_color::Color;
-use vectorcraft_color::cms;
-use vectorcraft_engine::Session;
 
 use super::color_wheel::{Channel, Settings, View, display_hsb};
 use super::tests_color_wheel::Panel;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::i18n::LangExt as _;
 
 /// An app with a selected rectangle filled with `fill`, its Color Wheel panel on the box of
 /// `channel`.
-fn app(fill: serde_json::Value, channel: &str) -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app(fill: serde_json::Value, channel: &str) -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
     app.run("paint.setFill", json!({"color": fill})).unwrap();
@@ -23,7 +23,7 @@ fn app(fill: serde_json::Value, channel: &str) -> VectorcraftApp {
     app
 }
 
-fn fill(app: &VectorcraftApp) -> Color {
+fn fill(app: &AddVectorApp) -> Color {
     crate::panels::current_paints(app).0.color().expect("a solid fill")
 }
 
@@ -35,7 +35,7 @@ fn rgb(c: &Color) -> [f32; 3] {
     cms::active().display_rgb(c)
 }
 
-fn undo_len(app: &VectorcraftApp) -> usize {
+fn undo_len(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().history.undo.len()
 }
 
@@ -81,7 +81,7 @@ fn a_drag_in_the_field_is_one_undo_step_and_the_strip_sets_the_channel() {
 /// reports the settings.
 #[test]
 fn ui_color_wheel_sets_and_reads_the_view_and_the_channel() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     let others = json!({
         "sliders": "none", "gamut": false, "harmony": false, "harmonyRule": "complementary", "opacity": false, "contrast": false,
         "contrastFor": "normalText", "contrastBackground": null, "vision": false, "documentColors": false
@@ -128,7 +128,7 @@ fn ui_color_wheel_errors_are_translated() {
 /// nothing.
 #[test]
 fn ui_color_wheel_rejects_other_params() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("ui.colorWheel", json!({"view": "box", "channel": "red"})).unwrap();
     let e = app.run("ui.colorWheel", json!("box")).unwrap_err();
     assert_eq!(e, "the params must be an object, not \"box\"");
@@ -152,7 +152,7 @@ fn ui_color_wheel_rejects_other_params() {
 fn ui_color_wheel_answers_junk_params_without_a_panic() {
     let doc = crate::menus::UI_COMMANDS.iter().find(|c| c.0 == "ui.colorWheel").expect("registered").3;
     let mut app = app(json!("#336699"), "hue");
-    for p in vectorcraft_testkit::strategies::junk_params(doc, "/nonexistent").into_iter().chain(vectorcraft_testkit::strategies::junk_values()) {
+    for p in add_vector_testkit::strategies::junk_params(doc, "/nonexistent").into_iter().chain(add_vector_testkit::strategies::junk_values()) {
         let _ = app.run("ui.colorWheel", p);
     }
 }

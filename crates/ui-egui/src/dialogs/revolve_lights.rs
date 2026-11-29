@@ -10,6 +10,8 @@
 //! drag and records it as one undo step when the pointer is released.
 
 // PLAN: assumed the app depends on craft-behavior, craft-ui-widgets and craft-ui-patterns (hub-w2 owns Cargo.toml).
+use add_vector_geom::Point;
+use add_vector_three_d::{DEFAULT_LIGHT, Revolve};
 use craft::behavior::{CursorIcon, HitLevel, HitPriority, HitShape, Metrics, NavMove, PartKey, PointerButton, PressPhase, Sense};
 use craft::ui::buttons::Button;
 use craft::ui::contract::{
@@ -21,8 +23,6 @@ use craft::ui::runtime::focus::{ActivateKeys, KeepKeys, KeyUse};
 use craft::ui::style::{ComponentStyle, FocusLook, StyleColor, StyleCx};
 use egui::{Pos2, Rect, Response, Stroke, Vec2, vec2};
 use serde_json::{Value, json};
-use vectorcraft_geom::Point;
-use vectorcraft_three_d::{DEFAULT_LIGHT, Revolve};
 
 use super::revolve::{c3, explicit_lights, light_record, set_light_value};
 use super::revolve_gizmo::{snap_height, wrap};
@@ -97,7 +97,7 @@ fn round(n: f64) -> f64 {
 
 /// [`lights`] for a light editor that already knows whether it edits a 3D (Classic) effect.
 fn lights_for(fields: &DialogFields, classic: bool) -> Lights {
-    let defaults = vectorcraft_effects::default_params(fields.text("__effect").unwrap_or_default()).unwrap_or(json!({}));
+    let defaults = add_vector_effects::default_params(fields.text("__effect").unwrap_or_default()).unwrap_or(json!({}));
     let list = explicit_lights(fields).unwrap_or_else(|| vec![light_record(fields)]);
     list.iter()
         .map(|light| {
@@ -107,8 +107,8 @@ fn lights_for(fields: &DialogFields, classic: bool) -> Lights {
             let [r, g, b] = color
                 .as_str()
                 .filter(|s| s.len() == 7 && s.starts_with('#'))
-                .and_then(vectorcraft_color::Color::from_hex)
-                .unwrap_or(vectorcraft_color::Color::WHITE)
+                .and_then(add_vector_color::Color::from_hex)
+                .unwrap_or(add_vector_color::Color::WHITE)
                 .to_rgb_uncalibrated()
                 .map(|c| (c * 255.0).round() as u8);
             Light {

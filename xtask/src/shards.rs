@@ -28,9 +28,9 @@ pub enum Group {
 
 /// The shards in order; `test-shards` in `.github/workflows/ci.yml` is its length.
 pub const GROUPS: &[Group] = &[
-    Group::Crates(&["vectorcraft-ui-egui"]),
-    Group::Crates(&["vectorcraft-engine"]),
-    Group::Crates(&["vectorcraft", "vectorcraft-web", "vectorcraft-cli", "vectorcraft-mcp", "xtask"]),
+    Group::Crates(&["add-vector-ui-egui"]),
+    Group::Crates(&["add-vector-engine"]),
+    Group::Crates(&["add-vector", "add-vector-web", "add-vector-cli", "add-vector-mcp", "xtask"]),
     Group::Rest,
     Group::Checks,
 ];

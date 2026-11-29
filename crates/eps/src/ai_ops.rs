@@ -3,9 +3,9 @@
 //! Format Specification, version 7.0, §5.3, §5.4 and §6), and the colors they write in place of
 //! the paint they can't hold.
 
-use vectorcraft_color::{Color, Gradient};
-use vectorcraft_doc::{LAYER_COLORS, LayerColor, LineCap, LineJoin, StrokeLayer};
-use vectorcraft_geom::{Affine, Anchor, AnchorKind, PathData, Point, Shape, SubPath};
+use add_vector_color::{Color, Gradient};
+use add_vector_doc::{LAYER_COLORS, LayerColor, LineCap, LineJoin, StrokeLayer};
+use add_vector_geom::{Affine, Anchor, AnchorKind, PathData, Point, Shape, SubPath};
 
 use crate::ps;
 
@@ -117,7 +117,7 @@ pub(crate) fn as_written(color: Color) -> Color {
 pub(crate) fn rgb_values(color: Color) -> [f32; 3] {
     match color {
         Color::Rgb { r, g, b } => [r, g, b].map(unit),
-        c => vectorcraft_color::cms::active().srgb_to_rgb(c.to_rgb()).map(unit),
+        c => add_vector_color::cms::active().srgb_to_rgb(c.to_rgb()).map(unit),
     }
 }
 
@@ -126,7 +126,7 @@ pub(crate) fn rgb_values(color: Color) -> [f32; 3] {
 pub(crate) fn average(g: &Gradient) -> Color {
     let n = g.stops.len().max(1) as f32;
     let sum = g.stops.iter().map(|s| s.color.to_rgb()).fold([0.0f32; 3], |a, c| [a[0] + c[0], a[1] + c[1], a[2] + c[2]]);
-    let [r, green, b] = vectorcraft_color::cms::active().srgb_to_rgb(sum.map(|v| v / n)).map(unit);
+    let [r, green, b] = add_vector_color::cms::active().srgb_to_rgb(sum.map(|v| v / n)).map(unit);
     Color::rgb(r, green, b)
 }
 

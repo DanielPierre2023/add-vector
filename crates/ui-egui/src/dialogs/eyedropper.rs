@@ -16,7 +16,7 @@ use craft::ui::runtime::env::Label;
 use serde_json::{Value, json};
 
 use super::{form, host};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kind of Eyedropper Options.
 pub const KIND: &str = "eyedropperOptions";
@@ -55,7 +55,7 @@ fn params() -> Vec<Param> {
 }
 
 /// Open the dialog with the current options.
-pub fn open(app: &mut VectorcraftApp) {
+pub fn open(app: &mut AddVectorApp) {
     let params = params();
     let mut options = json!(app.session.prefs.eyedropper);
     if let Some(size) = options.get("sampleSize").and_then(Value::as_u64) {
@@ -63,7 +63,7 @@ pub fn open(app: &mut VectorcraftApp) {
     }
     let fields = options.as_object().map(|m| form::fields_of(&params, m)).unwrap_or_default();
     let shown = params.clone();
-    let ok = move |app: &mut VectorcraftApp, result: &ParamResult| {
+    let ok = move |app: &mut AddVectorApp, result: &ParamResult| {
         let mut values = form::json_of(&params, &result.fields);
         // The command takes the size as a number.
         if let Some(size) = values.get("sampleSize").and_then(Value::as_str).and_then(|s| s.parse::<u64>().ok()) {
@@ -142,11 +142,11 @@ fn tree(ui: &mut egui::Ui, fields: &mut DialogFields, key: &str) {
 mod tests {
     use super::super::tests_rectangular_grid::{field_of, set_of, try_confirm};
     use super::*;
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
     #[test]
     fn the_trees_set_the_options() {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         open(&mut app);
         // A branch's box sets the flags under it; a mixed branch shows a dash.
         let mut apply = field_of(&app, KIND, "apply");

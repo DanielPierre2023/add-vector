@@ -2,18 +2,18 @@
 //! document's Brushes (and applies it to the selected paths), the Window menu and the Brushes panel open libraries, Save Brushes writes User Defined libraries
 //! that reopen, and Other Library… turns down files it can't read.
 
+use add_vector_engine::Session;
 use egui::{Event, Modifiers, Pos2, Rect, vec2};
 use serde_json::json;
-use vectorcraft_engine::Session;
 
 use super::brushes::BrushLibraries;
 use super::library_panel::tests::{click, confirm_save, context, menu_library_ids};
 use super::library_panel::{self, LibraryKind, LibraryPanel, last_open};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::i18n::LangExt as _;
 
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app
 }
@@ -36,16 +36,16 @@ fn frame(ctx: &egui::Context, events: Vec<Event>, time: f64, mut draw: impl FnMu
     v
 }
 
-fn undo_len(app: &VectorcraftApp) -> usize {
+fn undo_len(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().history.undo.len()
 }
 
-fn has(app: &VectorcraftApp, name: &str) -> bool {
-    vectorcraft_brush::find(&app.session.doc().unwrap().doc, name).is_some()
+fn has(app: &AddVectorApp, name: &str) -> bool {
+    add_vector_brush::find(&app.session.doc().unwrap().doc, name).is_some()
 }
 
-fn count(app: &VectorcraftApp) -> usize {
-    vectorcraft_brush::library(&app.session.doc().unwrap().doc).len()
+fn count(app: &AddVectorApp) -> usize {
+    add_vector_brush::library(&app.session.doc().unwrap().doc).len()
 }
 
 #[test]
@@ -69,7 +69,7 @@ fn clicking_a_library_brush_adds_it_to_the_documents_brushes_in_one_step() {
     click(&mut app, &ctx, "Striped Ribbon", Modifiers::NONE, 4.0);
     assert_eq!(undo_len(&app), undo + 1);
     let st = app.session.doc().unwrap();
-    let n = st.doc.node(vectorcraft_doc::NodeId(path)).unwrap();
+    let n = st.doc.node(add_vector_doc::NodeId(path)).unwrap();
     assert_eq!(n.appearance.stroke().and_then(|s| s.brush.clone()).as_deref(), Some("Striped Ribbon"));
     assert!(st.doc.pattern("Pinstripes").is_some(), "with the pattern its art is filled with");
     // Modifier clicks only select; Add to Brushes adds the selection.
@@ -99,7 +99,7 @@ fn built_in_library_brushes_are_listed_in_the_ui_language() {
     let mut app = app();
     let ctx = context();
     crate::i18n::set_current(crate::i18n::Lang::from_code("fr").expect("fr registered"));
-    let list = |app: &mut VectorcraftApp, t: f64| {
+    let list = |app: &mut AddVectorApp, t: f64| {
         let panel = last_open(&app.ui).map(LibraryPanel::panel).unwrap_or_default();
         app.run("ui.libraryPanel", json!({"panel": panel, "view": "smallList"})).unwrap();
         frame(&ctx, vec![], t, |ui| library_panel::show_window(app, ui.ctx()));
@@ -115,7 +115,7 @@ fn built_in_library_brushes_are_listed_in_the_ui_language() {
     // The document's brushes, opened as a library, keep their names.
     let doc = dir.join("Inks.vectorcraft");
     let b64 = app.run("document.serialize", json!({})).unwrap()["dataBase64"].as_str().unwrap().to_string();
-    std::fs::write(&doc, vectorcraft_format::base64_decode(&b64).unwrap()).unwrap();
+    std::fs::write(&doc, add_vector_format::base64_decode(&b64).unwrap()).unwrap();
     app.run("window.brushLibrary.other", json!({"path": doc.to_string_lossy()})).unwrap();
     let texts = list(&mut app, 2.0);
     assert!(texts.iter().any(|t| t == "Tapered Ink"), "{texts:?}");
@@ -211,11 +211,11 @@ fn the_window_menu_and_the_brushes_panel_open_brush_libraries() {
     assert!(has(&app, "Scrollwork") && !has(&app, "Twin Curl"));
     assert_eq!(undo_len(&app), undo + 1);
     assert_eq!(
-        app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(path)).unwrap().appearance.stroke().unwrap().brush.as_deref(),
+        app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(path)).unwrap().appearance.stroke().unwrap().brush.as_deref(),
         Some("Scrollwork")
     );
     // Without brushes there is nothing to save.
-    let all: Vec<String> = vectorcraft_brush::library(&app.session.doc().unwrap().doc).into_iter().map(|b| b.name).collect();
+    let all: Vec<String> = add_vector_brush::library(&app.session.doc().unwrap().doc).into_iter().map(|b| b.name).collect();
     app.run("brush.delete", json!({ "names": all })).unwrap();
     let entries = crate::menus::menu_entries(&app);
     assert!(entries.iter().any(|e| under(e) && e.command.as_deref() == Some("ui.saveBrushLibrary") && !e.enabled));
@@ -260,7 +260,7 @@ fn other_library_opens_a_documents_brushes_and_reports_unreadable_files() {
     let brushes = count(&app);
     let doc = dir.join("Studio.vectorcraft");
     let b64 = app.run("document.serialize", json!({})).unwrap()["dataBase64"].as_str().unwrap().to_string();
-    std::fs::write(&doc, vectorcraft_format::base64_decode(&b64).unwrap()).unwrap();
+    std::fs::write(&doc, add_vector_format::base64_decode(&b64).unwrap()).unwrap();
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let r = app.run("window.brushLibrary.other", json!({"path": doc.to_string_lossy()})).unwrap();
     assert_eq!((r["name"].as_str(), r["count"].as_u64()), (Some("Studio"), Some(brushes as u64)));
@@ -296,21 +296,21 @@ fn library_panels_serialise_and_hash_their_brushes_once() {
     let ctx = context();
     // A document of MANY art brushes whose art is filled with a pattern, as a library.
     app.run("brush.addFromLibrary", json!({"library": "art-ribbons", "name": "Striped Ribbon"})).unwrap();
-    let striped = vectorcraft_brush::find(&app.session.doc().unwrap().doc, "Striped Ribbon").unwrap();
+    let striped = add_vector_brush::find(&app.session.doc().unwrap().doc, "Striped Ribbon").unwrap();
     app.session
         .edit("Brushes", |d, _| {
-            let many: Vec<_> = (0..MANY).map(|i| vectorcraft_brush::Brush { name: format!("Ribbon {i}"), ..striped.clone() }).collect();
-            vectorcraft_brush::store(d, &many);
+            let many: Vec<_> = (0..MANY).map(|i| add_vector_brush::Brush { name: format!("Ribbon {i}"), ..striped.clone() }).collect();
+            add_vector_brush::store(d, &many);
             Ok(())
         })
         .unwrap();
     let path = dir.join("Many.vectorcraft");
     let b64 = app.run("document.serialize", json!({})).unwrap()["dataBase64"].as_str().unwrap().to_string();
-    std::fs::write(&path, vectorcraft_format::base64_decode(&b64).unwrap()).unwrap();
+    std::fs::write(&path, add_vector_format::base64_decode(&b64).unwrap()).unwrap();
     let r = app.run("window.brushLibrary.other", json!({"path": path.to_string_lossy()})).unwrap();
     assert_eq!(r["count"].as_u64(), Some(MANY as u64));
     let id = last_open(&app.ui).unwrap().id.clone();
-    let show = |app: &mut VectorcraftApp, t: f64| {
+    let show = |app: &mut AddVectorApp, t: f64| {
         frame(&ctx, vec![], t, |ui| library_panel::show_window(app, ui.ctx()));
     };
     keyed();
@@ -330,7 +330,7 @@ fn library_panels_serialise_and_hash_their_brushes_once() {
     // The document it was loaded from edited: the library doesn't change.
     app.session
         .edit("Brushes", |d, _| {
-            vectorcraft_brush::store(d, &[]);
+            add_vector_brush::store(d, &[]);
             Ok(())
         })
         .unwrap();

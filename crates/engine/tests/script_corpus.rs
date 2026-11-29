@@ -14,9 +14,9 @@
 
 use std::path::PathBuf;
 
+use add_vector_engine::Session;
+use add_vector_engine::file_access::{AutomationRoots, confine_process};
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
-use vectorcraft_engine::file_access::{AutomationRoots, confine_process};
 
 /// The instructions each script may run.
 const FUEL: u64 = 5_000_000;
@@ -60,9 +60,9 @@ fn source(text: &str) -> Value {
 #[ignore = "cargo xtask scripts --pass-rate runs it once for each script"]
 fn row() {
     let (Some(script), Some(folder), Some(work)) = (
-        std::env::var_os("VECTORCRAFT_SCRIPT_CORPUS_ROW"),
-        std::env::var_os("VECTORCRAFT_SCRIPT_CORPUS_SOURCE"),
-        std::env::var_os("VECTORCRAFT_SCRIPT_CORPUS_WORK"),
+        std::env::var_os("ADD_VECTOR_SCRIPT_CORPUS_ROW"),
+        std::env::var_os("ADD_VECTOR_SCRIPT_CORPUS_SOURCE"),
+        std::env::var_os("ADD_VECTOR_SCRIPT_CORPUS_WORK"),
     ) else {
         println!("skipped: run by cargo xtask scripts --pass-rate");
         return;

@@ -9,7 +9,7 @@ use super::picks::open_dialogs;
 use crate::tests_svg::{app, picked};
 
 /// The fields of the options dialog the save opened.
-fn options(app: &crate::VectorcraftApp) -> Value {
+fn options(app: &crate::AddVectorApp) -> Value {
     open_dialogs(app).last().and_then(|d| d.fields.clone()).expect("the .ai options")
 }
 
@@ -52,7 +52,7 @@ fn save_a_copy_as_ai_keeps_the_path() {
     answer(&mut app, &[], true);
     let w = written.borrow();
     assert_eq!(w[0].0, "/tmp/copy.ai");
-    assert!(vectorcraft_pdf::editing(&w[0].1).is_some_and(|e| e.intact));
+    assert!(add_vector_pdf::editing(&w[0].1).is_some_and(|e| e.intact));
     assert_eq!(app.session.active().unwrap().path.as_deref(), Some("/tmp/doc.vectorcraft"));
 }
 

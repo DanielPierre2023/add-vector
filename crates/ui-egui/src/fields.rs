@@ -1,12 +1,12 @@
 //! Helpers for the number, blend and kerning fields the panels build from framework components.
 
+use add_vector_color::BlendMode;
 use craft::behavior::NumberCodec;
 use craft::ui::contract::{Bind, Entry};
 use craft::ui::patterns::blend_keys::{BlendKeyEntry, BlendShortcut, blend_entries as framework_blend_entries};
 use craft::ui::runtime::env::{Env, Label, LengthUnits, UnitKind, Units};
 use craft::ui::text::NumberField;
 use egui::Ui;
-use vectorcraft_color::BlendMode;
 
 /// Every blend mode with its Shift+Alt letter, in the order of the menu.
 fn blend_table() -> Vec<(BlendMode, BlendShortcut)> {
@@ -49,7 +49,7 @@ pub fn blend_entries() -> Vec<Entry<BlendMode>> {
 pub fn effect_blend_modes() -> Vec<(BlendKeyEntry<String>, Label)> {
     blend_table()
         .into_iter()
-        .map(|(mode, shortcut)| (BlendKeyEntry::new(vectorcraft_effects::blend_mode_id(mode), shortcut), mode_label(mode)))
+        .map(|(mode, shortcut)| (BlendKeyEntry::new(add_vector_effects::blend_mode_id(mode), shortcut), mode_label(mode)))
         .collect()
 }
 

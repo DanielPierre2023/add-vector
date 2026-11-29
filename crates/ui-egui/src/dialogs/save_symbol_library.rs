@@ -2,17 +2,17 @@
 //! Symbol Libraries → User Defined) or a `.vectorcraft` file picked in a save dialog (a download
 //! on the web). OK runs `symbol.saveLibrary`. Fields: see [`super::save_library`].
 
+use add_vector_engine::cmd::symbollib::SYMBOLS_EXT;
 use serde_json::Value;
-use vectorcraft_engine::cmd::symbollib::SYMBOLS_EXT;
 
 use super::save_library::{self, Library};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kind of Save Symbol Library.
 pub const KIND: &str = "saveSymbolLibrary";
 
 /// Open Save Symbol Library for the document's symbols (`names`: the one selected in the panel).
-pub fn open(app: &mut VectorcraftApp, names: Vec<String>) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, names: Vec<String>) -> Result<Value, String> {
     let library = Library {
         key: KIND,
         title: tl!("Save Symbol Library").to_string(),

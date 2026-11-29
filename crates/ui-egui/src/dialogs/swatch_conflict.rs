@@ -6,6 +6,7 @@
 //! The dialog is not held: the paste that asked takes the answer ([`take`]) and runs the paste itself. Fields:
 //! `choice` (`merge` or `add`) and `applyToAll` (with more than one conflict).
 
+use add_vector_color::Color;
 use craft::theme::Srgba;
 use craft::ui::choice::{Checkbox, Radio, RadioGroup, Swatch};
 use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
@@ -17,10 +18,9 @@ use craft::ui::runtime::words::CommonWords;
 use craft::ui::sections::{DialogRole, FooterButton};
 use egui::{Context, Ui};
 use serde_json::{Map, Value, json};
-use vectorcraft_color::Color;
 
 use super::swatch_options::NO_WINDOW;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::placing::Taken;
 
 /// The dialog kind of Swatch Conflict.
@@ -216,7 +216,7 @@ impl StackDialog for SwatchConflictDialog {
 /// instead and answer `{dialog}`. A question still open from an earlier paste is replaced by this one: the host
 /// answers it Cancel.
 // PLAN: files-w8 owns `placing::cancel_swatch_paste`; the replaced question's Cancel reaches the paste through `take`.
-pub fn ask(app: &mut VectorcraftApp, command: &str, params: &Value) -> Option<Result<Value, String>> {
+pub fn ask(app: &mut AddVectorApp, command: &str, params: &Value) -> Option<Result<Value, String>> {
     if params.get("swatchConflict").is_some() {
         return None;
     }
@@ -229,14 +229,14 @@ pub fn ask(app: &mut VectorcraftApp, command: &str, params: &Value) -> Option<Re
 }
 
 /// The id of the open question, for the paste to take its answer by; `None` when none is open.
-pub(crate) fn id(app: &VectorcraftApp) -> Option<DialogId> {
+pub(crate) fn id(app: &AddVectorApp) -> Option<DialogId> {
     let id = dialog_id(KIND);
     app.dialogs()?.with(|h| h.get_by_id::<SwatchConflictDialog>(id).map(|_| id))
 }
 
 /// What the question `id` answered this pass. An immediate question whose drawing is inactive or
 /// reverted answers Cancel. Placing checks deferred answers against their original drawing.
-pub(crate) fn take(app: &VectorcraftApp, id: DialogId) -> Taken {
+pub(crate) fn take(app: &AddVectorApp, id: DialogId) -> Taken {
     let Some(host) = app.dialogs() else { return Taken::Open };
     match host.with(|h| h.take_by_id::<SwatchConflictDialog>(id)) {
         Some(Answer::Ok(value)) => {
@@ -250,7 +250,7 @@ pub(crate) fn take(app: &VectorcraftApp, id: DialogId) -> Taken {
 }
 
 /// Stores the deferred paste `chain` on the open question, which hands it back with its answer.
-pub(crate) fn defer(app: &VectorcraftApp, chain: u64) {
+pub(crate) fn defer(app: &AddVectorApp, chain: u64) {
     if let Some(host) = app.dialogs() {
         host.with(|h| {
             if let Some(dialog) = h.get_mut_by_id::<SwatchConflictDialog>(dialog_id(KIND)) {
@@ -262,14 +262,14 @@ pub(crate) fn defer(app: &VectorcraftApp, chain: u64) {
 
 /// Whether the conflicts paste `command` with `params` raises are no longer the `asked` ones (another profile
 /// converts the pasted swatches meanwhile): it asks about them again.
-pub(crate) fn changed(app: &mut VectorcraftApp, command: &str, params: &Value, asked: &Value) -> bool {
+pub(crate) fn changed(app: &mut AddVectorApp, command: &str, params: &Value, asked: &Value) -> bool {
     found(app, command, params).is_some_and(|now| Value::Array(now) != *asked)
 }
 
 /// The swatch conflicts paste `command` with `params` raises (`clipboard.conflicts`), with the
 /// swatches as the paste brings them: converted from another profile when it converts, and for
 /// Paste on All Artboards without the backgrounds of copied artboards, which it leaves behind.
-fn found(app: &mut VectorcraftApp, command: &str, params: &Value) -> Option<Vec<Value>> {
+fn found(app: &mut AddVectorApp, command: &str, params: &Value) -> Option<Vec<Value>> {
     let mut q = json!({});
     if let Some(m) = params.get("profileMismatch") {
         q["profileMismatch"] = m.clone();

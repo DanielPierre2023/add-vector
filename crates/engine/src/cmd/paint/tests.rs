@@ -6,10 +6,10 @@ use std::cell::Cell;
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, Document, LayerColor, Node, NodeId, NodeKind};
+use add_vector_geom::{Rect, shapes};
 use serde_json::json;
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, Document, LayerColor, Node, NodeId, NodeKind};
-use vectorcraft_geom::{Rect, shapes};
 
 use super::{live_paint_covered, painted, picked_colors, proxy_paint, same_in_proxy};
 use crate::{DocState, Session};
@@ -225,21 +225,21 @@ fn the_question_marks_read_only_the_selected_objects() {
     let st = s.active_mut().unwrap();
     st.selection.objects = vec![rects[777]];
     assert_eq!(st.proxy_mixed(None), (false, false));
-    let (read, walks) = (gathered(), vectorcraft_doc::tree_walks());
+    let (read, walks) = (gathered(), add_vector_doc::tree_walks());
     assert_eq!(st.proxy_mixed(None), (false, false));
     assert_eq!(gathered() - read, 1, "only the selected object is read");
-    assert_eq!(vectorcraft_doc::tree_walks() - walks, 0, "the cached path answers");
+    assert_eq!(add_vector_doc::tree_walks() - walks, 0, "the cached path answers");
 
     st.selection.objects = vec![rects[3], rects[1500]];
-    let (read, walks) = (gathered(), vectorcraft_doc::tree_walks());
+    let (read, walks) = (gathered(), add_vector_doc::tree_walks());
     assert_eq!(st.proxy_mixed(None), (true, false));
-    assert_eq!((gathered() - read, vectorcraft_doc::tree_walks() - walks), (2, 0));
+    assert_eq!((gathered() - read, add_vector_doc::tree_walks() - walks), (2, 0));
 
     st.selection.objects = rects.clone();
-    let (read, walks) = (gathered(), vectorcraft_doc::tree_walks());
+    let (read, walks) = (gathered(), add_vector_doc::tree_walks());
     assert_eq!(st.proxy_mixed(None), (true, false));
     assert_eq!(gathered() - read, rects.len() as u64);
-    assert!(vectorcraft_doc::tree_walks() - walks <= 1, "one walk for a large selection");
+    assert!(add_vector_doc::tree_walks() - walks <= 1, "one walk for a large selection");
 }
 
 /// Random selections of a document with nested groups answer as a walk does.
@@ -318,7 +318,7 @@ fn time(f: impl FnOnce()) -> std::time::Duration {
 }
 
 /// The time of `proxy_mixed` against a walk of the document, on 50,000 rectangles in 500 groups on
-/// 5 layers: `cargo test --release -p vectorcraft-engine --lib proxy_mixed_timing -- --ignored --nocapture`.
+/// 5 layers: `cargo test --release -p add-vector-engine --lib proxy_mixed_timing -- --ignored --nocapture`.
 #[test]
 #[ignore = "timing; run by hand"]
 fn proxy_mixed_timing() {

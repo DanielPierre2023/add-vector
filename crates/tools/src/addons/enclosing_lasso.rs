@@ -4,12 +4,12 @@
 
 mod region;
 
+use add_vector_doc::hit::enclosure_candidates;
+use add_vector_doc::{AppearanceItem, Node, NodeKind, SymbolBoxes};
+use add_vector_geom::kurbo::{ParamCurve, PathEl};
+use add_vector_geom::{BezPath, FillRule, PathData, Point, Rect, Shape};
+use add_vector_pathops::{BoolOp, DEFAULT_PRECISION, try_boolean};
 use serde_json::json;
-use vectorcraft_doc::hit::enclosure_candidates;
-use vectorcraft_doc::{AppearanceItem, Node, NodeKind, SymbolBoxes};
-use vectorcraft_geom::kurbo::{ParamCurve, PathEl};
-use vectorcraft_geom::{BezPath, FillRule, PathData, Point, Rect, Shape};
-use vectorcraft_pathops::{BoolOp, DEFAULT_PRECISION, try_boolean};
 
 use self::region::Region;
 use crate::xform::{BLUE, polygon};

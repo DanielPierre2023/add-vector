@@ -1,6 +1,6 @@
-//! Sandboxed WebAssembly plug-ins for VectorCraft.
+//! Sandboxed WebAssembly plug-ins for ADD Vector.
 //!
-//! A plug-in is a WebAssembly module that implements the VectorCraft plug-in ABI (v1, documented
+//! A plug-in is a WebAssembly module that implements the ADD Vector plug-in ABI (v1, documented
 //! in `docs/plugins.md`). It runs in [`wasmi`], a pure-Rust interpreter, with:
 //!
 //! - **no host imports but those of API level 2** ([`host`]: progress, Cancel and log lines with
@@ -35,7 +35,7 @@
 //! runs filters in a worker of its own ([`worker`]).
 //!
 //! An object filter may also be written in JavaScript ([`js`]): its manifest gives
-//! `"runtime": "js"` and names a `.js` file, which runs in a fresh `vectorcraft-js` realm for each
+//! `"runtime": "js"` and names a `.js` file, which runs in a fresh `add-vector-js` realm for each
 //! run, with the same input, output, permissions and budgets.
 #![forbid(unsafe_code)]
 
@@ -90,12 +90,12 @@ pub enum Error {
     Failed(String),
     #[error("no plug-in {0:?} is installed")]
     NotFound(String),
-    /// The caller asked the run to stop ([`vectorcraft_doc::cancel`]), between two slices of
+    /// The caller asked the run to stop ([`add_vector_doc::cancel`]), between two slices of
     /// its instruction budget.
     #[error("cancelled")]
     Cancelled,
     /// Safe Mode is on ([`safe_mode`]): no plug-in loads or runs.
-    #[error("Safe Mode is on: plug-ins don't load or run until VectorCraft starts normally")]
+    #[error("Safe Mode is on: plug-ins don't load or run until ADD Vector starts normally")]
     SafeMode,
     /// The module lists permissions that no recorded grant gives this very module
     /// ([`registry::approved`]): it names them, comma-separated.

@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use vectorcraft_doc::{AppearanceItem, LiveShape, StrokeAlign};
+use add_vector_doc::{AppearanceItem, LiveShape, StrokeAlign};
 
 use super::{
     Affine, Arc, Document, EngineError, Node, NodeId, NodeKind, Paint, PathData, Rect, Result, Scaling, Session, Value, Vec2, bad, json,
@@ -516,7 +516,7 @@ fn follow_snap(n: &mut Node, before: Option<Rect>, sc: Scaling) {
     }
     n.appearance.rebase_gradients(f, t);
     if sc.patterns {
-        vectorcraft_doc::pattern::transform_pattern_paints(n, rect_to_rect(f, t));
+        add_vector_doc::pattern::transform_pattern_paints(n, rect_to_rect(f, t));
     }
     if let Some(m) = n.extras_if_any().and_then(|e| e.mask.as_mut())
         && m.linked

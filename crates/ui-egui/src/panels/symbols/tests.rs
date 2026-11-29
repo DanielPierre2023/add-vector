@@ -1,19 +1,19 @@
+use add_vector_engine::Session;
 use craft::ui::dialog::{DialogId, PromptChoice};
 use craft::ui::menu::PanelMenu;
 use egui::{Modifiers, vec2};
-use vectorcraft_engine::Session;
 
 use super::*;
 use crate::dialogs::{symbol_delete, symbol_options};
 use crate::tests::panel_harness::Panel;
 
-fn symbols(app: &mut VectorcraftApp) -> Vec<String> {
+fn symbols(app: &mut AddVectorApp) -> Vec<String> {
     let list = app.run("symbol.list", json!({})).unwrap();
     list["symbols"].as_array().unwrap().iter().map(|s| s["name"].as_str().unwrap_or_default().to_string()).collect()
 }
 
 /// Pixels of `img` that something paints opaquely, and those of them that are red.
-fn painted(img: &vectorcraft_render::Rendered) -> (usize, usize) {
+fn painted(img: &add_vector_render::Rendered) -> (usize, usize) {
     let painted: Vec<&[u8; 4]> = img.pixels.as_chunks::<4>().0.iter().filter(|p| p[3] > 200).collect();
     let red = painted.iter().filter(|p| p[0] > 150 && p[1] < 80 && p[2] < 80).count();
     (painted.len(), red)
@@ -39,13 +39,13 @@ fn mapped_art_fills_its_box_in_the_box_s_proportions() {
     s.execute("paint.setStroke", &json!({"none": true})).unwrap();
     s.execute("symbol.new", &json!({"name": "Wide"})).unwrap();
     let doc = &*s.doc().unwrap().doc;
-    let art = vectorcraft_effects::graphic_bounds(doc, "Wide").expect("the art's bounds");
-    let mut r = vectorcraft_render::Renderer::new();
+    let art = add_vector_effects::graphic_bounds(doc, "Wide").expect("the art's bounds");
+    let mut r = add_vector_render::Renderer::new();
     // A square box draws the 2:1 art stretched to fill it, as its map scales it.
     let img = render_art(&mut r, doc, "Wide", art, (40, 40)).expect("the art");
     let (painted, red) = painted(&img);
     assert!(red * 10 >= 40 * 40 * 9 && red == painted, "{painted} painted, {red} red");
-    assert!(render_art(&mut r, doc, "Wide", vectorcraft_geom::Rect::new(0.0, 0.0, 0.0, 10.0), (40, 40)).is_none());
+    assert!(render_art(&mut r, doc, "Wide", add_vector_geom::Rect::new(0.0, 0.0, 0.0, 10.0), (40, 40)).is_none());
 }
 
 /// A symbol that nests another (a library's included) shows the nested art in its
@@ -63,8 +63,8 @@ fn thumbnails_show_the_symbols_a_symbol_nests() {
     // Other art of the document stays out of the preview.
     s.execute("shape.ellipse", &json!({"x": 0, "y": 0, "width": 200, "height": 200})).unwrap();
     s.execute("paint.setFill", &json!({"color": "#0000ff"})).unwrap();
-    let lib = vectorcraft_engine::cmd::symbollib::SymbolLibrary::from_document(&s.doc().unwrap().doc, &["Badge".into()], "Kit".into()).unwrap();
-    let mut r = vectorcraft_render::Renderer::new();
+    let lib = add_vector_engine::cmd::symbollib::SymbolLibrary::from_document(&s.doc().unwrap().doc, &["Badge".into()], "Kit".into()).unwrap();
+    let mut r = add_vector_render::Renderer::new();
     for doc in [&*s.doc().unwrap().doc, &lib.doc] {
         let img = render_thumb(&mut r, doc, "Badge", 32).expect("a thumbnail");
         let (painted, red) = painted(&img);
@@ -74,7 +74,7 @@ fn thumbnails_show_the_symbols_a_symbol_nests() {
 
 /// `draw` in the panel harness over `app`, with the app's dialogs on the fixture's window, as the
 /// app's own window hosts them.
-fn harness(app: VectorcraftApp, draw: fn(&mut VectorcraftApp, &mut Ui)) -> Panel {
+fn harness(app: AddVectorApp, draw: fn(&mut AddVectorApp, &mut Ui)) -> Panel {
     let panel = Panel::new(app, draw);
     let ctx = panel.ctx().clone();
     panel.app().ui_ctx = Some(ctx);
@@ -82,14 +82,14 @@ fn harness(app: VectorcraftApp, draw: fn(&mut VectorcraftApp, &mut Ui)) -> Panel
 }
 
 /// The Symbols panel in the panel harness.
-fn panel(app: VectorcraftApp) -> Panel {
+fn panel(app: AddVectorApp) -> Panel {
     harness(app, show)
 }
 
 /// Art carried off the canvas above the Symbols panel: a row for each named object (a layer too), whose drag
 /// carries that object (`PanelDrag::Art`) as a move carried off the canvas does; production's tests set that
 /// payload too, as no panel row carries art.
-fn art_and_symbols(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn art_and_symbols(app: &mut AddVectorApp, ui: &mut Ui) {
     use craft::ui::contract::{ListDrag, ShowCollection as _};
     if let Some(st) = app.session.active() {
         let (document, reverts) = (st.uid, st.reverts);
@@ -112,18 +112,18 @@ fn art_and_symbols(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// The symbol instances' controls of the Control bar.
-fn symbol_bar(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn symbol_bar(app: &mut AddVectorApp, ui: &mut Ui) {
     control_bar(app, ui);
 }
 
 /// The whole Control bar.
-fn whole_bar(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn whole_bar(app: &mut AddVectorApp, ui: &mut Ui) {
     crate::chrome::control_bar(app, ui);
 }
 
 /// The Symbols panel, with its menu's rows and states read and drawn every frame, as the dock
 /// reads them.
-fn panel_and_menu(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn panel_and_menu(app: &mut AddVectorApp, ui: &mut Ui) {
     show(app, ui);
     let mut states = CommandStates::new();
     menu_states(app, &mut states);
@@ -132,7 +132,7 @@ fn panel_and_menu(app: &mut VectorcraftApp, ui: &mut Ui) {
 
 /// The Symbols panel, where a second document with a Leaf of its own becomes active while a symbol
 /// of the first document (the one with two symbols) is dragged.
-fn second_document_mid_drag(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn second_document_mid_drag(app: &mut AddVectorApp, ui: &mut Ui) {
     let first = app.session.active().is_some_and(|st| st.doc.symbols.len() == 2);
     if first && craft::ui::runtime::drag::active::<ListDrag<SymbolKey>>(ui.ctx()).is_some() {
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
@@ -143,30 +143,30 @@ fn second_document_mid_drag(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// The context the app's dialogs open on.
-fn window(app: &VectorcraftApp) -> egui::Context {
+fn window(app: &AddVectorApp) -> egui::Context {
     app.ui_ctx.clone().expect("the app has a window")
 }
 
 use crate::testing::windowed;
 
 /// The dialog on top of the app's window: its id, its key and its fields, as automation reads them.
-fn top(app: &VectorcraftApp) -> Option<(DialogId, String, Value)> {
+fn top(app: &AddVectorApp) -> Option<(DialogId, String, Value)> {
     let open = app.dialogs()?.with(|host| host.open_dialogs());
     let dialog = open.last()?;
     Some((dialog.id, dialog.key.clone().unwrap_or_default(), dialog.fields.clone().unwrap_or_default()))
 }
 
-fn dialog_kind(app: &VectorcraftApp) -> Option<String> {
+fn dialog_kind(app: &AddVectorApp) -> Option<String> {
     top(app).map(|(_, key, _)| key)
 }
 
 /// Field `name` of the top dialog.
-fn field(app: &VectorcraftApp, name: &str) -> Value {
+fn field(app: &AddVectorApp, name: &str) -> Value {
     top(app).map_or(Value::Null, |(_, _, fields)| fields[name].clone())
 }
 
 /// Sets field `name` of the top dialog, as automation does.
-fn set_field(app: &VectorcraftApp, name: &str, value: Value) {
+fn set_field(app: &AddVectorApp, name: &str, value: Value) {
     let (ctx, (id, ..)) = (window(app), top(app).expect("an open dialog"));
     let host = app.dialogs().expect("a window");
     host.with(|h| h.set_json_field(&ctx, id, name, value)).unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -175,7 +175,7 @@ fn set_field(app: &VectorcraftApp, name: &str, value: Value) {
 /// OK on the top dialog, as automation answers it. Symbol Options holds its OK: the frame's pump
 /// runs it, and the dialog closes with the answer its OK accepted, as its next pass closes it; an
 /// OK the app refuses keeps the dialog open.
-fn ok(app: &mut VectorcraftApp) {
+fn ok(app: &mut AddVectorApp) {
     let (ctx, (id, ..)) = (window(app), top(app).expect("an open dialog"));
     let host = app.dialogs().expect("a window");
     for _ in 0..2 {
@@ -185,7 +185,7 @@ fn ok(app: &mut VectorcraftApp) {
 }
 
 /// Cancel on the top dialog, as Esc gives it, then the frame's pump.
-fn cancel(app: &mut VectorcraftApp) {
+fn cancel(app: &mut AddVectorApp) {
     let (ctx, (id, ..)) = (window(app), top(app).expect("an open dialog"));
     app.dialogs().expect("a window").with(|h| h.cancel_by_id(&ctx, id));
     crate::dialogs::host::pump(app, &ctx);
@@ -195,7 +195,7 @@ fn cancel(app: &mut VectorcraftApp) {
 /// Instances; `Alternate`: Delete Instances; `Cancel`: No or Cancel), then the frame's pump runs
 /// the answer.
 // PLAN: `dialogs::host::pump` (hub-w2, host.rs:130) must call `symbol_delete::pump` (ap.AS16); its list leaves it out.
-fn choose(app: &mut VectorcraftApp, choice: PromptChoice) {
+fn choose(app: &mut AddVectorApp, choice: PromptChoice) {
     set_field(app, "choice", json!(choice));
     let (ctx, (id, ..)) = (window(app), top(app).expect("a delete question"));
     assert!(app.dialogs().expect("a window").with(|h| h.confirm_by_id(&ctx, id)), "the question takes {choice:?}");
@@ -205,7 +205,7 @@ fn choose(app: &mut VectorcraftApp, choice: PromptChoice) {
 /// Which delete question is open: `Some(true)` for the in-use one, `Some(false)` for "Delete the
 /// selected symbol?" (or symbols), `None` for neither. Only the in-use question takes the Alternate
 /// answer (Delete Instances).
-fn delete_question(app: &VectorcraftApp) -> Option<bool> {
+fn delete_question(app: &AddVectorApp) -> Option<bool> {
     let (id, _, _) = top(app).filter(|(_, key, _)| key == symbol_delete::KIND)?;
     let ctx = window(app);
     app.dialogs()?.with(|h| {
@@ -218,7 +218,7 @@ fn delete_question(app: &VectorcraftApp) -> Option<bool> {
 
 /// The panel menu's row of command `id` (`params` tells apart the rows of one command) and whether
 /// its state lets it fire.
-fn menu_row(app: &VectorcraftApp, id: &str, params: Option<&Value>) -> (CommandRef, bool) {
+fn menu_row(app: &AddVectorApp, id: &str, params: Option<&Value>) -> (CommandRef, bool) {
     let row = menu_rows(app)
         .into_iter()
         .find_map(|row| match row {
@@ -235,7 +235,7 @@ fn menu_row(app: &VectorcraftApp, id: &str, params: Option<&Value>) -> (CommandR
 /// Fires the panel menu's row of `id` with `mods` held, as the fired-command loop runs a panel row
 /// (`Fired::mods`): the panel's own rows through [`run`], catalog commands with the params
 /// [`fired_params`] gives them.
-fn fire_menu_row(app: &mut VectorcraftApp, id: &str, params: Option<&Value>, mods: Mods) {
+fn fire_menu_row(app: &mut AddVectorApp, id: &str, params: Option<&Value>, mods: Mods) {
     let (row, enabled) = menu_row(app, id, params);
     assert!(enabled, "{id} is enabled");
     let mut params = row.params.clone();
@@ -248,7 +248,7 @@ fn fire_menu_row(app: &mut VectorcraftApp, id: &str, params: Option<&Value>, mod
 }
 
 /// The views the panel menu's view rows show checked.
-fn checked_view(app: &VectorcraftApp) -> Vec<&'static str> {
+fn checked_view(app: &AddVectorApp) -> Vec<&'static str> {
     let mut states = CommandStates::new();
     menu_states(app, &mut states);
     let checked = |view: &str| {
@@ -259,25 +259,25 @@ fn checked_view(app: &VectorcraftApp) -> Vec<&'static str> {
 }
 
 /// Names object `id`, as its Layers row shows it.
-fn name_object(app: &mut VectorcraftApp, id: NodeId, name: &str) {
+fn name_object(app: &mut AddVectorApp, id: NodeId, name: &str) {
     app.run("layer.setProps", json!({ "id": id.0, "name": name })).unwrap();
 }
 
 /// Whether the selection is one ordinary path: the art a Shift drop or click keeps.
-fn art_still_selected(app: &VectorcraftApp) -> bool {
+fn art_still_selected(app: &AddVectorApp) -> bool {
     let Some(st) = app.session.active() else { return false };
     matches!(st.selection.objects.as_slice(), [id] if st.doc.node(*id).is_some_and(|n| matches!(n.kind, NodeKind::Path { .. })))
 }
 
 /// Width over height of symbol `name`'s art at its natural size (the art is kept in a square, its size beside it).
-fn art_ratio(app: &VectorcraftApp, name: &str) -> f64 {
+fn art_ratio(app: &AddVectorApp, name: &str) -> f64 {
     let natural = app.session.active().unwrap().doc.symbol_natural_xf(name);
     symbol_art(app, name).geometric_bounds().map(|b| natural.transform_rect_bbox(b)).map_or(0.0, |b| b.width() / b.height())
 }
 
 /// A document with one selected 30 × 20 rectangle.
-fn one_rect() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn one_rect() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
     let rect = app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap()["id"].clone();
     app.run("select.set", json!({ "ids": [rect] })).unwrap();
@@ -285,7 +285,7 @@ fn one_rect() -> VectorcraftApp {
 }
 
 /// `one_rect` with the rectangle named "Art": a document without symbols.
-fn art_only() -> VectorcraftApp {
+fn art_only() -> AddVectorApp {
     let mut app = one_rect();
     let rect = app.session.active().unwrap().selection.objects[0];
     name_object(&mut app, rect, "Art");
@@ -294,7 +294,7 @@ fn art_only() -> VectorcraftApp {
 
 /// `leaf_dot_and_rect` with the rectangle named "Art" and Leaf's instance named "Placed": Layers
 /// rows that share no name with a symbol.
-fn drop_doc() -> VectorcraftApp {
+fn drop_doc() -> AddVectorApp {
     let (mut app, rect) = leaf_dot_and_rect();
     let placed = instance_of(&app, "Leaf").expect("a Leaf instance");
     name_object(&mut app, placed, "Placed");
@@ -303,8 +303,8 @@ fn drop_doc() -> VectorcraftApp {
 }
 
 /// Symbols A, B and C, of which only B has an instance (named "Placed").
-fn abc_doc() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn abc_doc() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
     for (i, name) in ["A", "B", "C"].into_iter().enumerate() {
         app.run("shape.rectangle", json!({"x": 10.0 + 40.0 * i as f64, "y": 10, "width": 30, "height": 20})).unwrap();
@@ -320,7 +320,7 @@ fn abc_doc() -> VectorcraftApp {
 }
 
 /// `abc_doc` after Select All Unused: A and C are picked.
-fn picked_doc() -> VectorcraftApp {
+fn picked_doc() -> AddVectorApp {
     let mut app = abc_doc();
     fire_menu_row(&mut app, ROW_SELECT_UNUSED, None, Mods::NONE);
     app
@@ -334,7 +334,7 @@ const VIEWS: [&str; 2] = ["thumbnail", "smallList"];
 type Check = fn(&mut Panel, usize, &str);
 
 /// The app a table row starts from.
-type Setup = fn() -> VectorcraftApp;
+type Setup = fn() -> AddVectorApp;
 
 /// Drops on the Symbols panel, in Thumbnail View and a list view, run the command each stands for:
 /// art dragged from a Layers row onto the list makes a symbol of it (Shift at the release keeps the
@@ -470,7 +470,7 @@ fn footer_or_menu_row_with_modifiers_to_command() {
         app.run("select.set", json!({"ids": [leaf.0]})).unwrap();
         app
     };
-    type Show = fn(&mut VectorcraftApp, &mut Ui);
+    type Show = fn(&mut AddVectorApp, &mut Ui);
     type Act = fn(&mut Panel);
     let rows: [(&str, Setup, Show, Act, Check); 22] = [
         (
@@ -639,7 +639,7 @@ fn footer_or_menu_row_with_modifiers_to_command() {
         (
             "Sort by Name",
             || {
-                let mut app = VectorcraftApp::new(Session::new(), Default::default());
+                let mut app = AddVectorApp::new(Session::new(), Default::default());
                 app.run("file.new", json!({"width": 300, "height": 100})).unwrap();
                 for (i, name) in ["bee", "Cat", "ant"].into_iter().enumerate() {
                     app.run("shape.rectangle", json!({"x": 10.0 + 40.0 * i as f64, "y": 10, "width": 30, "height": 20})).unwrap();
@@ -746,7 +746,7 @@ fn footer_or_menu_row_with_modifiers_to_command() {
         (
             "the Control bar's Replace",
             || {
-                let mut app = VectorcraftApp::new(Session::new(), Default::default());
+                let mut app = AddVectorApp::new(Session::new(), Default::default());
                 app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
                 for (name, x) in [("Leaf", 10), ("Star", 150)] {
                     app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 30, "height": 30})).unwrap();
@@ -795,7 +795,7 @@ fn footer_or_menu_row_with_modifiers_to_command() {
 /// selected neither opens a dialog.
 #[test]
 fn dialog_fields_to_symbol_params() {
-    type Fill = fn(&mut VectorcraftApp, &str);
+    type Fill = fn(&mut AddVectorApp, &str);
     let rows: [(&str, Setup, Fill); 7] = [
         ("a new symbol's defaults", one_rect, |app, what| {
             app.run("ui.symbolOptions", json!({})).unwrap();
@@ -843,7 +843,7 @@ fn dialog_fields_to_symbol_params() {
         (
             "Align to Pixel Grid",
             || {
-                let mut app = VectorcraftApp::new(Session::new(), Default::default());
+                let mut app = AddVectorApp::new(Session::new(), Default::default());
                 app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
                 app.run("shape.rectangle", json!({"x": 10.3, "y": 10.6, "width": 30, "height": 20})).unwrap();
                 app
@@ -1016,8 +1016,8 @@ fn select_all_unused_picks_the_unused_symbols_and_delete_deletes_them() {
 /// picked symbol that gained a use since (here in a brush's art) isn't deleted (#4918 review).
 #[test]
 fn picked_symbols_stay_with_their_document_and_are_rechecked_before_deleting() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
-    let make = |app: &mut VectorcraftApp| {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
+    let make = |app: &mut AddVectorApp| {
         app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 30, "height": 20})).unwrap();
         let id = app.run("symbol.new", json!({"name": "A"})).unwrap()["id"].as_u64().unwrap();
@@ -1041,7 +1041,7 @@ fn picked_symbols_stay_with_their_document_and_are_rechecked_before_deleting() {
 
 /// Does the selection hold a symbol instance that `wanted` takes, found by walking every
 /// selected subtree on each call: what the cached flags must match.
-fn walked(app: &VectorcraftApp, wanted: impl Fn(&Node) -> bool) -> bool {
+fn walked(app: &AddVectorApp, wanted: impl Fn(&Node) -> bool) -> bool {
     app.session.active().is_some_and(|st| {
         st.selection.objects.iter().any(|id| {
             let mut any = false;
@@ -1054,16 +1054,16 @@ fn walked(app: &VectorcraftApp, wanted: impl Fn(&Node) -> bool) -> bool {
 }
 
 /// Any instance, one with appearance changes, one Reset Transformation changes: walked again.
-fn walked_flags(app: &VectorcraftApp) -> [bool; 3] {
+fn walked_flags(app: &AddVectorApp) -> [bool; 3] {
     let Some(doc) = app.session.active().map(|st| st.doc.clone()) else { return [false; 3] };
     [
         walked(app, |_| true),
         walked(app, |c| !c.extras().symbol_overrides.is_empty()),
-        walked(app, |c| vectorcraft_engine::cmd::reset_transformation_changes(&doc, c)),
+        walked(app, |c| add_vector_engine::cmd::reset_transformation_changes(&doc, c)),
     ]
 }
 
-fn cached_flags(app: &mut VectorcraftApp) -> [bool; 3] {
+fn cached_flags(app: &mut AddVectorApp) -> [bool; 3] {
     [has_instances_selected(app), changed_instances_selected(app), transformed_instances_selected(app)]
 }
 
@@ -1078,14 +1078,14 @@ fn scans() -> usize {
 /// often they are read.
 #[test]
 fn instance_flags_are_found_once_per_revision_and_match_a_walk_of_the_selection() {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 400, "height": 200})).unwrap();
     let id = |v: Value| v["id"].as_u64().unwrap();
     let rect = id(app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 40, "height": 40})).unwrap());
     let second = id(app.run("shape.rectangle", json!({"x": 60, "y": 10, "width": 40, "height": 40})).unwrap());
     let other = id(app.run("shape.rectangle", json!({"x": 300, "y": 10, "width": 40, "height": 40})).unwrap());
     // Reads every flag several times; the walk runs only when the revision changed.
-    let check = |app: &mut VectorcraftApp, want: [bool; 3], what: &str| {
+    let check = |app: &mut AddVectorApp, want: [bool; 3], what: &str| {
         let before = scans();
         for _ in 0..3 {
             assert_eq!(cached_flags(app), want, "{what}");
@@ -1141,10 +1141,10 @@ fn instance_flags_are_found_once_per_revision_and_match_a_walk_of_the_selection(
 #[test]
 fn properties_and_symbols_panels_walk_the_selection_once_per_revision() {
     /// A selected instance with appearance changes of its own.
-    fn changed_instance() -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    fn changed_instance() -> AddVectorApp {
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
-        let rect = |app: &mut VectorcraftApp, x: f64| {
+        let rect = |app: &mut AddVectorApp, x: f64| {
             app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 40, "height": 40})).unwrap()["id"].as_u64().unwrap()
         };
         let ids = [rect(&mut app, 10.0), rect(&mut app, 60.0)];
@@ -1153,10 +1153,10 @@ fn properties_and_symbols_panels_walk_the_selection_once_per_revision() {
         app.run("select.set", json!({"ids": [inst]})).unwrap();
         app
     }
-    fn properties_panel(app: &mut VectorcraftApp, ui: &mut Ui) {
+    fn properties_panel(app: &mut AddVectorApp, ui: &mut Ui) {
         super::super::properties::show(app, ui);
     }
-    fn both_panels(app: &mut VectorcraftApp, ui: &mut Ui) {
+    fn both_panels(app: &mut AddVectorApp, ui: &mut Ui) {
         super::super::properties::show(app, ui);
         show(app, ui);
     }
@@ -1178,8 +1178,8 @@ fn properties_and_symbols_panels_walk_the_selection_once_per_revision() {
 fn an_imported_symbols_thumbnail_frames_its_whole_art() {
     // The symbol of the SVG import tests: an orange 20 × 20 square from (0, 0) with a white dot.
     let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120"><defs><symbol id="Star" data-name="Gold Star"><path d="M0 0H20V20H0Z" fill="#e0a000"/><circle cx="10" cy="10" r="4" fill="#fff"/></symbol></defs><use href="#Star" x="20" y="30"/></svg>"##;
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
-    app.run("document.open", json!({"name": "star.svg", "dataBase64": vectorcraft_format::base64_encode(svg.as_bytes())})).unwrap();
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
+    app.run("document.open", json!({"name": "star.svg", "dataBase64": add_vector_format::base64_encode(svg.as_bytes())})).unwrap();
     let name = symbols(&mut app).into_iter().next().expect("the imported symbol");
     let st = app.session.active().unwrap();
     let key = document_symbols(&st.doc, st.revision).key(&name).expect("the symbol's thumbnail key");
@@ -1201,8 +1201,8 @@ fn an_imported_symbols_thumbnail_frames_its_whole_art() {
 
 /// A document with symbol "Leaf", whose instance stands where its rectangle was, and symbol
 /// "Dot", which no instance uses; "Dot" is current.
-fn leaf_and_dot() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn leaf_and_dot() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     for (name, x) in [("Leaf", 10), ("Dot", 150)] {
         app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 30, "height": 30})).unwrap();
@@ -1215,7 +1215,7 @@ fn leaf_and_dot() -> VectorcraftApp {
 }
 
 /// `leaf_and_dot` with a selected 60 × 20 rectangle; returns its id.
-fn leaf_dot_and_rect() -> (VectorcraftApp, NodeId) {
+fn leaf_dot_and_rect() -> (AddVectorApp, NodeId) {
     let mut app = leaf_and_dot();
     let rect = NodeId(app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 60, "height": 20})).unwrap()["id"].as_u64().unwrap());
     app.run("select.set", json!({"ids": [rect.0]})).unwrap();
@@ -1223,7 +1223,7 @@ fn leaf_dot_and_rect() -> (VectorcraftApp, NodeId) {
 }
 
 /// The instances of symbol `name` in the active document, and the ordinary paths in it.
-fn art(app: &VectorcraftApp, name: &str) -> (usize, usize) {
+fn art(app: &AddVectorApp, name: &str) -> (usize, usize) {
     let (mut instances, mut paths) = (0, 0);
     for l in &app.session.active().unwrap().doc.layers {
         l.walk(&mut |n| match &n.kind {
@@ -1236,7 +1236,7 @@ fn art(app: &VectorcraftApp, name: &str) -> (usize, usize) {
 }
 
 /// The bounds of the art on the symbol editing layer, rounded to 0.001 pt.
-fn editing_art(app: &VectorcraftApp) -> Option<[f64; 4]> {
+fn editing_art(app: &AddVectorApp) -> Option<[f64; 4]> {
     let d = &app.session.active()?.doc;
     let layer = d.node(d.symbol_edit.as_ref()?.layer)?;
     let ids: Vec<NodeId> = layer.children()?.iter().map(|n| n.id).collect();
@@ -1258,7 +1258,7 @@ fn edit_symbol_from_the_panel_centers_the_art_on_the_active_artboard_or_the_view
     std::sync::Arc::make_mut(&mut app.session.active_mut().unwrap().doc).artboards.clear();
     // A view with no artboard to fit to is never fitted.
     if let Some(v) = app.view_mut() {
-        (v.fitted, v.center) = (false, vectorcraft_geom::Point::new(1000.0, 1000.0));
+        (v.fitted, v.center) = (false, add_vector_geom::Point::new(1000.0, 1000.0));
     }
     app.run("symbol.edit", json!({"name": "Dot"})).unwrap();
     assert_eq!(editing_art(&app), Some([985.0, 985.0, 1015.0, 1015.0]));
@@ -1281,12 +1281,12 @@ fn edit_symbol_from_the_panel_centers_the_art_on_the_active_artboard_or_the_view
 }
 
 /// The symbol in symbol editing mode, if any.
-fn editing(app: &VectorcraftApp) -> Option<String> {
+fn editing(app: &AddVectorApp) -> Option<String> {
     app.session.active()?.doc.symbol_edit.as_ref().map(|e| e.symbol.clone())
 }
 
 /// The first instance of symbol `name` in the active document.
-fn instance_of(app: &VectorcraftApp, name: &str) -> Option<NodeId> {
+fn instance_of(app: &AddVectorApp, name: &str) -> Option<NodeId> {
     let mut found = None;
     for l in &app.session.active()?.doc.layers {
         l.walk(&mut |n| {
@@ -1307,7 +1307,7 @@ fn instance_of(app: &VectorcraftApp, name: &str) -> Option<NodeId> {
 #[test]
 fn panel_view_sets_the_view_of_each_panel() {
     use super::super::{graphic_styles, swatches};
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 100})).unwrap();
     for (i, name) in ["ant", "bee"].into_iter().enumerate() {
         app.run("shape.rectangle", json!({"x": 10.0 + 40.0 * i as f64, "y": 10, "width": 30, "height": 20})).unwrap();
@@ -1440,7 +1440,7 @@ fn a_stale_delete_symbol_question_deletes_nothing() {
 
 fn refuses_symbol_approval_after_revert(name: &str, choice: PromptChoice, after_fresh_approval: (usize, usize)) {
     let mut app = windowed(leaf_and_dot());
-    let file = std::env::temp_dir().join(format!("vectorcraft-symbol-delete-{name}-{choice:?}-{}.vectorcraft", std::process::id()));
+    let file = std::env::temp_dir().join(format!("add-vector-symbol-delete-{name}-{choice:?}-{}.vectorcraft", std::process::id()));
     app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|err| err.to_string())));
     app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|err| err.to_string())));
     app.run("file.saveAs", json!({"path": file.to_string_lossy()})).unwrap();
@@ -1495,18 +1495,18 @@ fn reset_transformation_is_enabled_for_a_transformed_instance_and_resets_it() {
     let mut app = leaf_and_dot();
     let leaf = instance_of(&app, "Leaf").expect("a Leaf instance");
     app.run("select.set", json!({"ids": [leaf.0]})).unwrap();
-    let xf = |app: &VectorcraftApp| match app.session.active().unwrap().doc.node(leaf).map(|n| &n.kind) {
+    let xf = |app: &AddVectorApp| match app.session.active().unwrap().doc.node(leaf).map(|n| &n.kind) {
         Some(NodeKind::SymbolInstance { xf, .. }) => *xf,
         _ => panic!("the Leaf instance"),
     };
     let master = xf(&app);
-    let row_enabled = |app: &VectorcraftApp| menu_row(app, "symbol.instance.resetTransform", None).1;
+    let row_enabled = |app: &AddVectorApp| menu_row(app, "symbol.instance.resetTransform", None).1;
     // At its symbol's scale the menu row is disabled.
     assert!(!row_enabled(&app), "the row is disabled at the symbol's scale");
     app.run("object.rotate", json!({"angle": 30})).unwrap();
     assert!(row_enabled(&app), "a turned instance enables it");
     fire_menu_row(&mut app, "symbol.instance.resetTransform", None, Mods::NONE);
-    let close = |a: vectorcraft_geom::Affine, b: vectorcraft_geom::Affine| a.as_coeffs().iter().zip(b.as_coeffs()).all(|(x, y)| (x - y).abs() < 1e-9);
+    let close = |a: add_vector_geom::Affine, b: add_vector_geom::Affine| a.as_coeffs().iter().zip(b.as_coeffs()).all(|(x, y)| (x - y).abs() < 1e-9);
     assert!(close(xf(&app), master), "the menu row resets the instance: {:?} vs {master:?}", xf(&app));
     // The Control bar's Reset.
     let mut p = harness(app, symbol_bar);
@@ -1522,11 +1522,11 @@ fn reset_transformation_is_enabled_for_a_transformed_instance_and_resets_it() {
 }
 
 /// The current symbol as `symbol.list` answers it, read by running the command.
-fn listed_current(app: &mut VectorcraftApp) -> Option<String> {
+fn listed_current(app: &mut AddVectorApp) -> Option<String> {
     app.run("symbol.list", json!({})).ok().and_then(|v| v["current"].as_str().map(str::to_string))
 }
 
-fn store_current(app: &mut VectorcraftApp, v: Value) {
+fn store_current(app: &mut AddVectorApp, v: Value) {
     Arc::make_mut(&mut app.session.doc_mut().unwrap().doc).unknown.insert("currentSymbol".into(), v);
 }
 
@@ -1535,12 +1535,12 @@ fn store_current(app: &mut VectorcraftApp, v: Value) {
 /// stored name no symbol has.
 #[test]
 fn current_is_the_current_symbol_list_answers() {
-    fn check(app: &mut VectorcraftApp, want: Option<&str>, case: &str) {
+    fn check(app: &mut AddVectorApp, want: Option<&str>, case: &str) {
         let read = current(app);
         assert_eq!(read.as_deref(), want, "{case}");
         assert_eq!(read, listed_current(app), "{case}: symbol.list");
     }
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     check(&mut app, None, "no document");
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     check(&mut app, None, "a document without symbols");
@@ -1588,19 +1588,19 @@ fn a_symbol_dragged_from_another_document_is_not_duplicated() {
 }
 
 /// The art of symbol `name` in the active document.
-fn symbol_art(app: &VectorcraftApp, name: &str) -> Arc<Node> {
+fn symbol_art(app: &AddVectorApp, name: &str) -> Arc<Node> {
     let doc = &app.session.active().unwrap().doc;
     doc.symbols.iter().find(|s| s.name == name).map(|s| s.art.clone()).unwrap_or_else(|| panic!("a {name} symbol"))
 }
 
-fn undo_len(app: &VectorcraftApp) -> usize {
+fn undo_len(app: &AddVectorApp) -> usize {
     app.session.active().unwrap().history.undo.len()
 }
 
 /// `leaf_and_dot` in `view` with a selected 40 × 20 rectangle named "Art" and Leaf's instance
 /// named "Placed": Layers rows that share no name with a symbol. Returns the rectangle and the
 /// instance.
-fn alt_drop_doc(view: &str) -> (VectorcraftApp, NodeId, NodeId) {
+fn alt_drop_doc(view: &str) -> (AddVectorApp, NodeId, NodeId) {
     let mut app = leaf_and_dot();
     app.run("ui.panelView", json!({"panel": "symbols", "view": view})).unwrap();
     let shape = NodeId(app.run("shape.rectangle", json!({"x": 200, "y": 120, "width": 40, "height": 20})).unwrap()["id"].as_u64().unwrap());

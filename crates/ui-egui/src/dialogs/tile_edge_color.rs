@@ -4,12 +4,12 @@
 //!
 //! Fields: `color` (`#rrggbb`, or a preset's name such as "Light Blue").
 
+use add_vector_color::Color;
+use add_vector_doc::LAYER_COLORS;
 use serde_json::{Map, Value, json};
-use vectorcraft_color::Color;
-use vectorcraft_doc::LAYER_COLORS;
 
 use super::option_form::{self, OptionSpec};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kind of Tile Edge Color.
 pub const KIND: &str = "tileEdgeColor";
@@ -28,14 +28,14 @@ pub(super) static SPEC: OptionSpec = OptionSpec {
 };
 
 /// Open Tile Edge Color on the current preference.
-pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let values = Map::from_iter([("color".to_owned(), json!(app.session.prefs.pattern_tile_edge_color))]);
     option_form::open(app, &SPEC, values, Value::Null).ok_or("no window")?;
     Ok(Value::Null)
 }
 
 /// OK: the colour as `#rrggbb` is the preference.
-fn run(app: &mut VectorcraftApp, values: &Map<String, Value>, _: &Value) -> Result<Value, String> {
+fn run(app: &mut AddVectorApp, values: &Map<String, Value>, _: &Value) -> Result<Value, String> {
     let hex = checked(values.get("color").and_then(Value::as_str).unwrap_or_default())?.to_hex();
     app.run("prefs.set", json!({ "key": "patternTileEdgeColor", "value": hex }))
 }

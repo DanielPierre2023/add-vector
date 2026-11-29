@@ -2,13 +2,13 @@
 //! palette, RLE, row order) and Targa (depth), after the raster export rows they share with PNG
 //! Options ([`super::png_options`]): the `tiffOptions`, `bmpOptions` and `tgaOptions` dialogs.
 
+use add_vector_render::encode::bmp::{self, BmpOptions};
+use add_vector_render::encode::jpeg::ColorModel;
+use add_vector_render::encode::quantize::{Dither, PaletteOptions, Reduction};
+use add_vector_render::encode::tga::{self, TgaOptions};
+use add_vector_render::encode::tiff::{ByteOrder, TiffOptions};
 use craft::ui::patterns::form_dialogs::{DialogFields, Param};
 use serde_json::{Map, Value, json};
-use vectorcraft_render::encode::bmp::{self, BmpOptions};
-use vectorcraft_render::encode::jpeg::ColorModel;
-use vectorcraft_render::encode::quantize::{Dither, PaletteOptions, Reduction};
-use vectorcraft_render::encode::tga::{self, TgaOptions};
-use vectorcraft_render::encode::tiff::{ByteOrder, TiffOptions};
 
 use super::png_options::{check, choice};
 

@@ -3,6 +3,7 @@
 //! turns the live Contour into plain paths. It acts through `addon.contour.set` and
 //! `effect.expandAppearance`, so everything it does is a command with its own undo step.
 
+use add_vector_doc::{Node, NodeKind};
 use craft::behavior::overlay::{Align, Side};
 use craft::ui::bars::{Bar, BarKind};
 use craft::ui::buttons::Button;
@@ -17,9 +18,8 @@ use craft::ui::style::SurfaceKind;
 use craft::ui::text::NumberField;
 use egui::{Ui, vec2};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Node, NodeKind};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The live effect a Contour is made of.
 const EFFECT: &str = "path.offsetPath";
@@ -46,7 +46,7 @@ fn standing(n: &Node) -> Option<Standing> {
 }
 
 /// The Contour bar, over the selection's top edge (under it when the top is off the canvas).
-pub(super) fn contour_bar(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace) {
+pub(super) fn contour_bar(app: &mut AddVectorApp, ui: &mut Ui, space: &CanvasSpace) {
     if app.session.tool_id() != "contour" {
         return;
     }

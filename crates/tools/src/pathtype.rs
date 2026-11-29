@@ -10,10 +10,10 @@
 //! it there. With more than 10,000 type on a path objects selected, they neither draw nor hit-test
 //! any bracket.
 
+use add_vector_doc::{NodeId, NodeKind, TextKind};
+use add_vector_geom::kurbo::{Line, ParamCurveNearest};
+use add_vector_geom::{Affine, ArcPath, Point, Vec2};
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::{NodeId, NodeKind, TextKind};
-use vectorcraft_geom::kurbo::{Line, ParamCurveNearest};
-use vectorcraft_geom::{Affine, ArcPath, Point, Vec2};
 
 use crate::{Action, Overlay, PointerEvent, ToolContext};
 
@@ -191,7 +191,7 @@ pub fn overlays(cx: &ToolContext, hover: Option<Point>, drag: Option<&BracketDra
         for which in Bracket::ALL {
             let lines = b.lines(which, cx.zoom);
             if hot == Some((b.id, which)) {
-                let mut path = vectorcraft_geom::kurbo::BezPath::new();
+                let mut path = add_vector_geom::kurbo::BezPath::new();
                 for (a, c) in lines {
                     path.move_to(a);
                     path.line_to(c);
@@ -309,7 +309,7 @@ mod tests {
     use super::*;
     use crate::testutil::*;
     use crate::{Cursor, Mods, PointerKind, Tool};
-    use vectorcraft_doc::{Document, Selection};
+    use add_vector_doc::{Document, Selection};
 
     fn selected(id: NodeId) -> Selection {
         let mut s = Selection::default();
@@ -367,7 +367,7 @@ mod tests {
         let add = |d: &mut Document, s: &mut Selection, n: usize| {
             for _ in 0..n {
                 let copy = d.alloc_id();
-                d.insert(Some(l), usize::MAX, vectorcraft_doc::Node::new(copy, kind.clone())).unwrap();
+                d.insert(Some(l), usize::MAX, add_vector_doc::Node::new(copy, kind.clone())).unwrap();
                 s.add(copy);
             }
         };
@@ -423,7 +423,7 @@ mod tests {
     #[test]
     fn dragging_the_center_bracket_slides_type_that_starts_before_the_path() {
         let (mut d, id) = doc_with_path_type();
-        if let Some(vectorcraft_doc::NodeKind::Text(t)) = d.node_mut(id).map(|n| &mut n.kind)
+        if let Some(add_vector_doc::NodeKind::Text(t)) = d.node_mut(id).map(|n| &mut n.kind)
             && let TextKind::OnPath { start, .. } = &mut t.kind
         {
             *start = -0.25;

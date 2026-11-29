@@ -20,6 +20,7 @@
 use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use add_vector_doc::{EnvelopeKind, NodeKind};
 use craft::behavior::IconId;
 use craft::ui::buttons::{Button, IconButton};
 use craft::ui::choice::{Radio, RadioGroup};
@@ -33,13 +34,12 @@ use craft::ui::pickers::Select;
 use craft::ui::runtime::env::Label;
 use craft::ui::text::NumberField;
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::{EnvelopeKind, NodeKind};
 
 use super::form::{fields_of, json_of};
 use super::host::{HeldOptions, open_held_with};
 use super::preview::LivePreview;
 use super::warp_effect::{percent_param, row_label, static_style, style_entries, style_param};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kinds.
 pub const WARP: &str = "envelopeWarp";
@@ -71,11 +71,11 @@ pub(crate) struct Open {
 }
 
 impl Open {
-    fn on_original_drawing(&self, app: &VectorcraftApp) -> bool {
+    fn on_original_drawing(&self, app: &AddVectorApp) -> bool {
         app.session.active().map(|st| (st.uid, st.reverts)) == self.document
     }
 
-    fn cancel_preview(self, app: &mut VectorcraftApp) {
+    fn cancel_preview(self, app: &mut AddVectorApp) {
         if self.on_original_drawing(app) {
             self.preview.cancel(app);
         }
@@ -147,7 +147,7 @@ pub fn opens(id: &str) -> bool {
 }
 
 /// Open the dialog command `id`'s menu item opens, with the selected envelope's values.
-pub fn open(app: &mut VectorcraftApp, id: &str) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, id: &str) -> Result<Value, String> {
     let info = app.session.execute("object.envelope.info", &json!({})).map_err(|e| e.to_string())?;
     let envelope = !info["id"].is_null();
     if matches!(id, RESET_WARP | RESET_MESH) && !envelope {
@@ -184,7 +184,7 @@ pub fn open(app: &mut VectorcraftApp, id: &str) -> Result<Value, String> {
 
 /// Opens the hosted dialog `kind` over `values`, replacing an open envelope dialog; with no envelope selected the
 /// Options dialog sets the defaults for new envelopes and has nothing to preview.
-fn open_dialog(app: &mut VectorcraftApp, kind: &'static str, values: Map<String, Value>, envelope: bool) -> Result<Value, String> {
+fn open_dialog(app: &mut AddVectorApp, kind: &'static str, values: Map<String, Value>, envelope: bool) -> Result<Value, String> {
     let ctx = app.ui_ctx.clone().ok_or("no window")?;
     let document = app.session.active().map(|st| (st.uid, st.reverts));
     if let Some(previous) = app.effect_dialogs.envelope.take() {
@@ -200,7 +200,7 @@ fn open_dialog(app: &mut VectorcraftApp, kind: &'static str, values: Map<String,
         ParamDialog::command(kind, heading(kind, reset), params(kind, fields)).previews(kind != OPTIONS || envelope).values(Bind::bound(fields))
     });
     let generation = OPENED.fetch_add(1, Ordering::Relaxed);
-    let cancel = Box::new(move |app: &mut VectorcraftApp| {
+    let cancel = Box::new(move |app: &mut AddVectorApp| {
         if app.effect_dialogs.envelope.as_ref().is_some_and(|open| open.generation == generation)
             && let Some(open) = app.effect_dialogs.envelope.take()
         {
@@ -213,7 +213,7 @@ fn open_dialog(app: &mut VectorcraftApp, kind: &'static str, values: Map<String,
 }
 
 /// OK: keeps the preview as one undo step. A refused command keeps the dialog open.
-fn accept(app: &mut VectorcraftApp, result: &ParamResult) -> Result<(), String> {
+fn accept(app: &mut AddVectorApp, result: &ParamResult) -> Result<(), String> {
     let Some(open) = app.effect_dialogs.envelope.as_ref().filter(|open| open.id == result.id) else {
         return Err("the envelope dialog is gone".into());
     };
@@ -273,7 +273,7 @@ fn command(kind: &str, f: &Map<String, Value>) -> (&'static str, Value, &'static
 
 /// Runs the preview of the open envelope dialog from its values, once per frame: its Preview box decides whether the
 /// canvas shows them. The dialog's Cancel rolls the preview back through the held record's cancel.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(mut open) = app.effect_dialogs.envelope.take() else { return };
     if !open.on_original_drawing(app) {
         app.effect_dialogs.envelope = Some(open);
@@ -301,9 +301,9 @@ enum Bar {
 
 /// The selected envelope (or the one whose contents are selected), whether its contents are being
 /// edited, and its settings.
-fn bar_of(app: &VectorcraftApp) -> Option<(bool, Bar)> {
+fn bar_of(app: &AddVectorApp) -> Option<(bool, Bar)> {
     let st = app.session.active()?;
-    let env = st.selection.objects.first().and_then(|id| vectorcraft_doc::live::envelope_of(&st.doc, *id))?;
+    let env = st.selection.objects.first().and_then(|id| add_vector_doc::live::envelope_of(&st.doc, *id))?;
     let NodeKind::Envelope { kind, editing, .. } = &env.kind else { return None };
     let bar = match &**kind {
         EnvelopeKind::Warp { style, bend, h, v, horizontal, .. } => {
@@ -339,7 +339,7 @@ fn field(ui: &mut egui::Ui, key: &'static str, caption: Label, value: f64, range
 /// whose envelope is being edited, is selected: Edit Envelope / Edit Contents; a warp's style,
 /// orientation, bend and distortions, or a mesh's rows and columns; Reset Envelope Shape; and
 /// Envelope Options. Each control is a member of the bar that leaves it whole when the row is short.
-pub fn control_bar(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+pub fn control_bar(app: &mut AddVectorApp, ui: &mut egui::Ui) {
     let Some((editing, bar)) = bar_of(app) else { return };
     let mut run: Option<(&'static str, Value)> = None;
     let mut options = false;
@@ -430,26 +430,26 @@ mod tests {
 
     use super::super::tests_warp::{accept, dismiss, host, json_fields, open_ids, pump, set, windowed};
     use super::*;
-    use vectorcraft_doc::live::EnvelopeKind;
-    use vectorcraft_doc::{NodeId, NodeKind};
-    use vectorcraft_engine::Session;
+    use add_vector_doc::live::EnvelopeKind;
+    use add_vector_doc::{NodeId, NodeKind};
+    use add_vector_engine::Session;
 
-    fn app_with_rect() -> (VectorcraftApp, NodeId) {
-        let mut app = windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app_with_rect() -> (AddVectorApp, NodeId) {
+        let mut app = windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         let id = app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 200, "height": 100})).unwrap()["id"].as_u64().unwrap();
         app.run("select.all", json!({})).unwrap();
         (app, NodeId(id))
     }
 
-    fn envelope(app: &VectorcraftApp) -> (NodeId, vectorcraft_doc::Node) {
+    fn envelope(app: &AddVectorApp) -> (NodeId, add_vector_doc::Node) {
         let st = app.session.doc().unwrap();
         let id = st.selection.objects[0];
         (id, st.doc.node(id).unwrap().clone())
     }
 
     /// The open envelope dialog.
-    fn dialog(app: &VectorcraftApp) -> DialogId {
+    fn dialog(app: &AddVectorApp) -> DialogId {
         app.effect_dialogs.envelope.as_ref().map(|open| open.id).expect("an open envelope dialog")
     }
 
@@ -632,7 +632,7 @@ mod tests {
     fn envelope_warp_and_mesh_do_not_preview_or_apply_to_restored_art() {
         for command in [MAKE_WARP, MAKE_MESH] {
             let (mut app, rect) = app_with_rect();
-            let dir = vectorcraft_testkit::TempDir::new("envelope-revert");
+            let dir = add_vector_testkit::TempDir::new("envelope-revert");
             app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
             app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
             app.run("file.saveAs", json!({"path": dir.join("Art.vectorcraft")})).unwrap();
@@ -684,7 +684,7 @@ mod tests {
 
     #[test]
     fn reset_items_take_the_make_items_place_while_an_envelope_is_selected() {
-        let labels = |app: &VectorcraftApp| -> Vec<String> {
+        let labels = |app: &AddVectorApp| -> Vec<String> {
             crate::menus::menu_entries(app)
                 .into_iter()
                 .filter(|e| e.path.last().map(String::as_str) == Some("Envelope Distort"))
@@ -756,7 +756,7 @@ mod tests {
     fn edit_contents_reads_edit_envelope_while_editing() {
         let (mut app, _) = app_with_rect();
         app.run(MAKE_WARP, json!({})).unwrap();
-        let label = |app: &VectorcraftApp| crate::menus::dynamic_label(app, "object.envelope.editContents", "Edit Contents");
+        let label = |app: &AddVectorApp| crate::menus::dynamic_label(app, "object.envelope.editContents", "Edit Contents");
         assert_eq!(label(&app), "Edit Contents");
         app.run("object.envelope.editContents", json!({})).unwrap();
         assert_eq!(label(&app), "Edit Envelope");

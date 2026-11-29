@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use add_vector_engine::Session;
 use egui::{Event, Key, Pos2, Rect, ViewportCommand, ViewportId, pos2, vec2};
-use vectorcraft_engine::Session;
 
 use super::*;
 
@@ -138,7 +138,7 @@ impl Host {
 }
 
 struct Harness {
-    app: VectorcraftApp,
+    app: AddVectorApp,
     ctx: egui::Context,
     host: Rc<RefCell<Host>>,
 }
@@ -150,7 +150,7 @@ impl Harness {
         egui::Context::set_immediate_viewport_renderer(move |ctx, viewport| Host::render(&shared, ctx, viewport));
         let ctx = crate::testing::ui_context();
         ctx.set_embed_viewports(false);
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         let mut h = Self { app, ctx, host };
         h.frames(3);
@@ -421,7 +421,7 @@ fn art_dragged_from_the_canvas_onto_a_native_panel_window_drops_there() {
     let mut h = Harness::new();
     h.ctx.enable_accesskit();
     let id = h.app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 40})).unwrap()["id"].as_u64().unwrap();
-    let id = vectorcraft_doc::NodeId(id);
+    let id = add_vector_doc::NodeId(id);
     let viewport = h.float("graphicStyles");
     h.host.borrow_mut().focus = ViewportId::ROOT;
     h.frames(2);
@@ -429,7 +429,7 @@ fn art_dragged_from_the_canvas_onto_a_native_panel_window_drops_there() {
     let art = |h: &Harness| format!("{:?}", h.app.session.active().unwrap().doc.node(id).map(|n| &n.kind));
     let before = art(&h);
     let view = h.app.canvas_view().expect("the canvas was drawn");
-    let from = view.to_screen(vectorcraft_geom::Point::new(35.0, 30.0));
+    let from = view.to_screen(add_vector_geom::Point::new(35.0, 30.0));
     // The first style's tile, found by its name: the panel takes art dropped onto a style or between styles.
     let first = h.app.session.active().unwrap().doc.graphic_styles[0].name.clone();
     let to = {

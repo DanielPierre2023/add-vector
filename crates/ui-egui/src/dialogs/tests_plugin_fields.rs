@@ -3,14 +3,14 @@
 //! parameters shown only while their `visibleWhen` holds. The plug-in is removed after each test:
 //! plug-ins are process-wide.
 
+use add_vector_engine::Session;
+use add_vector_plugins::wat as tpl;
 use egui_kittest::kittest::Queryable;
 use serde_json::{Map, Value, json};
-use vectorcraft_engine::Session;
-use vectorcraft_plugins::wat as tpl;
 
 use super::tests_export::fields;
 use super::tests_plugin_export::top;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// A filter whose parameters use every presentation key.
 fn manifest(id: &str) -> String {
@@ -29,17 +29,17 @@ fn manifest(id: &str) -> String {
     )
 }
 
-type Harness = egui_kittest::Harness<'static, VectorcraftApp>;
+type Harness = egui_kittest::Harness<'static, AddVectorApp>;
 
 /// The dialog of plug-in `id` in a window running whole app frames.
 fn harness(id: &str) -> Harness {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     let wasm = wat::parse_str(tpl::module(&manifest(id), tpl::ECHO, "", 1)).unwrap();
-    app.run("plugin.install", json!({"dataBase64": vectorcraft_format::base64_encode(&wasm)})).unwrap();
+    app.run("plugin.install", json!({"dataBase64": add_vector_format::base64_encode(&wasm)})).unwrap();
     let mut fonts = false;
     let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(900.0, 800.0)).build_ui_state(
-        move |ui, app: &mut VectorcraftApp| {
+        move |ui, app: &mut AddVectorApp| {
             if !std::mem::replace(&mut fonts, true) {
                 crate::testing::install(ui.ctx());
                 return;
@@ -71,7 +71,7 @@ fn remove(h: &mut Harness, id: &str) {
 #[test]
 fn labels_units_sections_text_and_lists_come_from_the_manifest() {
     let id = "test.ui.fields.shown";
-    let parsed = vectorcraft_plugins::manifest::Manifest::parse(manifest(id).as_bytes()).unwrap();
+    let parsed = add_vector_plugins::manifest::Manifest::parse(manifest(id).as_bytes()).unwrap();
     let rows = super::form::plugin_params(&parsed, &Map::new());
     let at = |key: &str| rows.iter().position(|p| p.key == key).unwrap_or_else(|| panic!("no row for {key}"));
     let section = |label: &str| {
@@ -93,7 +93,7 @@ fn a_slider_widget_makes_a_whole_number_range_row_of_an_int_parameter() {
     let manifest = r#"{"id":"test.ui.fields.slider","name":"Slide","version":"1","kind":"filter","params":{
         "count":{"type":"int","min":1,"max":20,"default":4,"widget":"slider"},
         "plain":{"type":"int","min":1,"max":20,"default":4}}}"#;
-    let parsed = vectorcraft_plugins::manifest::Manifest::parse(manifest.as_bytes()).unwrap();
+    let parsed = add_vector_plugins::manifest::Manifest::parse(manifest.as_bytes()).unwrap();
     let rows = super::form::plugin_params(&parsed, &Map::new());
     let kind = |key: &str| &rows.iter().find(|p| p.key == key).unwrap_or_else(|| panic!("no row for {key}")).kind;
     assert!(matches!(kind("count"), ParamKind::Range { min, max, .. } if (*min, *max) == (1.0, 20.0)), "an int slider is a range row");

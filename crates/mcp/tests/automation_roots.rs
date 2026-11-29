@@ -1,4 +1,4 @@
-//! `vectorcraft-cli mcp --automation-read-root <dir> --automation-write-root <dir>` (#832): through
+//! `add-vector-cli mcp --automation-read-root <dir> --automation-write-root <dir>` (#832): through
 //! the MCP protocol, files open only from inside the read root and are saved, exported and
 //! captured only inside the write root; paths that leave a root (`..`, another folder, a sibling
 //! with the same prefix) are refused, and nothing is written outside.
@@ -9,10 +9,10 @@ mod common;
 
 use std::path::Path;
 
+use add_vector_engine::file_access::AutomationRoots;
+use add_vector_mcp::{Headless, Server};
 use common::TempFolder;
 use serde_json::{Value, json};
-use vectorcraft_engine::file_access::AutomationRoots;
-use vectorcraft_mcp::{Headless, Server};
 
 const SVG: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="20" height="10" fill="red"/></svg>"#;
 
@@ -71,7 +71,7 @@ fn temp_folders_are_removed_when_dropped() {
     assert!(!path.exists(), "{} is removed", path.display());
 
     let mut held = None;
-    let panicked = vectorcraft_testkit::catch_quiet(|| {
+    let panicked = add_vector_testkit::catch_quiet(|| {
         let dir = TempFolder::new("roots-panic-check");
         std::fs::write(dir.join("a.svg"), SVG).unwrap();
         held = Some(dir.to_path_buf());

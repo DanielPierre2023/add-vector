@@ -1,6 +1,6 @@
 //! The ruler guides on the canvas: the document's guides shown through the `Guides` control, which
 //! only draws them. Moving and deleting them stays with the tools
-//! ([`vectorcraft_tools::rulerguide`]), so the pointer reaches the tool.
+//! ([`add_vector_tools::rulerguide`]), so the pointer reaches the tool.
 
 use craft::behavior::Axis;
 use craft::theme::{Rgba, Tokens};
@@ -11,7 +11,7 @@ use craft::ui::runtime::env::Env;
 use egui::{Color32, Ui};
 
 use super::BodyKind;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::doc_windows::Win;
 
 /// The guides of one document as shown: the guides, the selected keys and the key guide (Align to
@@ -20,9 +20,9 @@ pub(super) type Shown = (Vec<Guide>, Vec<GuideKey>, Option<GuideKey>);
 
 /// The ruler guides of document `st` as the control takes them. A guide on a hidden layer hides
 /// with it. An artboard guide of an artboard with a guide label
-/// ([`vectorcraft_doc::Artboard::guide_label`]) takes the label's colour; the others the guide
+/// ([`add_vector_doc::Artboard::guide_label`]) takes the label's colour; the others the guide
 /// preference's colour, all in the guide preference's style.
-pub(super) fn shown(app: &VectorcraftApp, st: &vectorcraft_engine::DocState, t: &Tokens) -> Option<Shown> {
+pub(super) fn shown(app: &AddVectorApp, st: &add_vector_engine::DocState, t: &Tokens) -> Option<Shown> {
     if !app.ui.view.guides_shown() || app.ui.screen_mode >= 3 {
         return None;
     }
@@ -52,8 +52,8 @@ pub(super) fn shown(app: &VectorcraftApp, st: &vectorcraft_engine::DocState, t: 
 
 /// The ruler guides' colour (Preferences › Guides & Grid), the theme's guide colour when the
 /// preference does not parse.
-pub(super) fn guide_color(prefs: &vectorcraft_engine::Prefs, t: &Tokens) -> Rgba {
-    vectorcraft_color::Color::from_hex(&prefs.guide_color).map_or(t.color.overlay.guide, |c| {
+pub(super) fn guide_color(prefs: &add_vector_engine::Prefs, t: &Tokens) -> Rgba {
+    add_vector_color::Color::from_hex(&prefs.guide_color).map_or(t.color.overlay.guide, |c| {
         let c = crate::panels::c32(&c);
         Rgba::rgb(c.r(), c.g(), c.b())
     })
@@ -62,7 +62,7 @@ pub(super) fn guide_color(prefs: &vectorcraft_engine::Prefs, t: &Tokens) -> Rgba
 /// Shows the guides of window `win`'s document over the canvas, with the guide a ruler drag places
 /// in this pass, which the control reads from the canvas. The control is display-only in every
 /// body: guide editing is the tools' one mechanism, so it reports no edit.
-pub(super) fn show(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace, win: Win, _kind: BodyKind) {
+pub(super) fn show(app: &mut AddVectorApp, ui: &mut Ui, space: &CanvasSpace, win: Win, _kind: BodyKind) {
     let Some(st) = app.session.documents().get(win.0) else { return };
     let env = Env::of(ui);
     let Some((mut guides, selected, key)) = shown(app, st, env.tokens.tokens()) else { return };
@@ -76,7 +76,7 @@ pub(super) fn show(app: &mut VectorcraftApp, ui: &mut Ui, space: &CanvasSpace, w
 }
 
 /// The guide label colors of `doc`'s artboards that have one, by artboard id.
-pub(super) fn guide_labels(doc: &vectorcraft_doc::Document) -> std::collections::HashMap<u32, Color32> {
+pub(super) fn guide_labels(doc: &add_vector_doc::Document) -> std::collections::HashMap<u32, Color32> {
     doc.artboards
         .iter()
         .filter_map(|a| {

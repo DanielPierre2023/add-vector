@@ -144,7 +144,7 @@ fn conventions_commands_batch_and_bounded_preview() {
     let before = call(&mut s, "doc_inspect", json!({}));
     let r = call(&mut s, "render_preview", json!({"max_side":64}));
     assert_eq!(r["isError"], false, "{r}");
-    let png = vectorcraft_format::base64_decode(r["content"][0]["data"].as_str().unwrap()).unwrap();
+    let png = add_vector_format::base64_decode(r["content"][0]["data"].as_str().unwrap()).unwrap();
     let img = craft_image_codecs::decode(&png).unwrap();
     assert!(img.width() <= 64 && img.height() <= 64);
     assert_eq!(before, call(&mut s, "doc_inspect", json!({})));
@@ -156,7 +156,7 @@ fn conventions_commands_batch_and_bounded_preview() {
     assert_eq!(r["isError"], false, "{r}");
     let r = call(&mut s, "render_preview", json!({"max_side":60,"artboard":1}));
     assert_eq!(r["isError"], false, "{r}");
-    let png = vectorcraft_format::base64_decode(r["content"][0]["data"].as_str().unwrap()).unwrap();
+    let png = add_vector_format::base64_decode(r["content"][0]["data"].as_str().unwrap()).unwrap();
     let img = craft_image_codecs::decode(&png).unwrap();
     assert_eq!((img.width(), img.height()), (60, 20));
     for board in [json!(2), json!(-1), json!("1")] {
@@ -181,7 +181,7 @@ fn render_preview_and_screenshot_match_a_png_export_on_white() {
     let r = call(&mut s, "draw_path", json!({"points":[[10,75],[110,5],[115,30]],"closed":true,"fill":"#30a050"}));
     assert_eq!(r["isError"], false, "{r}");
     let pixels = |b64: &str| {
-        let decoded = craft_image_codecs::decode(&vectorcraft_format::base64_decode(b64).unwrap()).unwrap();
+        let decoded = craft_image_codecs::decode(&add_vector_format::base64_decode(b64).unwrap()).unwrap();
         image::RgbaImage::from_raw(decoded.width(), decoded.height(), decoded.to_rgba8()).unwrap()
     };
     let export = payload(&call(&mut s, "run_command", json!({"command":"document.export","params":{"format":"png","background":"white"}})));
@@ -263,7 +263,7 @@ struct Window(Vec<u8>);
 impl Backend for Window {
     fn call(&mut self, method: &str, _: Value) -> Result<Value, String> {
         match method {
-            "ui.screenshot" => Ok(json!({"pngBase64": vectorcraft_format::base64_encode(&self.0), "width": 1200, "height": 800})),
+            "ui.screenshot" => Ok(json!({"pngBase64": add_vector_format::base64_encode(&self.0), "width": 1200, "height": 800})),
             _ => Err(format!("unexpected {method}")),
         }
     }
@@ -289,7 +289,7 @@ fn window_captures_take_max_side() {
         craft_image_codecs::Image::from_raw(1200, 800, craft_image_codecs::ChannelLayout::Rgba, craft_image_codecs::SampleType::U8, data).unwrap();
     let capture = craft_image_codecs::encode(&raw, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
     let mut s = Server::new(Box::new(Window(capture.clone())));
-    let image_of = |r: &Value| vectorcraft_format::base64_decode(r["content"][0]["data"].as_str().unwrap()).unwrap();
+    let image_of = |r: &Value| add_vector_format::base64_decode(r["content"][0]["data"].as_str().unwrap()).unwrap();
     let info = |r: &Value| -> Value { serde_json::from_str(r["content"][1]["text"].as_str().unwrap()).unwrap() };
     for (name, mut args) in [("ui_screenshot", json!({})), ("screenshot", json!({"window": true}))] {
         let r = call(&mut s, name, args.clone());
@@ -381,7 +381,7 @@ fn an_old_app_captures_the_window_in_a_new_private_folder() {
         let r = call(&mut s, "screenshot", json!({"window": true}));
         assert_eq!(r["isError"], !ok, "{r}");
         if ok {
-            assert_eq!(vectorcraft_format::base64_decode(r["content"][0]["data"].as_str().unwrap()).unwrap(), png, "{r}");
+            assert_eq!(add_vector_format::base64_decode(r["content"][0]["data"].as_str().unwrap()).unwrap(), png, "{r}");
         }
         let seen = seen.lock().unwrap().clone();
         let [(path, mode)] = seen.as_slice() else { panic!("one capture: {seen:?}") };
@@ -436,8 +436,8 @@ fn conventions_resources_and_versioned_results() {
         ("resources/list", json!({}), 600_000),
         ("resources/templates/list", json!({}), 600_000),
         ("prompts/list", json!({}), 600_000),
-        ("resources/read", json!({"uri":"vectorcraft://document"}), 0),
-        ("resources/read", json!({"uri":"vectorcraft://commands"}), 0),
+        ("resources/read", json!({"uri":"add-vector://document"}), 0),
+        ("resources/read", json!({"uri":"add-vector://commands"}), 0),
     ] {
         let legacy = rpc(&mut s, method, extra.clone());
         assert!(legacy["result"].is_object(), "{legacy}");
@@ -456,8 +456,8 @@ fn conventions_resources_and_versioned_results() {
         assert!(rpc(&mut s, method, extra)["result"].get("resultType").is_none());
     }
     let r = rpc(&mut s, "resources/list", json!({}));
-    assert!(r["result"]["resources"].as_array().unwrap().iter().any(|r| r["uri"] == "vectorcraft://commands"));
-    let commands = rpc(&mut s, "resources/read", json!({"uri":"vectorcraft://commands"}));
+    assert!(r["result"]["resources"].as_array().unwrap().iter().any(|r| r["uri"] == "add-vector://commands"));
+    let commands = rpc(&mut s, "resources/read", json!({"uri":"add-vector://commands"}));
     let commands: Value = serde_json::from_str(commands["result"]["contents"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(commands, payload(&call(&mut s, "command_list", json!({}))));
     assert_eq!(rpc(&mut s, "initialize", json!({"protocolVersion":"2026-07-28"}))["result"]["protocolVersion"], "2026-07-28");

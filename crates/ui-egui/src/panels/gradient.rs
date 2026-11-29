@@ -25,6 +25,11 @@
 //! gradient behind the active proxy, keeping its placement (`gradient.presets.*`). Hide Presets in
 //! the panel menu leaves the row out.
 
+use add_vector_color::gradient::{MAX_REPEATS, MIN_STOPS, insert_stop, move_stop, remove_stop, set_midpoint};
+use add_vector_color::{Color, Freeform, FreeformMode, Gradient, GradientKind, GradientMethod, GradientPaint, GradientSpread, GradientStop, Paint};
+use add_vector_doc::StrokeGradientMode;
+use add_vector_engine::StopOwner;
+use add_vector_tools::params::stops_json;
 use craft::behavior::{ColumnWidth, EditEvent, IconId, Mixed};
 use craft::color_ui::gradient::stops::AltDrop;
 use craft::color_ui::ui::DropperButton;
@@ -49,15 +54,10 @@ use craft::ui::runtime::env::UnitKind;
 use craft::ui::text::{NumberField, NumberPick};
 use egui::{Pos2, Ui};
 use serde_json::{Value, json};
-use vectorcraft_color::gradient::{MAX_REPEATS, MIN_STOPS, insert_stop, move_stop, remove_stop, set_midpoint};
-use vectorcraft_color::{Color, Freeform, FreeformMode, Gradient, GradientKind, GradientMethod, GradientPaint, GradientSpread, GradientStop, Paint};
-use vectorcraft_doc::StrokeGradientMode;
-use vectorcraft_engine::StopOwner;
-use vectorcraft_tools::params::stops_json;
 
 // PLAN: assumed hub-w2's `panels::{proxy(app, ui), part_hidden(app, key), set_part_hidden(app, key, on), live_run, Live}` (co.A2, op.A5).
 use super::{Live, active_paint, live_run, part_hidden, set_part_hidden};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 // PLAN: assumed color-w18's `dialogs::gradient_stop::{open_at(app, index, at: Anchor), Anchor::Screen(Pos2)}` (co.A5).
 use crate::dialogs::gradient_stop::{self, Anchor};
 use crate::edits::{EditPath, apply_edits};
@@ -95,7 +95,7 @@ const MENU_DELETE_PRESET: &str = "ui.gradient.deletePreset";
 pub struct GradientUi {
     /// The selected midpoint diamond and the gradient it was picked on: it stands while no stop is
     /// selected and the active proxy still shows that gradient
-    /// ([`vectorcraft_engine::Session::gradient_owner`]).
+    /// ([`add_vector_engine::Session::gradient_owner`]).
     pub(crate) mid_selected: Option<(usize, StopOwner)>,
     /// The stops of the gradient the slider's open gesture began from, from its `Begin` until its
     /// `Commit` or `Cancel`. Every preview restarts from the interaction's snapshot and
@@ -106,7 +106,7 @@ pub struct GradientUi {
 
 /// Select stop `i` (the session's selected stop, shared with the Gradient tool's annotator, the
 /// Color panel and agents), or none.
-fn select_stop(app: &mut VectorcraftApp, i: Option<usize>) {
+fn select_stop(app: &mut AddVectorApp, i: Option<usize>) {
     app.run("gradient.selectStop", json!({ "index": i })).ok();
 }
 
@@ -125,7 +125,7 @@ fn drop_color(g: &Gradient, on: Option<usize>, offset: f32, c: Color, link: Opti
 
 /// The swatch link a dropped paint's params give a stop: `{swatch, tint?}` of a global or spot
 /// colour or a tint swatch (a proxy's tint carries its percentage); none for other colours.
-pub(crate) fn dropped_link(app: &VectorcraftApp, params: &Value) -> Option<(String, f32)> {
+pub(crate) fn dropped_link(app: &AddVectorApp, params: &Value) -> Option<(String, f32)> {
     let name = params.get("swatch")?.as_str()?;
     let d = &app.session.active()?.doc;
     let (base, own) = d.swatch_link(name)?;
@@ -138,7 +138,7 @@ pub(crate) fn dropped_link(app: &VectorcraftApp, params: &Value) -> Option<(Stri
 /// point of a freeform gradient; the stop or point stays selected and keeps the color's model.
 /// Returns false, and changes nothing, when the active paint is not a gradient or no stop or point
 /// is selected.
-pub(crate) fn recolor_selected(app: &mut VectorcraftApp, c: Color, params: &Value) -> bool {
+pub(crate) fn recolor_selected(app: &mut AddVectorApp, c: Color, params: &Value) -> bool {
     let Paint::Gradient(g) = active_paint(app) else { return false };
     if edits_points(app, &g) {
         let Some(i) = app.session.selected_freeform_point().filter(|i| *i < shown_points(&g).points.len()) else { return false };
@@ -168,7 +168,7 @@ where
 
 /// The Type row: Linear, Radial, Conic, Diamond and Freeform for the paint behind the active
 /// proxy (one of them lit when it is a gradient). The Gradient panel's and the Properties panel's.
-pub(crate) fn type_row(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub(crate) fn type_row(app: &mut AddVectorApp, ui: &mut Ui) {
     let kind = current(app).map(|g| g.gradient.kind);
     let entries = icon_entries([
         (GradientKind::Linear, "dc-grad-linear", tl!("Linear Gradient")),
@@ -187,12 +187,12 @@ pub(crate) fn type_row(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// Set how the Gradient tool adds the points of the freeform gradient behind the active proxy.
-fn set_draw_mode(app: &mut VectorcraftApp, mode: FreeformMode) {
+fn set_draw_mode(app: &mut AddVectorApp, mode: FreeformMode) {
     edit(app, json!({ "mode": mode.label().to_lowercase() }), Live::Released);
 }
 
 /// The Properties panel's Draw row for a freeform gradient: Points and Lines as radio buttons.
-pub(crate) fn draw_radios(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub(crate) fn draw_radios(app: &mut AddVectorApp, ui: &mut Ui) {
     let Some(g) = current(app).filter(|g| g.gradient.kind == GradientKind::Freeform) else { return };
     let mode = shown_points(&g).mode;
     Row::new().show(ui, |ui, _| {
@@ -212,12 +212,12 @@ pub(crate) fn draw_radios(app: &mut VectorcraftApp, ui: &mut Ui) {
 /// Do the panel, the stop popover and swatch drops edit the points of `g`, the gradient behind
 /// the active proxy? Only for a freeform gradient on art: the one the active tool paints with
 /// lies on no object, so its stops stand for its colors, as in the Color panel.
-pub(crate) fn edits_points(app: &VectorcraftApp, g: &GradientPaint) -> bool {
+pub(crate) fn edits_points(app: &AddVectorApp, g: &GradientPaint) -> bool {
     g.gradient.kind == GradientKind::Freeform && !app.session.tool_paints(!app.session.fill_active)
 }
 
 /// The gradient behind the active proxy.
-fn current(app: &VectorcraftApp) -> Option<GradientPaint> {
+fn current(app: &AddVectorApp) -> Option<GradientPaint> {
     match active_paint(app) {
         Paint::Gradient(g) => Some(*g),
         _ => None,
@@ -225,7 +225,7 @@ fn current(app: &VectorcraftApp) -> Option<GradientPaint> {
 }
 
 /// Edit the gradient behind the active proxy (`paint.editGradient` params).
-fn edit(app: &mut VectorcraftApp, params: Value, phase: Live) {
+fn edit(app: &mut AddVectorApp, params: Value, phase: Live) {
     let mut p = params;
     p["stroke"] = json!(!app.session.fill_active);
     live_run(app, "Gradient", "paint.editGradient", p, phase);
@@ -233,19 +233,19 @@ fn edit(app: &mut VectorcraftApp, params: Value, phase: Live) {
 
 /// Write `stops` to the gradient behind the active proxy (live while dragging) and, once
 /// released, select stop `select` (the panel, the stop popover and the Color panel share this).
-pub(crate) fn set_stops(app: &mut VectorcraftApp, stops: &[GradientStop], select: Option<usize>, phase: Live) {
+pub(crate) fn set_stops(app: &mut AddVectorApp, stops: &[GradientStop], select: Option<usize>, phase: Live) {
     write_stops(app, json!({ "stops": stops_json(stops) }), select, phase);
 }
 
 /// [`set_stops`] with `keepModel`, for colors copied from existing paint (a swatch, a dropped
 /// color, a sample of the gradient) and for the Color panel's sliders, which work in the model
 /// picked there: the stops keep the color models given, in a CMYK document too.
-pub(crate) fn set_stops_keeping_models(app: &mut VectorcraftApp, stops: &[GradientStop], select: Option<usize>, phase: Live) {
+pub(crate) fn set_stops_keeping_models(app: &mut AddVectorApp, stops: &[GradientStop], select: Option<usize>, phase: Live) {
     write_stops(app, json!({ "stops": stops_json(stops), "keepModel": true }), select, phase);
 }
 
 /// Edit the stops with `params` (live while dragging) and, once released, select stop `select`.
-fn write_stops(app: &mut VectorcraftApp, params: Value, select: Option<usize>, phase: Live) {
+fn write_stops(app: &mut AddVectorApp, params: Value, select: Option<usize>, phase: Live) {
     edit(app, params, phase);
     if phase == Live::Released
         && let Some(i) = select
@@ -260,18 +260,18 @@ fn write_stops(app: &mut VectorcraftApp, params: Value, select: Option<usize>, p
 /// selected with the Type tool take it alone and an unpainted stroke gets its 1 pt weight. With
 /// nothing selected it sets the default. Cmd/Ctrl-click on the Gradient Fill box or on the Tools
 /// panel's Gradient button runs it.
-pub(crate) fn reset_to_linear_white_black(app: &mut VectorcraftApp) {
+pub(crate) fn reset_to_linear_white_black(app: &mut AddVectorApp) {
     let cmd = if app.session.fill_active { "paint.setFill" } else { "paint.setStroke" };
     app.run(cmd, json!({ "gradient": { "kind": "linear", "stops": stops_json(&Gradient::default().stops) } })).ok();
 }
 
 /// Save the gradient as a swatch; its stops keep their color models.
-fn save_to_swatches(app: &mut VectorcraftApp, g: &GradientPaint) -> Result<(), String> {
+fn save_to_swatches(app: &mut AddVectorApp, g: &GradientPaint) -> Result<(), String> {
     app.run("swatch.new", super::swatch_paint_params(&Paint::Gradient(Box::new(g.clone())))).map(drop)
 }
 
 /// The document's gradient swatches (groups included): name and gradient.
-fn gradient_swatches(app: &VectorcraftApp) -> Vec<(String, GradientPaint)> {
+fn gradient_swatches(app: &AddVectorApp) -> Vec<(String, GradientPaint)> {
     let Some(st) = app.session.active() else { return vec![] };
     let d = &st.doc;
     d.swatches
@@ -285,8 +285,8 @@ fn gradient_swatches(app: &VectorcraftApp) -> Vec<(String, GradientPaint)> {
 }
 
 /// The selected midpoint diamond: kept for the gradient it was picked on, as a selected stop is
-/// ([`vectorcraft_engine::Session::gradient_owner`]), and given up when a stop is selected.
-fn selected_mid(app: &VectorcraftApp, stops: usize) -> Option<usize> {
+/// ([`add_vector_engine::Session::gradient_owner`]), and given up when a stop is selected.
+fn selected_mid(app: &AddVectorApp, stops: usize) -> Option<usize> {
     let (i, owner) = app.ui.gradient_panel.mid_selected?;
     (app.session.selected_stop().is_none() && i + 1 < stops && owner == app.session.gradient_owner()).then_some(i)
 }
@@ -298,13 +298,13 @@ fn percent(v: f32) -> f64 {
 
 // ---------- UI ----------
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     Stack::new().fill_width().show(ui, |ui, _| body(app, ui));
 }
 
 /// The panel's rows, top to bottom. Hide Options leaves the thumbnail, the proxy and the slider;
 /// a freeform gradient shows its section in place of the angle, aspect and slider.
-fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn body(app: &mut AddVectorApp, ui: &mut Ui) {
     let gp = current(app);
     let is_grad = gp.is_some();
     let g = gp.unwrap_or_else(|| GradientPaint::new(Gradient::default()));
@@ -407,7 +407,7 @@ fn body(app: &mut VectorcraftApp, ui: &mut Ui) {
 
 /// Apply a number field's edits to the gradient behind the active proxy through `apply`: previewed
 /// while scrubbed or stepped, one undo step when the gesture ends. A blank value changes nothing.
-fn apply_number(app: &mut VectorcraftApp, edit: &EditResponse<Option<f64>>, mut apply: impl FnMut(&mut VectorcraftApp, f64, Live)) {
+fn apply_number(app: &mut AddVectorApp, edit: &EditResponse<Option<f64>>, mut apply: impl FnMut(&mut AddVectorApp, f64, Live)) {
     apply_edits(app, edit, EditPath::Preview, |app, value: &Option<f64>, phase| {
         if let Some(v) = *value {
             apply(app, v, phase);
@@ -421,7 +421,7 @@ fn number_presets(values: &[f64], unit: &str) -> Vec<Entry<NumberPick>> {
 }
 
 /// The Angle field with its icon, dimmed while the gradient follows a stroke.
-fn angle_field(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, placed: bool) {
+fn angle_field(app: &mut AddVectorApp, ui: &mut Ui, g: &GradientPaint, placed: bool) {
     Icon::new(IconSpec::svg(IconId::new("rotate-ccw"))).tooltip(tl!("Angle")).enabled(placed).show(ui);
     let angle = g.geom.map_or(g.angle, |x| x.angle_deg());
     let presets = number_presets(&ANGLE_PRESETS, "°");
@@ -437,7 +437,7 @@ fn angle_field(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, placed:
 /// The Aspect Ratio field with its icon. The default gradient (with nothing selected, or the Live
 /// Paint Bucket's) fits each object and has no aspect: the field is dimmed for it, and for a
 /// gradient that is not centred or follows a stroke.
-fn aspect_field(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, placed: bool) {
+fn aspect_field(app: &mut AddVectorApp, ui: &mut Ui, g: &GradientPaint, placed: bool) {
     let kind = g.gradient.kind;
     let radial = kind.is_centered() && placed && app.session.gradient_edit_has_objects(!app.session.fill_active);
     Row::new().show(ui, |ui, _| {
@@ -454,8 +454,8 @@ fn aspect_field(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, placed
 
 /// The Method menu: how a linear or radial gradient mixes the colours between its stops, Classic
 /// or Perceptual, or around the hue wheel one way or the other (Hue Clockwise and Hue
-/// Counterclockwise, VectorCraft's own methods).
-fn method_select(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, is_grad: bool) {
+/// Counterclockwise, ADD Vector's own methods).
+fn method_select(app: &mut AddVectorApp, ui: &mut Ui, g: &GradientPaint, is_grad: bool) {
     let methods = [
         (GradientMethod::Classic, tl!("Classic")),
         (GradientMethod::Perceptual, tl!("Perceptual")),
@@ -476,7 +476,7 @@ fn method_select(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, is_gr
 /// The Spread row: what a linear, radial, conic or diamond gradient paints past the ends of its
 /// stops (Pad, Repeat or Reflect), and how many times Repeat and Reflect run the stops along the
 /// vector (1 to [`MAX_REPEATS`]; dimmed with Pad).
-fn spread_select(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, is_grad: bool) {
+fn spread_select(app: &mut AddVectorApp, ui: &mut Ui, g: &GradientPaint, is_grad: bool) {
     let spreads = [(GradientSpread::Pad, tl!("Pad")), (GradientSpread::Repeat, tl!("Repeat")), (GradientSpread::Reflect, tl!("Reflect"))]
         .map(|(s, label)| Entry::new(s, label));
     let current = g.gradient.spread;
@@ -515,7 +515,7 @@ enum PresetKey {
 /// controls do: an active Appearance row takes the preset only when that row is a fill row with the
 /// Fill proxy in front, or a stroke row with the Stroke proxy in front.
 /// The picker shows the preset the gradient is, if any.
-fn presets_picker(app: &mut VectorcraftApp, ui: &mut Ui, g: Option<&GradientPaint>) {
+fn presets_picker(app: &mut AddVectorApp, ui: &mut Ui, g: Option<&GradientPaint>) {
     let shown = g.and_then(|g| app.session.gradient_preset_name(&g.gradient)).map(PresetKey::Preset);
     let enabled = crate::menus::enabled(app, "gradient.presets.apply");
     let rows = preset_rows(app);
@@ -532,7 +532,7 @@ fn presets_picker(app: &mut VectorcraftApp, ui: &mut Ui, g: Option<&GradientPain
 
 /// The Presets picker's rows: each library's heading over its presets, then the saved presets
 /// under Saved.
-fn preset_rows(app: &VectorcraftApp) -> Vec<PresetRow<PresetKey>> {
+fn preset_rows(app: &AddVectorApp) -> Vec<PresetRow<PresetKey>> {
     let mut rows = Vec::new();
     // The library of the rows added last (`Some(None)`: the saved presets).
     let mut library: Option<Option<&'static str>> = None;
@@ -550,17 +550,17 @@ fn preset_rows(app: &VectorcraftApp) -> Vec<PresetRow<PresetKey>> {
 /// The freeform points shown: the gradient's own, else (unplaced) as many as it places, coloured
 /// along the stops.
 pub(crate) fn shown_points(g: &GradientPaint) -> std::borrow::Cow<'_, Freeform> {
-    g.freeform_on(vectorcraft_geom::Rect::new(0.0, 0.0, 1.0, 1.0))
+    g.freeform_on(add_vector_geom::Rect::new(0.0, 0.0, 1.0, 1.0))
 }
 
 /// Run a `paint.freeform.*` command on the paint behind the active proxy.
-pub(crate) fn edit_point(app: &mut VectorcraftApp, cmd: &str, mut params: Value) {
+pub(crate) fn edit_point(app: &mut AddVectorApp, cmd: &str, mut params: Value) {
     params["stroke"] = json!(!app.session.fill_active);
     live_run(app, "Gradient", cmd, params, Live::Released);
 }
 
 /// The proxy beside the Draw toggle of a freeform gradient, whose mode is `mode`.
-fn draw_row(app: &mut VectorcraftApp, ui: &mut Ui, mode: FreeformMode) {
+fn draw_row(app: &mut AddVectorApp, ui: &mut Ui, mode: FreeformMode) {
     let modes = icon_entries([
         (FreeformMode::Points, "circle", tl!("Points: clicks add free points")),
         (FreeformMode::Lines, "spline", tl!("Lines: clicks add points joined by a line")),
@@ -577,7 +577,7 @@ fn draw_row(app: &mut VectorcraftApp, ui: &mut Ui, mode: FreeformMode) {
 
 /// The freeform section: the proxy beside the Draw toggle, then the selected point's colour
 /// (click: its popover, as a stop's), opacity and spread, and Delete Point.
-fn freeform_rows(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint) {
+fn freeform_rows(app: &mut AddVectorApp, ui: &mut Ui, g: &GradientPaint) {
     let f = shown_points(g);
     draw_row(app, ui, f.mode);
     let sel = app.session.selected_freeform_point().filter(|i| *i < f.points.len());
@@ -628,7 +628,7 @@ fn srgba(c: &Color, opacity: f32) -> Srgba {
 
 /// The Gradient Fill box (click: apply a gradient; Cmd/Ctrl-click: reset to the linear White,
 /// Black gradient) and, beside it, the menu of gradient swatches with Save to Swatches.
-fn fill_box(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, is_grad: bool) {
+fn fill_box(app: &mut AddVectorApp, ui: &mut Ui, g: &GradientPaint, is_grad: bool) {
     let first = g.gradient.stops.first().map_or(Srgba::BLACK, |s| srgba(&s.color, s.opacity));
     let thumb = Swatch::new(tl!("Gradient Fill"), first).face(paint_face(g)).tooltip(tl!("Gradient Fill: click to apply")).show(ui);
     if thumb.clicked {
@@ -671,7 +671,7 @@ fn fill_box(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, is_grad: b
 /// The host fields row under the slider: the selected stop's colour (click: its popover; the
 /// eyedropper samples one from the art) and caption, its opacity and location (a selected
 /// diamond's midpoint instead), and Delete Stop, which never goes below two stops.
-fn host_fields(app: &mut VectorcraftApp, ui: &mut Ui, g: &Gradient, is_grad: bool) {
+fn host_fields(app: &mut AddVectorApp, ui: &mut Ui, g: &Gradient, is_grad: bool) {
     let stops = &g.stops;
     let sel = app.session.selected_stop().filter(|i| *i < stops.len() && is_grad);
     let mid = selected_mid(app, stops.len()).filter(|_| is_grad);
@@ -685,7 +685,7 @@ fn host_fields(app: &mut VectorcraftApp, ui: &mut Ui, g: &Gradient, is_grad: boo
             }
             // A linked stop names its swatch and tint.
             let caption = match &s.swatch {
-                Some(n) => format!("{n} {}%", vectorcraft_color::tint_percent(s.tint)),
+                Some(n) => format!("{n} {}%", add_vector_color::tint_percent(s.tint)),
                 None => s.color.to_hex().to_uppercase(),
             };
             Text::new(caption).shade(Shade::Muted).show(ui);
@@ -781,7 +781,7 @@ fn app_stops(g: &Gradient, base: &[GradientStop], s: &GradientStops) -> Vec<Grad
 /// opacity, midpoint diamonds, Alt-drop swaps colours), with the panel's fields under it instead
 /// of the editor's. Its edits keep the stops' models; a colour dropped on it recolours the stop it
 /// lands on or adds one; a stop's colour request opens the stop popover.
-fn stops_editor(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, is_grad: bool) {
+fn stops_editor(app: &mut AddVectorApp, ui: &mut Ui, g: &GradientPaint, is_grad: bool) {
     let stops = &g.gradient.stops;
     let base = app.ui.gradient_panel.begun.clone().unwrap_or_else(|| stops.clone());
     // The ramp and new stops sample the app's own gradient (its method, its colour models). The
@@ -866,7 +866,7 @@ fn stops_editor(app: &mut VectorcraftApp, ui: &mut Ui, g: &GradientPaint, is_gra
 /// The stop's eyedropper: the Eyedropper tool samples the next colour clicked on the art into the
 /// selected stop, then hands back to the current tool (or, while a pick is already armed, to the
 /// tool that armed it).
-pub(crate) fn stop_eyedropper(app: &mut VectorcraftApp) {
+pub(crate) fn stop_eyedropper(app: &mut AddVectorApp) {
     let tool = app.session.tool_id();
     let back = (tool == "eyedropper").then(|| app.session.tool_returns_to()).flatten().unwrap_or_else(|| tool.to_string());
     app.select_tool("eyedropper");
@@ -874,14 +874,14 @@ pub(crate) fn stop_eyedropper(app: &mut VectorcraftApp) {
 }
 
 /// Open the stop popover for stop `i` at screen position `at`, the stop selected first.
-fn open_popover(app: &mut VectorcraftApp, i: usize, at: Pos2) {
+fn open_popover(app: &mut AddVectorApp, i: usize, at: Pos2) {
     select_stop(app, Some(i));
     gradient_stop::open_at(app, i, Anchor::Screen(at));
 }
 
 /// The panel menu's rows, in the reference panel's order; each row is a `ui.gradient.*` command
 /// whose label and enabled state [`menu_states`] gives and which [`run`] runs.
-pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_app: &AddVectorApp) -> Vec<PanelRow> {
     let row = |id: &str| PanelRow::Command(CommandRef::new(id));
     vec![
         row(MENU_OPTIONS),
@@ -899,7 +899,7 @@ pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
 /// The panel menu's labels and enabled states: Show/Hide Options and Show/Hide Presets name what
 /// a click does; Add to Swatches and Reverse need a gradient behind the active proxy, and Delete
 /// Gradient Preset a saved preset it is.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let has = current(app).is_some();
     let toggle = |key: &str, show: &str, hide: &str| CommandState::new().title(if part_hidden(app, key) { show } else { hide });
     states.set(MENU_OPTIONS, toggle(HIDE_OPTIONS, tl!("Show Options"), tl!("Hide Options")));
@@ -914,7 +914,7 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// Run the panel menu's row `id`; `None` for an id that is not this panel's.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     match id {
         MENU_OPTIONS | MENU_PRESETS => {
             let key = if id == MENU_OPTIONS { HIDE_OPTIONS } else { HIDE_PRESETS };

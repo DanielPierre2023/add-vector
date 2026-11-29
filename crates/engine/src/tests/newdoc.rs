@@ -1,9 +1,9 @@
 //! File → New (`file.new`, `file.newPresets*`): artboard layouts, orientation, bleed, colour mode,
 //! raster effects resolution, background, presets, Recent and Saved.
 
+use add_vector_doc::{Background, ColorMode, Unit};
+use add_vector_geom::Rect;
 use serde_json::{Value, json};
-use vectorcraft_doc::{Background, ColorMode, Unit};
-use vectorcraft_geom::Rect;
 
 use crate::*;
 
@@ -72,7 +72,7 @@ fn every_setting_reaches_the_document() {
     assert_eq!(d.color_mode, ColorMode::Cmyk);
     assert_eq!(d.raster_effects_ppi, 150.0);
     // Saved and reopened, the settings stay.
-    let back = vectorcraft_format::load(&vectorcraft_format::save_file(d)).unwrap();
+    let back = add_vector_format::load(&add_vector_format::save_file(d)).unwrap();
     assert_eq!((back.raster_effects_ppi, back.setup.bleed, back.setup.background), (150.0, d.setup.bleed, Background::White));
 }
 
@@ -89,7 +89,7 @@ fn a_white_background_exports_opaque() {
     let alpha = |bg: &str| {
         let mut s = new_doc(json!({"width": 20, "height": 20, "backgroundContents": bg}));
         let r = s.execute("document.export", &json!({"format": "png"})).unwrap();
-        let png = vectorcraft_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
+        let png = add_vector_format::base64_decode(r["dataBase64"].as_str().unwrap()).unwrap();
         craft_image_codecs::decode(&png)
             .map(|__cimg| {
                 let (__w, __h) = __cimg.dimensions();
@@ -691,7 +691,7 @@ fn edit_print_profile(s: &mut Session, dir: &std::path::Path) {
                 .map(|__b| out.extend_from_slice(&__b))
         }
         .unwrap();
-        vectorcraft_format::base64_encode(&out)
+        add_vector_format::base64_encode(&out)
     };
     s.execute("file.place", &json!({"name": "red.png", "dataBase64": png([255, 0, 0]), "link": false})).unwrap();
     s.execute("symbol.new", &json!({"name": "Logo"})).unwrap();
@@ -726,23 +726,23 @@ fn an_edited_profile_starts_the_documents_of_its_category() {
     assert!(!symbol_ids.contains(&d.layers[0].id), "{symbol_ids:?}");
     assert_eq!(d.artboards[0].rect.width().round(), 595.0);
     let red = d.swatches.iter().find(|w| w.name == "Brand Red").cloned().unwrap();
-    assert!(matches!(red.paint, vectorcraft_color::Paint::Solid { color: vectorcraft_color::Color::Cmyk { .. }, .. }), "{:?}", red.paint);
+    assert!(matches!(red.paint, add_vector_color::Paint::Solid { color: add_vector_color::Color::Cmyk { .. }, .. }), "{:?}", red.paint);
     // In RGB the profile's colors are converted, as Document Color Mode converts them.
     s.execute("file.new", &json!({"preset": "A4", "colorMode": "rgb"})).unwrap();
     let red = s.doc().unwrap().doc.swatches.iter().find(|w| w.name == "Brand Red").cloned().expect("converted, not dropped");
-    assert!(matches!(red.paint, vectorcraft_color::Paint::Solid { color: vectorcraft_color::Color::Rgb { .. }, .. }), "{:?}", red.paint);
+    assert!(matches!(red.paint, add_vector_color::Paint::Solid { color: add_vector_color::Color::Rgb { .. }, .. }), "{:?}", red.paint);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The fill, stroke and weight of `id` in the active document.
-fn look(s: &Session, id: u64) -> (vectorcraft_color::Paint, vectorcraft_color::Paint, Option<f64>) {
-    let n = s.doc().unwrap().doc.node(vectorcraft_doc::NodeId(id)).cloned().unwrap();
+fn look(s: &Session, id: u64) -> (add_vector_color::Paint, add_vector_color::Paint, Option<f64>) {
+    let n = s.doc().unwrap().doc.node(add_vector_doc::NodeId(id)).cloned().unwrap();
     (n.appearance.fill_paint(), n.appearance.stroke_paint(), n.appearance.stroke().map(|st| st.width))
 }
 
 #[test]
 fn a_redefined_default_graphic_style_in_a_profile_is_the_default_fill_and_stroke() {
-    use vectorcraft_color::Paint;
+    use add_vector_color::Paint;
     let (mut s, dir) = with_profiles("default-style");
     // The Print profile's Default Graphic Style becomes no fill and a 0.25 pt red stroke.
     s.execute("file.newProfiles.edit", &json!({"name": "Print"})).unwrap();
@@ -781,7 +781,7 @@ fn a_redefined_default_graphic_style_in_a_profile_is_the_default_fill_and_stroke
     s.execute("paint.default", &json!({})).unwrap();
     assert_eq!(s.doc().unwrap().history.step(), step);
     // The new art is not linked to the style.
-    assert!(s.doc().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().extras().graphic_style.is_none());
+    assert!(s.doc().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().extras().graphic_style.is_none());
 
     // A profile with the shipped style, here converted to CMYK, leaves the fill and stroke the user chose.
     s.execute("select.none", &json!({})).unwrap();
@@ -793,7 +793,7 @@ fn a_redefined_default_graphic_style_in_a_profile_is_the_default_fill_and_stroke
     s.execute("file.new", &json!({})).unwrap();
     assert_eq!(s.paint.fill, green);
     s.execute("paint.default", &json!({})).unwrap();
-    assert_eq!(s.paint, vectorcraft_tools::PaintDefaults::default());
+    assert_eq!(s.paint, add_vector_tools::PaintDefaults::default());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -843,9 +843,9 @@ fn the_profile_follows_the_preset_access_and_reset() {
 }
 
 /// The first run's style of text object `id`.
-fn first_run(s: &Session, id: &Value) -> vectorcraft_doc::CharStyle {
-    let n = s.doc().unwrap().doc.node(vectorcraft_doc::NodeId(id.as_u64().unwrap())).cloned().unwrap();
-    let vectorcraft_doc::NodeKind::Text(t) = &n.kind else { panic!("not type: {n:?}") };
+fn first_run(s: &Session, id: &Value) -> add_vector_doc::CharStyle {
+    let n = s.doc().unwrap().doc.node(add_vector_doc::NodeId(id.as_u64().unwrap())).cloned().unwrap();
+    let add_vector_doc::NodeKind::Text(t) = &n.kind else { panic!("not type: {n:?}") };
     t.runs[0].style.clone()
 }
 
@@ -864,13 +864,13 @@ fn a_profiles_normal_character_style_is_the_default_font() {
     assert!(made.get("warning").is_none(), "{made}");
     let st = first_run(&s, &made["id"]);
     assert_eq!((st.font_family.as_str(), st.font_style.as_str(), st.size), ("Source Serif 4", "Regular", 9.0));
-    assert_eq!(st.char_align, vectorcraft_doc::CharAlign::EmBoxBottom);
+    assert_eq!(st.char_align, add_vector_doc::CharAlign::EmBoxBottom);
     // A font, size or Character Alignment given to the command still wins.
     let made = s
         .execute("text.create", &json!({"x": 20, "y": 80, "text": "Sans", "font": "Source Sans 3", "size": 14, "charAlign": "romanBaseline"}))
         .unwrap();
     let st = first_run(&s, &made["id"]);
-    assert_eq!((st.font_family.as_str(), st.size, st.char_align), ("Source Sans 3", 14.0, vectorcraft_doc::CharAlign::RomanBaseline));
+    assert_eq!((st.font_family.as_str(), st.size, st.char_align), ("Source Sans 3", 14.0, add_vector_doc::CharAlign::RomanBaseline));
     // A family given alone starts in Regular, not the style's Bold, and without its axis settings.
     let attrs = json!({"font_style": "Bold", "fontAxes": {"wght": 700}});
     s.execute("charStyle.setAttrs", &json!({"name": "[Normal Character Style]", "attrs": attrs})).unwrap();
@@ -887,14 +887,14 @@ fn a_profiles_normal_character_style_is_the_default_font() {
     s.execute("file.new", &json!({"profile": "Web"})).unwrap();
     let made = s.execute("text.create", &json!({"x": 20, "y": 40, "text": "Default"})).unwrap();
     let st = first_run(&s, &made["id"]);
-    let default = vectorcraft_doc::CharStyle::default();
+    let default = add_vector_doc::CharStyle::default();
     assert_eq!((st.font_family, st.size), (default.font_family, default.size));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn an_open_document_takes_another_profiles_default_fill_stroke_and_font() {
-    use vectorcraft_color::Paint;
+    use add_vector_color::Paint;
     let (mut s, dir) = with_profiles("apply-defaults");
     const GLOW: &str = r#"<filter id="Glow7653"><feOffset dx="3" dy="3"/></filter>"#;
     // The CMYK Print profile: no fill and a 0.25 pt stroke of the global swatch Laser Red, with
@@ -931,7 +931,7 @@ fn an_open_document_takes_another_profiles_default_fill_stroke_and_font() {
     // The swatch comes along, in the document's color mode, and the style paints with it.
     let d = &s.doc().unwrap().doc;
     let red = d.swatches.iter().find(|w| w.name == "Laser Red").cloned().expect("the style's swatch");
-    assert!(matches!(red.paint, Paint::Solid { color: vectorcraft_color::Color::Rgb { .. }, .. }), "{:?}", red.paint);
+    assert!(matches!(red.paint, Paint::Solid { color: add_vector_color::Color::Rgb { .. }, .. }), "{:?}", red.paint);
     let stroke = s.paint.stroke.clone();
     assert!(matches!(&stroke, Paint::Solid { swatch: Some(w), .. } if w == "Laser Red"), "{stroke:?}");
     // The profile's filter keeps its definition under a free name; the document's keeps its own.
@@ -952,7 +952,7 @@ fn an_open_document_takes_another_profiles_default_fill_stroke_and_font() {
         assert_eq!((st.font_family.as_str(), st.size), ("Source Serif 4", 9.0));
         // The profile's CMYK red is converted to the document's color mode.
         assert!(
-            matches!(st.fill, Paint::Solid { color: vectorcraft_color::Color::Rgb { r, g, b }, .. } if r > 0.8 && g < 0.3 && b < 0.3),
+            matches!(st.fill, Paint::Solid { color: add_vector_color::Color::Rgb { r, g, b }, .. } if r > 0.8 && g < 0.3 && b < 0.3),
             "a converted red: {:?}",
             st.fill
         );
@@ -968,7 +968,7 @@ fn an_open_document_takes_another_profiles_default_fill_stroke_and_font() {
     let print_paint = s.paint.clone();
     let r = s.execute("file.newProfiles.applyDefaults", &json!({"name": "Web"})).unwrap();
     assert_eq!(r["changed"], true, "{r}");
-    assert_eq!(s.paint, vectorcraft_tools::PaintDefaults::default());
+    assert_eq!(s.paint, add_vector_tools::PaintDefaults::default());
     let st = first_run(&s, &before["id"]);
     assert_eq!((st.font_family, st.size), (default_font.font_family.clone(), default_font.size));
     // Undo goes back to the Print profile's defaults in the document and for new art; Redo
@@ -977,7 +977,7 @@ fn an_open_document_takes_another_profiles_default_fill_stroke_and_font() {
     assert_eq!(first_run(&s, &before["id"]).font_family, "Source Serif 4");
     assert_eq!(s.paint, print_paint);
     s.execute("edit.redo", &json!({})).unwrap();
-    assert_eq!(s.paint, vectorcraft_tools::PaintDefaults::default());
+    assert_eq!(s.paint, add_vector_tools::PaintDefaults::default());
     s.execute("edit.undo", &json!({})).unwrap();
 
     // An unknown profile is an error and changes nothing.
@@ -992,7 +992,7 @@ fn an_open_document_takes_another_profiles_default_fill_stroke_and_font() {
 /// defaults that Use Profile Defaults has just set.
 #[test]
 fn profile_defaults_stay_with_an_unrelated_object_selected() {
-    use vectorcraft_color::Paint;
+    use add_vector_color::Paint;
     let (mut s, dir) = with_profiles("apply-defaults-selected");
     s.execute("file.newProfiles.edit", &json!({"name": "Print"})).unwrap();
     s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 40, "height": 40})).unwrap();
@@ -1108,13 +1108,13 @@ fn a_profile_brings_the_color_profile_its_file_carries() {
     if !super::in_own_process("tests::newdoc::a_profile_brings_the_color_profile_its_file_carries") {
         return;
     }
-    use vectorcraft_color::cms;
+    use add_vector_color::cms;
     let (mut s, dir) = with_profiles("icc");
     let builtin = cms::profiles().into_iter().find(|p| p.kind == cms::ProfileKind::Rgb && p.builtin && p.name != cms::SRGB).unwrap();
     let icc = cms::icc_bytes(&builtin.name).unwrap().to_vec();
     let name = format!("Profile RGB {}", std::process::id());
     cms::register_icc(&icc, Some(name.clone())).unwrap();
-    let bytes_of = |v: &Value| vectorcraft_format::base64_decode(v.as_str().expect("base64")).unwrap();
+    let bytes_of = |v: &Value| add_vector_format::base64_decode(v.as_str().expect("base64")).unwrap();
     s.execute("file.new", &json!({"preset": "Web 1920×1080", "profile": null})).unwrap();
     std::sync::Arc::make_mut(&mut s.doc_mut().unwrap().doc).color_profiles.rgb = Some(name.clone());
     let file = String::from_utf8(bytes_of(&s.execute("file.saveCopy", &json!({"compress": false})).unwrap()["dataBase64"])).unwrap();
@@ -1129,7 +1129,7 @@ fn a_profile_brings_the_color_profile_its_file_carries() {
     assert_eq!(cms::profile(&elsewhere).map(|p| p.kind), Some(cms::ProfileKind::Rgb));
     assert_eq!(s.doc().unwrap().doc.color_profiles.rgb.as_deref(), Some(elsewhere.as_str()));
     let saved: Value = serde_json::from_slice(&bytes_of(&s.execute("file.saveCopy", &json!({"compress": false})).unwrap()["dataBase64"])).unwrap();
-    assert_eq!(vectorcraft_format::base64_decode(saved["profiles"][&elsewhere]["data"].as_str().unwrap()).unwrap(), icc);
+    assert_eq!(add_vector_format::base64_decode(saved["profiles"][&elsewhere]["data"].as_str().unwrap()).unwrap(), icc);
     cms::unregister_icc(&elsewhere);
     // Damaged profile data starts the document with a warning.
     let broken = format!("Profile RGB broken {}", std::process::id());
@@ -1204,11 +1204,11 @@ fn the_new_layer_takes_an_id_no_profile_art_has() {
     let settings = crate::cmd::newdoc::DocSettings::default();
     let mut profile = settings.document();
     let next = settings.document().peek_next_id().max(profile.peek_next_id());
-    let art = std::sync::Arc::new(vectorcraft_doc::Node::group(vectorcraft_doc::NodeId(next), vec![]));
-    profile.symbols.push(vectorcraft_doc::Symbol { name: "Badge".into(), art, dynamic: false });
+    let art = std::sync::Arc::new(add_vector_doc::Node::group(add_vector_doc::NodeId(next), vec![]));
+    profile.symbols.push(add_vector_doc::Symbol { name: "Badge".into(), art, dynamic: false });
     let d = settings.document_from_profile(profile);
     assert_eq!(d.layers.len(), 1);
-    assert_ne!(d.layers[0].id, vectorcraft_doc::NodeId(next));
+    assert_ne!(d.layers[0].id, add_vector_doc::NodeId(next));
     // Ids given out later skip the symbol's art too.
     assert!(d.peek_next_id() > d.layers[0].id.0 && d.peek_next_id() > next);
 }

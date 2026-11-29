@@ -2,9 +2,9 @@
 //! raster effect images they make (PDF export, Expand Appearance), the Rasterize defaults, and
 //! Effect › Rasterize's image.
 
+use add_vector_doc::rastersettings::MAX_ADD_AROUND;
+use add_vector_doc::{Background, Document, NodeId, NodeKind, RasterColorModel, RasterEffectsSettings};
 use serde_json::{Value, json};
-use vectorcraft_doc::rastersettings::MAX_ADD_AROUND;
-use vectorcraft_doc::{Background, Document, NodeId, NodeKind, RasterColorModel, RasterEffectsSettings};
 
 use crate::*;
 
@@ -134,14 +134,14 @@ fn a_file_with_add_around_out_of_range_opens_with_it_in_range() {
     shadowed(&mut s);
     let mut d = (*s.doc().unwrap().doc).clone();
     d.raster_effects.add_around = 1e300;
-    let back = vectorcraft_format::load(&vectorcraft_format::save_file(&d)).unwrap();
+    let back = add_vector_format::load(&add_vector_format::save_file(&d)).unwrap();
     assert_eq!(back.raster_effects.add_around, MAX_ADD_AROUND);
     let xfs = image_transforms(&back);
     assert!(!xfs.is_empty() && xfs.iter().flatten().all(|c| c.is_finite()), "{xfs:?}");
     // 1,000 pt on every side at 72 ppi.
     assert_eq!(effect_image(&back).width() - effect_image(&s.doc().unwrap().doc).width(), 2000);
     d.raster_effects.add_around = -5.0;
-    assert_eq!(vectorcraft_format::load(&vectorcraft_format::save_file(&d)).unwrap().raster_effects.add_around, 0.0);
+    assert_eq!(add_vector_format::load(&add_vector_format::save_file(&d)).unwrap().raster_effects.add_around, 0.0);
 }
 
 #[test]
@@ -154,7 +154,7 @@ fn art_too_large_for_f64_gets_no_effect_image() {
     assert_eq!(image_transforms(&d), Vec::<[f64; 6]>::new());
     let mut d = (*s.doc().unwrap().doc).clone();
     let NodeKind::Path { path, live, .. } = &mut d.node_mut(r).unwrap().kind else { panic!("a path") };
-    (*path, *live) = (vectorcraft_geom::shapes::rectangle(vectorcraft_geom::Rect::new(-1e300, -1e300, 1e300, 1e300)), None);
+    (*path, *live) = (add_vector_geom::shapes::rectangle(add_vector_geom::Rect::new(-1e300, -1e300, 1e300, 1e300)), None);
     assert_eq!(image_transforms(&d), Vec::<[f64; 6]>::new());
     // Expand Appearance of it by id, with nothing selected, puts no image into the document (the
     // rectangle at its own size gets one).
@@ -253,7 +253,7 @@ fn rasterize_takes_the_document_settings_as_defaults() {
 
 /// An image Object › Rasterize or Expand Appearance made, `n` or the image in its clip group:
 /// (width, height, where its pixels lie, its PNG, the clipping path's geometry).
-fn rasterized(d: &Document, n: &vectorcraft_doc::Node) -> (u32, u32, vectorcraft_geom::Affine, Vec<u8>, Option<vectorcraft_geom::PathData>) {
+fn rasterized(d: &Document, n: &add_vector_doc::Node) -> (u32, u32, add_vector_geom::Affine, Vec<u8>, Option<add_vector_geom::PathData>) {
     let (image, clip) = match &n.kind {
         NodeKind::Group { children, clip: true } => (&*children[1], children[0].path_data().cloned()),
         _ => (n, None),
@@ -293,7 +293,7 @@ fn the_rasterize_effect_keeps_the_path_and_expands_to_the_image_object_rasterize
         let n = d.node(r).unwrap();
         assert_eq!((n.path_data().cloned(), n.appearance.effects[0].id.as_str()), (before, "rasterize"), "the path stays as it was");
         // Saved and read back.
-        let back = vectorcraft_format::load(&vectorcraft_format::save_file(&d)).unwrap();
+        let back = add_vector_format::load(&add_vector_format::save_file(&d)).unwrap();
         assert_eq!(back.node(r).unwrap().appearance.effects, n.appearance.effects);
         // Object › Rasterize of the same rectangle.
         let mut o = session();
@@ -355,13 +355,13 @@ fn expand_rasterize_then_transform_matches_canvas() {
     let (w, h, xf, png, _) = rasterized(od, od.node(made).unwrap());
     // About the center of the rectangle's path.
     let about =
-        |m: vectorcraft_geom::Affine| vectorcraft_geom::Affine::translate((70.5, 65.25)) * m * vectorcraft_geom::Affine::translate((-70.5, -65.25));
+        |m: add_vector_geom::Affine| add_vector_geom::Affine::translate((70.5, 65.25)) * m * add_vector_geom::Affine::translate((-70.5, -65.25));
     let cases = [
-        (json!({"scaleH": 200, "scaleV": 200}), about(vectorcraft_geom::Affine::scale(2.0))),
-        (json!({"rotate": 30}), about(vectorcraft_geom::Affine::rotate(-30f64.to_radians()))),
+        (json!({"scaleH": 200, "scaleV": 200}), about(add_vector_geom::Affine::scale(2.0))),
+        (json!({"rotate": 30}), about(add_vector_geom::Affine::rotate(-30f64.to_radians()))),
         (
             json!({"rotate": 30, "moveH": 10, "strokes": true}),
-            vectorcraft_geom::Affine::translate((10.0, 0.0)) * about(vectorcraft_geom::Affine::rotate(-30f64.to_radians())),
+            add_vector_geom::Affine::translate((10.0, 0.0)) * about(add_vector_geom::Affine::rotate(-30f64.to_radians())),
         ),
     ];
     for (params, map) in cases {
@@ -370,7 +370,7 @@ fn expand_rasterize_then_transform_matches_canvas() {
         let raster = json!({"useDocumentResolution": false, "resolution": 72, "background": "white", "addAround": 2});
         s.execute("effect.apply", &json!({"effect": "rasterize", "params": raster, "ids": [r.0]})).unwrap();
         s.execute("effect.apply", &json!({"effect": "distort.transform", "params": params.clone(), "ids": [r.0]})).unwrap();
-        let check = |d: &Document, n: &vectorcraft_doc::Node, what: &str| {
+        let check = |d: &Document, n: &add_vector_doc::Node, what: &str| {
             let (w2, h2, xf2, png2, _) = rasterized(d, n);
             assert_eq!((w2, h2), (w, h), "{what} {params}");
             assert!(png2 == png, "{what} {params}: the same pixels");
@@ -392,7 +392,7 @@ fn expand_rasterize_then_transform_matches_canvas() {
     s.execute("effect.apply", &json!({"effect": "distort.transform", "params": {"scaleH": 0}, "ids": [r.0]})).unwrap();
     let flat = crate::flatten_raster_effects(&s.doc().unwrap().doc).unwrap();
     let n = &flat.layers[0].children().unwrap()[0];
-    assert!(matches!(&n.kind, vectorcraft_doc::NodeKind::Group { children, .. } if children.is_empty()), "{:?}", n.kind);
+    assert!(matches!(&n.kind, add_vector_doc::NodeKind::Group { children, .. } if children.is_empty()), "{:?}", n.kind);
 }
 
 /// With copies, the Transform effect after Rasterize places the one image on the original and on
@@ -407,10 +407,10 @@ fn expand_rasterize_then_copying_transform_places_the_image_on_each_copy() {
     let od = &o.doc().unwrap().doc;
     let (w, h, xf, png, _) = rasterized(od, od.node(made).unwrap());
     let about =
-        |m: vectorcraft_geom::Affine| vectorcraft_geom::Affine::translate((70.5, 65.25)) * m * vectorcraft_geom::Affine::translate((-70.5, -65.25));
-    let turn = |deg: f64| about(vectorcraft_geom::Affine::rotate(-deg.to_radians()));
+        |m: add_vector_geom::Affine| add_vector_geom::Affine::translate((70.5, 65.25)) * m * add_vector_geom::Affine::translate((-70.5, -65.25));
+    let turn = |deg: f64| about(add_vector_geom::Affine::rotate(-deg.to_radians()));
     let cases = [
-        (json!({"moveH": 50, "copies": 2}), [vectorcraft_geom::Affine::translate((100.0, 0.0)), vectorcraft_geom::Affine::translate((50.0, 0.0))]),
+        (json!({"moveH": 50, "copies": 2}), [add_vector_geom::Affine::translate((100.0, 0.0)), add_vector_geom::Affine::translate((50.0, 0.0))]),
         (json!({"rotate": 30, "copies": 2}), [turn(60.0), turn(30.0)]),
     ];
     for (params, [lowest, middle]) in cases {
@@ -419,11 +419,11 @@ fn expand_rasterize_then_copying_transform_places_the_image_on_each_copy() {
         let raster = json!({"useDocumentResolution": false, "resolution": 72, "background": "white", "addAround": 2});
         s.execute("effect.apply", &json!({"effect": "rasterize", "params": raster, "ids": [r.0]})).unwrap();
         s.execute("effect.apply", &json!({"effect": "distort.transform", "params": params.clone(), "ids": [r.0]})).unwrap();
-        let check = |d: &Document, n: &vectorcraft_doc::Node, what: &str| {
+        let check = |d: &Document, n: &add_vector_doc::Node, what: &str| {
             let NodeKind::Group { children, clip: false } = &n.kind else { panic!("{what} {params}: a group, {:?}", n.kind_label()) };
             assert_eq!(children.len(), 3, "{what} {params}");
             let mut keys = std::collections::HashSet::new();
-            for (c, map) in children.iter().zip([lowest, middle, vectorcraft_geom::Affine::IDENTITY]) {
+            for (c, map) in children.iter().zip([lowest, middle, add_vector_geom::Affine::IDENTITY]) {
                 let (w2, h2, xf2, png2, _) = rasterized(d, c);
                 assert_eq!((w2, h2), (w, h), "{what} {params}");
                 assert!(png2 == png, "{what} {params}: the same pixels");
@@ -525,13 +525,13 @@ fn raster_settings_round_trip_and_old_files_load() {
     let mut d = Document::new(10.0, 10.0);
     d.raster_effects =
         RasterEffectsSettings { color_model: RasterColorModel::Bitmap, background: Background::White, add_around: 12.0, ..Default::default() };
-    let back = vectorcraft_format::load(&vectorcraft_format::save_file(&d)).unwrap();
+    let back = add_vector_format::load(&add_vector_format::save_file(&d)).unwrap();
     assert_eq!(back.raster_effects, d.raster_effects);
     // Saved before the settings existed: only the resolution.
     let old = Document::new(10.0, 10.0);
-    let bytes = vectorcraft_format::save_file(&old);
+    let bytes = add_vector_format::save_file(&old);
     assert!(!String::from_utf8_lossy(&bytes).contains("raster_effects\""), "default settings aren't written");
-    let back = vectorcraft_format::load(&bytes).unwrap();
+    let back = add_vector_format::load(&bytes).unwrap();
     assert_eq!((back.raster_effects_ppi, back.raster_effects), (72.0, RasterEffectsSettings::default()));
 }
 
@@ -539,7 +539,7 @@ fn raster_settings_round_trip_and_old_files_load() {
 fn reopen_with_ppi(s: &mut Session, ppi: f64) {
     let mut d = (*s.doc().unwrap().doc).clone();
     d.raster_effects_ppi = ppi;
-    let data = vectorcraft_format::base64_encode(&vectorcraft_format::save_file(&d));
+    let data = add_vector_format::base64_encode(&add_vector_format::save_file(&d));
     s.execute("document.open", &json!({"name": "ppi.vectorcraft", "dataBase64": data})).unwrap();
 }
 
@@ -568,10 +568,10 @@ fn a_gradient_exports_at_the_resolution_the_file_opens_with() {
         s.execute("paint.setFill", &json!({"gradient": {"kind": "linear"}, "ids": [r.0]})).unwrap();
         reopen_with_ppi(&mut s, saved);
         // EMF writes the gradient as an image at the raster effects resolution: 720 pt at 1 ppi.
-        let region = vectorcraft_geom::Rect::new(0.0, 0.0, 720.0, 720.0);
-        let out = vectorcraft_metafile::export(&s.doc().unwrap().doc, region, vectorcraft_metafile::Kind::Emf).unwrap();
+        let region = add_vector_geom::Rect::new(0.0, 0.0, 720.0, 720.0);
+        let out = add_vector_metafile::export(&s.doc().unwrap().doc, region, add_vector_metafile::Kind::Emf).unwrap();
         let mut sizes = vec![];
-        vectorcraft_metafile::import(&out.bytes).unwrap().document.walk(|n| {
+        add_vector_metafile::import(&out.bytes).unwrap().document.walk(|n| {
             if let NodeKind::Image(im) = &n.kind {
                 sizes.push((im.width, im.height));
             }
@@ -611,8 +611,8 @@ fn rasterize_to_cmyk_makes_a_cmyk_image() {
     assert!(opaque.extras().mask.is_none(), "opaque: no mask");
     // A CMYK TIFF export keeps the image's inks.
     let tiff = s.execute("document.export", &json!({"format": "tiff", "colorModel": "cmyk", "ppi": 72})).unwrap();
-    let tiff = vectorcraft_format::base64_decode(tiff["dataBase64"].as_str().unwrap()).unwrap();
-    let inks = vectorcraft_doc::ImageBlob::new("image/tiff", tiff).cmyk().expect("a CMYK TIFF");
+    let tiff = add_vector_format::base64_decode(tiff["dataBase64"].as_str().unwrap()).unwrap();
+    let inks = add_vector_doc::ImageBlob::new("image/tiff", tiff).cmyk().expect("a CMYK TIFF");
     let at = ((30 * inks.width + 30) * 4) as usize;
     assert!(near(&inks.data[at..at + 4]), "exported: {:?}", &inks.data[at..at + 4]);
     // Transparent: the art's coverage is the image's opacity mask.
@@ -688,7 +688,7 @@ fn rasterize_to_grayscale_or_bitmap_makes_a_grayscale_image() {
             s.execute("edit.undo", &json!({})).unwrap();
             (info["colorMode"].clone(), blob.gray_source(), at(25, 25), at(1, 1))
         };
-        let gray = |one_bit, alpha| Some(vectorcraft_doc::GraySource { one_bit, alpha });
+        let gray = |one_bit, alpha| Some(add_vector_doc::GraySource { one_bit, alpha });
         let (info, source, [level, alpha], corner) = rasterize("grayscale", "white");
         assert_eq!((info, source, alpha, corner), (json!("Grayscale"), gray(false, false), 255, [255, 255]), "{mode}");
         if mode == "rgb" {

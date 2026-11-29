@@ -1,18 +1,18 @@
 [package]
-name = "vectorcraft-engine"
+name = "add-vector-engine"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft engine: sessions, history, selection, the command registry"
+description = "ADD Vector engine: sessions, history, selection, the command registry"
 
 [lints]
 workspace = true
 
 [features]
 default = ["bundled-fonts", "heif"]
-# The fonts vectorcraft-text bundles (see its `bundled-fonts`). Embedders that supply every font at
-# run time (`vectorcraft_text::FontDb::add_font`) build with `default-features = false`.
-bundled-fonts = ["vectorcraft-text/bundled-fonts"]
+# The fonts add-vector-text bundles (see its `bundled-fonts`). Embedders that supply every font at
+# run time (`add_vector_text::FontDb::add_font`) build with `default-features = false`.
+bundled-fonts = ["add-vector-text/bundled-fonts"]
 # HEIC and HEIF images open and place, decoded by heic-rs (an HEVC decoder). A build without this
 # feature still recognizes the files and refuses them with a message. The apps list it beside
 # `bundled-fonts`.
@@ -23,37 +23,37 @@ craft-codepage = { workspace = true }
 # Which paths stored in documents may be opened.
 craft-docpath = { workspace = true }
 craft-proof = { workspace = true }
-vectorcraft-geom = { workspace = true }
-vectorcraft-color = { workspace = true }
-vectorcraft-doc = { workspace = true }
-vectorcraft-tools = { workspace = true }
-vectorcraft-text = { workspace = true }
-vectorcraft-render = { workspace = true }
-vectorcraft-pathops = { workspace = true }
+add-vector-geom = { workspace = true }
+add-vector-color = { workspace = true }
+add-vector-doc = { workspace = true }
+add-vector-tools = { workspace = true }
+add-vector-text = { workspace = true }
+add-vector-render = { workspace = true }
+add-vector-pathops = { workspace = true }
 # The panels and hinges of a packaging blank (Packaging Tools' Check Fold Lines).
-vectorcraft-three-d = { workspace = true }
-vectorcraft-brush = { workspace = true }
-vectorcraft-trace = { workspace = true }
-vectorcraft-svg = { workspace = true }
-vectorcraft-format = { workspace = true }
-vectorcraft-pdf = { workspace = true }
-vectorcraft-cad = { workspace = true }
-vectorcraft-eps = { workspace = true }
-vectorcraft-metafile = { workspace = true }
-vectorcraft-plugins = { workspace = true }
-vectorcraft-affinity = { workspace = true }
+add-vector-three-d = { workspace = true }
+add-vector-brush = { workspace = true }
+add-vector-trace = { workspace = true }
+add-vector-svg = { workspace = true }
+add-vector-format = { workspace = true }
+add-vector-pdf = { workspace = true }
+add-vector-cad = { workspace = true }
+add-vector-eps = { workspace = true }
+add-vector-metafile = { workspace = true }
+add-vector-plugins = { workspace = true }
+add-vector-affinity = { workspace = true }
 craft-cdr = { workspace = true }
-vectorcraft-scriptcheck = { workspace = true }
-vectorcraft-js = { workspace = true }
+add-vector-scriptcheck = { workspace = true }
+add-vector-js = { workspace = true }
 # The commands' parameter schemas (schemas.rs).
-vectorcraft-apischema = { workspace = true }
+add-vector-apischema = { workspace = true }
 image = { workspace = true }
 craft-image-codecs = { workspace = true }
 tiff = { workspace = true }
 jxl-oxide = { workspace = true }
 jxl-color = { workspace = true }
 jxl-grid = { workspace = true }
-# Pure Rust, no unsafe; pinned at the version photocraft-heif uses.
+# Pure Rust, no unsafe; pinned at the version add-photo-heif uses.
 heic-rs = { version = "=0.1.4", default-features = false, features = ["std"], optional = true }
 flate2 = { workspace = true }
 chrono = { workspace = true }
@@ -62,7 +62,7 @@ craft-xml = { workspace = true }
 # The compound file that holds a Word 97-2003 document placed as type (place/doc.rs).
 cfb = "0.15"
 # The Text Import Options character sets other than Unicode and ANSI (place/text.rs). Already in
-# Cargo.lock (vectorcraft-eps), so this adds no new crate.
+# Cargo.lock (add-vector-eps), so this adds no new crate.
 encoding_rs = { workspace = true }
 kurbo = { workspace = true }
 serde = { workspace = true }
@@ -109,28 +109,28 @@ zune-jpegxl = { workspace = true }
 zune-core = { workspace = true }
 # JPEG XL files for the import fuzz tests (tests/import_fuzz.rs).
 craft-jxl = { workspace = true }
-# vectorcraft-doc's Group 3 TIFF reader before craft-stream-codecs, the reference
+# add-vector-doc's Group 3 TIFF reader before craft-stream-codecs, the reference
 # tests/group3_reference.rs compares it with.
 hayro-ccitt = { workspace = true }
 craft-stream-codecs = { workspace = true }
-vectorcraft-affinity = { workspace = true, features = ["synth"] }
+add-vector-affinity = { workspace = true, features = ["synth"] }
 craft-cdr = { workspace = true, features = ["synth"] }
 crc32fast = { workspace = true }
-vectorcraft-testkit = { workspace = true }
+add-vector-testkit = { workspace = true }
 proptest = { workspace = true }
 # A variable font built in code (no font file is committed).
-vectorcraft-text = { workspace = true, features = ["test-fonts"] }
+add-vector-text = { workspace = true, features = ["test-fonts"] }
 # How many times an open reads a PDF, and the work its import takes.
-vectorcraft-pdf = { workspace = true, features = ["read-count"] }
+add-vector-pdf = { workspace = true, features = ["read-count"] }
 # The work `.ai` blends take to be checked and made live.
-vectorcraft-eps = { workspace = true, features = ["work-count"] }
+add-vector-eps = { workspace = true, features = ["work-count"] }
 # How many times the symbol list is read to find symbols by name, and how many objects are
 # measured against locked artboards.
-vectorcraft-doc = { workspace = true, features = ["symbol-read-count", "locked-artboard-count"] }
+add-vector-doc = { workspace = true, features = ["symbol-read-count", "locked-artboard-count"] }
 wat = { workspace = true }
 # Zstandard streams for the Illustrator editing data fuzz tests.
 ruzstd = { workspace = true }
 # The JavaScript parser's lexer, compared with the script checker's on the same scripts.
-vectorcraft-js = { workspace = true }
+add-vector-js = { workspace = true }
 # A bundled font's own glyph boxes, for the glyph bounds tests.
 skrifa = { workspace = true }

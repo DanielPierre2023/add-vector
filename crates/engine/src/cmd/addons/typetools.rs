@@ -10,12 +10,12 @@
 #[cfg(test)]
 mod tests;
 
+use add_vector_color::Paint;
+use add_vector_color::recolor::Rng;
+use add_vector_doc::{Appearance, Document, Node, NodeId, NodeKind, TextKind, TextObject, TextRun};
+use add_vector_geom::{Affine, ArcPath, Point};
+use add_vector_text::edit;
 use serde_json::{Value, json};
-use vectorcraft_color::Paint;
-use vectorcraft_color::recolor::Rng;
-use vectorcraft_doc::{Appearance, Document, Node, NodeId, NodeKind, TextKind, TextObject, TextRun};
-use vectorcraft_geom::{Affine, ArcPath, Point};
-use vectorcraft_text::edit;
 
 use super::super::menucmds::whole_or;
 use super::super::object::choice;
@@ -229,7 +229,7 @@ fn path_types(s: &Session, p: &Value) -> Result<Vec<NodeId>> {
 /// Where the first character laid out in `lay` starts its baseline: the pen position of the first
 /// glyph in text order (a list marker, which has no characters, before the character it leads).
 /// None without a glyph.
-fn first_pen(lay: &vectorcraft_text::TextLayout) -> Option<Point> {
+fn first_pen(lay: &add_vector_text::TextLayout) -> Option<Point> {
     lay.glyphs.iter().filter(|g| g.origin.x.is_finite() && g.origin.y.is_finite()).min_by_key(|g| (g.byte, g.len != 0)).map(|g| g.origin)
 }
 
@@ -238,9 +238,9 @@ fn first_pen(lay: &vectorcraft_text::TextLayout) -> Option<Point> {
 type GlyphKey = (usize, bool, usize);
 
 /// The key and pen position of the first glyph drawn in `lay`, in text order: characters before an
-/// open path's start are not drawn ([`vectorcraft_text::PositionedGlyph::off_path`]). None without
+/// open path's start are not drawn ([`add_vector_text::PositionedGlyph::off_path`]). None without
 /// a drawn glyph.
-fn first_drawn_pen(lay: &vectorcraft_text::TextLayout) -> Option<(GlyphKey, Point)> {
+fn first_drawn_pen(lay: &add_vector_text::TextLayout) -> Option<(GlyphKey, Point)> {
     let (gi, g) = (lay.glyphs.iter().enumerate())
         .filter(|(_, g)| !g.off_path && g.origin.x.is_finite() && g.origin.y.is_finite())
         .min_by_key(|(gi, g)| (g.byte, g.len != 0, *gi))?;
@@ -250,7 +250,7 @@ fn first_drawn_pen(lay: &vectorcraft_text::TextLayout) -> Option<(GlyphKey, Poin
 }
 
 /// The pen position of the glyph `key` names in `lay`. None without one.
-fn pen_at(lay: &vectorcraft_text::TextLayout, (byte, kind, nth): GlyphKey) -> Option<Point> {
+fn pen_at(lay: &add_vector_text::TextLayout, (byte, kind, nth): GlyphKey) -> Option<Point> {
     let g = lay.glyphs.iter().filter(|g| g.byte == byte && (g.len != 0) == kind).nth(nth)?;
     (g.origin.x.is_finite() && g.origin.y.is_finite()).then_some(g.origin)
 }
@@ -262,11 +262,11 @@ fn pen_at(lay: &vectorcraft_text::TextLayout, (byte, kind, nth): GlyphKey) -> Op
 /// can't be placed.
 fn released_text(t: &TextObject) -> Option<TextObject> {
     let TextKind::OnPath { path, .. } = &t.kind else { return None };
-    let db = vectorcraft_text::FontDb::global();
+    let db = add_vector_text::FontDb::global();
     // Where the first drawn character sat; characters before an open path's start come before it
     // on the line. Text that didn't fit on the path has no glyph there: it starts at the start
     // bracket.
-    let (key, at) = first_drawn_pen(&vectorcraft_text::layout(db, t)).map(|(b, p)| (Some(b), p)).or_else(|| {
+    let (key, at) = first_drawn_pen(&add_vector_text::layout(db, t)).map(|(b, p)| (Some(b), p)).or_else(|| {
         let ap = ArcPath::new(path);
         let (from, _) = t.kind.path_span()?;
         let (p, _) = ap.at(from * ap.len());
@@ -283,7 +283,7 @@ fn released_text(t: &TextObject) -> Option<TextObject> {
     out.first_para_continues = false;
     // Where the point type puts that glyph; the origin moves so it lands at `at`, whatever the
     // paragraph's alignment and direction.
-    let own_lay = vectorcraft_text::layout(db, &out);
+    let own_lay = add_vector_text::layout(db, &out);
     let own = key.and_then(|k| pen_at(&own_lay, k)).or_else(|| first_pen(&own_lay)).unwrap_or(Point::ZERO);
     let shift = at - own;
     if !(shift.x.is_finite() && shift.y.is_finite()) {

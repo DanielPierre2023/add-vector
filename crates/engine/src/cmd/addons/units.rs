@@ -9,9 +9,9 @@
 #[cfg(test)]
 mod tests;
 
+use add_vector_doc::{OrientedBox, Unit, arithmetic_signs, finite_in_every_unit};
+use add_vector_render::effects;
 use serde_json::{Value, json};
-use vectorcraft_doc::{OrientedBox, Unit, arithmetic_signs, finite_in_every_unit};
-use vectorcraft_render::effects;
 
 use super::super::{CommandSpec, always, bad, cmd, has_selection};
 use crate::{Result, Session};

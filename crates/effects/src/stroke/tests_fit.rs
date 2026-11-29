@@ -1,8 +1,8 @@
 //! Dashes fitted to corners and path ends, and variable-width strokes with dashes and joins.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Dash, LineCap, LineJoin, StrokeLayer, WidthProfile};
 use kurbo::{BezPath, ParamCurveArclen, PathEl, Point, Rect, Shape};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Dash, LineCap, LineJoin, StrokeLayer, WidthProfile};
 
 use super::*;
 

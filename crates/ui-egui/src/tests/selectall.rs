@@ -4,16 +4,16 @@
 //! tool, and only otherwise are all the objects selected. The clipboard keys follow it too: Copy
 //! and Cut copy the text selected in a field or in a panel's label before the art.
 
+use add_vector_engine::Session;
+use add_vector_tools::{PointerEvent, PointerKind};
 use egui::accesskit::{Node, NodeId};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, pos2, vec2};
 use serde_json::json;
-use vectorcraft_engine::Session;
-use vectorcraft_tools::{PointerEvent, PointerKind};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 struct App {
-    app: VectorcraftApp,
+    app: AddVectorApp,
     ctx: egui::Context,
     time: f64,
     /// The window has the keyboard.
@@ -30,13 +30,13 @@ struct App {
 impl App {
     /// A document with a 37 pt wide rectangle (selected) and a second, unselected one.
     fn new() -> Self {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         Self::over(app)
     }
 
     /// The same document over `app`, which already has a new document.
-    fn over(mut app: VectorcraftApp) -> Self {
+    fn over(mut app: AddVectorApp) -> Self {
         app.run("shape.rectangle", json!({"x": 200, "y": 150, "width": 20, "height": 20})).unwrap();
         app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 37, "height": 40})).unwrap();
         let mut a = Self::bare(app);
@@ -47,7 +47,7 @@ impl App {
     }
 
     /// `app` in a window of its own, with the access tree on; no frame has run.
-    fn bare(app: VectorcraftApp) -> Self {
+    fn bare(app: AddVectorApp) -> Self {
         let ctx = crate::testing::ui_context();
         ctx.enable_accesskit();
         Self { app, ctx, time: 0.0, focused: true, nodes: Vec::new(), focus: NodeId(0), paste: None, asked_paste: false }
@@ -590,7 +590,7 @@ fn the_in_window_edit_menu_acts_on_the_field_it_was_opened_from() {
     let (app, board) = super::sysclip::app();
     let mut a = App::over(app);
     // Text on the system clipboard.
-    super::sysclip::copy_elsewhere(&board, vec![(vectorcraft_engine::cmd::clipboard::TEXT, b"42 pt".to_vec())]);
+    super::sysclip::copy_elsewhere(&board, vec![(add_vector_engine::cmd::clipboard::TEXT, b"42 pt".to_vec())]);
     a.paste = Some("42 pt".into());
     let (id, rect) = a.field("37 pt");
     a.frame(vec![Event::PointerMoved(rect.center()), click(rect.center(), true)]);

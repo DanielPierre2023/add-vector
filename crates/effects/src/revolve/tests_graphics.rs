@@ -1,7 +1,7 @@
+use add_vector_doc::Symbol;
+use add_vector_doc::color::Color;
+use add_vector_geom::{BezPath, shapes};
 use serde_json::json;
-use vectorcraft_doc::Symbol;
-use vectorcraft_doc::color::Color;
-use vectorcraft_geom::{BezPath, shapes};
 
 use super::*;
 use crate::solids::three_d_params_as;
@@ -257,7 +257,7 @@ fn under_several_lights_a_graphic_takes_each_faces_own_lit_art() {
     // is shaded with each face's colored light; a bar drawn in flat red would add none.
     let lit = |n: &Node| {
         let mut count = 0;
-        revolve_art_in(Some(&d), n).unwrap().walk(&mut |c| count += usize::from(c.blend == vectorcraft_doc::color::BlendMode::Multiply));
+        revolve_art_in(Some(&d), n).unwrap().walk(&mut |c| count += usize::from(c.blend == add_vector_doc::color::BlendMode::Multiply));
         count
     };
     assert!(lit(&mapped) > lit(&plain), "{} {}", lit(&mapped), lit(&plain));
@@ -496,7 +496,7 @@ fn a_contour_that_reaches_every_face_and_draws_on_none_is_refused() {
 
 /// A red linear gradient of `stops` stops, each with `opacity`.
 fn ramp(stops: usize, opacity: f32) -> Paint {
-    use vectorcraft_doc::color::{Gradient, GradientKind, GradientPaint, GradientStop};
+    use add_vector_doc::color::{Gradient, GradientKind, GradientPaint, GradientStop};
     let stops = (0..stops)
         .map(|i| {
             let mut stop = GradientStop::new(i as f32 / stops as f32, Color::rgb(1.0, 0.0, 0.0));
@@ -518,7 +518,7 @@ fn the_copies_of_a_graphics_paint_have_a_budget_of_their_own() {
     let p = json!({"graphics": [{"symbol": "Ramp"}]});
     let n = revolved(&CYLINDER, json!({}));
     let NodeKind::Path { path, .. } = &n.kind else { panic!("a path") };
-    let faces = vectorcraft_three_d::revolve(path, path.bounds().unwrap(), options_of(REVOLVE, &p)).unwrap();
+    let faces = add_vector_three_d::revolve(path, path.bounds().unwrap(), options_of(REVOLVE, &p)).unwrap();
     let parts_of = |symbol: &str, copies: &mut usize| {
         let graphics = crate::solids::mapped_graphics(&json!({"graphics": [{"symbol": symbol}]}));
         crate::solids::graphics::surface_parts(Some(&d), NodeId(0), (&graphics, PlanarFace::Front), &faces, &|_, c| Paint::solid(c), copies)

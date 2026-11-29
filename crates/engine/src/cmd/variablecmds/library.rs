@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use std::fmt::Write as _;
 
-use vectorcraft_doc::{GraphSpec, MAX_GRAPH_CATEGORIES, MAX_GRAPH_SERIES};
+use add_vector_doc::{GraphSpec, MAX_GRAPH_CATEGORIES, MAX_GRAPH_SERIES};
 
 use super::{
     BTreeMap, BTreeSet, DataSet, DataValue, Document, EngineError, MAX_GRAPH_CSV, MAX_NAME, NodeId, NodeKind, Result, Session, Value, Variable,
@@ -44,7 +44,7 @@ fn library_bytes(p: &Value, cmd: &str) -> Result<Vec<u8>> {
         // One byte past the cap is enough to refuse the file below.
         (Some(path), ..) => read_file_head(&absolute_path(path), MAX_LIBRARY_BYTES + 1)?,
         (None, Some(xml), _) => xml.as_bytes().to_vec(),
-        (None, None, Some(b64)) => vectorcraft_format::base64_decode(b64).ok_or_else(|| bad(cmd, "bad dataBase64"))?,
+        (None, None, Some(b64)) => add_vector_format::base64_decode(b64).ok_or_else(|| bad(cmd, "bad dataBase64"))?,
         _ => return Err(bad(cmd, "give `path`, `xml` or `dataBase64`")),
     };
     if bytes.len() > MAX_LIBRARY_BYTES {
@@ -199,7 +199,7 @@ pub(crate) struct Library {
 
 /// The kind of a library variable whose `trait` is `t`: `textcontent` is text, `visibility` is
 /// visibility, `fileref` (a linked file) is image and `graphdata` is graph. A variable without a
-/// `trait`, or with one VectorCraft doesn't know, is of unknown kind.
+/// `trait`, or with one ADD Vector doesn't know, is of unknown kind.
 fn trait_kind(t: Option<&str>) -> VariableKind {
     match t {
         Some("textcontent") => VariableKind::Text,
@@ -622,7 +622,7 @@ pub(crate) fn give_svg_library(doc: &mut Document, lib: Library, found: &HashMap
 }
 
 /// How the warning about variables that aren't text names the kind of one: Visibility, Linked File
-/// or Graph Data for a `trait` VectorCraft reads, Unknown for a variable without a `trait`, and any
+/// or Graph Data for a `trait` ADD Vector reads, Unknown for a variable without a `trait`, and any
 /// other `trait` as the file writes it, in backticks, each backtick in it doubled, so that a `trait`
 /// such as `Unknown` or `a (1), b` reads as one kind the file names.
 fn left_out_kind(kind: VariableKind, trait_name: Option<&str>) -> String {

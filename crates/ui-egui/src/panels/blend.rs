@@ -10,6 +10,8 @@
 
 use std::ops::RangeInclusive;
 
+use add_vector_doc::NodeKind;
+use add_vector_doc::live::BlendSpineMode;
 use craft::behavior::IconId;
 use craft::ui::buttons::Button;
 use craft::ui::choice::Segmented;
@@ -22,11 +24,9 @@ use craft::ui::pickers::Select;
 use craft::ui::text::NumberField;
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeKind;
-use vectorcraft_doc::live::BlendSpineMode;
 
 use super::selection_len;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::dialogs::blend_options::SPACING;
 // PLAN: assumed `edits` module path for wg.A16 and `widgets::general_lengths` for cv.B5b
 use crate::canvas::general_lengths;
@@ -35,14 +35,14 @@ use crate::edits::{EditPath, apply_edits};
 pub const ID: &str = "blend";
 
 /// A button running `cmd`, dimmed while `cmd` is unavailable on the selection.
-fn action(app: &mut VectorcraftApp, ui: &mut Ui, label: &'static str, cmd: &str) {
+fn action(app: &mut AddVectorApp, ui: &mut Ui, label: &'static str, cmd: &str) {
     if clicked(&Button::new(label).enabled(available(app, cmd)).show(ui)) {
         app.run(cmd, json!({})).ok();
     }
 }
 
 /// Buttons side by side, each (label, command).
-fn actions(app: &mut VectorcraftApp, ui: &mut Ui, row: &[(&'static str, &str)]) {
+fn actions(app: &mut AddVectorApp, ui: &mut Ui, row: &[(&'static str, &str)]) {
     Row::new().fill_width().show(ui, |ui, _| {
         for &(label, cmd) in row {
             action(app, ui, label, cmd);
@@ -52,7 +52,7 @@ fn actions(app: &mut VectorcraftApp, ui: &mut Ui, row: &[(&'static str, &str)]) 
 
 /// Can `cmd` run on the selection? Make needs two or more objects, the other commands need a
 /// selected blend, and Reverse Spine needs every selected blend to have a spine.
-fn available(app: &VectorcraftApp, cmd: &str) -> bool {
+fn available(app: &AddVectorApp, cmd: &str) -> bool {
     crate::menus::enabled(app, cmd)
         && (cmd != "object.blend.make" || selection_len(app) >= 2)
         && (cmd != "object.blend.reverseSpine" || !selects_blend_without_spine(app))
@@ -61,7 +61,7 @@ fn available(app: &VectorcraftApp, cmd: &str) -> bool {
 /// Is a blend made without a spine selected? Each selected object counts as its nearest blend,
 /// itself or an ancestor, as the Object › Blend commands resolve it, so a key selected with Direct
 /// Selection counts as its blend.
-fn selects_blend_without_spine(app: &VectorcraftApp) -> bool {
+fn selects_blend_without_spine(app: &AddVectorApp) -> bool {
     let Some(st) = app.session.active().filter(|st| st.selection.symbol_part.is_none()) else { return false };
     let mut find = st.doc.nearest_finder();
     st.selection.objects.iter().any(|id| {
@@ -84,7 +84,7 @@ fn spacing_params(mode: &str, steps: f64, distance: f64) -> Value {
 /// previews the selected blends and its release records one undo step; a change without a drag,
 /// from the keyboard, records one at once.
 fn percent_slider(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     ui: &mut Ui,
     label: &'static str,
     key: &'static str,
@@ -104,7 +104,7 @@ fn percent_slider(
 
 /// Spacing and Orientation, as `object.blend.info` reports them; a change runs
 /// `object.blend.options`.
-fn settings(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn settings(app: &mut AddVectorApp, ui: &mut Ui) {
     let info = app.session.execute("object.blend.info", &json!({})).unwrap_or_default();
     let mode = info["spacing"].as_str().unwrap_or("smooth");
     let steps = info["steps"].as_f64().unwrap_or(5.0);
@@ -174,7 +174,7 @@ fn mode_id(mode: &str) -> &'static str {
 
 /// Create Spine: whether new blends get a spine. It shows the setting new blends take, whatever is
 /// selected, and a change runs `object.blend.createSpine`; blends already made keep theirs.
-fn create_spine(app: &mut VectorcraftApp, ui: &mut Ui) {
+fn create_spine(app: &mut AddVectorApp, ui: &mut Ui) {
     let current = app.session.prefs.blend_options.unwrap_or_default().create_spine.id();
     let labels = [tl!("Auto"), tl!("Always"), tl!("Never")];
     let entries: Vec<Entry<&'static str>> = BlendSpineMode::ALL.iter().zip(labels).map(|(m, l)| Entry::new(m.id(), l)).collect();
@@ -187,7 +187,7 @@ fn create_spine(app: &mut VectorcraftApp, ui: &mut Ui) {
     }
 }
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let blend = crate::menus::enabled(app, "object.blend.release");
     action(app, ui, tl!("Make"), "object.blend.make");
     create_spine(app, ui);
@@ -207,11 +207,11 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
 mod tests {
     use super::*;
     use crate::tests::panel_harness::Panel;
+    use add_vector_engine::Session;
     use craft::ui::contract::Role;
-    use vectorcraft_engine::Session;
 
-    fn app() -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    fn app() -> AddVectorApp {
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 200})).unwrap();
         app.run("object.blend.createSpine", json!({"mode": "always"})).unwrap();
         for x in [10, 200] {

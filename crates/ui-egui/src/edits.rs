@@ -3,7 +3,7 @@
 use craft::behavior::{CancelReason, EditEvent, GestureId};
 use craft::ui::contract::EditResponse;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::Live;
 
 /// How a gesture reaches the document.
@@ -19,10 +19,10 @@ pub(crate) enum EditPath {
 /// Applies the events of `response` in order through `apply`, which gets each value with the phase
 /// it arrives in (`Live::Dragging` for a preview, `Live::Released` for a run).
 pub(crate) fn apply_edits<V: Clone>(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     response: &EditResponse<V>,
     path: EditPath,
-    mut apply: impl FnMut(&mut VectorcraftApp, &V, Live),
+    mut apply: impl FnMut(&mut AddVectorApp, &V, Live),
 ) {
     for event in response.events.iter() {
         apply_event(app, event, &path, &mut apply);
@@ -32,10 +32,10 @@ pub(crate) fn apply_edits<V: Clone>(
 /// Applies one event. Only the events of the pass that received the input are applied, so a rerun
 /// pass gives none and nothing runs twice.
 pub(crate) fn apply_event<V: Clone>(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     event: &EditEvent<V>,
     path: &EditPath,
-    apply: &mut impl FnMut(&mut VectorcraftApp, &V, Live),
+    apply: &mut impl FnMut(&mut AddVectorApp, &V, Live),
 ) {
     let scoped = *path == EditPath::Scope;
     match event {
@@ -70,7 +70,7 @@ pub(crate) fn apply_event<V: Clone>(
 /// Ends the undo scopes of the gestures whose component went away while they ran
 /// (`FrameOutput::removed_gestures`), whose `Cancel` never comes: what they applied stays, as one
 /// step, as a removed preview keeps what it showed.
-pub(crate) fn end_removed(app: &mut VectorcraftApp, removed: &[GestureId]) {
+pub(crate) fn end_removed(app: &mut AddVectorApp, removed: &[GestureId]) {
     for id in removed {
         if let Some(scope) = app.edit_scopes.remove(id) {
             app.session.end_undo_scope(scope, false);
@@ -80,7 +80,7 @@ pub(crate) fn end_removed(app: &mut VectorcraftApp, removed: &[GestureId]) {
 
 /// Ends a preview that did not commit: rolled back, except where the document moved or the
 /// component went away, which keep what was previewed.
-fn end_preview(app: &mut VectorcraftApp, reason: CancelReason) {
+fn end_preview(app: &mut AddVectorApp, reason: CancelReason) {
     if !app.session.in_interaction() {
         return;
     }
@@ -97,25 +97,25 @@ mod tests {
     use std::cell::Cell;
     use std::sync::Arc;
 
+    use add_vector_engine::Session;
     use craft::behavior::Mixed;
     use serde_json::json;
-    use vectorcraft_engine::Session;
 
     use super::*;
     use crate::Services;
 
-    fn app() -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    fn app() -> AddVectorApp {
+        let mut app = AddVectorApp::new(Session::new(), Services::default());
         app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
         app
     }
 
-    fn steps(app: &VectorcraftApp) -> usize {
+    fn steps(app: &AddVectorApp) -> usize {
         app.session.active().map_or(0, |st| st.history.undo.len())
     }
 
     /// A rectangle at `x`: one command run, or one preview.
-    fn rectangle(app: &mut VectorcraftApp, x: &f64, phase: Live) {
+    fn rectangle(app: &mut AddVectorApp, x: &f64, phase: Live) {
         crate::panels::live_run(app, "Rectangle", "shape.rectangle", json!({"x": x, "y": 0, "width": 5, "height": 5}), phase);
     }
 
@@ -132,7 +132,7 @@ mod tests {
         EditEvent::cancel(GestureId::new(id), reason, None)
     }
 
-    fn feed(app: &mut VectorcraftApp, path: EditPath, events: &[EditEvent<f64>]) {
+    fn feed(app: &mut AddVectorApp, path: EditPath, events: &[EditEvent<f64>]) {
         for event in events {
             apply_event(app, event, &path, &mut |app, v, phase| {
                 if path == EditPath::Scope {
@@ -176,7 +176,7 @@ mod tests {
         assert_eq!(steps(&a), base + 1, "a cancelled preview leaves no step");
 
         // No document: a value on the preview path still runs once, at release.
-        let mut none = VectorcraftApp::new(Session::new(), Services::default());
+        let mut none = AddVectorApp::new(Session::new(), Services::default());
         let phases = Cell::new(Vec::new());
         let set = EditEvent::set(Mixed::Same(0.0), 1.0, Arc::from("Test"), None);
         apply_event(&mut none, &set, &EditPath::Preview, &mut |_, _, phase| {

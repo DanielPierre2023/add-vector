@@ -5,9 +5,9 @@
 
 use std::collections::HashMap;
 
+use add_vector_doc::{LineCap, LineJoin};
+use add_vector_geom::FillRule;
 use kurbo::{Affine, BezPath, PathEl, Point, Shape as _, Vec2};
-use vectorcraft_doc::{LineCap, LineJoin};
-use vectorcraft_geom::FillRule;
 
 use super::lex::{ETX, Lexer, Pe, PeItem};
 
@@ -1321,7 +1321,7 @@ impl Plot {
         if self.unknown > 0 {
             let n = self.unknown;
             self.warnings.push(format!(
-                "{n} instruction{} of kinds VectorCraft doesn't read {} skipped",
+                "{n} instruction{} of kinds ADD Vector doesn't read {} skipped",
                 if n == 1 { "" } else { "s" },
                 if n == 1 { "was" } else { "were" }
             ));

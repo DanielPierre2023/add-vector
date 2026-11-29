@@ -2,13 +2,13 @@
 //! one group clipped to the picture's frame, the dialogs' filters and the format list, and files
 //! that aren't pictures, or a PICT export, refused with a message.
 
+use add_vector_doc::NodeKind;
 use serde_json::json;
-use vectorcraft_doc::NodeKind;
 
 use super::*;
 
 fn b64(bytes: &[u8]) -> String {
-    vectorcraft_format::base64_encode(bytes)
+    add_vector_format::base64_encode(bytes)
 }
 
 /// A version 2 PICT file of a 200 × 100 pt frame: a red rectangle and a line.
@@ -63,7 +63,7 @@ fn file_place_places_a_picture_as_one_clipped_group() {
     let r = s.execute("file.place", &p).unwrap();
     assert_eq!((&r["format"], r["ids"].as_array().map(Vec::len)), (&json!("pict"), Some(1)), "{r}");
     let doc = &s.doc().unwrap().doc;
-    let group = doc.node(vectorcraft_doc::NodeId(r["ids"][0].as_u64().unwrap())).unwrap();
+    let group = doc.node(add_vector_doc::NodeId(r["ids"][0].as_u64().unwrap())).unwrap();
     assert_eq!(group.name.as_deref(), Some("logo.pct"));
     let NodeKind::Group { clip: true, .. } = &group.kind else { panic!("a clipping group, got {:?}", group.kind) };
     let b = group.geometric_bounds().unwrap();

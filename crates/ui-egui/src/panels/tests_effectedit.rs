@@ -12,7 +12,7 @@ use super::tests_appearance::{
 use super::*;
 use crate::tests::panel_harness::Panel;
 
-fn effects(app: &VectorcraftApp, item: Option<usize>) -> Vec<vectorcraft_doc::Effect> {
+fn effects(app: &AddVectorApp, item: Option<usize>) -> Vec<add_vector_doc::Effect> {
     first_selected(app).unwrap().appearance.effects_at(item).cloned().unwrap_or_default()
 }
 
@@ -76,7 +76,7 @@ fn the_inline_editor_shows_a_loaded_texture_by_its_size() {
             .map(|__b| png.extend_from_slice(&__b))
     }
     .unwrap();
-    let file = json!({"name": "t.png", "dataBase64": vectorcraft_format::base64_encode(&png)});
+    let file = json!({"name": "t.png", "dataBase64": add_vector_format::base64_encode(&png)});
     run(&mut app, "effect.apply", json!({"effect": "distort.glass", "params": {"textureImage": file}}));
     let stored = effects(&app, None)[0].params["textureImage"].as_str().unwrap().to_string();
     // PLAN: assumed `RowKey::Effect(k)` for the inline editor of object effect `k`
@@ -132,7 +132,7 @@ fn effect_rows_drag_to_reorder_and_into_an_item() {
     run(&mut app, "effect.apply", json!({"effect": "distort.twist"}));
     run(&mut app, "effect.apply", json!({"effect": "distort.roughen"}));
     let mut panel = Panel::new(app, appearance::show);
-    let ids = |fx: Vec<vectorcraft_doc::Effect>| fx.into_iter().map(|e| e.id).collect::<Vec<_>>();
+    let ids = |fx: Vec<add_vector_doc::Effect>| fx.into_iter().map(|e| e.id).collect::<Vec<_>>();
     // Twist below Roughen: dropped on the lower half of its row.
     let (twist, below) = (row_spot(&mut panel, "Twist"), row_spot(&mut panel, "Roughen") + egui::vec2(0.0, 9.0));
     panel.drag_between(twist, below, egui::Modifiers::NONE);
@@ -173,7 +173,7 @@ fn an_appearance_row_drop_after_next_document_leaves_the_new_stack_alone() {
     run(&mut app, "file.new", json!({"width": 400, "height": 300}));
     run(&mut app, "shape.rectangle", json!({"x": 20, "y": 30, "width": 50, "height": 30}));
     let second = app.session.active().unwrap().uid;
-    let kinds = |app: &VectorcraftApp| first_selected(app).unwrap().appearance.items.iter().map(|item| item.kind_name()).collect::<Vec<_>>();
+    let kinds = |app: &AddVectorApp| first_selected(app).unwrap().appearance.items.iter().map(|item| item.kind_name()).collect::<Vec<_>>();
     let before = kinds(&app);
     assert_eq!(before, ["fill", "stroke"]);
     assert!(app.session.set_active(0));

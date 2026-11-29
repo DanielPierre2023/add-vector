@@ -400,7 +400,7 @@ impl Component for TrackCube<'_> {
 /// A screen-plane turn changes Z while retaining the original precision of X and Y.
 pub(crate) fn row() -> Param {
     Param::custom("__trackCube", tl!("Track cube"), |ui, fields, cx| {
-        let defaults = vectorcraft_effects::default_params(fields.text("__effect").unwrap_or_default()).unwrap_or(json!({}));
+        let defaults = add_vector_effects::default_params(fields.text("__effect").unwrap_or_default()).unwrap_or(json!({}));
         let now = ROTATION_KEYS.map(|key| {
             if fields.is_mixed(key) {
                 Mixed::Mixed
@@ -465,19 +465,19 @@ mod tests;
 #[cfg(test)]
 mod precision_tests {
     use super::*;
-    use crate::VectorcraftApp;
+    use crate::AddVectorApp;
     use crate::tests::panel_harness::Panel;
+    use add_vector_effects::CLASSIC_ROTATE;
     use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog};
     use egui::{Key, Modifiers};
     use serde_json::Value;
-    use vectorcraft_effects::CLASSIC_ROTATE;
 
     fn fields(panel: &Panel) -> DialogFields {
         panel.app().dialogs().unwrap().with(|host| host.get::<HostedParamDialog>().unwrap().fields().clone())
     }
 
     fn stored(panel: &Panel, node: u64) -> Value {
-        panel.app().session.active().unwrap().doc.node(vectorcraft_doc::NodeId(node)).unwrap().appearance.effects[0].params.clone()
+        panel.app().session.active().unwrap().doc.node(add_vector_doc::NodeId(node)).unwrap().appearance.effects[0].params.clone()
     }
 
     #[test]
@@ -485,7 +485,7 @@ mod precision_tests {
         let initial = [17.234567, 23.456789, 9.06];
         for (key, z) in [(Key::PageDown, 10.06), (Key::PageUp, 8.06)] {
             for save in [false, true] {
-                let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+                let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), Default::default()));
                 app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
                 let node = app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 80, "height": 80})).unwrap()["id"].as_u64().unwrap();
                 app.run("select.set", json!({"ids": [node]})).unwrap();

@@ -1,6 +1,6 @@
+use add_vector_tools::addons::polygonal_lasso;
 use craft::menu::Node;
 use serde_json::json;
-use vectorcraft_tools::addons::polygonal_lasso;
 
 use crate::menus::cp;
 

@@ -1,11 +1,11 @@
 //! The Pen's rubber band after a smooth anchor is the segment the next click adds: a new corner,
 //! a close on the first anchor, or a join with an end of another open path.
 
+use add_vector_doc::NodeKind;
+use add_vector_engine::{Session, ViewInfo};
+use add_vector_geom::{CubicBez, PathData, PathEl, Point};
+use add_vector_tools::{Overlay, PointerEvent, PointerKind};
 use serde_json::json;
-use vectorcraft_doc::NodeKind;
-use vectorcraft_engine::{Session, ViewInfo};
-use vectorcraft_geom::{CubicBez, PathData, PathEl, Point};
-use vectorcraft_tools::{Overlay, PointerEvent, PointerKind};
 
 fn session() -> Session {
     let mut s = Session::new();

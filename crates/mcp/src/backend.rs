@@ -7,7 +7,7 @@ use craft::automation::client::{ConnectError, ControlClient};
 use serde_json::Value;
 
 /// Something that answers control-channel methods (`engine.execute`, `document.inspect`,
-/// `ui.pointer`, `ui.render`, `app.export`, …). See `vectorcraft_ui_egui::control` for the list.
+/// `ui.pointer`, `ui.render`, `app.export`, …). See `add_vector_ui_egui::control` for the list.
 pub trait Backend {
     /// Call one method. `Ok` carries the `result`, `Err` the error message.
     fn call(&mut self, method: &str, params: Value) -> Result<Value, String>;
@@ -17,11 +17,11 @@ pub trait Backend {
     fn describe(&self) -> String;
 }
 
-/// The control token a running app was started with: `VECTORCRAFT_CONTROL_TOKEN`, else the
-/// trimmed content of the file `VECTORCRAFT_CONTROL_TOKEN_FILE` names. One place reads it, for
+/// The control token a running app was started with: `ADD_VECTOR_CONTROL_TOKEN`, else the
+/// trimmed content of the file `ADD_VECTOR_CONTROL_TOKEN_FILE` names. One place reads it, for
 /// MCP and the CLI alike.
 pub fn control_token() -> Result<String, String> {
-    let names = EnvNames::for_app("VECTORCRAFT");
+    let names = EnvNames::for_app("ADD_VECTOR");
     let options = ControlOptions::from_env(&names).map_err(|e| e.to_string())?;
     let missing = || format!("no control token: set {} (or {} to a file that holds it)", names.token, names.token_file);
     if let Some(token) = options.token {
@@ -38,7 +38,7 @@ pub fn control_token() -> Result<String, String> {
 /// Opens and signs in one control connection; [`ControlClient::connect`] outside tests.
 pub(crate) type Connect = fn(SocketAddr, &str) -> Result<ControlClient, ConnectError>;
 
-/// A running VectorCraft app, reached through its loopback control port.
+/// A running ADD Vector app, reached through its loopback control port.
 pub struct Remote {
     addr: String,
     sock: SocketAddr,
@@ -77,10 +77,10 @@ impl Remote {
         if !self.client.as_ref().is_some_and(ControlClient::is_usable) {
             self.client = None;
             let client = (self.connect)(self.sock, &self.token)
-                .map_err(|e| format!("VectorCraft app at {} is not reachable: {e}; `{method}`: nothing was sent", self.addr))?;
+                .map_err(|e| format!("ADD Vector app at {} is not reachable: {e}; `{method}`: nothing was sent", self.addr))?;
             self.client = Some(client);
         }
-        self.client.as_mut().ok_or_else(|| format!("VectorCraft app at {} is not reachable; `{method}`: nothing was sent", self.addr))
+        self.client.as_mut().ok_or_else(|| format!("ADD Vector app at {} is not reachable; `{method}`: nothing was sent", self.addr))
     }
 }
 
@@ -89,17 +89,17 @@ impl Backend for Remote {
         let addr = self.addr.clone();
         let client = self.open_client(method)?;
         // The app can't stop what it runs, but a cancelled call stops waiting for it.
-        let cancellable = vectorcraft_engine::cancel::is_cancellable();
+        let cancellable = add_vector_engine::cancel::is_cancellable();
         let result =
-            if cancellable { client.call_until(method, params, &vectorcraft_engine::cancel::is_cancelled) } else { client.call(method, params) };
+            if cancellable { client.call_until(method, params, &add_vector_engine::cancel::is_cancelled) } else { client.call(method, params) };
         match result {
             Ok(value) => Ok(value),
             // The connection survived: the app answered with this error.
             Err(e) if !client.is_broken() => Err(e),
-            Err(_) if cancellable && vectorcraft_engine::cancel::is_cancelled() => Err(format!(
-                "VectorCraft app at {addr}: `{method}` cancelled; the app may still finish what it was asked, which can't be stopped from here"
+            Err(_) if cancellable && add_vector_engine::cancel::is_cancelled() => Err(format!(
+                "ADD Vector app at {addr}: `{method}` cancelled; the app may still finish what it was asked, which can't be stopped from here"
             )),
-            Err(e) => Err(format!("VectorCraft app at {addr}: `{method}` failed: {e}; operation may have completed; inspect state before retrying")),
+            Err(e) => Err(format!("ADD Vector app at {addr}: `{method}` failed: {e}; operation may have completed; inspect state before retrying")),
         }
     }
 

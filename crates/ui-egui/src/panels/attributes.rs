@@ -2,9 +2,12 @@
 //! Direction Off / On, the fill rule (non-zero winding or even-odd), Image Map, URL (with the
 //! recent URLs and a Browser button) and the note. The menu hides the options and shows the note,
 //! and its Panel Options… sets how many recent URLs the URL menu lists ([`PanelOptions`]).
-//! Everything reads `attributes.info` ([`vectorcraft_engine::Session::attributes_info`]) and acts
+//! Everything reads `attributes.info` ([`add_vector_engine::Session::attributes_info`]) and acts
 //! through `attributes.set`, `path.reverse` and `path.setFillRule`.
 
+use add_vector_doc::{ImageMap, NodeId, NodeKind};
+use add_vector_engine::cmd::{AttributesInfo, RECENT_URLS};
+use add_vector_geom::FillRule;
 use craft::behavior::{IconId, Mixed, Value as Valued};
 use craft::keymap::CommandRef;
 use craft::ui::buttons::Button;
@@ -20,12 +23,9 @@ use craft::ui::text::TextField;
 use egui::Ui;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
-use vectorcraft_doc::{ImageMap, NodeId, NodeKind};
-use vectorcraft_engine::cmd::{AttributesInfo, RECENT_URLS};
-use vectorcraft_geom::FillRule;
 
 use super::{part_hidden, selection_len, set_part_hidden};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The part store's key for the options (centre, direction, fill rule, image map, URL).
 const OPTIONS_KEY: &str = "attr-hide-options";
@@ -34,7 +34,7 @@ const NOTE_KEY: &str = "attr-hide-note";
 /// The UI command that opens Panel Options.
 const PANEL_OPTIONS: &str = "ui.attributesPanelOptions";
 
-/// How many recent URLs the URL menu lists by default (VectorCraft's own value).
+/// How many recent URLs the URL menu lists by default (ADD Vector's own value).
 pub const DEFAULT_RECENT_URLS: u8 = 10;
 
 /// Attributes panel options (≡ › Panel Options…), kept with the UI state.
@@ -76,7 +76,7 @@ fn count(v: &Value) -> Option<u8> {
 /// `ui.attributesPanelOptions {count?}`: without `count`, open Panel Options on the panel's
 /// options; otherwise set how many recent URLs the URL menu lists and answer the options. A count
 /// that is not a whole number from 1 to 30 is an error, and nothing changes.
-pub fn set_options(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn set_options(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let Some(c) = p.get("count") else {
         return crate::dialogs::attributes_panel_options::open(app);
     };
@@ -86,7 +86,7 @@ pub fn set_options(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String>
 }
 
 /// The recent URLs the URL menu lists, newest first: as many as Panel Options sets.
-fn menu_urls(app: &VectorcraftApp) -> &[String] {
+fn menu_urls(app: &AddVectorApp) -> &[String] {
     let urls = &app.session.recent_urls;
     &urls[..urls.len().min(app.ui.attributes_panel.shown())]
 }
@@ -97,7 +97,7 @@ pub(crate) type AttrKey = (u64, u64, usize, Option<NodeId>, Option<NodeId>);
 
 /// The panel's values and whether the targets hold paths (direction and fill rule apply),
 /// recomputed only when the document or the selection changes.
-fn info(app: &mut VectorcraftApp) -> (AttributesInfo, bool) {
+fn info(app: &mut AddVectorApp) -> (AttributesInfo, bool) {
     let Some(st) = app.session.active() else { return Default::default() };
     let sel = &st.selection.objects;
     let key: AttrKey = (st.uid, st.revision, sel.len(), sel.first().copied(), sel.last().copied());
@@ -136,7 +136,7 @@ fn pair<T: Valued>(ui: &mut Ui, name: &'static str, enabled: bool, current: Opti
 }
 
 /// The panel: the rows only read; their edits are collected and run once the rows are drawn.
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let (info, paths) = info(app);
     let has = !info.ids.is_empty();
     // (command, params) for each edit of this pass; errors show in the status bar through `run`.
@@ -212,12 +212,12 @@ fn parts() -> [(&'static str, &'static str, &'static str, &'static str); 2] {
 }
 
 /// The panel menu's rows: hide or show the options and the note, then Panel Options….
-pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_app: &AddVectorApp) -> Vec<PanelRow> {
     parts().into_iter().map(|p| p.0).chain([PANEL_OPTIONS]).map(|id| PanelRow::Command(CommandRef::new(id))).collect()
 }
 
 /// The titles of the rows of [`menu_rows`]: Hide or Show by whether the part is hidden.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     for (id, key, hide, show) in parts() {
         states.set(CommandRef::new(id), CommandState::new().title(if part_hidden(app, key) { show } else { hide }));
     }
@@ -225,7 +225,7 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// Runs the panel's own UI commands: flips the options or the note; `None` for any other id.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     let (_, key, ..) = parts().into_iter().find(|p| p.0 == id)?;
     let hidden = !part_hidden(app, key);
     set_part_hidden(app, key, hidden);
@@ -233,7 +233,7 @@ pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option
 }
 
 /// `attributes.openUrl {url?}`: open `url`, else the selection's URL, in the web browser.
-pub(crate) fn open_url(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub(crate) fn open_url(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     app.refuse_automation("attributes.openUrl")?;
     let url = match p.get("url").and_then(Value::as_str) {
         Some(u) => u.to_string(),
@@ -247,14 +247,14 @@ pub(crate) fn open_url(app: &mut VectorcraftApp, p: &Value) -> Result<Value, Str
 mod tests {
     use super::*;
     use crate::tests::panel_harness::Panel;
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
-    fn run(app: &mut VectorcraftApp, id: &str, p: Value) -> Value {
+    fn run(app: &mut AddVectorApp, id: &str, p: Value) -> Value {
         app.session.execute(id, &p).unwrap()
     }
 
     /// The URLs the app asked egui to open in one frame.
-    fn opened(app: &mut VectorcraftApp) -> Vec<String> {
+    fn opened(app: &mut AddVectorApp) -> Vec<String> {
         let mut out = crate::testing::ui_context().run_ui(egui::RawInput::default(), |ui| app.tick(ui.ctx()));
         out.textures_delta.clear();
         out.platform_output
@@ -269,7 +269,7 @@ mod tests {
 
     #[test]
     fn panel_shows_the_selections_attributes() {
-        let mut panel = Panel::new(VectorcraftApp::new(Session::new(), Default::default()), show);
+        let mut panel = Panel::new(AddVectorApp::new(Session::new(), Default::default()), show);
         run(&mut panel.app(), "file.new", json!({"width": 100, "height": 100}));
         panel.frame();
         assert!(panel.shows("No Selection") && panel.shows("Overprint Fill"));
@@ -321,7 +321,7 @@ mod tests {
         ] {
             assert!(crate::browsable_url(refused).is_err(), "{refused}");
         }
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
         run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50}));
         run(&mut app, "attributes.set", json!({"url": "file:///tmp/run.desktop"}));
@@ -338,7 +338,7 @@ mod tests {
     /// error that changes nothing.
     #[test]
     fn panel_options_set_how_many_recent_urls_the_menu_lists() {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
         run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 50, "height": 50}));
         for i in 0..32 {

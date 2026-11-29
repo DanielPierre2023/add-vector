@@ -5,7 +5,7 @@ use serde_json::json;
 
 use super::tests_export::{app, cancel, confirm, frame, kind, names, set, try_confirm, try_set};
 use super::tests_raster_formats::fields;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 fn text(bytes: &[u8]) -> String {
     String::from_utf8(bytes.to_vec()).unwrap()
@@ -115,7 +115,7 @@ fn the_cnc_cam_preset_sets_the_fields_and_a_change_shows_custom() {
 #[test]
 fn include_placed_images_and_fill_hatches_follow_the_preset_and_a_change_shows_custom() {
     let (mut app, written) = app(1);
-    let shown = |app: &VectorcraftApp| {
+    let shown = |app: &AddVectorApp| {
         let d = fields(app);
         (show(&d, "dxfPreset"), d.bool("includeImages") == Some(true), d.bool("includeHatches") == Some(true))
     };

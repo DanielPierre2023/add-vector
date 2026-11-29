@@ -7,11 +7,11 @@
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+use add_vector_doc::Document;
+use add_vector_engine::file_access::ScopeHandle;
+use add_vector_geom::Affine;
+use add_vector_render::{RenderOptions, Rendered, Renderer};
 use craft::platform::clock::monotonic_ms;
-use vectorcraft_doc::Document;
-use vectorcraft_engine::file_access::ScopeHandle;
-use vectorcraft_geom::Affine;
-use vectorcraft_render::{RenderOptions, Rendered, Renderer};
 
 use crate::CacheKey;
 
@@ -26,8 +26,8 @@ pub struct Job {
     /// them, as it would on that thread.
     pub scope: ScopeHandle,
     /// The document's deferred live-effect plug-in stages and first-view budget: the render runs
-    /// inside their view ([`vectorcraft_plugins::deferred::Deferrals::view`]).
-    pub effects: vectorcraft_plugins::deferred::Deferrals,
+    /// inside their view ([`add_vector_plugins::deferred::Deferrals::view`]).
+    pub effects: add_vector_plugins::deferred::Deferrals,
     /// The render may copy pixels from the worker's last frame ([`crate::canvas::render_job`]).
     /// Off: it renders the whole frame.
     pub may_copy: bool,
@@ -46,13 +46,13 @@ pub struct Done {
     pub opts: RenderOptions,
     pub img: Rendered,
     pub ms: f64,
-    /// [`vectorcraft_render::FrameStats::moved`] of the frame.
+    /// [`add_vector_render::FrameStats::moved`] of the frame.
     pub moved: usize,
     /// The frame holds pixels copied from the worker's last frame ([`crate::canvas::render_job`]),
     /// and `ms` is the time of the copy and of the parts rendered.
     pub reused: bool,
     /// The frame drew art in a way that depends on its size
-    /// ([`vectorcraft_render::FrameStats::view_sized`]): a part of it drawn on its own may differ.
+    /// ([`add_vector_render::FrameStats::view_sized`]): a part of it drawn on its own may differ.
     pub view_sized: bool,
 }
 
@@ -80,7 +80,7 @@ impl Worker {
         let (tx, jobs) = channel::<Job>();
         let (done_tx, rx) = channel::<Done>();
         std::thread::Builder::new()
-            .name("vectorcraft-render".into())
+            .name("add-vector-render".into())
             .spawn(move || {
                 let mut r = Renderer::new();
                 let mut kept = None;

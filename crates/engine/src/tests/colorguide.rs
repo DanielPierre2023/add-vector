@@ -1,7 +1,7 @@
 //! The Color Guide: `color.harmony` and saving several colours as swatches at once.
 
+use add_vector_color::{Color, harmony};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, harmony};
 
 use crate::*;
 

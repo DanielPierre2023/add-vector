@@ -1,14 +1,14 @@
+use add_vector_doc::NodeKind;
+use add_vector_engine::Session;
 use craft::ui::dialog::{DialogId, HeldOk};
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog};
 use serde_json::{Value, json};
-use vectorcraft_doc::NodeKind;
-use vectorcraft_engine::Session;
 
 use crate::tests_synthetic::key_frame;
-use crate::{VectorcraftApp, menus};
+use crate::{AddVectorApp, menus};
 
 /// Clicks the Object › Plug-ins › `group` item `label`.
-pub(crate) fn open_item(app: &mut VectorcraftApp, group: &str, label: &str) {
+pub(crate) fn open_item(app: &mut AddVectorApp, group: &str, label: &str) {
     let entries = menus::menu_entries(app);
     let item = entries.iter().find(|e| e.path == ["Object", "Plug-ins", group] && e.label == label).expect(label);
     let (id, p) = menus::click_target(&item.label, item.command.as_deref().unwrap(), &item.params);
@@ -16,78 +16,78 @@ pub(crate) fn open_item(app: &mut VectorcraftApp, group: &str, label: &str) {
 }
 
 /// The window context of `app`, which its dialogs live on.
-pub(crate) fn ctx(app: &VectorcraftApp) -> egui::Context {
+pub(crate) fn ctx(app: &AddVectorApp) -> egui::Context {
     app.ui_ctx.clone().expect("the test window's context")
 }
 
 /// The id of the one dialog open.
-pub(crate) fn dialog_id(app: &VectorcraftApp) -> DialogId {
+pub(crate) fn dialog_id(app: &AddVectorApp) -> DialogId {
     app.dialogs().unwrap().with(|h| h.open_dialogs().first().map(|d| d.id)).unwrap()
 }
 
 /// Reads the values of the hosted dialog `id`.
-pub(crate) fn read<R>(app: &VectorcraftApp, id: DialogId, f: impl FnOnce(&DialogFields) -> R) -> R {
+pub(crate) fn read<R>(app: &AddVectorApp, id: DialogId, f: impl FnOnce(&DialogFields) -> R) -> R {
     app.dialogs().unwrap().with(|h| f(h.get_by_id::<HostedParamDialog>(id).unwrap().fields()))
 }
 
 /// Sets a value of dialog `id` as automation does.
-pub(crate) fn set(app: &VectorcraftApp, id: DialogId, key: &str, value: Value) {
+pub(crate) fn set(app: &AddVectorApp, id: DialogId, key: &str, value: Value) {
     let ctx = ctx(app);
     app.dialogs().unwrap().with(|h| h.set_json_field(&ctx, id, key, value)).unwrap();
 }
 
 /// Presses OK of dialog `id`; whether it was enabled. A held OK reports `false` and files its answer for the app.
-pub(crate) fn confirm(app: &VectorcraftApp, id: DialogId) -> bool {
+pub(crate) fn confirm(app: &AddVectorApp, id: DialogId) -> bool {
     let ctx = ctx(app);
     app.dialogs().unwrap().with(|h| h.confirm_by_id(&ctx, id) || h.held_state(id) == Some(HeldOk::Waiting))
 }
 
 /// Presses Cancel of dialog `id`.
-pub(crate) fn cancel(app: &VectorcraftApp, id: DialogId) {
+pub(crate) fn cancel(app: &AddVectorApp, id: DialogId) {
     let ctx = ctx(app);
     app.dialogs().unwrap().with(|h| h.cancel_by_id(&ctx, id));
 }
 
 /// One frame, then the pump that answers what the dialogs filed.
-pub(crate) fn frame(app: &mut VectorcraftApp) {
+pub(crate) fn frame(app: &mut AddVectorApp) {
     let ctx = ctx(app);
     key_frame(app, &ctx, vec![]);
     crate::dialogs::host::pump(app, &ctx);
 }
 
-fn undo_len(app: &VectorcraftApp) -> usize {
+fn undo_len(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().history.undo.len()
 }
 
-fn count(app: &VectorcraftApp) -> usize {
+fn count(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().doc.layers[0].children().map_or(0, Vec::len)
 }
 
-fn x0(app: &VectorcraftApp, i: usize) -> f64 {
+fn x0(app: &AddVectorApp, i: usize) -> f64 {
     app.session.doc().unwrap().doc.layers[0].children().unwrap()[i].geometric_bounds().unwrap().x0
 }
 
-fn new_app() -> VectorcraftApp {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+fn new_app() -> AddVectorApp {
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 600, "height": 400})).unwrap();
     app
 }
 
 /// Two rectangles without a stroke, both selected.
-fn two_rects() -> VectorcraftApp {
+fn two_rects() -> AddVectorApp {
     let mut app = new_app();
     select_two_rects(&mut app);
     app
 }
 
-fn select_two_rects(app: &mut VectorcraftApp) {
+fn select_two_rects(app: &mut AddVectorApp) {
     app.run("paint.setStroke", json!({"none": true})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 10})).unwrap();
     app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 40, "height": 40})).unwrap();
     app.run("select.all", json!({})).unwrap();
 }
 
-fn two_drawings() -> VectorcraftApp {
+fn two_drawings() -> AddVectorApp {
     let mut app = two_rects();
     app.run("file.new", json!({"width": 700, "height": 500})).unwrap();
     select_two_rects(&mut app);
@@ -95,11 +95,11 @@ fn two_drawings() -> VectorcraftApp {
     app
 }
 
-fn activate(app: &mut VectorcraftApp, index: usize) {
+fn activate(app: &mut AddVectorApp, index: usize) {
     app.run("document.activate", json!({"index": index})).unwrap();
 }
 
-fn two_circles() -> VectorcraftApp {
+fn two_circles() -> AddVectorApp {
     let mut app = new_app();
     let ids: Vec<u64> = [100.0, 160.0]
         .iter()
@@ -109,7 +109,7 @@ fn two_circles() -> VectorcraftApp {
     app
 }
 
-fn a_path() -> VectorcraftApp {
+fn a_path() -> AddVectorApp {
     let mut app = new_app();
     let anchors = json!([{"x": 0, "y": 0}, {"x": 100, "y": 0}]);
     let id = app.run("path.create", json!({"anchors": anchors})).unwrap()["id"].as_u64().unwrap();
@@ -117,14 +117,14 @@ fn a_path() -> VectorcraftApp {
     app
 }
 
-fn a_text() -> VectorcraftApp {
+fn a_text() -> AddVectorApp {
     let mut app = new_app();
     let id = app.run("text.create", json!({"x": 40, "y": 100, "text": "abc", "size": 20})).unwrap()["id"].as_u64().unwrap();
     app.run("select.set", json!({"ids": [id]})).unwrap();
     app
 }
 
-fn a_swatch() -> VectorcraftApp {
+fn a_swatch() -> AddVectorApp {
     let mut app = new_app();
     app.run("swatch.new", json!({"name": "Ink", "color": "#123456"})).unwrap();
     app
@@ -135,11 +135,11 @@ fn a_swatch() -> VectorcraftApp {
 struct Row {
     group: &'static str,
     label: &'static str,
-    setup: fn() -> VectorcraftApp,
+    setup: fn() -> AddVectorApp,
     /// Values that turn OK off, set first.
     refused: fn() -> Vec<(&'static str, Value)>,
     values: fn() -> Vec<(&'static str, Value)>,
-    check: fn(&VectorcraftApp),
+    check: fn(&AddVectorApp),
 }
 
 fn rows() -> Vec<Row> {

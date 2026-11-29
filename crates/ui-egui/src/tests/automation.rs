@@ -1,12 +1,12 @@
-//! `vectorcraft --control <port> --automation-read-root <dir> --automation-write-root <dir>` (#832):
+//! `add-vector --control <port> --automation-read-root <dir> --automation-write-root <dir>` (#832):
 //! control requests read and write only inside the roots; the person at the keyboard is not
 //! confined.
 
 use std::path::{Path, PathBuf};
 
+use add_vector_engine::Session;
+use add_vector_engine::file_access::AutomationRoots;
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
-use vectorcraft_engine::file_access::AutomationRoots;
 
 use crate::background::SharedWriteFn;
 use craft::automation::actions::ActionList;
@@ -14,17 +14,17 @@ use craft::automation::{ControlRequest, Reply};
 
 use super::picks::{answer_dialog, open_dialogs};
 use crate::dialogs::plugin::InstallOrigin;
-use crate::{Services, VectorcraftApp};
+use crate::{AddVectorApp, Services};
 
 /// A folder holding `in` (the read root, with `a.svg`), `out` (the write root) and `outside`
 /// (with `b.svg`), and an app with the desktop's file services confined to `in` and `out`.
-fn confined(tag: &str) -> (VectorcraftApp, std::sync::mpsc::Sender<ControlRequest>, PathBuf) {
+fn confined(tag: &str) -> (AddVectorApp, std::sync::mpsc::Sender<ControlRequest>, PathBuf) {
     confined_with(tag, None)
 }
 
 /// [`confined`], with `write_shared` as the thread-safe writer that Background Save and Background
 /// Export use.
-fn confined_with(tag: &str, write_shared: Option<SharedWriteFn>) -> (VectorcraftApp, std::sync::mpsc::Sender<ControlRequest>, PathBuf) {
+fn confined_with(tag: &str, write_shared: Option<SharedWriteFn>) -> (AddVectorApp, std::sync::mpsc::Sender<ControlRequest>, PathBuf) {
     let base = std::env::temp_dir().join(format!("vc-ui-roots-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     for d in ["in", "out", "outside"] {
@@ -35,13 +35,13 @@ fn confined_with(tag: &str, write_shared: Option<SharedWriteFn>) -> (Vectorcraft
     std::fs::write(base.join("outside/b.svg"), svg).unwrap();
     let services = Services {
         read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))),
-        write: Some(Box::new(|p: &str, b: &[u8]| vectorcraft_format::write_atomic(Path::new(p), b).map_err(|e| e.to_string()))),
+        write: Some(Box::new(|p: &str, b: &[u8]| add_vector_format::write_atomic(Path::new(p), b).map_err(|e| e.to_string()))),
         write_shared,
         ..Default::default()
     };
     let roots = AutomationRoots::new(&[&base.join("in")], &[&base.join("out")]).unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
-    let app = crate::testing::windowed(VectorcraftApp::new(Session::new(), services).with_control(rx).with_automation_roots(roots));
+    let app = crate::testing::windowed(AddVectorApp::new(Session::new(), services).with_control(rx).with_automation_roots(roots));
     (app, tx, base)
 }
 
@@ -55,7 +55,7 @@ fn top_dialog_fields(inspected: &Value) -> &Value {
 }
 
 /// Sets `fields` on the app's top dialog, as a person's edits would.
-fn set_top_fields(app: &mut VectorcraftApp, fields: &[(&str, Value)]) {
+fn set_top_fields(app: &mut AddVectorApp, fields: &[(&str, Value)]) {
     let top = open_dialogs(app).pop().expect("an open dialog").id;
     answer_dialog(app, top, fields, false);
 }
@@ -69,7 +69,7 @@ fn action_list(sets: Value) -> ActionList {
 /// One request through the control channel, as the app's frame runs it on its window's context (one of
 /// its own without a window), with the dialogs' pump after it. A reply that waits for injected input
 /// comes once passes of that context have taken it.
-fn request(app: &mut VectorcraftApp, tx: &std::sync::mpsc::Sender<ControlRequest>, method: &str, params: Value) -> Value {
+fn request(app: &mut AddVectorApp, tx: &std::sync::mpsc::Sender<ControlRequest>, method: &str, params: Value) -> Value {
     let ctx = app.ui_ctx.clone().unwrap_or_default();
     let (req, reply) = ControlRequest::new(method, params);
     tx.send(req).unwrap();
@@ -125,7 +125,7 @@ fn control_saves_take_the_native_save_options() {
     let (mut app, tx, base) = confined("saveopts");
     app.run("file.new", json!({"width": 100, "height": 50})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
-    let saved = |app: &mut VectorcraftApp, name: &str, mut params: Value| {
+    let saved = |app: &mut AddVectorApp, name: &str, mut params: Value| {
         let path = base.join("out").join(name);
         params["path"] = json!(s(path.clone()));
         let r = request(app, &tx, "app.save", params);
@@ -136,7 +136,7 @@ fn control_saves_take_the_native_save_options() {
     assert_eq!(saved(&mut app, "gz.vectorcraft", json!({"compress": true}))[..2], [0x1f, 0x8b]);
     let v3: Value = serde_json::from_slice(&saved(&mut app, "v3.vectorcraft", json!({"version": 3}))).unwrap();
     assert_eq!(v3["version"], 3);
-    assert!(vectorcraft_format::preview(&saved(&mut app, "p.vectorcraft", json!({"preview": true}))).is_some());
+    assert!(add_vector_format::preview(&saved(&mut app, "p.vectorcraft", json!({"preview": true}))).is_some());
     let _ = std::fs::remove_dir_all(base);
 }
 
@@ -205,7 +205,7 @@ fn control_saves_keep_the_given_path_beside_a_hidden_library() {
 /// before they reply. Without `wait` the refusal reaches only the status bar.
 #[test]
 fn control_saves_with_wait_reply_with_the_write_roots_refusal() {
-    let shared: SharedWriteFn = std::sync::Arc::new(|p: &str, b: &[u8]| vectorcraft_format::write_atomic(Path::new(p), b).map_err(|e| e.to_string()));
+    let shared: SharedWriteFn = std::sync::Arc::new(|p: &str, b: &[u8]| add_vector_format::write_atomic(Path::new(p), b).map_err(|e| e.to_string()));
     let (mut app, tx, base) = confined_with("wait", Some(shared));
     app.run("file.new", json!({"width": 100, "height": 50})).unwrap();
     for (method, name) in [("app.save", "a.vectorcraft"), ("app.export", "a.svg")] {
@@ -332,7 +332,7 @@ fn control_native_export_refuses_a_linked_javascript_file_outside_the_read_root(
     assert_eq!(r["ok"], true, "{r}");
     // The person at the keyboard isn't confined.
     app.run("file.exportAs", json!({"path": out("a.vectorcraft"), "format": "vectorcraft"})).unwrap();
-    let native = vectorcraft_format::load(&std::fs::read(out("a.vectorcraft")).unwrap()).unwrap();
+    let native = add_vector_format::load(&std::fs::read(out("a.vectorcraft")).unwrap()).unwrap();
     assert_eq!(native.svg_scripts, [script]);
     let _ = std::fs::remove_dir_all(base);
 }
@@ -407,7 +407,7 @@ fn control_export_notes_an_option_the_format_does_not_read() {
 /// does not read at once, as a background save's does, and has no `warnings` when there are none.
 #[test]
 fn control_background_export_notes_an_option_the_format_does_not_read() {
-    let shared: SharedWriteFn = std::sync::Arc::new(|p: &str, b: &[u8]| vectorcraft_format::write_atomic(Path::new(p), b).map_err(|e| e.to_string()));
+    let shared: SharedWriteFn = std::sync::Arc::new(|p: &str, b: &[u8]| add_vector_format::write_atomic(Path::new(p), b).map_err(|e| e.to_string()));
     let (mut app, tx, base) = confined_with("export-unused-background", Some(shared));
     app.run("file.new", json!({"width": 100, "height": 50})).unwrap();
     let r = request(&mut app, &tx, "app.export", json!({"format": "pdf", "quality": 80, "path": s(base.join("out/a.pdf"))}));
@@ -489,7 +489,7 @@ fn control_render_matches_a_png_export_on_white() {
     let r = request(&mut app, &tx, "app.open", json!({"path": s(base.join("in/edges.svg"))}));
     assert_eq!(r["ok"], true, "{r}");
     let pixels = |v: &Value| {
-        craft_image_codecs::decode(&vectorcraft_format::base64_decode(v.as_str().unwrap()).unwrap())
+        craft_image_codecs::decode(&add_vector_format::base64_decode(v.as_str().unwrap()).unwrap())
             .map(|__cimg| {
                 let (__w, __h) = __cimg.dimensions();
                 match (__cimg.layout(), __cimg.sample_type()) {
@@ -537,7 +537,7 @@ fn control_render_draws_the_trace_view_with_trace_views() {
     app.run("imageTrace.make", json!({"params": {"ignoreWhite": true}})).unwrap();
     app.run("imageTrace.setView", json!({"view": "sourceImage"})).unwrap();
     let pixels = |v: &Value| {
-        craft_image_codecs::decode(&vectorcraft_format::base64_decode(v.as_str().unwrap()).unwrap())
+        craft_image_codecs::decode(&add_vector_format::base64_decode(v.as_str().unwrap()).unwrap())
             .map(|__cimg| {
                 let (__w, __h) = __cimg.dimensions();
                 match (__cimg.layout(), __cimg.sample_type()) {
@@ -583,7 +583,7 @@ fn a_pass_with_injected_input_runs_inside_the_roots() {
     let ctx = crate::testing::ui_context();
     let outside = base.join("outside/b.svg");
     // The OS holds the file over the window in the pass before it drops it (`hovered`), as a desktop drag does.
-    let pass = |app: &mut VectorcraftApp, hovered: bool, dropped: bool| {
+    let pass = |app: &mut AddVectorApp, hovered: bool, dropped: bool| {
         let mut raw = egui::RawInput::default();
         if hovered {
             raw.hovered_files.push(egui::HoveredFile { path: Some(outside.clone()), mime: String::new() });
@@ -658,7 +658,7 @@ fn recent_files_outside_the_read_root_are_not_listed_or_opened() {
     let r = request(&mut app, &tx, "ui.menu.list", json!({}));
     assert_eq!(recent_rows(&r["result"]), rows(&[("file.openRecent2", "c.svg")]), "{r}");
     let write_only = AutomationRoots::new(&[], &[&base.join("out")]).unwrap();
-    let listed = vectorcraft_engine::file_access::confine(write_only.as_ref(), || serde_json::to_value(crate::menus::menu_entries(&app)).unwrap());
+    let listed = add_vector_engine::file_access::confine(write_only.as_ref(), || serde_json::to_value(crate::menus::menu_entries(&app)).unwrap());
     assert!(recent_rows(&listed).is_empty(), "{listed}");
     let _ = std::fs::remove_dir_all(base);
 }
@@ -730,7 +730,7 @@ fn ui_inspect_leaves_out_paths_outside_the_read_root() {
 
     // A write root alone lets the client read none of them.
     let write_only = AutomationRoots::new(&[], &[&base.join("out")]).unwrap();
-    let listed = vectorcraft_engine::file_access::confine(write_only.as_ref(), || crate::control::inspect(&app, &ctx));
+    let listed = add_vector_engine::file_access::confine(write_only.as_ref(), || crate::control::inspect(&app, &ctx));
     assert_eq!((&listed["opening"], &listed["ui"]["recent_files"]), (&json!([]), &json!([])), "{listed}");
     let _ = std::fs::remove_dir_all(base);
 }
@@ -743,7 +743,7 @@ fn ui_inspect_leaves_out_an_insert_menu_item_path_outside_the_read_root() {
     let load = crate::dialogs::proof_setup::LOAD;
     let (inside, outside) = (s(base.join("in/Press.vcproof")), s(base.join("outside/Press.vcproof")));
     crate::dialogs::action_insert_menu_item::open(&mut app, None, None);
-    let pick = |app: &mut VectorcraftApp, path: &str| {
+    let pick = |app: &mut AddVectorApp, path: &str| {
         set_top_fields(app, &[("command", json!(load)), ("params", json!({"path": path}))]);
     };
     pick(&mut app, &outside);
@@ -807,7 +807,7 @@ fn ui_inspect_checks_a_folder_preference_as_trimmed() {
     let cwd = std::env::current_dir().unwrap();
     let roots = AutomationRoots::new(&[&cwd], &[&base.join("out")]).unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut app = VectorcraftApp::new(Session::new(), Services::default()).with_control(rx).with_automation_roots(roots);
+    let mut app = AddVectorApp::new(Session::new(), Services::default()).with_control(rx).with_automation_roots(roots);
     let outside = s(base.join("outside"));
     // Without its drive, the path starts with a separator: trimmed, it is absolute on any platform.
     let rooted = match outside.as_bytes() {
@@ -1094,7 +1094,7 @@ fn a_screenshot_reply_hides_paths_like_any_reply() {
     let roots = AutomationRoots::new(&[&base.join("in")], &[&base.join("out")]).unwrap();
     let sent_path = json!({"path": sent});
     // The app holds its roots for the whole process, so its hiding is read with them in force.
-    let (library, failed) = vectorcraft_engine::file_access::confine(roots.as_ref(), || {
+    let (library, failed) = add_vector_engine::file_access::confine(roots.as_ref(), || {
         let hiding = crate::control::deferred_hiding(&app);
         (hiding.hide_error(&format!("from {path}"), &sent_path), hiding.hide_error(&format!("could not write {sent}"), &sent_path))
     });
@@ -1310,7 +1310,7 @@ fn hidden_place() -> craft::behavior::dock::Location<String> {
 }
 
 /// Closes `panel` into the dock workspace's closed panels, with [`hidden_place`] as its former place.
-fn hide_panel(app: &mut VectorcraftApp, panel: String) {
+fn hide_panel(app: &mut AddVectorApp, panel: String) {
     let ws = &app.ui.dock_workspace;
     let mut hidden = ws.hidden().to_vec();
     hidden.push((panel, hidden_place()));
@@ -1425,12 +1425,12 @@ fn ui_inspect_script_report_leaves_out_files_outside_the_read_root() {
         kept = json!(kept),
         hidden = json!(hidden)
     );
-    let finish = |app: &mut VectorcraftApp, params: Value| {
+    let finish = |app: &mut AddVectorApp, params: Value| {
         app.session.execute("script.run", &params).unwrap();
         for _ in 0..10_000 {
             if app.session.script_picker().is_some() {
                 let paths = vec![s(base.clone())];
-                assert!(app.session.script_pick(vectorcraft_engine::script::files::PickAnswer::Allow { paths, always: false }));
+                assert!(app.session.script_pick(add_vector_engine::script::files::PickAnswer::Allow { paths, always: false }));
             }
             if app.session.script_pump().is_some() {
                 break;
@@ -1454,7 +1454,7 @@ fn ui_inspect_script_report_leaves_out_files_outside_the_read_root() {
     let person = crate::control::inspect(&app, &ctx);
     // The report names the file by its real path (on macOS the temp folder is reached through a link), as people
     // read it (on Windows without the `\\?\` prefix).
-    let bad = vectorcraft_engine::cmd::findfiles::plain(std::fs::canonicalize(base.join("outside/bad.jsxinc")).unwrap());
+    let bad = add_vector_engine::cmd::findfiles::plain(std::fs::canonicalize(base.join("outside/bad.jsxinc")).unwrap());
     assert_eq!(person["scriptReport"]["file"], json!(s(bad)), "{person}");
     let r = request(&mut app, &tx, "ui.inspect", json!({}));
     assert_eq!(r["result"]["scriptReport"]["file"], "bad.jsxinc", "{r}");
@@ -1567,7 +1567,7 @@ fn ui_inspect_hides_a_library_panels_path_in_shortcut_overrides() {
 #[test]
 fn ui_inspect_shows_full_library_ids_without_a_read_root() {
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default()).with_control(rx);
+    let mut app = AddVectorApp::new(Session::new(), Default::default()).with_control(rx);
     let theirs = format!("loaded/{}", s(std::env::temp_dir().join("vc-ui-roots-unconfined").join("b.svg")));
     let panel: crate::panels::library_panel::LibraryPanel = serde_json::from_value(json!({"kind": "swatches", "id": theirs})).unwrap();
     app.ui.library_panels = vec![panel];
@@ -1587,7 +1587,7 @@ fn ui_inspect_shows_full_library_ids_without_a_read_root() {
 fn automation_cannot_approve_a_plugin_install() {
     use super::plugins::{approve, at, ok_enabled, waiting, window};
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default()).with_control(rx);
+    let mut app = AddVectorApp::new(Session::new(), Default::default()).with_control(rx);
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let mut h = window(app);
     let id = "test.ui.approval.automation";
@@ -1628,36 +1628,36 @@ fn automation_cannot_approve_a_plugin_install() {
     refused(&request_drawn(&mut h, &tx, "ui.dialog.confirm", json!({})));
     assert!(waiting(h.state(), id));
     approve(&mut h);
-    assert_eq!(vectorcraft_plugins::registry::granted(id).map(|g| g.hash), Some(vectorcraft_plugins::permissions::sha256_hex(&bytes)));
+    assert_eq!(add_vector_plugins::registry::granted(id).map(|g| g.hash), Some(add_vector_plugins::permissions::sha256_hex(&bytes)));
     h.state_mut().run("plugin.remove", json!({"id": id})).unwrap();
 }
 
 /// An app with a control channel and a new document.
-fn controlled() -> (VectorcraftApp, std::sync::mpsc::Sender<ControlRequest>) {
+fn controlled() -> (AddVectorApp, std::sync::mpsc::Sender<ControlRequest>) {
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()).with_control(rx));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()).with_control(rx));
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     (app, tx)
 }
 
 /// The fields of the top dialog, as automation lists them.
-fn dialog_fields(app: &VectorcraftApp) -> Option<Value> {
+fn dialog_fields(app: &AddVectorApp) -> Option<Value> {
     open_dialogs(app).pop().and_then(|dialog| dialog.fields)
 }
 
 /// The objects on the document's first layer.
-fn objects(app: &VectorcraftApp) -> usize {
+fn objects(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().doc.layers[0].children().map_or(0, |c| c.len())
 }
 
 /// The left edge and width of the first object on the document's first layer.
-fn first_object(app: &VectorcraftApp) -> (f64, f64) {
+fn first_object(app: &AddVectorApp) -> (f64, f64) {
     let b = app.session.doc().unwrap().doc.layers[0].children().unwrap()[0].geometric_bounds().unwrap();
     (b.x0, b.width())
 }
 
 /// Each of `sets` sent as `ui.dialog.set` is refused, sets no field, and runs nothing.
-fn refused_sets(app: &mut VectorcraftApp, tx: &std::sync::mpsc::Sender<ControlRequest>, sets: &[Value]) {
+fn refused_sets(app: &mut AddVectorApp, tx: &std::sync::mpsc::Sender<ControlRequest>, sets: &[Value]) {
     for set in sets {
         let before = (dialog_fields(app), objects(app));
         let r = request(app, tx, "ui.dialog.set", set.clone());
@@ -1733,8 +1733,8 @@ fn dialog_set_cannot_redirect_plugin_command() {
         r#"{{"id":"{id}","name":"Redirect","version":"1","kind":"filter","commands":[{{"id":"a","label":"A",
         "params":{{"amount":{{"type":"number","min":0,"max":10,"default":1}}}}}},{{"id":"b","label":"B"}}]}}"#
     );
-    let wasm = wat::parse_str(vectorcraft_plugins::wat::returning(&manifest, r#"{"objects":[]}"#)).unwrap();
-    app.run("plugin.install", json!({"dataBase64": vectorcraft_format::base64_encode(&wasm)})).unwrap();
+    let wasm = wat::parse_str(add_vector_plugins::wat::returning(&manifest, r#"{"objects":[]}"#)).unwrap();
+    app.run("plugin.install", json!({"dataBase64": add_vector_format::base64_encode(&wasm)})).unwrap();
     crate::menus::invoke(&mut app, "plugin.test.ui.redirect.a", json!({}));
     refused_sets(
         &mut app,
@@ -1789,7 +1789,7 @@ fn dialog_set_allows_hidden_controls() {
 #[test]
 fn dialog_set_cannot_open_save_preset() {
     let (mut app, tx) = controlled();
-    let saved = |app: &VectorcraftApp| (app.session.prefs.pdf_presets.len(), app.session.prefs.print_presets.len());
+    let saved = |app: &AddVectorApp| (app.session.prefs.pdf_presets.len(), app.session.prefs.print_presets.len());
     for open in ["ui.savePdfDialog", "file.print"] {
         app.run(open, json!({})).unwrap();
         // The pump gives the dialog the fields it derives (Print's inks and summary) before they are compared.
@@ -1816,13 +1816,13 @@ const ASKED: &str = "Automation asked to install this plug-in. To install it, ch
 /// The approval module `id` that lists `doc.read`, and its bytes as base64.
 fn approval_module(id: &str) -> (Vec<u8>, String) {
     let manifest = format!(r#"{{"id":"{id}","name":"Approval","version":"1","kind":"filter","permissions":["doc.read"]}}"#);
-    let bytes = wat::parse_str(vectorcraft_plugins::wat::returning(&manifest, r#"{"objects":[]}"#)).unwrap();
-    let data = vectorcraft_format::base64_encode(&bytes);
+    let bytes = wat::parse_str(add_vector_plugins::wat::returning(&manifest, r#"{"objects":[]}"#)).unwrap();
+    let data = add_vector_format::base64_encode(&bytes);
     (bytes, data)
 }
 
 /// Who asked the install question waiting for an answer.
-fn install_origin(app: &VectorcraftApp) -> Option<InstallOrigin> {
+fn install_origin(app: &AddVectorApp) -> Option<InstallOrigin> {
     app.pending_plugin_install.as_ref().map(|pending| pending.origin)
 }
 
@@ -1835,7 +1835,7 @@ fn a_person_cannot_approve_an_install_question_automation_asked() {
     use egui_kittest::kittest::Queryable;
     let id = "test.ui.approval.asked";
     let (tx, rx) = std::sync::mpsc::channel();
-    let app = VectorcraftApp::new(Session::new(), Default::default()).with_control(rx);
+    let app = AddVectorApp::new(Session::new(), Default::default()).with_control(rx);
     let mut h = window(app);
     let (_, data) = approval_module(id);
     let r = request_drawn(&mut h, &tx, "engine.execute", json!({"command": "ui.installPlugin", "params": {"dataBase64": data}}));
@@ -1859,7 +1859,7 @@ fn a_person_cannot_approve_an_install_question_automation_asked() {
     h.get_by_label("Cancel").click();
     at(&mut h, 11.1);
     assert!(open_dialogs(h.state()).is_empty() && h.state().pending_plugin_install.is_none(), "Cancel");
-    assert!(vectorcraft_plugins::registry::get(id).is_none() && vectorcraft_plugins::registry::granted(id).is_none());
+    assert!(add_vector_plugins::registry::get(id).is_none() && add_vector_plugins::registry::granted(id).is_none());
 }
 
 /// A question automation asks in place of the one a person asked can't be approved: it keeps
@@ -1880,7 +1880,7 @@ fn automation_replacing_a_persons_install_question_does_not_take_its_approval() 
     assert_eq!(install_origin(&app), Some(InstallOrigin::Automation));
     assert_eq!(request(&mut app, &tx, "ui.dialog.confirm", json!({}))["ok"], false);
     for id in [mine, theirs] {
-        assert!(vectorcraft_plugins::registry::get(id).is_none() && vectorcraft_plugins::registry::granted(id).is_none(), "{id}");
+        assert!(add_vector_plugins::registry::get(id).is_none() && add_vector_plugins::registry::granted(id).is_none(), "{id}");
     }
 }
 
@@ -1898,10 +1898,10 @@ fn a_file_picked_in_a_dialog_automation_opened_stays_automations() {
     std::fs::write(&wasm, approval_module(picked).0).unwrap();
     let services = Services { read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))), ..Default::default() };
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut app = VectorcraftApp::new(Session::new(), services).with_control(rx);
+    let mut app = AddVectorApp::new(Session::new(), services).with_control(rx);
     let picker = super::picks::scripted(&mut app);
     let ctx = app.ui_ctx.clone().expect("the picker's window");
-    let pick = |app: &mut VectorcraftApp| {
+    let pick = |app: &mut AddVectorApp| {
         picker.answer(&[&s(wasm.clone())]);
         super::picks::poll(app, &ctx);
     };
@@ -1921,7 +1921,7 @@ fn a_file_picked_in_a_dialog_automation_opened_stays_automations() {
 
     let (dropped, page) = <(crate::services::Inbox, crate::services::Inbox)>::default();
     let services = Services { inbox: Some(dropped.clone()), page_inbox: Some(page.clone()), ..Default::default() };
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), services));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), services));
     for (inbox, id, origin) in
         [(&dropped, "test.ui.approval.picked.dropped", InstallOrigin::Person), (&page, "test.ui.approval.picked.page", InstallOrigin::Automation)]
     {
@@ -1944,7 +1944,7 @@ fn a_plugin_automation_opened_by_path_asks_a_question_no_one_approves() {
     std::fs::write(&wasm, approval_module(id).0).unwrap();
     let services = Services { read: Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string()))), ..Default::default() };
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), services).with_control(rx));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), services).with_control(rx));
     let r = request(&mut app, &tx, "app.open", json!({"path": s(wasm.clone())}));
     assert!(r.get("error").is_none(), "{r}");
     assert!(super::plugins::waiting(&app, id));
@@ -1965,16 +1965,16 @@ fn a_plugin_automation_opened_by_path_asks_a_question_no_one_approves() {
 fn automation_cannot_approve_replacing_a_plugin() {
     use super::plugins::{approve, window};
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default()).with_control(rx);
+    let mut app = AddVectorApp::new(Session::new(), Default::default()).with_control(rx);
     let id = "test.ui.approval.replaced";
     let plain = |output: &str| {
-        wat::parse_str(vectorcraft_plugins::wat::returning(&format!(r#"{{"id":"{id}","name":"Plain","kind":"filter"}}"#), output)).unwrap()
+        wat::parse_str(add_vector_plugins::wat::returning(&format!(r#"{{"id":"{id}","name":"Plain","kind":"filter"}}"#), output)).unwrap()
     };
     let (first, other) = (plain(r#"{"objects":[]}"#), plain(r#"{"objects":[],"error":null}"#));
-    let installed = || vectorcraft_plugins::registry::get(id).map(|p| p.hash().to_string());
-    let first_hash = vectorcraft_plugins::permissions::sha256_hex(&first);
-    let data = vectorcraft_format::base64_encode(&other);
-    app.run("ui.installPlugin", json!({"dataBase64": vectorcraft_format::base64_encode(&first)})).unwrap();
+    let installed = || add_vector_plugins::registry::get(id).map(|p| p.hash().to_string());
+    let first_hash = add_vector_plugins::permissions::sha256_hex(&first);
+    let data = add_vector_format::base64_encode(&other);
+    app.run("ui.installPlugin", json!({"dataBase64": add_vector_format::base64_encode(&first)})).unwrap();
     assert_eq!(installed(), Some(first_hash.clone()));
     let mut h = window(app);
 
@@ -1994,22 +1994,22 @@ fn automation_cannot_approve_replacing_a_plugin() {
     // The person's question: a control request can't point its OK at other bytes, nor press it.
     let r = h.state_mut().run("ui.installPlugin", json!({"dataBase64": data})).unwrap();
     assert_eq!(r, json!({"pending": crate::dialogs::plugin::INSTALL_KIND}));
-    let evil = vectorcraft_format::base64_encode(&plain(r#"{"objects":[{"name":"x"}]}"#));
+    let evil = add_vector_format::base64_encode(&plain(r#"{"objects":[{"name":"x"}]}"#));
     let r = request_drawn(&mut h, &tx, "ui.dialog.set", json!({"fields": [{"field": "__params", "value": {"dataBase64": evil, "replace": true}}]}));
     assert_eq!(r["ok"], false, "{r}");
     let r = request_drawn(&mut h, &tx, "ui.dialog.confirm", json!({}));
     assert_eq!(r["ok"], false, "{r}");
     assert_eq!(installed(), Some(first_hash.clone()));
     approve(&mut h);
-    assert_eq!(installed(), Some(vectorcraft_plugins::permissions::sha256_hex(&other)), "the bytes the question showed");
+    assert_eq!(installed(), Some(add_vector_plugins::permissions::sha256_hex(&other)), "the bytes the question showed");
     h.state_mut().run("plugin.remove", json!({"id": id})).unwrap();
     // A module that asks for nothing still installs at once when automation asks.
     let free = "test.ui.approval.free";
-    let module = wat::parse_str(vectorcraft_plugins::wat::returning(&format!(r#"{{"id":"{free}","name":"Free","kind":"filter"}}"#), "{}")).unwrap();
-    let params = json!({"dataBase64": vectorcraft_format::base64_encode(&module)});
+    let module = wat::parse_str(add_vector_plugins::wat::returning(&format!(r#"{{"id":"{free}","name":"Free","kind":"filter"}}"#), "{}")).unwrap();
+    let params = json!({"dataBase64": add_vector_format::base64_encode(&module)});
     let r = request_drawn(&mut h, &tx, "engine.execute", json!({"command": "ui.installPlugin", "params": params}));
     assert!(r["result"]["pending"].is_null() && open_dialogs(h.state()).is_empty(), "{r}");
-    assert!(vectorcraft_plugins::registry::get(free).is_some());
+    assert!(add_vector_plugins::registry::get(free).is_some());
     h.state_mut().run("plugin.remove", json!({"id": free})).unwrap();
 }
 
@@ -2039,7 +2039,7 @@ fn injected_keys_and_pointer_input_cannot_approve_a_plugin_install() {
     use egui_kittest::kittest::{NodeT, Queryable};
     let refusal = "Only the person at the keyboard";
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default()).with_control(rx);
+    let mut app = AddVectorApp::new(Session::new(), Default::default()).with_control(rx);
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let id = "test.ui.approval.injected";
     let (bytes, data) = approval_module(id);
@@ -2085,7 +2085,7 @@ fn injected_keys_and_pointer_input_cannot_approve_a_plugin_install() {
 
     approve(&mut h);
     assert!(open_dialogs(h.state()).is_empty(), "{:?}", h.state().ui.status);
-    assert_eq!(vectorcraft_plugins::registry::granted(id).map(|g| g.hash), Some(vectorcraft_plugins::permissions::sha256_hex(&bytes)));
+    assert_eq!(add_vector_plugins::registry::granted(id).map(|g| g.hash), Some(add_vector_plugins::permissions::sha256_hex(&bytes)));
     h.state_mut().run("plugin.remove", json!({"id": id})).unwrap();
 }
 
@@ -2107,10 +2107,10 @@ fn automation_cannot_hand_files_or_urls_to_other_apps() {
         ..Default::default()
     };
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut app = VectorcraftApp::new(Session::new(), services).with_control(rx);
+    let mut app = AddVectorApp::new(Session::new(), services).with_control(rx);
     // The URLs a frame of the app asks the window to open: a link opens in the pass after the dialogs' pump.
     let ctx = crate::testing::ui_context();
-    let urls = |app: &mut VectorcraftApp| -> Vec<String> {
+    let urls = |app: &mut AddVectorApp| -> Vec<String> {
         let out = crate::testing::app_frame(app, &ctx, egui::RawInput::default());
         let opens =
             out.platform_output.commands.iter().filter_map(|c| if let egui::OutputCommand::OpenUrl(u) = c { Some(u.url.clone()) } else { None });

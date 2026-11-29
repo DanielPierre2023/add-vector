@@ -12,6 +12,9 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::{Arc, Weak};
 
+use add_vector_doc::{Document, NodeId, NodeKind, VariableKind};
+use add_vector_engine::DocState;
+use add_vector_engine::cmd::{VariableSort, VariableSortKey, variable_order};
 use craft::behavior::{ColumnKey, ColumnWidth, IconId, Selection, SelectionChange, keyed};
 use craft::host::PickRequest;
 use craft::keymap::CommandRef;
@@ -34,11 +37,8 @@ use craft::ui::table::Table;
 use craft::ui::text::TextField;
 use egui::Ui;
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, NodeId, NodeKind, VariableKind};
-use vectorcraft_engine::DocState;
-use vectorcraft_engine::cmd::{VariableSort, VariableSortKey, variable_order};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::caches::CanvasCache;
 use crate::file_asks::{self, Owner};
 
@@ -257,7 +257,7 @@ fn bound_objects(st: &DocState, name: &str) -> Vec<u64> {
 }
 
 /// A row click: highlight the row, and select what it drives (its bindings are left alone).
-pub(crate) fn click_row(app: &mut VectorcraftApp, name: &str, bound: &[u64]) {
+pub(crate) fn click_row(app: &mut AddVectorApp, name: &str, bound: &[u64]) {
     app.run("variable.highlight", json!({"variable": name})).ok();
     if !bound.is_empty() {
         app.run("select.set", json!({"ids": bound})).ok();
@@ -265,7 +265,7 @@ pub(crate) fn click_row(app: &mut VectorcraftApp, name: &str, bound: &[u64]) {
 }
 
 /// Select Bound Object: select what the highlighted variable drives; its bindings stay.
-pub(crate) fn select_bound_object(app: &mut VectorcraftApp) {
+pub(crate) fn select_bound_object(app: &mut AddVectorApp) {
     let ids = app.session.active().map(|st| highlighted_row(st).map(|h| bound_objects(st, &h))).unwrap_or_default().unwrap_or_default();
     if !ids.is_empty() {
         app.run("select.set", json!({"ids": ids})).ok();
@@ -286,7 +286,7 @@ struct Picked {
     selection_graph: bool,
 }
 
-fn picked(st: &vectorcraft_engine::DocState) -> Picked {
+fn picked(st: &add_vector_engine::DocState) -> Picked {
     let selected: Vec<u64> = st.selection.objects.iter().map(|i| i.0).collect();
     let selection_bound = selected.iter().any(|id| st.doc.variables.bindings.contains_key(&NodeId(*id)));
     let single_type = match selected.as_slice() {
@@ -304,19 +304,19 @@ fn picked(st: &vectorcraft_engine::DocState) -> Picked {
 }
 
 /// Delete Variable: the highlighted variable only (the command's default); the rest stay.
-pub(crate) fn delete_highlighted(app: &mut VectorcraftApp) {
+pub(crate) fn delete_highlighted(app: &mut AddVectorApp) {
     app.run("variable.delete", json!({})).ok();
 }
 
 /// Delete Data Set: the current one only (the command's default); the rest of the rows stay.
-pub(crate) fn delete_active_dataset(app: &mut VectorcraftApp) {
+pub(crate) fn delete_active_dataset(app: &mut AddVectorApp) {
     app.run("dataset.delete", json!({})).ok();
 }
 
 /// The Data Set box: a new name typed over the current data set's renames it with
 /// `dataset.rename`, in one undo step. The same name runs nothing, so no undo step is added; an
 /// empty or taken name is refused, and the status bar says why.
-pub(crate) fn rename_active_dataset(app: &mut VectorcraftApp, from: &str, to: &str) {
+pub(crate) fn rename_active_dataset(app: &mut AddVectorApp, from: &str, to: &str) {
     if from.is_empty() || to.trim() == from {
         return;
     }
@@ -423,7 +423,7 @@ enum Act {
 }
 
 /// Draw document variables, data sets and their two-row footer of capture and binding controls.
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let Some(st) = app.session.active() else {
         Text::new(tl!("No document")).shade(Shade::Muted).show(ui);
         return;
@@ -640,7 +640,7 @@ fn footer(ui: &mut Ui, states: &RowStates) -> Option<&'static str> {
 
 /// Runs the button or row of command `id`: the panel's own through [`run`], the rest as their menu
 /// items do.
-fn activate(app: &mut VectorcraftApp, id: &str) {
+fn activate(app: &mut AddVectorApp, id: &str) {
     match run(app, id, &json!({})) {
         Some(Err(e)) => app.status(e),
         Some(Ok(_)) => {}
@@ -649,12 +649,12 @@ fn activate(app: &mut VectorcraftApp, id: &str) {
 }
 
 /// The panel menu's rows.
-pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_app: &AddVectorApp) -> Vec<PanelRow> {
     MENU.iter().map(|id| if id.is_empty() { PanelRow::Separator } else { PanelRow::Command(CommandRef::new(*id)) }).collect()
 }
 
 /// The titles and enabled states of [`menu_rows`]: the rules the bottom bar follows too.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let rows = app.session.active().map(row_states);
     let locked = rows.as_ref().is_some_and(|s| s.locked);
     for id in MENU.iter().filter(|id| !id.is_empty()) {
@@ -664,8 +664,8 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// Runs the panel's own command `id` (`ui.variables.<row>`); `None` for any other id.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
-    let done = |act: fn(&mut VectorcraftApp), app: &mut VectorcraftApp| {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+    let done = |act: fn(&mut AddVectorApp), app: &mut AddVectorApp| {
         act(app);
         Ok(Value::Null)
     };
@@ -692,7 +692,7 @@ pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option
 
 /// Asks for a file to read with `filters` and runs `command` on it; a cancelled dialog does nothing
 /// → what [`file_asks::ask`] returns.
-fn ask_open(app: &mut VectorcraftApp, filters: &[(&str, &[&str])], command: &'static str) -> Value {
+fn ask_open(app: &mut AddVectorApp, filters: &[(&str, &[&str])], command: &'static str) -> Value {
     let request = filters.iter().fold(PickRequest::open("variables"), |r, (name, exts)| r.filter(*name, exts));
     file_asks::ask(app, request, Owner::Document, move |app, picked| match file_asks::open_params(&picked) {
         Some(mut params) => {
@@ -708,7 +708,7 @@ fn ask_open(app: &mut VectorcraftApp, filters: &[(&str, &[&str])], command: &'st
 
 /// Asks for a file `name` to write with `filters` and runs `command` with its path; a cancelled
 /// dialog does nothing → what [`file_asks::ask`] returns.
-fn ask_save(app: &mut VectorcraftApp, name: &str, filters: &[(&str, &[&str])], command: &'static str) -> Value {
+fn ask_save(app: &mut AddVectorApp, name: &str, filters: &[(&str, &[&str])], command: &'static str) -> Value {
     let request = filters.iter().fold(PickRequest::save("variables").file_name(name), |r, (name, exts)| r.filter(*name, exts));
     file_asks::ask(app, request, Owner::Document, move |app, picked| match picked.first_path() {
         Some(path) => app.run(command, json!({"path": path.to_string_lossy()})),
@@ -718,27 +718,27 @@ fn ask_save(app: &mut VectorcraftApp, name: &str, filters: &[(&str, &[&str])], c
 
 /// Import…: one file dialog for a CSV, TSV, TXT or XML file, and `variable.import` on the chosen
 /// file, which reads it by its extension.
-fn import_data_source(app: &mut VectorcraftApp) -> Value {
+fn import_data_source(app: &mut AddVectorApp) -> Value {
     ask_open(app, &[("Data sources", &["csv", "tsv", "txt", "xml"]), CSV, XML], "variable.import")
 }
 
 /// Import Data Sets…: a comma- or tab-separated file, and `dataset.import` on it.
-fn import_datasets(app: &mut VectorcraftApp) -> Value {
+fn import_datasets(app: &mut AddVectorApp) -> Value {
     ask_open(app, &[CSV], "dataset.import")
 }
 
 /// Export Data Sets…: a path, and `dataset.export` to it.
-fn export_datasets(app: &mut VectorcraftApp) -> Value {
+fn export_datasets(app: &mut AddVectorApp) -> Value {
     ask_save(app, "datasets.csv", &[("CSV", &["csv"])], "dataset.export")
 }
 
 /// Load Variable Library…: an XML file, and `variable.loadLibrary` on it.
-fn load_library(app: &mut VectorcraftApp) -> Value {
+fn load_library(app: &mut AddVectorApp) -> Value {
     ask_open(app, &[XML], "variable.loadLibrary")
 }
 
 /// Save Variable Library…: a path for an XML file, and `variable.saveLibrary` to it.
-fn save_library(app: &mut VectorcraftApp) -> Value {
+fn save_library(app: &mut AddVectorApp) -> Value {
     ask_save(app, "variables.xml", &[XML], "variable.saveLibrary")
 }
 
@@ -746,8 +746,8 @@ fn save_library(app: &mut VectorcraftApp) -> Value {
 mod tests {
     use super::*;
 
-    fn pick_variable_source(command: fn(&mut VectorcraftApp) -> Value, name: &str, bytes: &[u8]) -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default()));
+    fn pick_variable_source(command: fn(&mut AddVectorApp) -> Value, name: &str, bytes: &[u8]) -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(add_vector_engine::Session::new(), Default::default()));
         app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
         let picker = crate::tests::picks::scripted(&mut app);
         assert_eq!(command(&mut app), json!({"pending": "fileDialog"}));
@@ -758,7 +758,7 @@ mod tests {
     }
 
     fn browser_xml() -> String {
-        let mut source = vectorcraft_engine::Session::new();
+        let mut source = add_vector_engine::Session::new();
         source.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         source.execute("variable.define", &json!({"name": "Caption", "kind": "text"})).unwrap();
         source.execute("variable.saveLibrary", &json!({})).unwrap()["xml"].as_str().unwrap().to_owned()
@@ -789,8 +789,8 @@ mod tests {
     }
     use crate::i18n::LangExt;
 
-    fn app_with_data() -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+    fn app_with_data() -> AddVectorApp {
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 300, "height": 200})).unwrap();
         let t = app.session.execute("text.create", &json!({"x": 10, "y": 40, "text": "Alice"})).unwrap()["id"].as_u64().unwrap();
         app.session.execute("variable.define", &json!({"name": "Name", "kind": "text"})).unwrap();
@@ -812,7 +812,7 @@ mod tests {
             Self { ctx, time: 0.0 }
         }
 
-        fn frame(&mut self, app: &mut VectorcraftApp, events: Vec<egui::Event>) -> egui::FullOutput {
+        fn frame(&mut self, app: &mut AddVectorApp, events: Vec<egui::Event>) -> egui::FullOutput {
             self.time += 0.1;
             let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(320.0, 600.0));
             let input = egui::RawInput { events, time: Some(self.time), screen_rect: Some(screen), ..Default::default() };
@@ -822,7 +822,7 @@ mod tests {
         }
 
         /// The center of the panel's one text box, the Data Set box.
-        fn data_set_box(&mut self, app: &mut VectorcraftApp) -> egui::Pos2 {
+        fn data_set_box(&mut self, app: &mut AddVectorApp) -> egui::Pos2 {
             use egui::accesskit::Role;
             let nodes = self.nodes(app);
             let (_, node) = nodes.iter().find(|(_, n)| matches!(n.role(), Role::TextInput | Role::MultilineTextInput)).expect("the Data Set box");
@@ -830,7 +830,7 @@ mod tests {
         }
 
         /// Clicks the Data Set box, replaces its text with `text` and presses Enter.
-        fn type_name(&mut self, app: &mut VectorcraftApp, text: &str) {
+        fn type_name(&mut self, app: &mut AddVectorApp, text: &str) {
             use egui::{Event, Key, Modifiers, PointerButton};
             let pos = self.data_set_box(app);
             let (button, none) = (PointerButton::Primary, Modifiers::default());
@@ -844,18 +844,18 @@ mod tests {
         }
 
         /// The panel's accessibility nodes after two frames without input.
-        fn nodes(&mut self, app: &mut VectorcraftApp) -> Vec<(egui::accesskit::NodeId, egui::accesskit::Node)> {
+        fn nodes(&mut self, app: &mut AddVectorApp) -> Vec<(egui::accesskit::NodeId, egui::accesskit::Node)> {
             self.frame(app, vec![]);
             let out = self.frame(app, vec![]);
             out.platform_output.accesskit_update.expect("an accessibility tree").nodes
         }
 
         /// Clicks the center of `node`.
-        fn click(&mut self, app: &mut VectorcraftApp, node: &egui::accesskit::Node) {
+        fn click(&mut self, app: &mut AddVectorApp, node: &egui::accesskit::Node) {
             self.click_button(app, node, egui::PointerButton::Primary);
         }
 
-        fn click_button(&mut self, app: &mut VectorcraftApp, node: &egui::accesskit::Node, button: egui::PointerButton) {
+        fn click_button(&mut self, app: &mut AddVectorApp, node: &egui::accesskit::Node, button: egui::PointerButton) {
             use egui::{Event, Modifiers};
             let b = node.bounds().expect("bounds");
             let pos = egui::pos2((b.x0 + b.x1) as f32 * 0.5, (b.y0 + b.y1) as f32 * 0.5);
@@ -872,7 +872,7 @@ mod tests {
         egui::pos2((b.x0 + b.x1) as f32 * 0.5, (b.y0 + b.y1) as f32 * 0.5)
     }
 
-    fn open_row_menu(d: &mut Driver, app: &mut VectorcraftApp, name: &str) -> Vec<egui::accesskit::Node> {
+    fn open_row_menu(d: &mut Driver, app: &mut AddVectorApp, name: &str) -> Vec<egui::accesskit::Node> {
         let nodes = d.nodes(app);
         let row = nodes.iter().find(|(_, n)| n.role() == egui::accesskit::Role::ListItem && n.label() == Some(name)).expect("variable row");
         d.click_button(app, &row.1, egui::PointerButton::Secondary);
@@ -1088,12 +1088,12 @@ mod tests {
         assert!(!menu_button(&nodes, "Delete Variable").is_disabled());
     }
 
-    fn set_names(app: &mut VectorcraftApp) -> Vec<String> {
+    fn set_names(app: &mut AddVectorApp) -> Vec<String> {
         let sets = app.run("dataset.list", json!({})).unwrap();
         sets["datasets"].as_array().unwrap().iter().map(|d| d["name"].as_str().unwrap_or_default().to_string()).collect()
     }
 
-    fn undo_steps(app: &VectorcraftApp) -> usize {
+    fn undo_steps(app: &AddVectorApp) -> usize {
         app.session.active().unwrap().history.undo.len()
     }
 
@@ -1136,11 +1136,11 @@ mod tests {
         app.session.execute("layer.setProps", &json!({"id": alice.0, "name": "Bella"})).unwrap();
         app.session.execute("variable.define", &json!({"name": "age", "kind": "visibility"})).unwrap();
         app.session.execute("variable.bind", &json!({"variable": "age", "ids": [t]})).unwrap();
-        let listed = |app: &mut VectorcraftApp| -> Vec<String> {
+        let listed = |app: &mut AddVectorApp| -> Vec<String> {
             let list = app.run("variable.list", json!({})).unwrap();
             list["variables"].as_array().unwrap().iter().map(|v| v["name"].as_str().unwrap().to_string()).collect()
         };
-        let sort = |app: &VectorcraftApp| {
+        let sort = |app: &AddVectorApp| {
             let s = app.session.doc().unwrap().variables_sort;
             (s.by, s.descending)
         };
@@ -1174,7 +1174,7 @@ mod tests {
     /// clears the message.
     #[test]
     fn a_data_set_with_nothing_bound_shows_a_status_message() {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 300, "height": 200})).unwrap();
         let t = app.session.execute("text.create", &json!({"x": 10, "y": 40, "text": "x"})).unwrap()["id"].as_u64().unwrap();
         app.run("dataset.import", json!({"csv": "Name\nAnn\nBob\n"})).unwrap();
@@ -1206,13 +1206,13 @@ mod tests {
     /// Lock row reads Unlock Variables once they are locked.
     #[test]
     fn the_variables_menu_rows_follow_the_row_states() {
-        let states = |app: &VectorcraftApp| {
+        let states = |app: &AddVectorApp| {
             let mut states = CommandStates::default();
             menu_states(app, &mut states);
             states
         };
-        let on = |app: &VectorcraftApp, id: &str| states(app).get(&CommandRef::new(id)).is_some_and(CommandState::is_enabled);
-        let check = |app: &VectorcraftApp, rows: &[(&str, bool)], when: &str| {
+        let on = |app: &AddVectorApp, id: &str| states(app).get(&CommandRef::new(id)).is_some_and(CommandState::is_enabled);
+        let check = |app: &AddVectorApp, rows: &[(&str, bool)], when: &str| {
             for (id, want) in rows {
                 assert_eq!(on(app, id), *want, "{id} {when}");
             }
@@ -1238,7 +1238,7 @@ mod tests {
             [("variable.makeTextDynamic", false), ("variable.define", false), ("variable.rename", false), (DELETE_VARIABLE, false), (UNBIND, true)];
         check(&app, &locked, "while locked");
         assert_eq!(states(&app).get(&CommandRef::new(LOCK)), Some(&CommandState::new().title(tl!("Unlock Variables")).enabled(true)));
-        let none = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let none = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         check(&none, &[("variable.define", false), ("dataset.capture", false)], "without a document");
     }
 
@@ -1259,7 +1259,7 @@ mod tests {
     /// selection lands on what the row drives with the binding intact, and the others remain.
     #[test]
     fn selecting_and_deleting_act_on_the_highlighted_row_only() {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         app.session.execute("file.new", &json!({"width": 300, "height": 200})).unwrap();
         let a = app.session.execute("text.create", &json!({"x": 10, "y": 40, "text": "Alice"})).unwrap()["id"].as_u64().unwrap();
         let b = app.session.execute("text.create", &json!({"x": 10, "y": 80, "text": "Bob"})).unwrap()["id"].as_u64().unwrap();
@@ -1369,7 +1369,7 @@ mod tests {
 
     /// Draws a frame after `what` changed one of the rows' inputs, checks that the frame built the
     /// rows again and that they equal the rows the old per-frame build gives, and returns them.
-    fn rebuilt(d: &mut Driver, app: &mut VectorcraftApp, what: &str) -> Rc<Rows> {
+    fn rebuilt(d: &mut Driver, app: &mut AddVectorApp, what: &str) -> Rc<Rows> {
         let before = built();
         d.frame(app, vec![]);
         assert!(built() > before, "{what}: the frame drew the rows it kept");

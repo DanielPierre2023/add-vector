@@ -1,4 +1,4 @@
-use vectorcraft_engine::Session;
+use add_vector_engine::Session;
 
 use super::*;
 use crate::Services;
@@ -6,15 +6,15 @@ use crate::tests::picks::{cancel_dialog, close_shown, draw_dialogs, open_dialogs
 
 #[test]
 fn long_operation_busy_while_a_file_opens_or_a_background_save_runs() {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     assert!(!long_operation_busy(&app));
-    start(&mut app, "/art/Wait.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(10.0, 10.0), false));
+    start(&mut app, "/art/Wait.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(10.0, 10.0), false));
     assert!(long_operation_busy(&app));
     open_ready(&mut app);
     assert!(!long_operation_busy(&app));
     let (release, held) = std::sync::mpsc::channel::<()>();
     let services = Services { write_shared: Some(std::sync::Arc::new(|_: &str, _: &[u8]| Ok(()))), ..Default::default() };
-    app = VectorcraftApp::new(Session::new(), services);
+    app = AddVectorApp::new(Session::new(), services);
     crate::background::run(
         &mut app,
         true,
@@ -34,7 +34,7 @@ fn long_operation_busy_while_a_file_opens_or_a_background_save_runs() {
 }
 
 /// Wait until every file being opened has been read, keeping each result for [`poll`].
-fn wait_read(app: &mut VectorcraftApp) {
+fn wait_read(app: &mut AddVectorApp) {
     for p in &mut app.opening.pending {
         let (tx, done) = std::sync::mpsc::channel();
         // A reader that stopped without a result leaves the new channel closed too.
@@ -65,20 +65,20 @@ pub(crate) fn with_threads<R>(f: impl FnOnce() -> R) -> R {
 
 /// Wait until every file being opened has been read, then open the files that may open now.
 /// Whether the missing-fonts question is open once a frame has drawn the dialogs.
-fn asks_fonts(app: &mut VectorcraftApp) -> bool {
+fn asks_fonts(app: &mut AddVectorApp) -> bool {
     let ctx = app.ui_ctx.clone().expect("a window context");
     draw_dialogs(app, &ctx);
     open_dialogs(app).iter().any(|d| d.key.as_deref() == Some(crate::dialogs::missing_fonts::KIND))
 }
 
-pub(crate) fn open_ready(app: &mut VectorcraftApp) {
+pub(crate) fn open_ready(app: &mut AddVectorApp) {
     wait_read(app);
     poll(app);
 }
 
-fn install_importer(app: &mut VectorcraftApp, src: &str) {
+fn install_importer(app: &mut AddVectorApp, src: &str) {
     let wasm = wat::parse_str(src).unwrap();
-    app.run("plugin.install", json!({"dataBase64": vectorcraft_format::base64_encode(&wasm)})).unwrap();
+    app.run("plugin.install", json!({"dataBase64": add_vector_format::base64_encode(&wasm)})).unwrap();
 }
 
 /// A file for the importers below, in a folder of its own.
@@ -93,10 +93,10 @@ fn importer_file(tag: &str) -> (crate::tests_folder::Folder, String) {
 /// reported in a dialog.
 #[test]
 fn open_with_runs_the_importer_off_the_ui_thread() {
-    use vectorcraft_plugins::wat::{self as tpl, Given};
+    use add_vector_plugins::wat::{self as tpl, Given};
     let rect = r#"{"objects":[{"type":"path","path":{"subpaths":[{"closed":true,"anchors":[{"p":[10,20]},{"p":[110,20]},{"p":[110,70]},{"p":[10,70]}]}]}}]}"#;
     let (_dir, file) = importer_file("with");
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Services::default()));
     app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
     let params = r#"{"density":{"type":"number","min":0,"max":10,"default":4}}"#;
     install_importer(&mut app, &tpl::when_given(&tpl::importer("test.opening.with", r#"["tob"]"#, params), Given::Params, r#""density":7"#, rect));
@@ -124,9 +124,9 @@ fn open_with_runs_the_importer_off_the_ui_thread() {
 /// Cancel stops an importer that never returns, on the thread reading the file.
 #[test]
 fn cancel_stops_a_running_importer() {
-    use vectorcraft_plugins::wat as tpl;
+    use add_vector_plugins::wat as tpl;
     let (_dir, file) = importer_file("cancel");
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     // The importer never returns: it must not run on the calling thread.
     crate::tests_background::threaded(&mut app);
     app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
@@ -144,11 +144,11 @@ fn cancel_stops_a_running_importer() {
 /// dialog's document stays the active one.
 #[test]
 fn a_file_ready_while_a_dialog_is_open_waits_for_it_to_close() {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     app.run("file.new", json!({"width": 100, "height": 80})).unwrap();
     let (first, before) = (app.session.doc().unwrap().uid, app.session.documents().len());
     let question = show_question(&mut app);
-    start(&mut app, "/art/Second.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(120.0, 80.0), false));
+    start(&mut app, "/art/Second.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(120.0, 80.0), false));
     open_ready(&mut app);
     assert_eq!((app.session.documents().len(), app.session.doc().unwrap().uid), (before, first), "still the dialog's document");
     assert_eq!(app.opening.pending.len(), 1);
@@ -163,22 +163,22 @@ fn a_file_ready_while_a_dialog_is_open_waits_for_it_to_close() {
 /// the drag is not canceled.
 #[test]
 fn a_file_ready_during_a_drag_waits_for_it_to_end() {
-    use vectorcraft_tools::{PointerEvent, PointerKind};
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    use add_vector_tools::{PointerEvent, PointerKind};
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     let square = app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
     app.select_tool("selection");
-    let view = vectorcraft_engine::ViewInfo::default();
+    let view = add_vector_engine::ViewInfo::default();
     for (kind, x) in [(PointerKind::Down, 20.0), (PointerKind::Drag, 40.0), (PointerKind::Drag, 60.0)] {
         app.session.pointer(&PointerEvent::new(kind, x, 20.0), view).unwrap();
     }
-    start(&mut app, "/art/Second.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(120.0, 80.0), false));
+    start(&mut app, "/art/Second.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(120.0, 80.0), false));
     open_ready(&mut app);
     assert!(app.session.documents().len() == 1 && app.session.in_interaction(), "the file waits for the drag");
     app.session.pointer(&PointerEvent::new(PointerKind::Up, 60.0, 20.0), view).unwrap();
     poll(&mut app);
     assert_eq!(app.session.documents().len(), 2);
-    let moved = app.session.documents()[0].doc.node(vectorcraft_doc::NodeId(square)).and_then(|n| n.geometric_bounds());
+    let moved = app.session.documents()[0].doc.node(add_vector_doc::NodeId(square)).and_then(|n| n.geometric_bounds());
     assert_eq!(moved.map(|b| (b.x0, b.y0)), Some((50.0, 10.0)), "the drag was not canceled");
 }
 
@@ -186,8 +186,8 @@ fn a_file_ready_during_a_drag_waits_for_it_to_end() {
 /// to itself, waits for the drag to end: the drag still places its file.
 #[test]
 fn a_file_ready_during_a_place_cursor_drag_waits_for_it_to_end() {
-    use vectorcraft_tools::{PointerEvent, PointerKind};
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    use add_vector_tools::{PointerEvent, PointerKind};
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     let mut png = vec![];
     {
@@ -225,12 +225,12 @@ fn a_file_ready_during_a_place_cursor_drag_waits_for_it_to_end() {
             .map(|__b| png.extend_from_slice(&__b))
     }
     .unwrap();
-    app.run("file.place.queue", json!({"files": [{"name": "a.png", "dataBase64": vectorcraft_format::base64_encode(&png)}]})).unwrap();
-    let view = vectorcraft_engine::ViewInfo::default();
+    app.run("file.place.queue", json!({"files": [{"name": "a.png", "dataBase64": add_vector_format::base64_encode(&png)}]})).unwrap();
+    let view = add_vector_engine::ViewInfo::default();
     for (kind, x) in [(PointerKind::Down, 20.0), (PointerKind::Drag, 60.0)] {
         crate::canvas::dispatch(&mut app, &PointerEvent::new(kind, x, 20.0), view);
     }
-    start(&mut app, "/art/Second.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(120.0, 80.0), false));
+    start(&mut app, "/art/Second.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(120.0, 80.0), false));
     open_ready(&mut app);
     assert!(app.session.documents().len() == 1 && app.session.tool_busy(), "the file waits for the drag");
     crate::canvas::dispatch(&mut app, &PointerEvent::new(PointerKind::Up, 60.0, 20.0), view);
@@ -247,15 +247,15 @@ fn a_file_ready_during_a_place_cursor_drag_waits_for_it_to_end() {
 /// pointer after its second point.
 #[test]
 fn a_file_ready_during_a_preview_waits_for_it_to_end() {
-    use vectorcraft_tools::{PointerEvent, PointerKind};
-    let view = vectorcraft_engine::ViewInfo::default();
-    let click = |app: &mut VectorcraftApp, x: f64| {
+    use add_vector_tools::{PointerEvent, PointerKind};
+    let view = add_vector_engine::ViewInfo::default();
+    let click = |app: &mut AddVectorApp, x: f64| {
         for kind in [PointerKind::Down, PointerKind::Up] {
             crate::canvas::dispatch(app, &PointerEvent::new(kind, x, 20.0), view);
         }
     };
     for case in ["slider", "slider between clicks", "line"] {
-        let mut app = VectorcraftApp::new(Session::new(), Services::default());
+        let mut app = AddVectorApp::new(Session::new(), Services::default());
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         if case != "slider" {
             app.select_tool("dimension");
@@ -268,7 +268,7 @@ fn a_file_ready_during_a_preview_waits_for_it_to_end() {
             app.session.begin_interaction("Preview").unwrap();
         }
         assert_eq!(app.session.tool_busy(), case != "slider", "{case}");
-        start(&mut app, "/art/Second.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(120.0, 80.0), false));
+        start(&mut app, "/art/Second.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(120.0, 80.0), false));
         open_ready(&mut app);
         assert!(app.session.documents().len() == 1 && app.session.in_interaction(), "the file waits for the preview: {case}");
         if case == "line" {
@@ -287,26 +287,26 @@ fn a_file_ready_during_a_preview_waits_for_it_to_end() {
 /// switches documents.
 #[test]
 fn a_file_ready_between_a_tools_clicks_opens() {
-    use vectorcraft_tools::{PointerEvent, PointerKind};
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    use add_vector_tools::{PointerEvent, PointerKind};
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.select_tool("dimension");
-    let view = vectorcraft_engine::ViewInfo::default();
-    let click = |app: &mut VectorcraftApp, x: f64| {
+    let view = add_vector_engine::ViewInfo::default();
+    let click = |app: &mut AddVectorApp, x: f64| {
         for kind in [PointerKind::Down, PointerKind::Up] {
             crate::canvas::dispatch(app, &PointerEvent::new(kind, x, 20.0), view);
         }
     };
     click(&mut app, 20.0);
     assert!(app.session.tool_busy() && !app.session.in_interaction(), "the first point waits for the second");
-    start(&mut app, "/art/Second.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(400.0, 300.0), false));
+    start(&mut app, "/art/Second.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(400.0, 300.0), false));
     open_ready(&mut app);
     assert_eq!(app.session.documents().len(), 2, "the file opens after one click");
     assert!(!app.session.tool_busy(), "the tool starts afresh");
     click(&mut app, 20.0);
     click(&mut app, 80.0);
     assert!(app.session.tool_busy() && !app.session.in_interaction(), "the second point waits for the line's place");
-    start(&mut app, "/art/Third.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(120.0, 80.0), false));
+    start(&mut app, "/art/Third.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(120.0, 80.0), false));
     open_ready(&mut app);
     assert_eq!(app.session.documents().len(), 3, "the file opens after two clicks");
     assert!(!app.session.tool_busy() && !app.session.in_interaction(), "the tool starts afresh");
@@ -316,10 +316,10 @@ fn a_file_ready_between_a_tools_clicks_opens() {
 
 #[test]
 fn a_file_read_off_the_ui_thread_opens_as_one_read_at_once() {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
-    let mut d = vectorcraft_doc::Document::new(120.0, 80.0);
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
+    let mut d = add_vector_doc::Document::new(120.0, 80.0);
     d.title = "Poster".into();
-    let bytes = vectorcraft_format::save(&d, false);
+    let bytes = add_vector_format::save(&d, false);
     let before = app.session.documents().len();
     let r = start(&mut app, "/art/Poster.vectorcraft", bytes);
     assert_eq!(r["background"], true);
@@ -331,7 +331,7 @@ fn a_file_read_off_the_ui_thread_opens_as_one_read_at_once() {
     assert_eq!((st.path.as_deref(), st.doc.artboards[0].rect.width()), (Some("/art/Poster.vectorcraft"), 120.0));
     assert_eq!(app.ui.recent_files.first().map(String::as_str), Some("/art/Poster.vectorcraft"));
     // A file that can't be read: reported, nothing opened, not a recent file.
-    start(&mut app, "/art/Broken.vectorcraft", b"{\"format\":\"vectorcraft\"".to_vec());
+    start(&mut app, "/art/Broken.vectorcraft", b"{\"format\":\"add-vector\"".to_vec());
     open_ready(&mut app);
     assert_eq!(app.session.documents().len(), before + 1);
     assert!(app.ui.status.starts_with("Couldn't open Broken.vectorcraft"), "{}", app.ui.status);
@@ -387,7 +387,7 @@ fn a_file_read_off_the_ui_thread_has_its_links_and_type_as_one_read_at_once() {
         .unwrap();
         out
     };
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Services::default()));
     app.session.execute("file.new", &json!({"width": 400, "height": 300})).unwrap();
     for (name, format) in [("a.tif", Tiff), ("b.bmp", Bmp), ("c.jpg", Jpeg), ("gone.png", Png), ("changed.png", Png)] {
         std::fs::write(file(&before, name), picture(format, [200, 40, 40])).unwrap();
@@ -408,7 +408,7 @@ fn a_file_read_off_the_ui_thread_has_its_links_and_type_as_one_read_at_once() {
     std::fs::rename(&before, &after).unwrap();
     let path = file(&after, "poster.vectorcraft");
     let bytes = std::fs::read(&path).unwrap();
-    let asked = |app: &VectorcraftApp| open_dialogs(app).pop().map(|d| (d.key, d.fields));
+    let asked = |app: &AddVectorApp| open_dialogs(app).pop().map(|d| (d.key, d.fields));
     for update in ["askWhenModified", "automatically"] {
         app.session.prefs.update_links = update.into();
         let r = crate::io::open_bytes(&mut app, &path, &bytes, Some(path.clone())).unwrap();
@@ -431,12 +431,12 @@ fn a_file_read_off_the_ui_thread_has_its_links_and_type_as_one_read_at_once() {
 /// started in, not the desktop's access of the frame it finishes in.
 #[test]
 fn a_file_opened_under_automation_roots_finishes_under_them() {
-    use vectorcraft_engine::file_access;
+    use add_vector_engine::file_access;
     let dir = crate::tests_folder::Folder::new("opening-scope");
     let roots = file_access::AutomationRoots::new(&[dir.as_path()], &[]).unwrap();
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     file_access::confine(roots.as_ref(), || {
-        start(&mut app, "/art/Scoped.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(10.0, 10.0), false))
+        start(&mut app, "/art/Scoped.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(10.0, 10.0), false))
     });
     let scope = app.opening.pending[0].scope.clone();
     assert!(scope.run(file_access::current).is_some(), "the roots go with the open");
@@ -445,8 +445,8 @@ fn a_file_opened_under_automation_roots_finishes_under_them() {
 /// A file asked for again while it is still being read is not read a second time (#3455).
 #[test]
 fn a_file_asked_for_again_while_it_is_read_opens_once() {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
-    let bytes = vectorcraft_format::save(&vectorcraft_doc::Document::new(120.0, 80.0), false);
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
+    let bytes = add_vector_format::save(&add_vector_doc::Document::new(120.0, 80.0), false);
     start(&mut app, "/art/Poster.vectorcraft", bytes);
     assert_eq!(crate::io::open_file(&mut app, "/art/Poster.vectorcraft", true).unwrap(), Value::Null);
     assert_eq!(app.opening.pending.len(), 1);
@@ -460,7 +460,7 @@ fn a_file_asked_for_again_while_it_is_read_opens_once() {
 #[test]
 fn a_queued_reopen_that_asks_holds_back_files_ready_to_open() {
     let dir = crate::tests_folder::Folder::new("opening-queued");
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
     let (doc, other) = (dir.join("doc.vectorcraft"), dir.join("other.vectorcraft"));
     let (doc, other) = (doc.to_string_lossy().into_owned(), other.to_string_lossy().into_owned());
@@ -476,7 +476,7 @@ fn a_queued_reopen_that_asks_holds_back_files_ready_to_open() {
     assert_eq!(app.opening.activate.len(), 2);
     app.session.execute("file.close", &json!({"index": 1})).unwrap();
     app.session.execute("file.close", &json!({"index": 0})).unwrap();
-    start(&mut app, "/art/Other.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(120.0, 80.0), false));
+    start(&mut app, "/art/Other.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(120.0, 80.0), false));
     // The other file is read; it waits for the dialog meanwhile.
     open_ready(&mut app);
     assert_eq!(app.opening.pending.len(), 1);
@@ -492,14 +492,14 @@ fn a_queued_reopen_that_asks_holds_back_files_ready_to_open() {
 /// about its fonts holds back the second, so the question acts on its own document (#5369).
 #[test]
 fn a_file_that_opens_and_asks_holds_back_the_next_one_ready() {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.run("text.create", json!({"x": 10, "y": 40, "text": "Type", "font": "No Such Font Family"})).unwrap();
-    let asks = vectorcraft_format::save(&app.session.doc().unwrap().doc, false);
+    let asks = add_vector_format::save(&app.session.doc().unwrap().doc, false);
     app.session.execute("file.close", &json!({})).unwrap();
     let question = show_question(&mut app);
     start(&mut app, "/art/Asks.vectorcraft", asks);
-    start(&mut app, "/art/Plain.vectorcraft", vectorcraft_format::save(&vectorcraft_doc::Document::new(120.0, 80.0), false));
+    start(&mut app, "/art/Plain.vectorcraft", add_vector_format::save(&add_vector_doc::Document::new(120.0, 80.0), false));
     // Both files are read; they wait for the dialog meanwhile.
     open_ready(&mut app);
     assert_eq!(app.opening.pending.len(), 2);
@@ -511,14 +511,14 @@ fn a_file_that_opens_and_asks_holds_back_the_next_one_ready() {
 }
 
 /// Makes every file being read old enough for its window.
-fn age(app: &mut VectorcraftApp) {
+fn age(app: &mut AddVectorApp) {
     for p in &mut app.opening.pending {
         p.started -= 2.0 * crate::export_progress::DELAY;
     }
 }
 
 /// Draws the progress window → the texts it drew.
-fn progress(app: &mut VectorcraftApp, ctx: &egui::Context) -> String {
+fn progress(app: &mut AddVectorApp, ctx: &egui::Context) -> String {
     let mut out = ctx.run_ui(egui::RawInput::default(), |ui| crate::export_progress::show(app, ui));
     out.textures_delta.clear();
     let mut texts = String::new();
@@ -533,9 +533,9 @@ fn progress(app: &mut VectorcraftApp, ctx: &egui::Context) -> String {
 
 /// A document's bytes, `title` naming it.
 fn bytes(title: &str) -> Vec<u8> {
-    let mut d = vectorcraft_doc::Document::new(120.0, 80.0);
+    let mut d = add_vector_doc::Document::new(120.0, 80.0);
     d.title = title.into();
-    vectorcraft_format::save(&d, false)
+    add_vector_format::save(&d, false)
 }
 
 /// #5930: a file that takes a while to open shows a progress window with its name and a moving
@@ -543,7 +543,7 @@ fn bytes(title: &str) -> Vec<u8> {
 /// says it waits.
 #[test]
 fn a_file_that_takes_a_while_to_open_shows_a_progress_window() {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     // The app's clock stands still: a read is only old enough for its window after `age`.
     app.now_override = Some(0.0);
     let ctx = crate::testing::ui_context();
@@ -575,7 +575,7 @@ fn a_file_that_takes_a_while_to_open_shows_a_progress_window() {
 /// has been read, and the status bar no longer says it is opening.
 #[test]
 fn cancelling_an_open_opens_nothing() {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     assert!(!crate::menus::enabled(&app, "file.cancelOpen"));
     let before = app.session.documents().len();
     start(&mut app, "/art/Big.vectorcraft", bytes("Big"));

@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
+use add_vector_color::Paint;
+use add_vector_doc::{AppearanceItem, Node, NodeKind};
+use add_vector_geom::Rect;
+use add_vector_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 use serde_json::{Value, json};
-use vectorcraft_color::Paint;
-use vectorcraft_doc::{AppearanceItem, Node, NodeKind};
-use vectorcraft_geom::Rect;
-use vectorcraft_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
 use crate::*;
 
@@ -62,7 +62,7 @@ fn png(w: u32, h: u32, rgba: [u8; 4], ppi: Option<f64>) -> Vec<u8> {
 }
 
 fn file(name: &str, bytes: &[u8]) -> Value {
-    json!({ "name": name, "dataBase64": vectorcraft_format::base64_encode(bytes) })
+    json!({ "name": name, "dataBase64": add_vector_format::base64_encode(bytes) })
 }
 
 /// `file.place` of `bytes` named `name`, with `extra` params.
@@ -88,12 +88,12 @@ fn close(a: f64, b: f64) -> bool {
 
 fn serialize(s: &mut Session, format: &str) -> Vec<u8> {
     let v = s.execute("document.serialize", &json!({"format": format})).unwrap();
-    vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap()
+    add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap()
 }
 
 fn eps_of(s: &mut Session) -> Vec<u8> {
     let v = s.execute("document.exportEps", &json!({})).unwrap();
-    vectorcraft_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap()
+    add_vector_format::base64_decode(v["dataBase64"].as_str().unwrap()).unwrap()
 }
 
 /// `file.place.info`'s width and height for `bytes` named `name`, with `extra` params.
@@ -106,10 +106,10 @@ fn info_size(s: &mut Session, name: &str, bytes: &[u8], extra: Value) -> (f64, f
     (r["width"].as_f64().unwrap(), r["height"].as_f64().unwrap())
 }
 
-/// The bounds of what the active document's art draws ([`vectorcraft_render::encode::art_bounds`])
+/// The bounds of what the active document's art draws ([`add_vector_render::encode::art_bounds`])
 /// lie within a millionth of a point of `want`.
 fn drawn_at(s: &Session, want: Rect) -> bool {
-    let b = vectorcraft_render::encode::art_bounds(&s.doc().unwrap().doc).unwrap_or_default();
+    let b = add_vector_render::encode::art_bounds(&s.doc().unwrap().doc).unwrap_or_default();
     [b.x0 - want.x0, b.y0 - want.y0, b.x1 - want.x1, b.y1 - want.y1].iter().all(|d| d.abs() < 1e-6)
 }
 
@@ -202,7 +202,7 @@ fn svg_with_a_data_png_renders_and_leaves_the_clipboard_alone() {
     s.execute("select.set", &json!({"ids": [rect]})).unwrap();
     s.execute("edit.copy", &json!({})).unwrap();
     let clipboard = s.clipboard.clone();
-    let red = vectorcraft_format::base64_encode(&png(4, 2, [255, 0, 0, 255], None));
+    let red = add_vector_format::base64_encode(&png(4, 2, [255, 0, 0, 255], None));
     let svg = format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><image width="40" height="20" href="data:image/png;base64,{red}"/><rect width="10" height="10" fill="#0000ff"/></svg>"##
     );
@@ -216,7 +216,7 @@ fn svg_with_a_data_png_renders_and_leaves_the_clipboard_alone() {
     let doc = &s.doc().unwrap().doc;
     assert!(doc.images.len() == 1, "the embedded image joined the document");
     // The group spans 80..120 × 90..110: blue square top left, red image elsewhere.
-    let img = vectorcraft_testkit::raster::render_region(doc, Rect::new(80.0, 90.0, 120.0, 110.0), 1.0);
+    let img = add_vector_testkit::raster::render_region(doc, Rect::new(80.0, 90.0, 120.0, 110.0), 1.0);
     assert_eq!(img.over_white(30, 15), [255, 0, 0]);
     assert_eq!(img.over_white(4, 4), [0, 0, 255]);
 }
@@ -250,8 +250,8 @@ fn replace_keeps_the_transform_and_the_stacking_place() {
 #[test]
 fn replace_needs_exactly_one_selected_object() {
     let mut s = session();
-    let r = s
-        .execute("file.place", &json!({"replace": true, "name": "b.png", "dataBase64": vectorcraft_format::base64_encode(&png(2, 2, [0; 4], None))}));
+    let r =
+        s.execute("file.place", &json!({"replace": true, "name": "b.png", "dataBase64": add_vector_format::base64_encode(&png(2, 2, [0; 4], None))}));
     assert!(r.unwrap_err().to_string().contains("select the one object"));
 }
 
@@ -314,7 +314,7 @@ fn a_file_read_apart_from_the_session_places_as_file_place_does() {
         assert_eq!(b.place_read(read).map_err(|e| e.to_string()), at_once, "{name}: the same reply");
         let (sa, sb) = (a.doc().unwrap(), b.doc().unwrap());
         // `file.new` stamps each document with the second it was made in, which can differ by one.
-        let undated = |d: &vectorcraft_doc::Document| {
+        let undated = |d: &add_vector_doc::Document| {
             let mut d = d.clone();
             d.metadata.created = None;
             d
@@ -401,7 +401,7 @@ fn a_file_read_apart_from_the_session_replaces_what_was_selected_when_place_star
 
 /// Every open document with its art, selection and undo steps, and the journal, tool and tool
 /// options: what a refused hand-off leaves as it was.
-type Snapshot = (Vec<(u64, Arc<vectorcraft_doc::Document>, Vec<NodeId>, usize)>, usize, &'static str, Value);
+type Snapshot = (Vec<(u64, Arc<add_vector_doc::Document>, Vec<NodeId>, usize)>, usize, &'static str, Value);
 
 fn snapshot(s: &Session) -> Snapshot {
     let docs = s.documents().iter().map(|d| (d.uid, d.doc.clone(), d.selection.objects.clone(), d.history.undo.len())).collect();
@@ -492,9 +492,9 @@ fn files_read_for_the_place_cursor_apart_from_the_session_load_it_only_in_their_
 /// it), so placing the read file does not decode the image again; an embedded image has none.
 #[test]
 fn a_linked_image_keeps_the_preview_made_when_its_file_was_read() {
-    let blob = vectorcraft_doc::ImageBlob::new("image/png", png(600, 300, [9, 9, 9, 255], None)).with_proxy();
+    let blob = add_vector_doc::ImageBlob::new("image/png", png(600, 300, [9, 9, 9, 255], None)).with_proxy();
     let made = blob.proxy.clone().unwrap();
-    let mut d = vectorcraft_doc::Document::new(100.0, 100.0);
+    let mut d = add_vector_doc::Document::new(100.0, 100.0);
     cmd::links::store_image(&mut d, "linked", blob.clone(), true);
     assert!(d.images["linked"].proxy.as_ref().is_some_and(|p| Arc::ptr_eq(p, &made)), "the preview it was read with");
     cmd::links::store_image(&mut d, "embedded", blob, false);
@@ -506,10 +506,10 @@ fn a_linked_image_keeps_the_preview_made_when_its_file_was_read() {
 #[test]
 fn keeping_an_image_decodes_nothing() {
     let bytes = png(600, 300, [9, 9, 9, 255], None);
-    let mut d = vectorcraft_doc::Document::new(100.0, 100.0);
-    cmd::links::store_image(&mut d, "k", vectorcraft_doc::ImageBlob::new("image/png", bytes.clone()), true);
+    let mut d = add_vector_doc::Document::new(100.0, 100.0);
+    cmd::links::store_image(&mut d, "k", add_vector_doc::ImageBlob::new("image/png", bytes.clone()), true);
     assert!(d.images["k"].proxy.is_none(), "no preview is made here");
-    let read = vectorcraft_doc::ImageBlob::new("image/png", bytes).with_proxy();
+    let read = add_vector_doc::ImageBlob::new("image/png", bytes).with_proxy();
     let made = read.proxy.clone().unwrap();
     cmd::links::store_image(&mut d, "k", read, true);
     assert!(d.images["k"].proxy.as_ref().is_some_and(|p| Arc::ptr_eq(p, &made)), "the preview it was read with");
@@ -652,7 +652,7 @@ fn pdf_pages_and_native_artboards_place_as_clipped_groups() {
         assert!(matches!(g.kind, NodeKind::Group { clip: true, .. }), "{name}: clipped to the page");
         let r = place(&mut s, name, bytes, json!({"page": 2, "crop": "bounding"}));
         assert!((r["width"].as_f64().unwrap() - 20.0).abs() < 1.5, "{name}: the art's bounds: {r}");
-        let err = s.execute("file.place", &json!({"name": name, "dataBase64": vectorcraft_format::base64_encode(bytes), "page": 3})).unwrap_err();
+        let err = s.execute("file.place", &json!({"name": name, "dataBase64": add_vector_format::base64_encode(bytes), "page": 3})).unwrap_err();
         assert!(err.to_string().contains("has 2"), "{name}: {err}");
     }
 }
@@ -665,7 +665,7 @@ fn bounding_native_placement_measures_aligned_point_type() {
         let square = src.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 180, "height": 180})).unwrap()["id"].clone();
         src.execute("paint.setStroke", &json!({"id": square, "none": true})).unwrap();
         src.execute("text.create", &json!({"text": "Sample test", "x": x, "y": 150, "size": 18, "justify": justify})).unwrap();
-        let shown = vectorcraft_render::encode::art_bounds(&src.doc().unwrap().doc).unwrap();
+        let shown = add_vector_render::encode::art_bounds(&src.doc().unwrap().doc).unwrap();
         let width = node(&src, &square).geometric_bounds().unwrap().width();
         assert!(close(shown.width(), width), "the {justify}-aligned text starts inside the square");
         let native = serialize(&mut src, "vectorcraft");
@@ -674,7 +674,7 @@ fn bounding_native_placement_measures_aligned_point_type() {
         let r = place(&mut placed, "aligned.vectorcraft", &native, json!({"crop": "bounding", "link": false}));
         assert!(close(r["width"].as_f64().unwrap(), width), "{justify}: {r}");
         placed.execute("object.setBounds", &json!({"width": width, "proportional": true})).unwrap();
-        let after = vectorcraft_render::encode::art_bounds(&placed.doc().unwrap().doc).unwrap();
+        let after = add_vector_render::encode::art_bounds(&placed.doc().unwrap().doc).unwrap();
         assert!(close(after.width(), shown.width()), "{justify}: {shown:?} became {after:?}");
     }
 }
@@ -688,7 +688,7 @@ fn bounding_box_placement_measures_only_the_art_that_shows() {
     let native = serialize(&mut src, "vectorcraft");
     let svg = br#"<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><g><rect x="20" y="20" width="40" height="40"/><rect x="100" y="100" width="170" height="42" style="display:none"/></g></svg>"#;
     // The sample's group `Pair` has a hidden member 42 pt tall; what shows is 170 × 40 pt.
-    let sample = vectorcraft_testkit::ai::eps(&vectorcraft_testkit::ai::sample_data(), vectorcraft_testkit::ai::page_ps());
+    let sample = add_vector_testkit::ai::eps(&add_vector_testkit::ai::sample_data(), add_vector_testkit::ai::page_ps());
     let cases: [(&str, &[u8], (f64, f64)); 4] = [
         ("pair.eps", &eps, (shown.width(), shown.height())),
         ("pair.vectorcraft", &native, (shown.width(), shown.height())),
@@ -715,7 +715,7 @@ fn bounding_box_placement_counts_a_drop_shadow() {
     let id = src.execute("shape.rectangle", &json!({"x": 20, "y": 20, "width": 40, "height": 40})).unwrap()["id"].clone();
     let square = node(&src, &id).visual_bounds().unwrap();
     src.execute("effect.apply", &json!({"effect": "stylize.dropShadow", "ids": [id], "params": {"x": 8, "y": 0, "blur": 0}})).unwrap();
-    let export = vectorcraft_render::encode::art_bounds(&src.doc().unwrap().doc).unwrap();
+    let export = add_vector_render::encode::art_bounds(&src.doc().unwrap().doc).unwrap();
     assert!(export.width() > square.width() + 7.0, "{export:?}");
     let eps = eps_of(&mut src);
     let native = serialize(&mut src, "vectorcraft");
@@ -1023,9 +1023,9 @@ fn a_placed_brush_whose_art_uses_a_renamed_image_is_copied() {
         s.edit("Brush", |d, _| {
             d.images.insert(
                 "k".into(),
-                vectorcraft_doc::ImageBlob { mime: "image/png".into(), bytes: Arc::new(png), proxy: None, file_font: Default::default() },
+                add_vector_doc::ImageBlob { mime: "image/png".into(), bytes: Arc::new(png), proxy: None, file_font: Default::default() },
             );
-            let im = vectorcraft_doc::ImageObject {
+            let im = add_vector_doc::ImageObject {
                 key: "k".into(),
                 width: 2,
                 height: 1,
@@ -1035,8 +1035,8 @@ fn a_placed_brush_whose_art_uses_a_renamed_image_is_copied() {
                 pixels: None,
             };
             let art = Node::new(d.alloc_id(), NodeKind::Image(Box::new(im)));
-            let brush = vectorcraft_brush::Scatter { art, ..Default::default() };
-            vectorcraft_brush::store(d, &[vectorcraft_brush::Brush { name: "Speck".into(), kind: vectorcraft_brush::BrushKind::Scatter(brush) }]);
+            let brush = add_vector_brush::Scatter { art, ..Default::default() };
+            add_vector_brush::store(d, &[add_vector_brush::Brush { name: "Speck".into(), kind: add_vector_brush::BrushKind::Scatter(brush) }]);
             Ok(())
         })
         .unwrap();
@@ -1055,7 +1055,7 @@ fn a_placed_brush_whose_art_uses_a_renamed_image_is_copied() {
     assert_eq!(brush_of(&second).as_deref(), Some("Speck 2"));
     let doc = &s.doc().unwrap().doc;
     let key = |name: &str| {
-        let Some(vectorcraft_brush::Brush { kind: vectorcraft_brush::BrushKind::Scatter(b), .. }) = vectorcraft_brush::find(doc, name) else {
+        let Some(add_vector_brush::Brush { kind: add_vector_brush::BrushKind::Scatter(b), .. }) = add_vector_brush::find(doc, name) else {
             panic!("{name}")
         };
         let NodeKind::Image(im) = &b.art.kind else { panic!("{name}: {:?}", b.art.kind_label()) };
@@ -1110,7 +1110,7 @@ fn info_reports_size_resolution_colour_mode_and_link() {
     assert_eq!((info["colorMode"].as_str(), info["pixelWidth"].as_u64()), (Some("Grayscale"), Some(300)));
     assert_eq!(info["ppi"], json!([300.0, 300.0]));
     assert!(close(info["width"].as_f64().unwrap(), 72.0));
-    let thumb = craft_image_codecs::decode(&vectorcraft_format::base64_decode(info["thumbnailBase64"].as_str().unwrap()).unwrap())
+    let thumb = craft_image_codecs::decode(&add_vector_format::base64_decode(info["thumbnailBase64"].as_str().unwrap()).unwrap())
         .map(|__cimg| {
             let (__w, __h) = __cimg.dimensions();
             match (__cimg.layout(), __cimg.sample_type()) {
@@ -1130,7 +1130,7 @@ fn info_reports_size_resolution_colour_mode_and_link() {
     assert_eq!((thumb.width(), thumb.height()), (16, 8));
     assert!(top_children(&s).is_empty(), "info places nothing");
     // A path is linked by default.
-    let path = std::env::temp_dir().join(format!("vectorcraft-place-{}.png", std::process::id()));
+    let path = std::env::temp_dir().join(format!("add-vector-place-{}.png", std::process::id()));
     std::fs::write(&path, &gray).unwrap();
     let path = path.to_string_lossy().to_string();
     let r = s.execute("file.place", &json!({"path": path})).unwrap();
@@ -1179,7 +1179,7 @@ fn a_queue_of_3_with_click_drag_and_esc_places_2() {
 /// one it links to, is not read then. One loaded outside any roots places as before.
 #[test]
 fn the_place_cursor_places_within_the_roots_it_was_loaded_in() {
-    let base = std::env::temp_dir().join(format!("vectorcraft-place-roots-{}", std::process::id()));
+    let base = std::env::temp_dir().join(format!("add-vector-place-roots-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("in")).unwrap();
     let outside = base.join("outside.png");
@@ -1224,13 +1224,13 @@ fn a_click_of_the_place_cursor_asks_the_frontend_to_place_the_file_when_asked_to
     let reqs = s.pointer(&PointerEvent::new(PointerKind::Up, 10.0, 10.0), view).unwrap();
     let [UiRequest::Place(p)] = &reqs[..] else { panic!("{reqs:?}") };
     assert_eq!(p["rect"], json!([10.0, 10.0, 40.0, 20.0]));
-    assert_eq!(p[vectorcraft_tools::place::SOURCE_INDEX], 0);
-    assert_eq!(p[vectorcraft_tools::place::CLICK], true);
+    assert_eq!(p[add_vector_tools::place::SOURCE_INDEX], 0);
+    assert_eq!(p[add_vector_tools::place::CLICK], true);
     assert!(top_children(&s).is_empty(), "the frontend places it");
     assert_eq!(s.tool_options()["names"], json!(["b.png"]), "the cursor goes on to the next file");
     // The frontend consumes the private source identity before placing the file.
     let mut p = p.clone();
-    for key in [vectorcraft_tools::place::SOURCE_INDEX, vectorcraft_tools::place::CLICK] {
+    for key in [add_vector_tools::place::SOURCE_INDEX, add_vector_tools::place::CLICK] {
         p.as_object_mut().unwrap().remove(key);
     }
     s.execute("file.place", &p).unwrap();
@@ -1313,7 +1313,7 @@ fn the_place_queue_skips_an_image_whose_pixels_cant_be_read() {
 /// headless, a click on it places nothing.
 #[test]
 fn the_place_queue_keeps_an_encrypted_pdf() {
-    use vectorcraft_testkit::pdf::{PdfPage, pdf};
+    use add_vector_testkit::pdf::{PdfPage, pdf};
     let locked = pdf(&[PdfPage::new(100.0, 50.0, "0 g 0 0 10 10 re f")], Some("pw"));
     let p = json!({"files": [file("locked.pdf", &locked), file("a.png", &png(40, 20, [9, 9, 9, 255], None))], "thumbnail": 8});
     let (mut a, mut b) = (session(), session());
@@ -1380,20 +1380,20 @@ fn the_place_queue_draws_a_thumbnail_without_decoding_the_image_again() {
     }
     .unwrap();
     let p = json!({"files": [file("q.png", &bytes)], "link": false, "thumbnail": 64});
-    let decodes = vectorcraft_render::image_decodes();
+    let decodes = add_vector_render::image_decodes();
     let r = session().execute("file.place.queue", &p).unwrap();
     assert!(r["files"][0]["thumbnailBase64"].as_str().is_some_and(|t| !t.is_empty()), "{r}");
-    assert_eq!(vectorcraft_render::image_decodes(), decodes, "the thumbnail is drawn without a decode");
+    assert_eq!(add_vector_render::image_decodes(), decodes, "the thumbnail is drawn without a decode");
 }
 
 #[test]
 fn bad_place_params_are_errors() {
     let mut s = session();
-    let ok = vectorcraft_format::base64_encode(&png(2, 2, [0; 4], None));
+    let ok = add_vector_format::base64_encode(&png(2, 2, [0; 4], None));
     for p in [
         json!({}),
         json!({"name": "x.png", "dataBase64": "%%%"}),
-        json!({"name": "notes.xyz", "dataBase64": vectorcraft_format::base64_encode(b"hello")}),
+        json!({"name": "notes.xyz", "dataBase64": add_vector_format::base64_encode(b"hello")}),
         json!({"name": "x.png", "dataBase64": ok, "rect": [0, 0, 0, 10]}),
         json!({"name": "x.png", "dataBase64": ok, "at": [1e12, 0]}),
         json!({"name": "x.png", "dataBase64": ok, "page": 0}),

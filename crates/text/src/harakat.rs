@@ -20,9 +20,9 @@
 //! point ([`diacritic_mark_boundary`]), so a mark set apart from its letter takes its own values
 //! the same way it takes its own paint.
 
+use add_vector_doc::CharStyle;
 use skrifa::raw::TableProvider;
 use skrifa::raw::tables::layout::ClassDef;
-use vectorcraft_doc::CharStyle;
 
 use crate::fontdb::FontFace;
 

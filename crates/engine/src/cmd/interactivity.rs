@@ -7,8 +7,8 @@
 //! While read roots are in force, a reply names a linked file outside them by its file name alone
 //! ([`links::shown_script`]), and `removeFile` also takes that name for it.
 
+use add_vector_doc::{Document, LinkInfo, MAX_SVG_SCRIPTS, NodeId, SVG_EVENTS};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Document, LinkInfo, MAX_SVG_SCRIPTS, NodeId, SVG_EVENTS};
 
 use super::links::{self, LinkBase};
 use super::overprint::edit_counted;

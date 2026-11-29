@@ -184,7 +184,7 @@ fn ruler_origin_round_trips_without_moving_art() {
     let art = format!("{:?}", s.active().unwrap().doc.layers);
     let out = log(&mut s, "var d = app.activeDocument; vc.log(d.rulerOrigin); d.rulerOrigin = [50, 60]; vc.log(d.rulerOrigin);");
     assert_eq!(out, vec![json!([0, 300]), json!([50, 60])]);
-    assert_eq!(s.active().unwrap().doc.ruler_origin_for(0), vectorcraft_geom::Point::new(50.0, 240.0));
+    assert_eq!(s.active().unwrap().doc.ruler_origin_for(0), add_vector_geom::Point::new(50.0, 240.0));
     assert_eq!(format!("{:?}", s.active().unwrap().doc.layers), art);
     assert!(s.active().unwrap().doc.node(a).is_some());
     let steps = undo_steps(&s);
@@ -641,7 +641,7 @@ fn removing_the_last_path_of_a_compound_path_keeps_the_compound_path() {
     assert_eq!(undo_steps(&s), steps + 1, "the run is one undo step");
     assert!(s.execute("edit.clear", &json!({"ids": [compound.0], "keepEmpty": 1})).is_err(), "keepEmpty must be a boolean");
     // The native format keeps it, and the other writers and Release Compound Path accept it.
-    let back = vectorcraft_format::load(&vectorcraft_format::save(&doc, false)).unwrap();
+    let back = add_vector_format::load(&add_vector_format::save(&doc, false)).unwrap();
     assert!(back.node(compound).is_some_and(|n| matches!(n.kind, NodeKind::Compound { .. }) && n.children().is_some_and(|c| c.is_empty())));
     for format in ["svg", "pdf", "vectorcraft"] {
         s.execute("document.export", &json!({"format": format})).unwrap_or_else(|e| panic!("{format}: {e}"));
@@ -1417,7 +1417,7 @@ fn objects_read_before_a_revert_are_stale_and_ones_read_after_are_the_loaded_one
 #[test]
 fn wrappers_go_stale_after_revert() {
     let (mut s, ..) = doc();
-    let folder = vectorcraft_testkit::TempDir::new("script-dom-revert");
+    let folder = add_vector_testkit::TempDir::new("script-dom-revert");
     let path = folder.join("saved's art.vectorcraft");
     s.execute("document.save", &json!({"path": path.to_string_lossy()})).unwrap();
     let held = "var d = app.activeDocument, i = d.pageItems[0], l = i.parent; i.name = 'changed'; vc.run('file.revert');";
@@ -1633,16 +1633,16 @@ fn editable_measures_a_group_on_a_locked_artboard_once() {
         Ok(())
     })
     .unwrap();
-    let before = vectorcraft_doc::locked_artboard_measures();
+    let before = add_vector_doc::locked_artboard_measures();
     let out = log(&mut s, "var p = app.activeDocument.pageItems, n = 0; for (var i = 0; i < p.length; i++) if (!p[i].editable) n++; vc.log(n);");
     assert_eq!(out, vec![json!(23)], "the group and its 22 members are on the locked artboard");
-    assert_eq!(vectorcraft_doc::locked_artboard_measures() - before, 1);
+    assert_eq!(add_vector_doc::locked_artboard_measures() - before, 1);
 }
 
 #[test]
 fn get_is_file_open_cannot_probe_outside_script_scope() {
     let (mut s, _, _) = doc();
-    let fixture = vectorcraft_testkit::TempDir::new("script-file-open-quoting");
+    let fixture = add_vector_testkit::TempDir::new("script-file-open-quoting");
     let path = fixture.join("quote's open.svg");
     s.execute("document.save", &json!({"path": path.to_string_lossy()})).unwrap();
     let p = serde_json::to_string(&path.to_string_lossy()).unwrap();

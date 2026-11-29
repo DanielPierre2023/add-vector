@@ -3,10 +3,10 @@
 
 use std::sync::Arc;
 
+use add_vector_doc::color::{Color, Paint};
+use add_vector_doc::{Appearance, CharStyle, Node, NodeId, TextObject};
+use add_vector_geom::PathData;
 use kurbo::{Point, Rect, Shape};
-use vectorcraft_doc::color::{Color, Paint};
-use vectorcraft_doc::{Appearance, CharStyle, Node, NodeId, TextObject};
-use vectorcraft_geom::PathData;
 
 use crate::test_fonts::{SVG_CHAR, source_sans_gid, svg_font};
 

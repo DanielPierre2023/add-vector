@@ -5,8 +5,8 @@
 
 use std::collections::{BTreeSet, HashMap};
 
+use add_vector_geom::{Anchor, AnchorKind, EPS, SubPath};
 use kurbo::{Point, Vec2};
-use vectorcraft_geom::{Anchor, AnchorKind, EPS, SubPath};
 
 use crate::fit::{end_tangent, start_tangent};
 

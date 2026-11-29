@@ -1,25 +1,25 @@
 use super::*;
 use crate::tests::panel_harness::Panel;
 use crate::tests::picks::dialogs;
+use add_vector_engine::Session;
+use add_vector_engine::doc::{Composer, NodeId, NodeKind, ParaStyle};
 use craft::ui::dialog::{DialogHost, DialogId, StackDialog};
-use vectorcraft_engine::Session;
-use vectorcraft_engine::doc::{Composer, NodeId, NodeKind, ParaStyle};
 
 /// The rows Hyphenation gates.
 const HYPHENATION_COUNTS: [&str; 4] = ["words_longer_than", "after_first", "hyphen_limit", "hyphenation_zone"];
 
-fn app() -> VectorcraftApp {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+fn app() -> AddVectorApp {
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     app
 }
 
-fn open(app: &mut VectorcraftApp, name: &str) {
+fn open(app: &mut AddVectorApp, name: &str) {
     app.run("ui.paraStyleOptions", json!({"name": name})).unwrap();
 }
 
 /// Runs `f` on the host with the id of the open dialog; never call a session method inside `f`.
-fn with_dialog<R>(app: &VectorcraftApp, f: impl FnOnce(&mut DialogHost, DialogId) -> R) -> R {
+fn with_dialog<R>(app: &AddVectorApp, f: impl FnOnce(&mut DialogHost, DialogId) -> R) -> R {
     let dialogs = app.dialogs().expect("the window has a dialog host");
     dialogs.with(|host| {
         let id = host.get::<ParaStyleOptions>().expect("the dialog is open").id();
@@ -27,36 +27,36 @@ fn with_dialog<R>(app: &VectorcraftApp, f: impl FnOnce(&mut DialogHost, DialogId
     })
 }
 
-fn is_open(app: &VectorcraftApp) -> bool {
+fn is_open(app: &AddVectorApp) -> bool {
     app.dialogs().is_some_and(|dialogs| dialogs.with(|host| host.get::<ParaStyleOptions>().is_some()))
 }
 
 /// The open dialog's values as automation lists them.
-fn fields(app: &VectorcraftApp) -> Value {
+fn fields(app: &AddVectorApp) -> Value {
     with_dialog(app, |host, id| host.get_by_id::<ParaStyleOptions>(id).and_then(|d| d.json_fields())).unwrap_or(Value::Null)
 }
 
 /// Sets a value as the user editing that control would.
-fn set(app: &VectorcraftApp, key: &str, value: Value) {
+fn set(app: &AddVectorApp, key: &str, value: Value) {
     let ctx = app.ui_ctx.clone().expect("a window");
     with_dialog(app, |host, id| host.set_json_field(&ctx, id, key, value)).unwrap_or_else(|why| panic!("{key}: {why}"));
 }
 
 /// Opens the dialog on style `name` with Tabs shown, where its Add, Delete Tab and Clear All Tabs
 /// buttons are.
-fn open_tabs(app: &mut VectorcraftApp, name: &str) {
+fn open_tabs(app: &mut AddVectorApp, name: &str) {
     open(app, name);
     set(app, "tab", json!("tabs"));
 }
 
 /// One pass of the per-frame dialog pump: previews run, results are applied.
-fn pump(app: &mut VectorcraftApp) {
+fn pump(app: &mut AddVectorApp) {
     let ctx = app.ui_ctx.clone().expect("a window");
     crate::dialogs::host::pump(app, &ctx);
 }
 
 /// Presses OK; true when the dialog closed with its answer (a refused OK leaves it open).
-fn ok(app: &mut VectorcraftApp) -> bool {
+fn ok(app: &mut AddVectorApp) -> bool {
     // A second round answers an OK the dialog held for the app.
     for _ in 0..2 {
         if !is_open(app) {
@@ -69,27 +69,27 @@ fn ok(app: &mut VectorcraftApp) -> bool {
     !is_open(app)
 }
 
-fn cancel(app: &mut VectorcraftApp) {
+fn cancel(app: &mut AddVectorApp) {
     let ctx = app.ui_ctx.clone().expect("a window");
     with_dialog(app, |host, id| host.cancel_by_id(&ctx, id));
     pump(app);
 }
 
 /// Presses Reset Panel on the shown tab.
-fn reset_shown(app: &VectorcraftApp) {
+fn reset_shown(app: &AddVectorApp) {
     let ctx = app.ui_ctx.clone().expect("a window");
     assert!(with_dialog(app, |host, id| host.reset_by_id(&ctx, id)), "the shown tab has a Reset Panel");
 }
 
-fn can_reset_shown(app: &VectorcraftApp) -> bool {
+fn can_reset_shown(app: &AddVectorApp) -> bool {
     with_dialog(app, |host, id| host.can_reset_by_id(id))
 }
 
-fn def(app: &VectorcraftApp, name: &str) -> Map<String, Value> {
+fn def(app: &AddVectorApp, name: &str) -> Map<String, Value> {
     app.session.doc().unwrap().doc.para_styles.iter().find(|d| d.name == name).map(|d| d.attrs.clone()).unwrap_or_default()
 }
 
-fn paras(app: &VectorcraftApp, id: u64) -> Vec<ParaStyle> {
+fn paras(app: &AddVectorApp, id: u64) -> Vec<ParaStyle> {
     match &app.session.doc().unwrap().doc.node(NodeId(id)).unwrap().kind {
         NodeKind::Text(t) => t.paragraph_styles(),
         _ => panic!("not text"),
@@ -298,7 +298,7 @@ fn preview_cancel_and_ok_update_the_paragraphs_in_one_undo_step() {
 }
 
 /// A paragraph style Body with the left indent `left_indent` and a selected text object that uses it.
-fn styled(app: &mut VectorcraftApp, left_indent: f64, text: &str) {
+fn styled(app: &mut AddVectorApp, left_indent: f64, text: &str) {
     let id = app.run("text.create", json!({"x": 10, "y": 40, "text": text})).unwrap()["id"].as_u64().unwrap();
     app.run("paraStyle.new", json!({"name": "Body", "attrs": {"left_indent": left_indent}})).unwrap();
     app.run("paraStyle.apply", json!({"name": "Body", "id": id})).unwrap();
@@ -306,7 +306,7 @@ fn styled(app: &mut VectorcraftApp, left_indent: f64, text: &str) {
 
 /// Two documents that each have a paragraph style Body with their own left indent, with Paragraph
 /// Style Options open on Body in the first.
-fn options_in_the_first_of_two_documents() -> VectorcraftApp {
+fn options_in_the_first_of_two_documents() -> AddVectorApp {
     let mut app = app();
     styled(&mut app, 6.0, "Opening document");
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
@@ -363,7 +363,7 @@ fn a_style_options_confirmation_stays_in_its_opening_document() {
 fn style_options_refuse_their_draft_after_file_revert() {
     let mut app = app();
     styled(&mut app, 6.0, "Opening document");
-    let dir = vectorcraft_testkit::TempDir::new("para-style-options-revert");
+    let dir = add_vector_testkit::TempDir::new("para-style-options-revert");
     app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
     app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
     app.run("file.saveAs", json!({"path": dir.join("Art.vectorcraft")})).unwrap();
@@ -440,7 +440,7 @@ fn switching_back_leaves_a_new_gesture_in_the_opening_document() {
 
 /// Paragraph Style Options open with a preview that a newer gesture of the same name replaced in
 /// the same document.
-fn options_with_a_newer_gesture() -> VectorcraftApp {
+fn options_with_a_newer_gesture() -> AddVectorApp {
     let mut app = app();
     styled(&mut app, 6.0, "Opening document");
     open(&mut app, "Body");
@@ -550,7 +550,7 @@ fn bunri_kinshi_is_set_by_the_east_asian_section() {
 }
 
 /// The rows of the `tabs` field of the open dialog.
-fn tab_rows(app: &VectorcraftApp) -> Vec<Value> {
+fn tab_rows(app: &AddVectorApp) -> Vec<Value> {
     fields(app)["tabs"].as_array().cloned().unwrap_or_default()
 }
 
@@ -565,7 +565,7 @@ fn clear_all_tabs_can_be_clicked_in_a_narrow_viewport() {
         let ctx = app.ui_ctx.clone().unwrap();
         let screen = Rect::from_min_size(Pos2::ZERO, vec2(width, 500.0));
         let mut time = 0.0;
-        let mut frame = |app: &mut VectorcraftApp, events| {
+        let mut frame = |app: &mut AddVectorApp, events| {
             time += 0.25;
             crate::testing::app_frame(app, &ctx, RawInput { events, time: Some(time), screen_rect: Some(screen), ..Default::default() })
         };
@@ -754,7 +754,7 @@ fn tabs_preview_cancel_and_ok_update_the_paragraphs_in_one_undo_step() {
     let before = app.session.doc().unwrap().doc.clone();
     let undo = app.session.doc().unwrap().history.undo.len();
     let new_stops = json!([{"position": "20", "align": "right", "leader": "."}, {"position": "80", "align": "decimal", "alignOn": ","}]);
-    let positions = |app: &VectorcraftApp| paras(app, id).iter().map(|p| p.tabs.iter().map(|t| t.position).collect::<Vec<_>>()).collect::<Vec<_>>();
+    let positions = |app: &AddVectorApp| paras(app, id).iter().map(|p| p.tabs.iter().map(|t| t.position).collect::<Vec<_>>()).collect::<Vec<_>>();
     open(&mut app, "Body");
     set(&app, "tab", json!("tabs"));
     set(&app, "tabs", new_stops.clone());
@@ -773,8 +773,8 @@ fn tabs_preview_cancel_and_ok_update_the_paragraphs_in_one_undo_step() {
     let p = paras(&app, id);
     assert_eq!((p[0].tabs[0].leader.as_str(), p[0].tabs[1].align_on), (".", ','));
     let changed = app.session.doc().unwrap().doc.clone();
-    let saved = vectorcraft_format::load(&vectorcraft_format::save(&changed, false)).unwrap();
-    let def_of = |d: &vectorcraft_doc::Document| d.para_styles.iter().find(|s| s.name == "Body").map(|s| s.attrs.clone());
+    let saved = add_vector_format::load(&add_vector_format::save(&changed, false)).unwrap();
+    let def_of = |d: &add_vector_doc::Document| d.para_styles.iter().find(|s| s.name == "Body").map(|s| s.attrs.clone());
     assert_eq!(def_of(&saved), def_of(&changed));
     app.run("edit.undo", json!({})).unwrap();
     assert_eq!(app.session.doc().unwrap().doc, before);

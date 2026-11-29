@@ -1,22 +1,22 @@
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use vectorcraft_engine::cmd::findfiles::Rules;
+use add_vector_engine::cmd::findfiles::Rules;
 
 use super::super::missing_links::{MissingLinksDialog, drive};
 use super::*;
 
 /// A fresh temporary folder (canonical, as a search reports it).
 fn folder(tag: &str) -> PathBuf {
-    let dir = vectorcraft_testkit::temp_dir(&format!("find-links-{tag}"));
+    let dir = add_vector_testkit::temp_dir(&format!("find-links-{tag}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    vectorcraft_engine::cmd::findfiles::plain(std::fs::canonicalize(&dir).unwrap())
+    add_vector_engine::cmd::findfiles::plain(std::fs::canonicalize(&dir).unwrap())
 }
 
 /// An app that reads files, with a window dialog host, and whose searches may go anywhere in `root`,
 /// on two threads.
-fn app_for(root: &Path) -> VectorcraftApp {
+fn app_for(root: &Path) -> AddVectorApp {
     let mut app = drive::app();
     app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
     app.session.search_rules = Some(Rules { user_content: vec![root.to_path_buf()], ..Rules::default() });
@@ -77,7 +77,7 @@ fn png(n: u8) -> Vec<u8> {
 
 /// A document linking to files `names` in `root/orig`, saved as `root/doc/doc.vectorcraft`; the
 /// files are then deleted and the document opened again → each file's bytes.
-fn opened_without(app: &mut VectorcraftApp, root: &Path, names: &[&str]) -> Vec<Vec<u8>> {
+fn opened_without(app: &mut AddVectorApp, root: &Path, names: &[&str]) -> Vec<Vec<u8>> {
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     let mut files = vec![];
     for (n, name) in (0..).zip(names) {
@@ -102,12 +102,12 @@ fn opened_without(app: &mut VectorcraftApp, root: &Path, names: &[&str]) -> Vec<
 const WAIT: Duration = Duration::from_secs(30);
 
 /// The fields of the open Find Linked Files dialog.
-fn found(app: &VectorcraftApp) -> Value {
+fn found(app: &AddVectorApp) -> Value {
     drive::fields::<FindLinksDialog>(app)
 }
 
 /// Pump frames until the dialog's search ends ([`WAIT`] at most).
-fn searched(app: &mut VectorcraftApp) {
+fn searched(app: &mut AddVectorApp) {
     let until = Instant::now() + WAIT;
     while found(app)["state"] == "searching" && Instant::now() < until {
         drive::pump(app);
@@ -122,7 +122,7 @@ fn pick(fields: &Value, name: &str) -> Value {
 }
 
 /// The folder the open dialog copies into, when it offers Copy.
-fn copy_folder(app: &VectorcraftApp) -> Option<String> {
+fn copy_folder(app: &AddVectorApp) -> Option<String> {
     app.dialogs().and_then(|d| d.with(|h| h.get::<FindLinksDialog>().map(|d| d.copy_folder.clone()))).expect("the dialog is open")
 }
 
@@ -213,7 +213,7 @@ fn the_last_find_in_folder_answer_keeps_the_open_notes() {
     assert_eq!(app.ui.status, "Something else");
 
     // From Linked File Not Found.
-    let from_missing = |app: &mut VectorcraftApp| {
+    let from_missing = |app: &mut AddVectorApp| {
         from_missing_links(app, missing.clone(), vec![], notes.clone(), &search).unwrap();
         app.status("Something else");
     };

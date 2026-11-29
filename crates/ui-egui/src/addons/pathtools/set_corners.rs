@@ -3,12 +3,12 @@
 //! previews on the canvas and runs `addon.pathtools.cornerSet` on OK, one undo step. It opens on
 //! the Corner Tool's radius and kind, every corner angle (0° to 180°).
 
+use add_vector_tools::addons::corner_tool::{ID, MAX_RADIUS, RADIUS};
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, Param, ParamDialog, ParamKind};
 use craft::ui::runtime::env::UnitKind;
 use serde_json::{Value, json};
-use vectorcraft_tools::addons::corner_tool::{ID, MAX_RADIUS, RADIUS};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::addons::dialogs::{self, Spec};
 use crate::canvas::rulers::general_lengths;
 
@@ -41,7 +41,7 @@ fn choice(list: &[(&str, &'static str)]) -> ParamKind {
 }
 
 /// Opens Set Corners' dialog on the Corner Tool's radius and kind, every anchor and every corner angle.
-pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let options = app.session.tool_options_of(ID);
     let radius = options["radius"].as_f64().unwrap_or(RADIUS);
     let kind = options["kind"].as_str().unwrap_or("round").to_string();
@@ -70,23 +70,23 @@ pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_doc::{LiveCorners, NodeId};
+    use add_vector_engine::Session;
     use serde_json::json;
-    use vectorcraft_doc::{LiveCorners, NodeId};
-    use vectorcraft_engine::Session;
 
     use crate::addons::dialogs::tests::{cancel, confirm, dialog_id, frame, set};
-    use crate::{VectorcraftApp, menus};
+    use crate::{AddVectorApp, menus};
 
     /// The anchor indices of `id`'s uncut outline with a corner drawn.
-    fn cut(app: &VectorcraftApp, id: u64) -> Vec<usize> {
+    fn cut(app: &AddVectorApp, id: u64) -> Vec<usize> {
         let doc = &app.session.doc().unwrap().doc;
         let lc = LiveCorners::of(doc.node(NodeId(id)).unwrap()).unwrap();
         (0..lc.base.anchor_count()).filter(|k| lc.drawn_radius(*k) > 0.0).collect()
     }
 
     /// A window's app with a document and the closed path through `anchors` selected; the path's id.
-    fn selected_path(anchors: serde_json::Value) -> (VectorcraftApp, u64) {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn selected_path(anchors: serde_json::Value) -> (AddVectorApp, u64) {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         let id = app.run("path.create", json!({"anchors": anchors, "closed": true})).unwrap()["id"].as_u64().unwrap();
         app.run("select.set", json!({"ids": [id]})).unwrap();

@@ -1,11 +1,14 @@
 //! Tool cards (General › Show Tool Cards, off by default): with tool tips on, resting the pointer on
 //! a tool button shows a small card in place of the one-line tool tip, with the tool's icon, name
-//! and shortcut, a sentence on what it does ([`vectorcraft_tools::catalog::tool_description`]) and
+//! and shortcut, a sentence on what it does ([`add_vector_tools::catalog::tool_description`]) and
 //! the keys the hint bar lists for it. A tool without a description keeps its one-line tool tip.
 //!
 //! The rail places and dismisses the card ([`ToolTips`]); this module only says which tools have
 //! one and draws it.
 
+use add_vector_tools::ToolInfo;
+use add_vector_tools::catalog::tool_description;
+use add_vector_tools::tool_info;
 use craft::behavior::IconId;
 use craft::ui::contract::{Show as _, ShowContainer as _};
 use craft::ui::display::{Divider, Icon, Text};
@@ -14,11 +17,8 @@ use craft::ui::primitives::IconSpec;
 use craft::ui::rails::ToolTips;
 use craft::ui::style::{Span, TypeRole};
 use egui::Ui;
-use vectorcraft_tools::ToolInfo;
-use vectorcraft_tools::catalog::tool_description;
-use vectorcraft_tools::tool_info;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::icons;
 
 /// The tool cards of one pass: the two preferences they follow.
@@ -32,7 +32,7 @@ pub(crate) struct Cards {
 impl Cards {
     /// The cards under `app`'s preferences. Copies them: the rail's footer holds the app mutably while
     /// the rail holds the cards.
-    pub(crate) fn new(app: &VectorcraftApp) -> Self {
+    pub(crate) fn new(app: &AddVectorApp) -> Self {
         let prefs = &app.session.prefs;
         Cards { on: prefs.show_tool_cards && prefs.show_tool_tips, animated_zoom: crate::canvas::animated_zoom(prefs) }
     }

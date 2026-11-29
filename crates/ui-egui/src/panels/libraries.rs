@@ -14,6 +14,9 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+use add_vector_color::{GradientPaint, Paint};
+use add_vector_doc::resample::{Resample, fitted};
+use add_vector_engine::cmd::library::{ItemKind, LIBRARY_EXT, LIBRARY_EXTS, Libraries, Library, LibraryGroup};
 use craft::behavior::{Axis, EditEvent, IconId, keyed};
 use craft::host::PickRequest;
 use craft::keymap::CommandRef;
@@ -41,11 +44,8 @@ use craft::ui::text::TextField;
 use craft::ui::tile_grid::{CaptionPlace, Tile, TileGrid};
 use egui::{Color32, ColorImage, CornerRadius, Rect, Response, Shape, Ui};
 use serde_json::{Value, json};
-use vectorcraft_color::{GradientPaint, Paint};
-use vectorcraft_doc::resample::{Resample, fitted};
-use vectorcraft_engine::cmd::library::{ItemKind, LIBRARY_EXT, LIBRARY_EXTS, Libraries, Library, LibraryGroup};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::file_asks::{Owner, open_params};
 use crate::panel_drag::PanelDrag;
 
@@ -74,14 +74,14 @@ const ADDS: [(&str, &str); 9] = [
 ];
 
 /// The current library: its id and a copy of it (the panel menu acts on it after reading).
-fn current(app: &VectorcraftApp) -> Option<(String, Library)> {
+fn current(app: &AddVectorApp) -> Option<(String, Library)> {
     let libs = &app.session.libraries;
     let id = libs.current()?;
     Some((id.to_string(), libs.get(id)?.clone()))
 }
 
 /// Report a failure in the status bar (a file dialog closed or still open says nothing).
-fn report<T>(app: &mut VectorcraftApp, r: Result<T, String>) {
+fn report<T>(app: &mut AddVectorApp, r: Result<T, String>) {
     if let Err(e) = r
         && e != "cancelled"
     {
@@ -91,13 +91,13 @@ fn report<T>(app: &mut VectorcraftApp, r: Result<T, String>) {
 
 /// Run `cmd`, reporting a failure in the status bar.
 // PLAN: renamed from `run`: the panel menu's `run` (ap.AS3, conflicts A15) takes that name in this module.
-fn run_and_report(app: &mut VectorcraftApp, cmd: &str, p: Value) {
+fn run_and_report(app: &mut AddVectorApp, cmd: &str, p: Value) {
     let r = app.run(cmd, p);
     report(app, r);
 }
 
 /// The name dialog for a new library, or for renaming the current one.
-fn ask_name(app: &mut VectorcraftApp, rename: Option<&str>) {
+fn ask_name(app: &mut AddVectorApp, rename: Option<&str>) {
     let (cmd, label, name) = match rename {
         Some(n) => ("library.rename", "Rename Library", n.to_string()),
         None => ("library.create", "Create New Library", "My Library".to_string()),
@@ -107,7 +107,7 @@ fn ask_name(app: &mut VectorcraftApp, rename: Option<&str>) {
 
 /// The name dialog for a new group of `library` (`items`: `[{kind, item}]` moved into it), or for
 /// renaming group `rename`.
-fn ask_group_name(app: &mut VectorcraftApp, library: &str, rename: Option<&str>, items: Value) {
+fn ask_group_name(app: &mut AddVectorApp, library: &str, rename: Option<&str>, items: Value) {
     let (cmd, label, name, fixed) = match rename {
         Some(g) => ("library.renameGroup", "Rename Library Group", g, json!({ "library": library, "group": g })),
         None => ("library.createGroup", "New Library Group", "Group", json!({ "library": library, "items": items })),
@@ -116,7 +116,7 @@ fn ask_group_name(app: &mut VectorcraftApp, library: &str, rename: Option<&str>,
 }
 
 /// The name dialog for renaming item `item` (its key) of `kind` in `library`, filled with its name.
-fn ask_item_name(app: &mut VectorcraftApp, library: &str, kind: ItemKind, item: &str) {
+fn ask_item_name(app: &mut AddVectorApp, library: &str, kind: ItemKind, item: &str) {
     let name = app.session.libraries.get(library).and_then(|l| l.items().find(|(k, key, _)| *k == kind && *key == item)).map(|(.., n)| n.to_string());
     let fixed = json!({ "library": library, "kind": kind_param(kind), "item": item });
     ask(app, "library.renameItem", "Rename Library Item", name.unwrap_or_else(|| item.to_string()), fixed);
@@ -124,7 +124,7 @@ fn ask_item_name(app: &mut VectorcraftApp, library: &str, kind: ItemKind, item: 
 
 /// The dialog titled `title` that asks for a name, filled with `name`. OK runs `command` with the
 /// name and the `fixed` params; a refusal keeps the dialog open with the reason under its row.
-fn ask(app: &mut VectorcraftApp, command: &'static str, title: &'static str, name: String, fixed: Value) {
+fn ask(app: &mut AddVectorApp, command: &'static str, title: &'static str, name: String, fixed: Value) {
     let Some(ctx) = app.ui_ctx.clone() else { return };
     let fields = DialogFields::from_pairs([("name", name.clone())]);
     let dialog = HostedParamDialog::command(&ctx, command, fields, move |fields| {
@@ -260,7 +260,7 @@ struct ItemMenu(Option<(ItemKind, String)>);
 
 /// How an item paints in its chip, tile or row thumbnail.
 enum Look<'a> {
-    Color(vectorcraft_color::Color),
+    Color(add_vector_color::Color),
     Gradient(&'a GradientPaint),
     /// A PNG thumbnail (base64), stored as a texture under the library and the item's kind and key.
     Png {
@@ -619,7 +619,7 @@ impl<'a> View<'a> {
     /// the canvas, and every item moves within the panel.
     fn payload(&self, kind: ItemKind) -> impl Fn(&ListDrag<String>) -> Option<PanelDrag> + Send + Sync + use<> {
         let library = self.library.to_string();
-        let colors: HashMap<String, vectorcraft_color::Color> =
+        let colors: HashMap<String, add_vector_color::Color> =
             if kind == ItemKind::Color { self.lib.colors.iter().map(|c| (c.name.clone(), c.color)).collect() } else { HashMap::new() };
         move |drag: &ListDrag<String>| {
             let item = drag.grabbed.clone();
@@ -777,7 +777,7 @@ fn heading(kind: ItemKind) -> &'static str {
 ///
 /// What the parts report comes from the input of the pass they show in, so a second pass in one
 /// frame runs nothing again.
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     let Some(lib_id) = app.session.libraries.current().map(str::to_string) else {
         if no_library(ui) {
             ask_name(app, None);
@@ -793,7 +793,7 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
         let Some(lib) = session.libraries.get(&lib_id) else { return };
         // Whether a character style's Apply Character Style is enabled (looked up only when the library has one).
         let can_apply =
-            has_doc && !lib.char_styles.is_empty() && vectorcraft_engine::cmd::textstyles::target_style_attrs(session, &json!({}), false).is_some();
+            has_doc && !lib.char_styles.is_empty() && add_vector_engine::cmd::textstyles::target_style_attrs(session, &json!({}), false).is_some();
         let view = View::new(&lib_id, lib, &state.library_search, state.libraries_list_view, session.fill_active, active_document, can_apply);
         Panel::new(tl!("Libraries")).footer(|ui, _| footer(ui, has_doc, &acts)).show(ui, |ui, _| {
             let search = (!view.empty).then_some(&mut state.library_search);
@@ -874,7 +874,7 @@ fn footer(ui: &mut Ui, has_doc: bool, acts: &RefCell<Vec<Act>>) {
 }
 
 /// Runs what a part of the panel asked for, on library `library`.
-fn apply(app: &mut VectorcraftApp, library: &str, act: Act) {
+fn apply(app: &mut AddVectorApp, library: &str, act: Act) {
     match act {
         Act::Run(cmd, mut p) => {
             if cmd != "library.setCurrent" {
@@ -964,7 +964,7 @@ fn paint_graphic(cx: &ContentPainterCx<'_>, rect: Rect, key: &(String, String), 
 fn thumbnail_image(png: &str, px: u32) -> ColorImage {
     #[cfg(test)]
     counters::DECODED.with(|c| c.set(c.get() + 1));
-    vectorcraft_format::base64_decode(png)
+    add_vector_format::base64_decode(png)
         .and_then(|png| craft_image_codecs::decode_as(craft_image_codecs::Format::Png, &png).ok())
         .and_then(|img| image::RgbaImage::from_raw(img.width(), img.height(), img.to_rgba8()).map(image::DynamicImage::ImageRgba8))
         .map(|img| {
@@ -990,7 +990,7 @@ pub(crate) mod counters {
 }
 
 /// Import a library file (`library.import`'s params), saying so in the status bar.
-pub(crate) fn import(app: &mut VectorcraftApp, p: Value) -> Result<Value, String> {
+pub(crate) fn import(app: &mut AddVectorApp, p: Value) -> Result<Value, String> {
     let r = app.run("library.import", p)?;
     let name = r["name"].as_str().unwrap_or_default().to_string();
     app.status(format!("Imported library {name}"));
@@ -999,7 +999,7 @@ pub(crate) fn import(app: &mut VectorcraftApp, p: Value) -> Result<Value, String
 
 /// Import Library…: a picked `.vclibrary` file becomes a new library (on the web, from the bytes
 /// the browser read).
-fn import_picked(app: &mut VectorcraftApp) -> Value {
+fn import_picked(app: &mut AddVectorApp) -> Value {
     let request = PickRequest::open("library").filter("Libraries", LIBRARY_EXTS);
     crate::file_asks::ask(app, request, Owner::Free, |app, picked| match open_params(&picked) {
         Some(params) => import(app, Value::Object(params)),
@@ -1008,22 +1008,22 @@ fn import_picked(app: &mut VectorcraftApp) -> Value {
 }
 
 /// Export Library…: library `id` written to a picked file named after it (the web downloads it).
-fn export_picked(app: &mut VectorcraftApp, id: &str, name: &str) -> Result<Value, String> {
-    let file = format!("{}.{LIBRARY_EXT}", vectorcraft_engine::cmd::library::file_stem_for(name));
+fn export_picked(app: &mut AddVectorApp, id: &str, name: &str) -> Result<Value, String> {
+    let file = format!("{}.{LIBRARY_EXT}", add_vector_engine::cmd::library::file_stem_for(name));
     crate::io::save_command_output_named(app, "library.export", &file, json!({ "library": id }), |_, _| Ok(Value::Null))
 }
 
 /// The panel menu: Create New Library…, Rename Library…, Delete Library, New Group…, Import
 /// Library… and Export Library….
 // PLAN: the six `ui.libraries.*` ids need their `UI_COMMANDS` entries (menus, hub-w2); `menu_states` gives their titles meanwhile.
-pub(crate) fn menu_rows(_app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(_app: &AddVectorApp) -> Vec<PanelRow> {
     let row = |id: &str| PanelRow::Command(CommandRef::new(id));
     vec![row(CREATE), row(RENAME), row(DELETE), PanelRow::Separator, row(NEW_GROUP), PanelRow::Separator, row(IMPORT), row(EXPORT)]
 }
 
 /// The panel menu's rows' titles, and which are enabled: all but Create New Library… and Import
 /// Library… act on the current library.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let open = app.session.libraries.current().is_some();
     for (id, title, on) in [
         (CREATE, "Create New Library…", true),
@@ -1038,7 +1038,7 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// Runs the panel menu's row `id`; `None` for an id that is not one of them.
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Option<Result<Value, String>> {
     Some(match id {
         CREATE => {
             ask_name(app, None);
@@ -1051,7 +1051,7 @@ pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Option
 }
 
 /// The panel menu's row `id` on the current library.
-fn on_current(app: &mut VectorcraftApp, id: &str) -> Result<Value, String> {
+fn on_current(app: &mut AddVectorApp, id: &str) -> Result<Value, String> {
     let (library, lib) = current(app).ok_or_else(|| tl!("No library is open").to_string())?;
     match id {
         RENAME => ask_name(app, Some(&lib.name)),

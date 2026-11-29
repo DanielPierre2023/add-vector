@@ -4,14 +4,14 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use add_vector_doc::{Appearance, Document, Node};
+use add_vector_engine::Session;
+use add_vector_geom::{Rect, shapes};
 use craft::automation::ControlRequest;
 use serde_json::{Value, json};
-use vectorcraft_doc::{Appearance, Document, Node};
-use vectorcraft_engine::Session;
-use vectorcraft_geom::{Rect, shapes};
 
 use super::nativeoptions::{answer, host, pass, replace_files};
-use crate::{Services, VectorcraftApp, background, io};
+use crate::{AddVectorApp, Services, background, io};
 
 pub(crate) type Files = Arc<Mutex<Vec<(String, Vec<u8>)>>>;
 
@@ -32,21 +32,21 @@ impl Gate {
 
 /// Gives `app` a window host over `jobs`, as the window installs it, so its background work runs
 /// where the test says.
-pub(crate) fn with_jobs(app: &mut VectorcraftApp, jobs: Arc<dyn craft::host::Jobs>) {
+pub(crate) fn with_jobs(app: &mut AddVectorApp, jobs: Arc<dyn craft::host::Jobs>) {
     let ctx = crate::testing::ui_context();
-    craft::host::Host::builder(craft::host::AppInfo { id: "vectorcraft", name: "VectorCraft", version: env!("CARGO_PKG_VERSION") })
+    craft::host::Host::builder(craft::host::AppInfo { id: "add-vector", name: "ADD Vector", version: env!("CARGO_PKG_VERSION") })
         .jobs(jobs)
         .install(&ctx);
     app.ui_ctx = Some(ctx);
 }
 
 /// Background work on a thread per job, so a writer that waits on a [`Gate`] doesn't hold the test.
-pub(crate) fn threaded(app: &mut VectorcraftApp) {
+pub(crate) fn threaded(app: &mut AddVectorApp) {
     with_jobs(app, Arc::new(craft::host::ThreadJobs));
 }
 
 /// An app whose thread-safe writer records files once `gate` opens.
-fn app(gate: Gate) -> (VectorcraftApp, Files) {
+fn app(gate: Gate) -> (AddVectorApp, Files) {
     let files = Files::default();
     let f = files.clone();
     let services = Services {
@@ -58,7 +58,7 @@ fn app(gate: Gate) -> (VectorcraftApp, Files) {
         })),
         ..Default::default()
     };
-    let mut app = VectorcraftApp::new(Session::new(), services);
+    let mut app = AddVectorApp::new(Session::new(), services);
     threaded(&mut app);
     (app, files)
 }
@@ -100,7 +100,7 @@ fn a_50k_path_save_returns_at_once_and_the_file_appears_later() {
     assert_eq!(st.path.as_deref(), Some("/docs/big.vectorcraft"));
     assert_eq!(app.ui.status, "Saved /docs/big.vectorcraft");
     let bytes = files.lock().unwrap()[0].1.clone();
-    assert_eq!(vectorcraft_format::load(&bytes).unwrap().node_count(), 50_001);
+    assert_eq!(add_vector_format::load(&bytes).unwrap().node_count(), 50_001);
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn the_dirty_state_follows_the_snapshot() {
     gate.open();
     background::wait_all(&mut app);
     assert!(app.session.doc().unwrap().is_dirty(), "the edit came after the snapshot");
-    let saved = vectorcraft_format::load(&files.lock().unwrap()[0].1).unwrap();
+    let saved = add_vector_format::load(&files.lock().unwrap()[0].1).unwrap();
     assert_eq!(saved.node_count(), 2, "the file holds the snapshot");
     // Undoing back to the snapshot is clean again.
     app.run("edit.undo", json!({})).unwrap();
@@ -201,7 +201,7 @@ fn a_cancelled_export_writes_nothing() {
         })),
         ..Default::default()
     };
-    let mut app = VectorcraftApp::new(Session::new(), services);
+    let mut app = AddVectorApp::new(Session::new(), services);
     threaded(&mut app);
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     // The first export holds the worker at the gate, past its last check: it still writes.
@@ -234,7 +234,7 @@ fn a_canceled_save_writes_nothing_and_keeps_the_document_modified() {
         })),
         ..Default::default()
     };
-    let mut app = VectorcraftApp::new(Session::new(), services);
+    let mut app = AddVectorApp::new(Session::new(), services);
     threaded(&mut app);
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let first = app.session.active().unwrap().uid;
@@ -256,7 +256,7 @@ fn a_canceled_save_writes_nothing_and_keeps_the_document_modified() {
     gate.open();
     background::wait_all(&mut app);
     assert_eq!(written(&files), ["/docs/first.vectorcraft", "/out/c.svg"]);
-    fn doc(app: &VectorcraftApp, uid: u64) -> &vectorcraft_engine::DocState {
+    fn doc(app: &AddVectorApp, uid: u64) -> &add_vector_engine::DocState {
         app.session.documents().iter().find(|d| d.uid == uid).unwrap()
     }
     let st = doc(&app, first);
@@ -287,7 +287,7 @@ fn a_line_set_after_cancel_save_stays() {
         })),
         ..Default::default()
     };
-    let mut app = VectorcraftApp::new(Session::new(), services);
+    let mut app = AddVectorApp::new(Session::new(), services);
     threaded(&mut app);
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     let first = app.session.active().unwrap().uid;
@@ -321,11 +321,11 @@ fn a_cancel_after_a_streamed_save_is_filled_cancels_it() {
             w.open();
             g.wait();
             // The atomic writer's last check before the file is put in place.
-            vectorcraft_engine::cancel::check().map_err(|e| std::io::Error::other(e).to_string())
+            add_vector_engine::cancel::check().map_err(|e| std::io::Error::other(e).to_string())
         })),
         ..Default::default()
     };
-    let mut app = VectorcraftApp::new(Session::new(), services);
+    let mut app = AddVectorApp::new(Session::new(), services);
     threaded(&mut app);
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 0, "y": 0, "width": 10, "height": 10})).unwrap();
@@ -361,7 +361,7 @@ fn quitting_waits_for_background_saves() {
 }
 
 /// The status bar's texts in one headless frame.
-pub(super) fn status_bar_texts(app: &mut VectorcraftApp) -> Vec<String> {
+pub(super) fn status_bar_texts(app: &mut AddVectorApp) -> Vec<String> {
     fn texts(s: &egui::Shape, out: &mut Vec<String>) {
         match s {
             egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
@@ -393,7 +393,7 @@ fn the_status_bar_shows_progress() {
 }
 
 /// An app whose thread-safe writer fails with `e` once `gate` opens.
-fn failing(gate: Gate, e: &'static str) -> VectorcraftApp {
+fn failing(gate: Gate, e: &'static str) -> AddVectorApp {
     let services = Services {
         write: Some(Box::new(|_: &str, _: &[u8]| Err("the UI thread must not write here".into()))),
         write_shared: Some(Arc::new(move |_: &str, _: &[u8]| {
@@ -402,7 +402,7 @@ fn failing(gate: Gate, e: &'static str) -> VectorcraftApp {
         })),
         ..Default::default()
     };
-    let mut app = VectorcraftApp::new(Session::new(), services);
+    let mut app = AddVectorApp::new(Session::new(), services);
     threaded(&mut app);
     app
 }
@@ -512,7 +512,7 @@ fn a_background_failure_does_not_replace_a_newer_status() {
 
 /// An app with a control channel: its UI-thread writer records files (or fails with `fail`), and
 /// its thread-safe writer does the same once `gate` opens.
-fn controlled(gate: Gate, fail: Option<&'static str>) -> (VectorcraftApp, std::sync::mpsc::Sender<ControlRequest>, Files) {
+fn controlled(gate: Gate, fail: Option<&'static str>) -> (AddVectorApp, std::sync::mpsc::Sender<ControlRequest>, Files) {
     controlled_with(gate, fail, None)
 }
 
@@ -521,7 +521,7 @@ fn controlled_with(
     gate: Gate,
     fail: Option<&'static str>,
     wrote: Option<std::sync::mpsc::Sender<()>>,
-) -> (VectorcraftApp, std::sync::mpsc::Sender<ControlRequest>, Files) {
+) -> (AddVectorApp, std::sync::mpsc::Sender<ControlRequest>, Files) {
     let files = Files::default();
     let (f, g) = (files.clone(), files.clone());
     let services = Services {
@@ -546,7 +546,7 @@ fn controlled_with(
         ..Default::default()
     };
     let (tx, rx) = std::sync::mpsc::channel();
-    let mut app = VectorcraftApp::new(Session::new(), services).with_control(rx);
+    let mut app = AddVectorApp::new(Session::new(), services).with_control(rx);
     threaded(&mut app);
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap();
@@ -554,7 +554,7 @@ fn controlled_with(
 }
 
 /// One request through the control channel, as the app's frame drains it.
-fn request(app: &mut VectorcraftApp, tx: &std::sync::mpsc::Sender<ControlRequest>, method: &str, params: Value) -> Value {
+fn request(app: &mut AddVectorApp, tx: &std::sync::mpsc::Sender<ControlRequest>, method: &str, params: Value) -> Value {
     let (req, reply) = ControlRequest::new(method, params);
     tx.send(req).unwrap();
     app.run_control(&crate::testing::ui_context());

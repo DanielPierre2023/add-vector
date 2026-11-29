@@ -2,34 +2,34 @@
 
 use craft::ui::dialog::{DialogHost, DialogId, PromptChoice, StandardPrompt};
 // PLAN: assumed path of the hosted dialog type (`craft-ui-patterns` is not a dependency of this crate in the tree yet)
+use add_vector_doc::Unit;
+use add_vector_engine::Session;
 use craft::ui::patterns::form_dialogs::HostedParamDialog;
 use serde_json::{Value, json};
-use vectorcraft_doc::Unit;
-use vectorcraft_engine::Session;
 
 use super::*;
 use crate::tests::panel_harness::Panel;
 use crate::tests::synthetic::key_frame;
 use craft::ui::contract::Role;
 
-pub(super) fn app_with_rect() -> VectorcraftApp {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+pub(super) fn app_with_rect() -> AddVectorApp {
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     let id = run(&mut app, "shape.rectangle", json!({"x": 10, "y": 10, "width": 100, "height": 100}))["id"].clone();
     run(&mut app, "select.set", json!({ "ids": [id] }));
     app
 }
 
-pub(super) fn run(app: &mut VectorcraftApp, id: &str, p: Value) -> Value {
+pub(super) fn run(app: &mut AddVectorApp, id: &str, p: Value) -> Value {
     app.session.execute(id, &p).unwrap_or_else(|e| panic!("{id}: {e}"))
 }
 
 /// One headless frame with input `events`: every text drawn, with its screen rect.
 pub(super) fn frame_events(
     ctx: &egui::Context,
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     events: Vec<egui::Event>,
-    f: impl FnMut(&mut VectorcraftApp, &mut egui::Ui),
+    f: impl FnMut(&mut AddVectorApp, &mut egui::Ui),
 ) -> Vec<(String, egui::Rect)> {
     frame_raw(ctx, app, egui::RawInput { events, ..Default::default() }, f)
 }
@@ -37,9 +37,9 @@ pub(super) fn frame_events(
 /// One headless frame with input `raw`: every text drawn, with its screen rect.
 pub(super) fn frame_raw(
     ctx: &egui::Context,
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     raw: egui::RawInput,
-    mut f: impl FnMut(&mut VectorcraftApp, &mut egui::Ui),
+    mut f: impl FnMut(&mut AddVectorApp, &mut egui::Ui),
 ) -> Vec<(String, egui::Rect)> {
     let mut out = ctx.run_ui(raw, |ui| f(app, ui));
     out.textures_delta.clear();
@@ -58,7 +58,7 @@ pub(super) fn frame_raw(
 }
 
 /// Click at `pos` over three frames of `f` (hover, press, release).
-pub(super) fn click(ctx: &egui::Context, app: &mut VectorcraftApp, pos: egui::Pos2, mut f: impl FnMut(&mut VectorcraftApp, &mut egui::Ui)) {
+pub(super) fn click(ctx: &egui::Context, app: &mut AddVectorApp, pos: egui::Pos2, mut f: impl FnMut(&mut AddVectorApp, &mut egui::Ui)) {
     let button = |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
     for e in [egui::Event::PointerMoved(pos), button(true), button(false)] {
         frame_events(ctx, app, vec![e], &mut f);
@@ -71,52 +71,52 @@ pub(super) fn text_rect(texts: &[(String, egui::Rect)], s: &str) -> egui::Rect {
 }
 
 /// One whole app frame in the app's window, so the dialog host and the effect dialogs' pump run as in production.
-pub(super) fn app_frame(app: &mut VectorcraftApp) {
+pub(super) fn app_frame(app: &mut AddVectorApp) {
     key_frame(app, &window(app), vec![]);
 }
 
 /// The app's window context, or a new window for an app without one: every frame of a window draws in its context.
-fn window(app: &VectorcraftApp) -> egui::Context {
+fn window(app: &AddVectorApp) -> egui::Context {
     app.ui_ctx.clone().unwrap_or_else(crate::testing::ui_context)
 }
 
 /// The id of the open effect dialog.
-fn effect_dialog_id(app: &VectorcraftApp) -> DialogId {
+fn effect_dialog_id(app: &AddVectorApp) -> DialogId {
     // PLAN: assumed `Open::id` of ef.C1's record
     app.effect_dialogs.effect.as_ref().map(|open| open.id).expect("an open effect dialog")
 }
 
 /// Whether an effect dialog is open.
-pub(super) fn dialog_open(app: &VectorcraftApp) -> bool {
+pub(super) fn dialog_open(app: &AddVectorApp) -> bool {
     app.effect_dialogs.effect.is_some()
 }
 
 /// Runs `f` on the window's dialog host with the window's context.
-pub(super) fn with_host<R>(app: &VectorcraftApp, f: impl FnOnce(&mut DialogHost, &egui::Context) -> R) -> R {
+pub(super) fn with_host<R>(app: &AddVectorApp, f: impl FnOnce(&mut DialogHost, &egui::Context) -> R) -> R {
     let ctx = app.ui_ctx.clone().expect("a window context");
     app.dialogs().expect("the window's dialog host").with(|host| f(host, &ctx))
 }
 
 /// The number the open effect dialog holds for `key` (0 when it holds none).
-pub(super) fn dialog_number(app: &mut VectorcraftApp, key: &str) -> f64 {
+pub(super) fn dialog_number(app: &mut AddVectorApp, key: &str) -> f64 {
     let id = effect_dialog_id(app);
     with_host(app, |host, _| host.get_by_id::<HostedParamDialog>(id).and_then(|d| d.fields().number(key))).unwrap_or(0.0)
 }
 
 /// The value the open effect dialog holds for `key`, as JSON.
-pub(super) fn dialog_json(app: &mut VectorcraftApp, key: &str) -> Option<Value> {
+pub(super) fn dialog_json(app: &mut AddVectorApp, key: &str) -> Option<Value> {
     let id = effect_dialog_id(app);
     with_host(app, |host, _| host.get_by_id::<HostedParamDialog>(id).and_then(|d| d.fields().get(key)).and_then(|v| serde_json::to_value(v).ok()))
 }
 
 /// Sets `key` of the open effect dialog as the user editing that field would.
-pub(super) fn set_dialog(app: &mut VectorcraftApp, key: &str, value: Value) {
+pub(super) fn set_dialog(app: &mut AddVectorApp, key: &str, value: Value) {
     let id = effect_dialog_id(app);
     with_host(app, |host, ctx| host.set_json_field(ctx, id, key, value)).unwrap_or_else(|e| panic!("{key}: {e}"));
 }
 
 /// Presses OK on the open effect dialog and runs the frames that answer its held OK.
-pub(super) fn confirm_dialog(app: &mut VectorcraftApp) {
+pub(super) fn confirm_dialog(app: &mut AddVectorApp) {
     let id = effect_dialog_id(app);
     with_host(app, |host, ctx| host.confirm_by_id(ctx, id));
     app_frame(app);
@@ -124,14 +124,14 @@ pub(super) fn confirm_dialog(app: &mut VectorcraftApp) {
 }
 
 /// Cancels the open effect dialog and runs the frame that ends its preview.
-pub(super) fn cancel_dialog(app: &mut VectorcraftApp) {
+pub(super) fn cancel_dialog(app: &mut AddVectorApp) {
     let id = effect_dialog_id(app);
     with_host(app, |host, ctx| host.cancel_by_id(ctx, id));
     app_frame(app);
 }
 
 /// Answers the open Edit-or-Add-New question with `choice` (Edit is `Proceed`, Add New `Alternate`).
-pub(super) fn answer_prompt(app: &mut VectorcraftApp, choice: PromptChoice) {
+pub(super) fn answer_prompt(app: &mut AddVectorApp, choice: PromptChoice) {
     with_host(app, |host, ctx| {
         let id = host.stack().top().expect("the Edit or Add New question is open");
         if let Some(prompt) = host.get_mut_by_id::<StandardPrompt>(id) {
@@ -143,7 +143,7 @@ pub(super) fn answer_prompt(app: &mut VectorcraftApp, choice: PromptChoice) {
 }
 
 /// A harness over the Appearance panel of `app`, with the rows `open` disclosed.
-fn appearance_panel(mut app: VectorcraftApp, open: &[appearance::RowKey]) -> Panel {
+fn appearance_panel(mut app: AddVectorApp, open: &[appearance::RowKey]) -> Panel {
     // PLAN: assumed `RowKey` with `Sel`'s row variants (appearance-w6)
     app.ui.appearance_panel.open.extend(open.iter().cloned());
     Panel::new(app, appearance::show)
@@ -156,7 +156,7 @@ fn shows(panel: &mut Panel, name: &str) -> bool {
 }
 
 /// The Cmd+/ or Cmd+Alt+/ key pressed through the whole app frame.
-fn press_slash(app: &mut VectorcraftApp, modifiers: egui::Modifiers) {
+fn press_slash(app: &mut AddVectorApp, modifiers: egui::Modifiers) {
     let ev = egui::Event::Key { key: egui::Key::Slash, physical_key: None, pressed: true, repeat: false, modifiers };
     key_frame(app, &window(app), vec![ev]);
 }
@@ -201,7 +201,7 @@ fn stroke_panel_shows_the_active_rows_weight() {
 #[test]
 fn cmd_slash_adds_a_fill_and_cmd_alt_slash_a_stroke_as_the_panel_buttons_do() {
     /// A rectangle and a line of type, with the rectangle (`type_too`: both) selected.
-    fn two_objects(type_too: bool) -> (VectorcraftApp, Vec<Value>) {
+    fn two_objects(type_too: bool) -> (AddVectorApp, Vec<Value>) {
         let mut app = app_with_rect();
         let rect = first_selected(&app).expect("the rectangle").id.0;
         let text = run(&mut app, "text.create", json!({"x": 10, "y": 150, "text": "Hi"}))["id"].clone();
@@ -209,9 +209,9 @@ fn cmd_slash_adds_a_fill_and_cmd_alt_slash_a_stroke_as_the_panel_buttons_do() {
         run(&mut app, "select.set", json!({ "ids": ids }));
         (app, vec![json!(rect), text])
     }
-    let stacks = |app: &VectorcraftApp, ids: &[Value]| -> Vec<vectorcraft_doc::Appearance> {
+    let stacks = |app: &AddVectorApp, ids: &[Value]| -> Vec<add_vector_doc::Appearance> {
         let d = &app.session.active().expect("a document").doc;
-        ids.iter().map(|id| (*d.node(vectorcraft_doc::NodeId(id.as_u64().expect("an id"))).expect("the object").appearance).clone()).collect()
+        ids.iter().map(|id| (*d.node(add_vector_doc::NodeId(id.as_u64().expect("an id"))).expect("the object").appearance).clone()).collect()
     };
     let cmd = egui::Modifiers::COMMAND;
     for (type_too, mods, label, fill) in [
@@ -258,7 +258,7 @@ fn cmd_slash_adds_a_fill_and_cmd_alt_slash_a_stroke_as_the_panel_buttons_do() {
 fn add_new_fill_and_stroke_are_off_without_a_selection() {
     let mut app = app_with_rect();
     let rect = first_selected(&app).expect("the rectangle").id;
-    let items = |app: &VectorcraftApp| app.session.active().expect("a document").doc.node(rect).expect("the rectangle").appearance.items.len();
+    let items = |app: &AddVectorApp| app.session.active().expect("a document").doc.node(rect).expect("the rectangle").appearance.items.len();
     assert!(crate::menus::enabled(&app, "appearance.addFill") && crate::menus::enabled(&app, "appearance.addStroke"));
     run(&mut app, "select.none", json!({}));
     let before = items(&app);
@@ -309,7 +309,7 @@ fn item_effect_rows_toggle_their_eye() {
 }
 
 /// The effects of the selected object's stroke (item 1).
-fn current_stroke_effects(app: &VectorcraftApp) -> Vec<vectorcraft_doc::Effect> {
+fn current_stroke_effects(app: &AddVectorApp) -> Vec<add_vector_doc::Effect> {
     first_selected(app).unwrap().appearance.items[1].effects().clone()
 }
 
@@ -338,14 +338,14 @@ fn object_row_names_the_selection_like_the_control_bar() {
 }
 
 /// The selected object's fills/strokes as (is fill, stroke weight).
-fn stack_items(app: &VectorcraftApp) -> Vec<(bool, Option<f32>)> {
+fn stack_items(app: &AddVectorApp) -> Vec<(bool, Option<f32>)> {
     first_selected(app)
         .unwrap()
         .appearance
         .items
         .iter()
         .map(|it| match it {
-            vectorcraft_doc::AppearanceItem::Stroke(s) => (false, Some(s.width as f32)),
+            add_vector_doc::AppearanceItem::Stroke(s) => (false, Some(s.width as f32)),
             _ => (true, None),
         })
         .collect()
@@ -438,7 +438,7 @@ fn effect_rows_dropped_on_delete_or_duplicate() {
 /// A row released outside the panel changes nothing either, and the next drop still works.
 #[test]
 fn contents_rows_and_drops_elsewhere_change_nothing() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     run(&mut app, "file.new", json!({"width": 100, "height": 100}));
     let a = run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20}))["id"].clone();
     let b = run(&mut app, "shape.rectangle", json!({"x": 30, "y": 0, "width": 20, "height": 20}))["id"].clone();
@@ -460,12 +460,12 @@ fn contents_rows_and_drops_elsewhere_change_nothing() {
 }
 
 /// The selected object's own effect ids, in order.
-fn object_effects(app: &VectorcraftApp) -> Vec<String> {
+fn object_effects(app: &AddVectorApp) -> Vec<String> {
     first_selected(app).unwrap().appearance.effects.iter().map(|e| e.id.clone()).collect()
 }
 
 /// A rectangle with Outer Glow, Drop Shadow and Twist on the object.
-fn rect_with_three_effects() -> VectorcraftApp {
+fn rect_with_three_effects() -> AddVectorApp {
     let mut app = app_with_rect();
     for e in ["stylize.outerGlow", "stylize.dropShadow", "distort.twist"] {
         run(&mut app, "effect.apply", json!({"effect": e, "item": null}));
@@ -548,7 +548,7 @@ fn transform_effect_name_edits_the_displayed_appearance_target() {
         set_dialog(&mut app, "moveH", json!(35));
         app_frame(&mut app);
         assert!(app.session.in_interaction());
-        let rendered = vectorcraft_testkit::raster::render_artboard(&app.session.doc().unwrap().doc);
+        let rendered = add_vector_testkit::raster::render_artboard(&app.session.doc().unwrap().doc);
         assert_eq!(rendered.over_white(30, 50), [255, 255, 255], "{target_kind}: original position");
         assert_eq!(rendered.over_white(130, 50), [255, 0, 0], "{target_kind}: transformed position");
         confirm_dialog(&mut app);
@@ -576,7 +576,7 @@ fn transform_effect_dialog_reads_the_selected_compound_members_owner() {
         set_dialog(&mut app, "moveH", json!(35));
         app_frame(&mut app);
         confirm_dialog(&mut app);
-        let effects = &app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(compound)).unwrap().appearance;
+        let effects = &app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(compound)).unwrap().appearance;
         assert_eq!(effects.effects_at(item).unwrap()[0].params["moveH"].as_f64(), Some(35.0));
         assert_eq!(effects.effects_at(item).unwrap()[0].params["copies"].as_f64(), Some(2.0));
         app.run("edit.undo", json!({})).unwrap();
@@ -587,7 +587,7 @@ fn transform_effect_dialog_reads_the_selected_compound_members_owner() {
         set_dialog(&mut app, "moveH", json!(60));
         app_frame(&mut app);
         cancel_dialog(&mut app);
-        let effects = &app.session.doc().unwrap().doc.node(vectorcraft_doc::NodeId(compound)).unwrap().appearance;
+        let effects = &app.session.doc().unwrap().doc.node(add_vector_doc::NodeId(compound)).unwrap().appearance;
         assert_eq!(effects.effects_at(item).unwrap()[0].params["moveH"].as_f64(), Some(12.0));
     }
 }
@@ -658,7 +658,7 @@ fn editing_an_active_effect_keeps_aligned_rows_in_mixed_stacks() {
     app_frame(&mut app);
     confirm_dialog(&mut app);
     let doc = &app.session.doc().unwrap().doc;
-    let front = &doc.node(vectorcraft_doc::NodeId(front)).unwrap().appearance;
+    let front = &doc.node(add_vector_doc::NodeId(front)).unwrap().appearance;
     let back = &doc.node(back).unwrap().appearance;
     assert_eq!(front.effects_at(Some(0)).unwrap()[0].params["moveH"], 35);
     assert_eq!(back.effects_at(Some(1)).unwrap()[0].params["moveH"], 35);
@@ -714,12 +714,12 @@ fn new_effects_keep_implicit_item_targeting_until_confirmation() {
 
 #[test]
 fn transform_effect_preview_commit_cancel_and_undo_cover_artwork_targets() {
-    use vectorcraft_testkit::raster::{Image, render_artboard};
+    use add_vector_testkit::raster::{Image, render_artboard};
     let rightmost =
         |image: &Image| (0..image.width).rev().find(|&x| (0..image.height).any(|y| image.over_white(x, y).iter().any(|&c| c < 245))).unwrap();
     for kind in ["object", "fill", "stroke", "group", "layer", "text", "image"] {
         for preview in [true, false] {
-            let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+            let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
             app.run("file.new", json!({"width": 400, "height": 200})).unwrap();
             match kind {
                 "text" => {
@@ -772,7 +772,7 @@ fn transform_effect_preview_commit_cancel_and_undo_cover_artwork_targets() {
                     .unwrap();
                     app.run(
                         "file.place",
-                        json!({"name": "red.png", "dataBase64": vectorcraft_format::base64_encode(&png), "link": false, "at": [30, 70]}),
+                        json!({"name": "red.png", "dataBase64": add_vector_format::base64_encode(&png), "link": false, "at": [30, 70]}),
                     )
                     .unwrap();
                 }
@@ -855,7 +855,7 @@ fn fill_and_stroke_labels_are_links_and_their_empty_space_only_highlights() {
 #[test]
 fn after_a_contents_click_delete_removes_nothing() {
     let group = || {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
         let a = run(&mut app, "shape.rectangle", json!({"x": 0, "y": 0, "width": 20, "height": 20}))["id"].clone();
         let b = run(&mut app, "shape.rectangle", json!({"x": 30, "y": 0, "width": 20, "height": 20}))["id"].clone();
@@ -865,7 +865,7 @@ fn after_a_contents_click_delete_removes_nothing() {
         app
     };
     let type_object = || {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         run(&mut app, "file.new", json!({"width": 100, "height": 100}));
         let t = run(&mut app, "text.create", json!({"x": 10, "y": 50, "text": "Hi"}))["id"].clone();
         run(&mut app, "select.set", json!({"ids": [t]}));
@@ -955,7 +955,7 @@ fn a_row_link_to_a_panel_in_sight_opens_no_popup() {
 /// "row link to popup": on a type object "Characters" is a link to the Character panel.
 #[test]
 fn characters_opens_the_character_panel() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     run(&mut app, "file.new", json!({"width": 100, "height": 100}));
     let t = run(&mut app, "text.create", json!({"x": 0, "y": 60, "text": "Hi"}))["id"].clone();
     run(&mut app, "select.set", json!({"ids": [t]}));
@@ -969,7 +969,7 @@ fn characters_opens_the_character_panel() {
 /// panel on that fill or stroke. "Fill:" and "Stroke:" make theirs the Color panel's paint too.
 #[test]
 fn with_nothing_selected_the_swatches_set_up_new_art() {
-    let swatch = |app: &VectorcraftApp| app.session.active().unwrap().doc.swatches.iter().find(|s| !s.paint.is_none()).unwrap().clone();
+    let swatch = |app: &AddVectorApp| app.session.active().unwrap().doc.swatches.iter().find(|s| !s.paint.is_none()).unwrap().clone();
     for (label, fill) in [("Fill:", true), ("Stroke:", false)] {
         let mut app = app_with_rect();
         run(&mut app, "select.set", json!({"ids": []}));
@@ -1054,12 +1054,12 @@ fn a_drop_on_delete_above_the_active_effect_keeps_the_highlight_on_its_rows() {
 /// group too, not a copy of it; nothing with nothing selected or no document open.
 #[test]
 fn first_selected_is_the_node_the_document_holds() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
     assert!(first_selected(&app).is_none(), "no document");
     run(&mut app, "file.new", json!({"width": 200, "height": 200}));
     let a = run(&mut app, "shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50}))["id"].clone();
     let b = run(&mut app, "shape.ellipse", json!({"x": 70, "y": 10, "width": 50, "height": 50}))["id"].clone();
-    let held = |app: &VectorcraftApp, id: &Value| layers::node_arc(&app.session.active().unwrap().doc, NodeId(id.as_u64().unwrap())).unwrap();
+    let held = |app: &AddVectorApp, id: &Value| layers::node_arc(&app.session.active().unwrap().doc, NodeId(id.as_u64().unwrap())).unwrap();
     run(&mut app, "select.set", json!({ "ids": [a, b] }));
     let id = app.session.active().unwrap().selection.objects[0];
     let first = first_selected(&app).expect("a selected object");
@@ -1154,7 +1154,7 @@ fn right_clicking_root_object_row_exposes_clear_and_reduce_appearance() {
     assert!(panel.shows("Clear Appearance") && panel.shows("Reduce to Basic Appearance"));
     // The menu's item, not the footer's button of the same name.
     panel.click_menu_item("Clear Appearance");
-    let cleared = vectorcraft_doc::Appearance::basic(vectorcraft_color::Paint::None, vectorcraft_color::Paint::None, 1.0);
+    let cleared = add_vector_doc::Appearance::basic(add_vector_color::Paint::None, add_vector_color::Paint::None, 1.0);
     assert_eq!(first_selected(&panel.app()).unwrap().appearance, cleared);
     run(&mut panel.app(), "edit.undo", json!({}));
     assert_ne!(first_selected(&panel.app()).unwrap().appearance, cleared, "one undo step");
@@ -1180,7 +1180,7 @@ fn reduce_to_basic_enabled_when_any_selected_subject_needs_reduction() {
     let app = panel.app();
     let doc = &app.session.active().unwrap().doc;
     for id in [basic, extra] {
-        assert!(doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.is_basic(), "{id} is basic");
+        assert!(doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.is_basic(), "{id} is basic");
     }
 }
 

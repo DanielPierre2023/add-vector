@@ -1,11 +1,11 @@
-//! `cargo run --release -p vectorcraft-render --example bench` — render timing on synthetic documents.
+//! `cargo run --release -p add-vector-render --example bench` — render timing on synthetic documents.
 // Example (dev tool): unwrapping and panicking on failure is fine here, unlike in shipped code (AGENTS.md › Robustness).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, Document, Node};
-use vectorcraft_geom::{Affine, Point, Rect, shapes};
-use vectorcraft_render::{RenderOptions, Renderer};
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, Document, Node};
+use add_vector_geom::{Affine, Point, Rect, shapes};
+use add_vector_render::{RenderOptions, Renderer};
 
 fn rng(seed: &mut u64) -> f64 {
     *seed ^= *seed << 13;
@@ -44,12 +44,12 @@ fn main() {
         let x = rng(&mut seed) * 1500.0;
         let y = rng(&mut seed) * 1150.0 + 20.0;
         let id = d.alloc_id();
-        let t = vectorcraft_doc::TextObject::point(
+        let t = add_vector_doc::TextObject::point(
             Point::new(x, y),
-            &format!("Label {i} — VectorCraft"),
-            vectorcraft_doc::CharStyle { size: 10.0 + (i % 5) as f64 * 4.0, ..Default::default() },
+            &format!("Label {i} — ADD Vector"),
+            add_vector_doc::CharStyle { size: 10.0 + (i % 5) as f64 * 4.0, ..Default::default() },
         );
-        d.insert(Some(l), usize::MAX, Node::new(id, vectorcraft_doc::NodeKind::Text(Box::new(t)))).unwrap();
+        d.insert(Some(l), usize::MAX, Node::new(id, add_vector_doc::NodeKind::Text(Box::new(t)))).unwrap();
     }
     let mut r = Renderer::new();
     if let Ok(t) = std::env::var("THREADS") {

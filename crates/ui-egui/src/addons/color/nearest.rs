@@ -4,6 +4,7 @@
 //! difference, as `addon.color.nearestSwatch` finds them; Apply runs
 //! `addon.color.applyNearestSwatch`.
 
+use add_vector_engine::cmd::swatchlib::DOCUMENT_SWATCHES;
 use craft::behavior::keyed;
 use craft::theme::Srgba;
 use craft::ui::choice::{Checkbox, SwatchFace};
@@ -19,9 +20,8 @@ use craft::ui::runtime::env::Label;
 use egui::Ui;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use vectorcraft_engine::cmd::swatchlib::DOCUMENT_SWATCHES;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::addons::select::{finished, label};
 use crate::panels::swatches;
 
@@ -61,7 +61,7 @@ pub(crate) struct NearestDialog {
 }
 
 /// Opens the dialog on the document's swatches, fills and strokes.
-pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let fields = Fields { library: DOCUMENT_SWATCHES.into(), fill: true, stroke: true };
     let libraries = swatches::library_entries(app);
     let selected = app.session.active().is_some_and(|st| !st.selection.is_empty());
@@ -174,7 +174,7 @@ fn body(ui: &mut Ui, fields: &mut Fields, libraries: &[Entry<String>], selected:
 /// Each frame: asks the query again when what it read changed (the document, its revision, the
 /// library, Fill or Stroke) and keeps the answer in the dialog; Apply gives each colour its nearest
 /// swatch, after the dialog closed.
-pub(crate) fn pump(app: &mut VectorcraftApp, _: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _: &egui::Context) {
     let Some(dialogs) = app.dialogs() else { return };
     let id = dialog_id(KIND);
     if let Some(answer) = dialogs.with(|host| host.take_by_id::<NearestDialog>(id)) {
@@ -207,28 +207,28 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_color::Paint;
+    use add_vector_engine::Session;
     use craft::ui::dialog::{DialogHost, dialog_id};
     use serde_json::json;
-    use vectorcraft_color::Paint;
-    use vectorcraft_engine::Session;
 
     use super::{COMMAND, KIND, NearestDialog};
-    use crate::{VectorcraftApp, menus};
+    use crate::{AddVectorApp, menus};
 
     /// The host the dialog lives on.
-    fn host<R>(app: &VectorcraftApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
+    fn host<R>(app: &AddVectorApp, f: impl FnOnce(&mut DialogHost) -> R) -> R {
         app.dialogs().expect("a window").with(f)
     }
 
     /// The answer the dialog holds now: the colours' texts and the swatches' names of its lines.
-    fn listed(app: &VectorcraftApp) -> Option<Vec<(String, bool)>> {
+    fn listed(app: &AddVectorApp) -> Option<Vec<(String, bool)>> {
         let found = host(app, |h| h.get::<NearestDialog>().and_then(|d| d.found.clone()))?.1.ok()?;
         Some(super::lines(&found).into_iter().map(|l| (l.text, l.delta_e.is_some())).collect())
     }
 
     #[test]
     fn find_nearest_swatch_lists_the_matches_and_applies_the_nearest() {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         let ctx = app.ui_ctx.clone().expect("the test context");
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.run("swatch.new", json!({"name": "Brand", "color": "#ff8000", "global": true})).unwrap();
@@ -270,7 +270,7 @@ mod tests {
 
     #[test]
     fn find_nearest_swatch_draws_its_matches_and_buttons() {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.run("swatch.new", json!({"name": "Brand", "color": "#ff8000", "global": true})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 40, "height": 40})).unwrap();
@@ -290,7 +290,7 @@ mod tests {
     fn cancelling_a_library_popup_restores_the_original_library_and_matches() {
         use egui::{Key, Modifiers};
 
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
         app.run("swatch.new", json!({"name": "Brand", "color": "#ff8000", "global": true})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 40, "height": 40})).unwrap();

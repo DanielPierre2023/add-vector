@@ -1,58 +1,58 @@
+use add_vector_engine::Session;
 use craft::color_ui::ui::{ScreenPickGesture, StillCapture};
-use vectorcraft_engine::Session;
 
 use super::*;
 
-fn app() -> (VectorcraftApp, egui::Context) {
+fn app() -> (AddVectorApp, egui::Context) {
     let ctx = crate::testing::ui_context();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.ui_ctx = Some(ctx.clone());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
     (app, ctx)
 }
 
-fn frame(app: &mut VectorcraftApp, ctx: &egui::Context) {
+fn frame(app: &mut AddVectorApp, ctx: &egui::Context) {
     let mut out = ctx.run_ui(Default::default(), |ui| super::pump(app, ui.ctx()));
     out.textures_delta.clear();
 }
 
-fn fill_hex(app: &VectorcraftApp) -> String {
+fn fill_hex(app: &AddVectorApp) -> String {
     crate::panels::current_paints(app).0.color().unwrap().to_hex()
 }
 
-fn id(app: &VectorcraftApp) -> DialogId {
+fn id(app: &AddVectorApp) -> DialogId {
     app.color_dialogs.pickers.last().unwrap().id
 }
 
 /// `ui.dialog.set {field: "color"}` on the newest picker, then a pass.
-fn set_hex(app: &mut VectorcraftApp, ctx: &egui::Context, hex: &str) {
+fn set_hex(app: &mut AddVectorApp, ctx: &egui::Context, hex: &str) {
     let id = id(app);
     app.dialogs().unwrap().with(|h| h.set_json_field(ctx, id, "color", json!(hex)).unwrap());
     frame(app, ctx);
 }
 
-fn ok(app: &mut VectorcraftApp, ctx: &egui::Context) {
+fn ok(app: &mut AddVectorApp, ctx: &egui::Context) {
     let id = id(app);
     assert!(app.dialogs().unwrap().with(|h| h.confirm_by_id(ctx, id)));
     frame(app, ctx);
 }
 
-fn cancel(app: &mut VectorcraftApp, ctx: &egui::Context) {
+fn cancel(app: &mut AddVectorApp, ctx: &egui::Context) {
     let id = id(app);
     assert!(app.dialogs().unwrap().with(|h| h.cancel_by_id(ctx, id)));
     frame(app, ctx);
 }
 
-fn undo_len(app: &VectorcraftApp) -> usize {
+fn undo_len(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().history.undo.len()
 }
 
-fn artboard_color(app: &VectorcraftApp) -> Option<Color> {
+fn artboard_color(app: &AddVectorApp) -> Option<Color> {
     app.session.doc().unwrap().doc.artboards[1].color
 }
 
-fn two_documents_with_artboards() -> (VectorcraftApp, egui::Context) {
+fn two_documents_with_artboards() -> (AddVectorApp, egui::Context) {
     let (mut app, ctx) = app();
     app.run("artboard.new", json!({})).unwrap();
     app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
@@ -62,13 +62,13 @@ fn two_documents_with_artboards() -> (VectorcraftApp, egui::Context) {
 }
 
 /// The fill (or stroke) colour of the active document's selection.
-fn paint_hex(app: &VectorcraftApp, stroke: bool) -> Option<String> {
+fn paint_hex(app: &AddVectorApp, stroke: bool) -> Option<String> {
     let (fill, line) = crate::panels::current_paints(app);
     if stroke { line } else { fill }.color().map(|c| c.to_hex())
 }
 
 /// Two documents, each with a selected rectangle; the first is active.
-fn two_documents_with_selected_art() -> (VectorcraftApp, egui::Context) {
+fn two_documents_with_selected_art() -> (AddVectorApp, egui::Context) {
     let (mut app, ctx) = app();
     app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
     app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 60, "height": 60})).unwrap();
@@ -146,7 +146,7 @@ fn canceling_a_fill_or_stroke_picker_preserves_the_other_documents_interaction()
 #[test]
 fn a_picker_opened_without_a_document_leaves_a_document_opened_later_unchanged() {
     let ctx = crate::testing::ui_context();
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.ui_ctx = Some(ctx.clone());
     app.run("ui.colorPicker", json!({"color": "#00ff00"})).unwrap();
     frame(&mut app, &ctx);
@@ -164,7 +164,7 @@ fn a_picker_opened_without_a_document_leaves_a_document_opened_later_unchanged()
 fn a_fill_or_stroke_picker_leaves_a_reverted_document_unchanged() {
     for stroke in [false, true] {
         let (mut app, ctx) = app();
-        let dir = vectorcraft_testkit::TempDir::new("paint-picker-revert");
+        let dir = add_vector_testkit::TempDir::new("paint-picker-revert");
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
         app.run("file.saveAs", json!({"path": dir.join("Art.vectorcraft")})).unwrap();
@@ -363,7 +363,7 @@ fn open_set_hex_and_confirm_fills() {
 #[test]
 fn ok_makes_the_picked_color_the_color_guides_base() {
     let (mut app, ctx) = app();
-    let base = |app: &VectorcraftApp| crate::panels::color_guide::base_color(app).to_hex();
+    let base = |app: &AddVectorApp| crate::panels::color_guide::base_color(app).to_hex();
     app.ui.color_guide_base = Some(Color::WHITE);
     app.run("ui.colorPicker", json!({})).unwrap();
     set_hex(&mut app, &ctx, "#2050a0");
@@ -417,7 +417,7 @@ fn the_artboard_picker_leaves_restored_artboards_unchanged() {
         let (mut app, ctx) = app();
         app.run("artboard.new", json!({})).unwrap();
         app.run("artboard.setProps", json!({"index": 1, "color": "#123456"})).unwrap();
-        let dir = vectorcraft_testkit::TempDir::new("artboard-picker-revert");
+        let dir = add_vector_testkit::TempDir::new("artboard-picker-revert");
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
         app.run("file.saveAs", json!({"path": dir.join("Art.vectorcraft")})).unwrap();

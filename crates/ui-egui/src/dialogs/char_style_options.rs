@@ -7,6 +7,7 @@
 use std::ops::RangeInclusive;
 use std::sync::Arc;
 
+use add_vector_doc::setup::DocSetup;
 use craft::behavior::Mixed;
 use craft::text::ui::character::{AKI_PRESETS, DIACRITIC_PRESETS, TSUME_PRESETS};
 use craft::ui::choice::Checkbox;
@@ -20,10 +21,9 @@ use craft::ui::pickers::Select;
 use craft::ui::runtime::env::{Env, Label};
 use craft::ui::text::{NumberField, NumberPick};
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::setup::DocSetup;
 
 use super::preview::LivePreview;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 pub const KIND: &str = "charStyleOptions";
 /// The section ids, in the order the tabs show them.
@@ -75,10 +75,10 @@ const ADVANCED_NUMBERS: &[&str] = &[
     "diacriticHorizontal",
     "diacriticVertical",
 ];
-/// The Insert Aki Left and Right fields, which stop at [`vectorcraft_doc::text::MAX_AKI`].
+/// The Insert Aki Left and Right fields, which stop at [`add_vector_doc::text::MAX_AKI`].
 const AKI: [&str; 2] = ["akiLeft", "akiRight"];
 /// The Adjust Horizontal and Vertical Diacritic Position fields, which stop at
-/// [`vectorcraft_doc::text::MAX_DIACRITIC_POSITION`] either way.
+/// [`add_vector_doc::text::MAX_DIACRITIC_POSITION`] either way.
 const DIACRITIC: [&str; 2] = ["diacriticHorizontal", "diacriticVertical"];
 /// The attributes of Character Color.
 const COLOR: &[&str] = &["fill", "stroke", "stroke_width", "overprint_fill", "overprint_stroke"];
@@ -339,7 +339,7 @@ pub(crate) fn fields_from_attrs(attrs: &Map<String, Value>) -> Map<String, Value
 /// The Tint field for a paint: its tint in percent when it links to a swatch, else empty.
 fn tint_field(paint: &Value) -> Value {
     if paint.get("swatch").is_some_and(Value::is_string) {
-        json!(vectorcraft_color::tint_percent(paint.get("tint").and_then(Value::as_f64).unwrap_or(1.0) as f32))
+        json!(add_vector_color::tint_percent(paint.get("tint").and_then(Value::as_f64).unwrap_or(1.0) as f32))
     } else {
         json!("")
     }
@@ -348,13 +348,13 @@ fn tint_field(paint: &Value) -> Value {
 /// The swatches Character Color offers, as `[name, paint]` pairs in the Swatches panel's order, the
 /// built-in Registration swatch first: a global color or a tint of one as a paint linked to it, any
 /// other solid color as that color.
-pub(crate) fn swatch_choices(doc: &vectorcraft_doc::Document) -> Value {
-    let registration = vectorcraft_color::swatch::registration();
+pub(crate) fn swatch_choices(doc: &add_vector_doc::Document) -> Value {
+    let registration = add_vector_color::swatch::registration();
     let builtin = (!doc.swatches_iter().any(|w| w.name == registration.name)).then_some(registration);
     let choices = builtin.into_iter().chain(doc.swatches_iter()).filter_map(|w| {
         let paint = match (doc.swatch_link(&w.name), &w.paint) {
             (Some((base, tint)), _) => doc.tint_paint(&base, tint)?,
-            (None, vectorcraft_color::Paint::Solid { .. }) => w.paint.clone(),
+            (None, add_vector_color::Paint::Solid { .. }) => w.paint.clone(),
             _ => return None,
         };
         Some(json!([w.name, paint]))
@@ -372,9 +372,9 @@ fn bare(tag: &str) -> &str {
 /// which a `-` prefix check misses; every other tag is on unless it starts with `-`.
 fn tag_on(tag: &str) -> bool {
     let name = bare(tag);
-    let valued = name == "swsh" || vectorcraft_text::EXTRA_FEATURES.contains(&name);
-    if valued && vectorcraft_text::OtFeatures::known_tag(tag) {
-        vectorcraft_text::OtFeatures::from_tags([tag]).feature_value(name).is_some()
+    let valued = name == "swsh" || add_vector_text::EXTRA_FEATURES.contains(&name);
+    if valued && add_vector_text::OtFeatures::known_tag(tag) {
+        add_vector_text::OtFeatures::from_tags([tag]).feature_value(name).is_some()
     } else {
         !tag.starts_with('-')
     }
@@ -386,7 +386,7 @@ fn tag_on(tag: &str) -> bool {
 fn opentype_fields(features: Option<&Value>) -> Map<String, Value> {
     let tags: Vec<&str> = features.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
     let names = |set: &[&str]| tags.iter().any(|t| set.contains(&bare(t)));
-    let f = vectorcraft_text::OtFeatures::from_tags(tags.iter().copied());
+    let f = add_vector_text::OtFeatures::from_tags(tags.iter().copied());
     let mut fields = Map::new();
     for (field, tag) in OT_SWITCHES {
         let last = tags.iter().rev().find(|t| bare(t) == *tag);
@@ -401,7 +401,7 @@ fn opentype_fields(features: Option<&Value>) -> Map<String, Value> {
     let position =
         names(&crate::panels::opentype::POSITION_TAGS).then(|| crate::panels::opentype::position(&f).and_then(|i| POSITION_VALUES.get(i))).flatten();
     fields.insert("ot_position".into(), position.map_or(Value::Null, |v| json!(v)));
-    let sets: Vec<String> = vectorcraft_text::EXTRA_FEATURES[..20]
+    let sets: Vec<String> = add_vector_text::EXTRA_FEATURES[..20]
         .iter()
         .filter_map(|set| tags.iter().rev().find(|t| bare(t) == *set).map(|t| if tag_on(t) { set.to_string() } else { format!("-{set}") }))
         .collect();
@@ -414,8 +414,8 @@ fn opentype_fields(features: Option<&Value>) -> Map<String, Value> {
 fn language_field(value: Option<&Value>) -> Value {
     match value {
         None => Value::Null,
-        Some(Value::Null) => vectorcraft_doc::setup::char_language_name(None).map_or(Value::Null, Value::from),
-        Some(Value::String(tag)) => json!(vectorcraft_doc::setup::char_language_name(Some(tag)).unwrap_or(tag)),
+        Some(Value::Null) => add_vector_doc::setup::char_language_name(None).map_or(Value::Null, Value::from),
+        Some(Value::String(tag)) => json!(add_vector_doc::setup::char_language_name(Some(tag)).unwrap_or(tag)),
         Some(other) => other.clone(),
     }
 }
@@ -439,7 +439,7 @@ fn typed_number(key: &str, text: &str) -> Option<f64> {
     let text = text.trim().replace('\u{2212}', "-");
     let mark = match key {
         "size" | "leading" | "baseline_shift" | "tcyUpDown" | "tcyLeftRight" | "stroke_width" => {
-            return vectorcraft_doc::Unit::Points.parse(&vectorcraft_doc::decimal_point(&text));
+            return add_vector_doc::Unit::Points.parse(&add_vector_doc::decimal_point(&text));
         }
         "h_scale" | "v_scale" | "tsume" | "fill_tint" | "stroke_tint" => Some('%'),
         "rotation" => Some('°'),
@@ -447,7 +447,7 @@ fn typed_number(key: &str, text: &str) -> Option<f64> {
     };
     // The suffix comes off before the comma is read, so `1,000%` is refused as `1,000` is.
     let number = mark.and_then(|m| text.strip_suffix(m)).unwrap_or(&text);
-    vectorcraft_doc::parse_number(&vectorcraft_doc::decimal_point(number))
+    add_vector_doc::parse_number(&add_vector_doc::decimal_point(number))
 }
 
 fn optional_number(d: &Values, key: &str) -> Result<Option<Value>, String> {
@@ -486,7 +486,7 @@ fn optional_number(d: &Values, key: &str) -> Result<Option<Value>, String> {
             let max = match key {
                 "size" => 1296.0,
                 "leading" => 5000.0,
-                _ => vectorcraft_doc::MAX_COORD,
+                _ => add_vector_doc::MAX_COORD,
             };
             if ["size", "leading"].contains(&key) && n < 0.1 {
                 return Err(format!("{label} must be a number of at least 0.1"));
@@ -502,7 +502,7 @@ fn optional_number(d: &Values, key: &str) -> Result<Option<Value>, String> {
             }
             // Weight from 0 to the document limit, a tint from 0% to 100%.
             let (min, max) = match key {
-                "stroke_width" => (0.0, vectorcraft_doc::MAX_COORD),
+                "stroke_width" => (0.0, add_vector_doc::MAX_COORD),
                 "fill_tint" | "stroke_tint" => (0.0, 100.0),
                 _ => (0.0, 0.0),
             };
@@ -513,11 +513,11 @@ fn optional_number(d: &Values, key: &str) -> Result<Option<Value>, String> {
             let n = if key == "rotation" { (n + 180.0).rem_euclid(360.0) - 180.0 } else { n };
             // Insert Aki stops at 0 and at the largest value the style takes, as the Character
             // panel's fields do.
-            let n = if AKI.contains(&key) { n.clamp(0.0, vectorcraft_doc::text::MAX_AKI) } else { n };
+            let n = if AKI.contains(&key) { n.clamp(0.0, add_vector_doc::text::MAX_AKI) } else { n };
             // Tsume stops at 0% and 100% the same way.
-            let n = if key == "tsume" { n.clamp(0.0, vectorcraft_doc::text::MAX_TSUME) } else { n };
+            let n = if key == "tsume" { n.clamp(0.0, add_vector_doc::text::MAX_TSUME) } else { n };
             // The diacritic positions stop at the largest value the style takes either way.
-            let max = vectorcraft_doc::text::MAX_DIACRITIC_POSITION;
+            let max = add_vector_doc::text::MAX_DIACRITIC_POSITION;
             let n = if DIACRITIC.contains(&key) { n.clamp(-max, max) } else { n };
             Ok(Some(json!(n)))
         }
@@ -710,7 +710,7 @@ fn opentype_attrs(d: &Values, original: &Map<String, Value>, original_fields: &M
         }
     }
     if !unchanged("ot_sets") {
-        let sets = &vectorcraft_text::EXTRA_FEATURES[..20];
+        let sets = &add_vector_text::EXTRA_FEATURES[..20];
         // A set still on keeps the value its tag gives (`ss01=2`).
         let before: Vec<String> = tags.iter().filter(|t| sets.contains(&bare(t))).cloned().collect();
         tags.retain(|t| !sets.contains(&bare(t)));
@@ -720,7 +720,7 @@ fn opentype_attrs(d: &Values, original: &Map<String, Value>, original_fields: &M
                 .iter()
                 .rev()
                 .find(|b| bare(b) == bare(t))
-                .filter(|b| !t.starts_with('-') && vectorcraft_text::OtFeatures::known_tag(b) && tag_on(b));
+                .filter(|b| !t.starts_with('-') && add_vector_text::OtFeatures::known_tag(b) && tag_on(b));
             kept.map_or_else(|| t.to_string(), Clone::clone)
         }));
     }
@@ -755,7 +755,7 @@ fn advanced_attrs(
     if !unchanged("language")
         && let Some(language) = d.get("language").and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty())
     {
-        let value = match vectorcraft_doc::setup::char_language(language) {
+        let value = match add_vector_doc::setup::char_language(language) {
             Ok(tag) => tag.map_or(Value::Null, Value::from),
             // A tag not in the list goes to the command as it is: charStyle.edit keeps it only
             // when the style already has it.
@@ -819,7 +819,7 @@ fn paint_row(key: &'static str, label: &'static str, swatches: Vec<(String, Valu
         let mut entries = vec![Entry::new(String::new(), Label::from(" ")), Entry::new("none".to_string(), Label::from(tl!("None")))];
         entries.extend(swatches.iter().map(|(name, _)| Entry::new(format!("swatch:{name}"), Label::from(name.clone()))));
         if selected == "current" {
-            let shown = serde_json::from_value::<vectorcraft_color::Paint>(current.clone()).map(|p| p.label()).unwrap_or_default();
+            let shown = serde_json::from_value::<add_vector_color::Paint>(current.clone()).map(|p| p.label()).unwrap_or_default();
             entries.push(Entry::new(selected.clone(), Label::from(shown)));
         }
         let out = Select::new(Label::from(label), Bind::given(selected), &entries).show(ui);
@@ -868,7 +868,7 @@ fn sets_row() -> Param {
         let line = Row::new().wrap(true).show(ui, |ui, _| {
             // The row's body may run more than once in a pass: the last run's click applies.
             clicked = None;
-            for set in &vectorcraft_text::EXTRA_FEATURES[..20] {
+            for set in &add_vector_text::EXTRA_FEATURES[..20] {
                 let current = listed.iter().find(|t| bare(t) == *set).map(|t| !t.starts_with('-'));
                 if let (_, Some(next)) = tri_box(ui, current, Some(Label::from(set.to_string())), set) {
                     clicked = Some((*set, next));
@@ -964,9 +964,9 @@ fn advanced_rows() -> Vec<PropertyRow> {
     .into_iter()
     .map(|(key, caption, unit)| text(key, format!("{caption} ({unit})")))
     .collect();
-    let aki = 0.0..=vectorcraft_doc::text::MAX_AKI;
-    let tsume = 0.0..=vectorcraft_doc::text::MAX_TSUME;
-    let diacritic = -vectorcraft_doc::text::MAX_DIACRITIC_POSITION..=vectorcraft_doc::text::MAX_DIACRITIC_POSITION;
+    let aki = 0.0..=add_vector_doc::text::MAX_AKI;
+    let tsume = 0.0..=add_vector_doc::text::MAX_TSUME;
+    let diacritic = -add_vector_doc::text::MAX_DIACRITIC_POSITION..=add_vector_doc::text::MAX_DIACRITIC_POSITION;
     params.extend([
         preset_number("akiLeft", tl!("Insert Aki Left").to_string(), aki.clone(), &AKI_PRESETS),
         preset_number("akiRight", tl!("Insert Aki Right").to_string(), aki, &AKI_PRESETS),
@@ -974,7 +974,7 @@ fn advanced_rows() -> Vec<PropertyRow> {
         preset_number("diacriticHorizontal", tl!("Adjust Horizontal Diacritic Position").to_string(), diacritic.clone(), &DIACRITIC_PRESETS),
         preset_number("diacriticVertical", tl!("Adjust Vertical Diacritic Position").to_string(), diacritic, &DIACRITIC_PRESETS),
     ]);
-    let languages: Vec<(&'static str, &'static str)> = vectorcraft_doc::setup::LANGUAGES.iter().map(|(name, _, _)| (*name, *name)).collect();
+    let languages: Vec<(&'static str, &'static str)> = add_vector_doc::setup::LANGUAGES.iter().map(|(name, _, _)| (*name, *name)).collect();
     params.push(select("language", tl!("Language:"), &languages));
     rows(params)
 }
@@ -1056,7 +1056,7 @@ pub(crate) struct Frame {
 /// the last accepted preview while they are refused, and at OK keeps the preview as one undo step. Returns the
 /// preview state to keep and the commit's answer at OK.
 pub(crate) fn drive(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     mut live: LivePreview,
     label: &str,
     cmd: &str,
@@ -1187,10 +1187,10 @@ style_dialog!(CharStyleOptions, KIND);
 pub(crate) struct Preview {
     live: LivePreview,
     activation: Option<(u64, u64)>,
-    interaction_selection: Option<Arc<vectorcraft_doc::Selection>>,
+    interaction_selection: Option<Arc<add_vector_doc::Selection>>,
 }
 
-pub fn open(app: &mut VectorcraftApp, name: &str) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, name: &str) -> Result<Value, String> {
     crate::panels::character::end_typing(app);
     let state = app.session.active().ok_or("no document open")?;
     let (document, doc) = ((state.uid, state.reverts), &state.doc);
@@ -1203,7 +1203,7 @@ pub fn open(app: &mut VectorcraftApp, name: &str) -> Result<Value, String> {
 
 /// Reset Panel: clears the settings of the tab the open Character Style Options or New Character Style dialog
 /// shows.
-pub fn reset_panel(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn reset_panel(app: &mut AddVectorApp) -> Result<Value, String> {
     let dialogs = app.dialogs().ok_or("no dialog open")?;
     let reset = dialogs.with(|host| {
         let options = host.get_mut::<CharStyleOptions>().map(|d| (KIND, d.hosted_mut().reset_tab()));
@@ -1219,7 +1219,7 @@ pub fn reset_panel(app: &mut VectorcraftApp) -> Result<Value, String> {
 }
 
 /// The dialog's frame work: previews the values, commits at OK, and rolls the preview back at Cancel.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let refusals = Refusals {
         busy: "finish the active edit before applying Character Style Options",
         elsewhere: "switch back to the document where Character Style Options was opened",
@@ -1252,8 +1252,8 @@ pub(crate) struct Refusals {
 /// document's uid and revert count and this frame's state, and `hosted` gives the hosted dialog that takes OK's
 /// answer.
 pub(crate) fn pump_in_opening_document<D: StackDialog>(
-    app: &mut VectorcraftApp,
-    preview: fn(&mut VectorcraftApp) -> &mut Preview,
+    app: &mut AddVectorApp,
+    preview: fn(&mut AddVectorApp) -> &mut Preview,
     state: fn(&mut D) -> ((u64, u64), Frame),
     hosted: fn(&mut D) -> &mut HostedPropertiesDialog,
     (label, command): (&str, &str),

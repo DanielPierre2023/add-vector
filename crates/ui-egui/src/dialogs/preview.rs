@@ -3,10 +3,10 @@
 
 use std::sync::{Arc, Weak};
 
+use add_vector_doc::Selection;
 use serde_json::Value;
-use vectorcraft_doc::Selection;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// What a dialog's live preview has shown: the command and parameters it last ran inside the interaction, and which
 /// interaction that was.
@@ -26,7 +26,7 @@ struct Owner {
 
 impl LivePreview {
     /// Whether the active document's interaction is the one this preview ran in.
-    fn owns(&self, app: &VectorcraftApp) -> bool {
+    fn owns(&self, app: &AddVectorApp) -> bool {
         let Some(owner) = &self.owner else { return false };
         app.session.active().is_some_and(|state| {
             (state.uid, state.reverts) == owner.document
@@ -35,7 +35,7 @@ impl LivePreview {
     }
 
     /// Forgets a preview whose interaction has ended (an undo, a switch of document) or was never this one's.
-    fn forget_if_gone(&mut self, app: &VectorcraftApp) {
+    fn forget_if_gone(&mut self, app: &AddVectorApp) {
         if !self.owns(app) {
             self.previewed = None;
             self.owner = None;
@@ -47,7 +47,7 @@ impl LivePreview {
     /// preview, and `None` when nothing ran: the same values again (a pass reruns nothing), a preview that could not
     /// begin, another edit in progress, or `on` off, which rolls a shown preview back. Typing in progress is kept as
     /// its own step first. A refusal's text is written for the user, without the command's id.
-    pub(crate) fn run(&mut self, app: &mut VectorcraftApp, on: bool, label: &str, cmd: &str, params: &Value) -> Option<Result<Value, String>> {
+    pub(crate) fn run(&mut self, app: &mut AddVectorApp, on: bool, label: &str, cmd: &str, params: &Value) -> Option<Result<Value, String>> {
         self.forget_if_gone(app);
         if !on {
             if self.previewed.take().is_some() {
@@ -81,7 +81,7 @@ impl LivePreview {
             Err(e) => {
                 app.status(e.to_string());
                 Err(match e {
-                    vectorcraft_engine::EngineError::BadParams { msg, .. } => msg,
+                    add_vector_engine::EngineError::BadParams { msg, .. } => msg,
                     other => other.to_string(),
                 })
             }
@@ -97,7 +97,7 @@ impl LivePreview {
     /// OK: keeps the previewed `cmd` as one undo step, or, when its preview is not running, keeps typing in progress
     /// and runs `cmd` as a step of its own; the command's warning, or a plug-in run's notice, shows in the status bar
     /// either way. Another edit in progress is left as it is and OK is refused. On an error the dialog stays open.
-    pub(crate) fn commit(self, app: &mut VectorcraftApp, cmd: &str, params: Value) -> Result<Value, String> {
+    pub(crate) fn commit(self, app: &mut AddVectorApp, cmd: &str, params: Value) -> Result<Value, String> {
         if !self.owns(app) {
             if app.session.in_interaction() {
                 app.keep_typing()?;
@@ -126,7 +126,7 @@ impl LivePreview {
     }
 
     /// Cancel: rolls a shown preview back, and leaves any other edit in progress as it is.
-    pub(crate) fn cancel(self, app: &mut VectorcraftApp) {
+    pub(crate) fn cancel(self, app: &mut AddVectorApp) {
         if self.previewed.is_some() && self.owns(app) {
             let _ = app.session.cancel_interaction();
         }
@@ -135,21 +135,21 @@ impl LivePreview {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_engine::{Session, ViewInfo};
+    use add_vector_tools::{PointerEvent, PointerKind};
     use serde_json::json;
-    use vectorcraft_engine::{Session, ViewInfo};
-    use vectorcraft_tools::{PointerEvent, PointerKind};
 
     use super::*;
 
     /// An app with Real-time Drawing off and " world" typed after "Hello", not yet applied → the
     /// type's id.
-    fn typing(app: &mut crate::VectorcraftApp) -> u64 {
+    fn typing(app: &mut crate::AddVectorApp) -> u64 {
         app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
         app.run("prefs.set", json!({"key": "realTimeDrawing", "value": false})).unwrap();
         let id = app.run("text.create", json!({"x": 100, "y": 100, "text": "Hello", "size": 20})).unwrap()["id"].as_u64().unwrap();
         let v = ViewInfo::default();
         app.session.select_tool("type", v).unwrap();
-        let b = app.session.active().unwrap().doc.bounds_of(&[vectorcraft_doc::NodeId(id)], false).unwrap();
+        let b = app.session.active().unwrap().doc.bounds_of(&[add_vector_doc::NodeId(id)], false).unwrap();
         for k in [PointerKind::Down, PointerKind::Up] {
             app.session.pointer(&PointerEvent::new(k, b.x1 - 1.0, b.center().y), v).unwrap();
         }
@@ -157,16 +157,16 @@ mod tests {
         id
     }
 
-    fn plain(app: &crate::VectorcraftApp, id: u64) -> String {
-        match &app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().kind {
-            vectorcraft_doc::NodeKind::Text(t) => t.plain_text(),
+    fn plain(app: &crate::AddVectorApp, id: u64) -> String {
+        match &app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().kind {
+            add_vector_doc::NodeKind::Text(t) => t.plain_text(),
             _ => panic!("not text"),
         }
     }
 
     #[test]
     fn refused_confirmation_restores_the_art_and_ends_the_preview() {
-        let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
         app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap();
         let original = app.session.doc().unwrap().doc.clone();
@@ -194,7 +194,7 @@ mod tests {
     /// command in that edit's place.
     #[test]
     fn another_edit_in_progress_is_not_previewed_canceled_or_committed() {
-        let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
         app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap();
         let mut preview = LivePreview::default();
@@ -205,7 +205,7 @@ mod tests {
         app.session.preview("paint.setStroke", &json!({"color": "#0000ff"})).unwrap();
         let other = app.session.doc().unwrap().doc.clone();
         let undo = app.session.doc().unwrap().history.undo.len();
-        let other_edit = |app: &crate::VectorcraftApp| app.session.active().and_then(|st| st.interaction.as_ref()).map(|it| it.label.clone());
+        let other_edit = |app: &crate::AddVectorApp| app.session.active().and_then(|st| st.interaction.as_ref()).map(|it| it.label.clone());
 
         preview.clone().cancel(&mut app);
         assert_eq!(other_edit(&app).as_deref(), Some("Other edit"), "Cancel leaves the other edit running");
@@ -221,7 +221,7 @@ mod tests {
     /// running it on the snapshot from before the typing.
     #[test]
     fn ok_without_a_preview_keeps_the_typing() {
-        let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::AddVectorApp::new(Session::new(), Default::default());
         let id = typing(&mut app);
         LivePreview::default().commit(&mut app, "paint.setFill", json!({"color": "#00a000"})).unwrap();
         assert_eq!(plain(&app, id), "Hello world");
@@ -233,7 +233,7 @@ mod tests {
     #[test]
     fn a_dialog_preview_keeps_the_typing_and_shows_its_warning() {
         let fill = json!({"color": "#00a000"});
-        let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::AddVectorApp::new(Session::new(), Default::default());
         let id = typing(&mut app);
         assert_eq!(plain(&app, id), "Hello", "the typing waits");
         let steps = app.session.active().unwrap().history.undo.len();
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(st.interaction.as_ref().map(|it| it.label.as_str()), Some("Fill Color"));
 
         // The typing's deferred preview warns that type is skipped (as Bloat does with type selected).
-        let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::AddVectorApp::new(Session::new(), Default::default());
         app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
         let rect = app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 200, "height": 200})).unwrap();
         let text = app.run("text.create", json!({"x": 300, "y": 200, "text": "Hi"})).unwrap();
@@ -264,7 +264,7 @@ mod tests {
     /// off left unapplied is kept as a step of its own.
     #[test]
     fn ending_typing_for_the_font_menus_keeps_the_typing() {
-        let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::AddVectorApp::new(Session::new(), Default::default());
         let id = typing(&mut app);
         let steps = app.session.active().unwrap().history.undo.len();
         crate::panels::character::end_typing(&mut app);
@@ -279,12 +279,12 @@ mod tests {
     /// selected in the typed text, not on a selection cut short to the text before the typing.
     #[test]
     fn a_character_change_acts_on_characters_selected_in_the_typing() {
-        let mut app = crate::VectorcraftApp::new(Session::new(), Default::default());
+        let mut app = crate::AddVectorApp::new(Session::new(), Default::default());
         let id = typing(&mut app);
         app.session.set_tool_option("select", &json!({"start": 6, "end": 11}));
         crate::panels::character::range_style(&mut app, json!({"underline": true}));
         assert_eq!(plain(&app, id), "Hello world");
-        let vectorcraft_doc::NodeKind::Text(t) = &app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().kind else {
+        let add_vector_doc::NodeKind::Text(t) = &app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().kind else {
             panic!("not text")
         };
         let underlined: String = t.runs.iter().filter(|r| r.style.underline).map(|r| r.text.as_str()).collect();

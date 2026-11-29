@@ -1,20 +1,20 @@
 //! The Fill/Stroke chips (Control bar, Properties), their swatch and mixer popovers, the Transform
 //! link and the Recolor quick action (M3.51).
 
+use add_vector_engine::Session;
 use egui::{Key, Modifiers, Pos2};
 use serde_json::json;
-use vectorcraft_engine::Session;
 
 use super::panel_harness::{Panel, ROOM};
-use crate::{VectorcraftApp, chrome, panels};
+use crate::{AddVectorApp, chrome, panels};
 
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Default::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
     app
 }
 
-fn fill_hex(app: &VectorcraftApp) -> String {
+fn fill_hex(app: &AddVectorApp) -> String {
     panels::current_paints(app).0.color().map(|c| c.to_hex()).unwrap_or_default()
 }
 

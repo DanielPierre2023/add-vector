@@ -16,6 +16,16 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 use std::sync::Arc;
 
+use add_vector_color::{BlendMode, Color, Paint};
+use add_vector_doc::style_libs::STYLE_LIBRARIES;
+use add_vector_doc::text::{CharStyle, TextObject};
+use add_vector_doc::{
+    Appearance, AppearanceItem, DEFAULT_GRAPHIC_STYLE, Document, FillLayer, GraphicStyle, Node, NodeId, NodeKind, PatternDef, StrokeLayer,
+    StyleLibrary,
+};
+use add_vector_engine::cmd::swatchlib::LibraryInfo;
+use add_vector_engine::cmd::{styled_node, stylelib};
+use add_vector_geom::{Affine, Point, shapes};
 use craft::behavior::{EditEvent, GesturePhase, IconId, Selection};
 use craft::ui::contract::{
     Bind, DropAt, DropPayload, DropPlace, Entry, ListDrag, MemoProps, PopupKind, ReorderMove, SelectMode, Show as _, ShowContainer as _, Trigger,
@@ -36,20 +46,10 @@ use craft::ui::sections::{FooterAction, FooterBar, FooterOutput, Panel};
 use craft::ui::style::DataColor;
 use egui::{Color32, Rect, TextureHandle, Ui, pos2};
 use serde_json::{Value, json};
-use vectorcraft_color::{BlendMode, Color, Paint};
-use vectorcraft_doc::style_libs::STYLE_LIBRARIES;
-use vectorcraft_doc::text::{CharStyle, TextObject};
-use vectorcraft_doc::{
-    Appearance, AppearanceItem, DEFAULT_GRAPHIC_STYLE, Document, FillLayer, GraphicStyle, Node, NodeId, NodeKind, PatternDef, StrokeLayer,
-    StyleLibrary,
-};
-use vectorcraft_engine::cmd::swatchlib::LibraryInfo;
-use vectorcraft_engine::cmd::{styled_node, stylelib};
-use vectorcraft_geom::{Affine, Point, shapes};
 
 use super::library_panel::{self, LibraryKey, LibraryKind, LibraryRef, Row};
 use super::{alt_held, selection_len};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::menus::{Sep, c, cp, sub};
 use crate::panel_drag::PanelDrag;
 
@@ -113,7 +113,7 @@ pub(crate) struct ThumbLook {
 }
 
 impl ThumbLook {
-    fn of(app: &VectorcraftApp, preview: Preview) -> Self {
+    fn of(app: &AddVectorApp, preview: Preview) -> Self {
         ThumbLook { preview, override_chars: app.session.prefs.override_char_color }
     }
 }
@@ -144,7 +144,7 @@ fn thumbnails(ctx: &egui::Context, salt: &'static str) -> Thumbnails<StyleKey> {
 
 thread_local! {
     // PLAN: the sheet drops RENDERER, but `render` and `render_object` need one renderer that outlives a call.
-    static RENDERER: RefCell<vectorcraft_render::Renderer> = RefCell::new(vectorcraft_render::Renderer::new());
+    static RENDERER: RefCell<add_vector_render::Renderer> = RefCell::new(add_vector_render::Renderer::new());
 }
 
 // ---------- thumbnails ----------
@@ -232,7 +232,7 @@ fn look_hash(paints: Paints, g: &GraphicStyle) -> u64 {
 }
 
 /// [`look_hash`] of every style of the active document, computed once per document revision.
-fn look_hashes(panel: &mut GraphicStylesPanel, app: &VectorcraftApp) -> Arc<Vec<u64>> {
+fn look_hashes(panel: &mut GraphicStylesPanel, app: &AddVectorApp) -> Arc<Vec<u64>> {
     let Some(st) = app.session.active() else { return Arc::default() };
     let key = (st.uid, st.revision);
     match &panel.looks {
@@ -269,7 +269,7 @@ fn render(paints: Paints, g: &GraphicStyle, look: ThumbLook, px: u32) -> Option<
     }
     let id = doc.alloc_id();
     let shape = match look.preview {
-        Preview::Square => Node::path(id, shapes::rectangle(vectorcraft_geom::Rect::new(22.0, 22.0, 78.0, 78.0)), Appearance::default()),
+        Preview::Square => Node::path(id, shapes::rectangle(add_vector_geom::Rect::new(22.0, 22.0, 78.0, 78.0)), Appearance::default()),
         Preview::Text => {
             let style = CharStyle { size: 54.0, ..Default::default() };
             let mut n = Node::new(id, NodeKind::Text(Box::new(TextObject::point(Point::ZERO, "Aa", style))));
@@ -281,7 +281,7 @@ fn render(paints: Paints, g: &GraphicStyle, look: ThumbLook, px: u32) -> Option<
     };
     let layer = doc.layers[0].id;
     doc.insert(Some(layer), 0, styled_node(&shape, g, look.override_chars)).ok()?;
-    let img = RENDERER.with(|r| r.borrow_mut().render_region(&doc, vectorcraft_geom::Rect::new(0.0, 0.0, SIDE, SIDE), px as f64 / SIDE, true));
+    let img = RENDERER.with(|r| r.borrow_mut().render_region(&doc, add_vector_geom::Rect::new(0.0, 0.0, SIDE, SIDE), px as f64 / SIDE, true));
     let mut img = crate::canvas::color_image(&img);
     if empty {
         slash(&mut img);
@@ -354,7 +354,7 @@ fn paint_thumb(cx: &ContentPainterCx<'_>, rect: Rect, thumbs: &Thumbnails<StyleK
 /// on white; a style with no fill and no stroke shows the object outlined in black and filled with
 /// white, under a red slash, as [`render`] shows it. One texture, made again only when the
 /// document, the style's look or the size changes.
-fn object_preview(app: &VectorcraftApp, ctx: &egui::Context, g: &GraphicStyle, look: u64, preview: Preview, px: u32) -> Option<TextureHandle> {
+fn object_preview(app: &AddVectorApp, ctx: &egui::Context, g: &GraphicStyle, look: u64, preview: Preview, px: u32) -> Option<TextureHandle> {
     let st = app.session.active()?;
     let slot = egui::Id::unique("gs-large");
     let key = egui::Id::unique((st.uid, st.revision, look, px, preview, app.session.prefs.override_char_color));
@@ -374,7 +374,7 @@ fn object_preview(app: &VectorcraftApp, ctx: &egui::Context, g: &GraphicStyle, l
 
 /// Style `g` on a copy of `n` (an object of `doc`), rendered `px` pixels square on white: the image
 /// of [`object_preview`].
-fn render_object(app: &VectorcraftApp, doc: &Document, n: &Node, g: &GraphicStyle, px: u32) -> Option<egui::ColorImage> {
+fn render_object(app: &AddVectorApp, doc: &Document, n: &Node, g: &GraphicStyle, px: u32) -> Option<egui::ColorImage> {
     let empty = paints_nothing(g);
     let styled = if empty {
         // An outline about 1.5 pixels wide on the object scaled to the preview.
@@ -392,7 +392,7 @@ fn render_object(app: &VectorcraftApp, doc: &Document, n: &Node, g: &GraphicStyl
 }
 
 /// The tip over a style: it large, on the selected object when there is one, with its name.
-fn large_tip(app: &VectorcraftApp, thumbs: &StyleThumbs, ui: &mut Ui, key: &StyleKey) {
+fn large_tip(app: &AddVectorApp, thumbs: &StyleThumbs, ui: &mut Ui, key: &StyleKey) {
     let Some(i) = thumbs.d.graphic_style_index(key) else { return };
     // The preview is a card thumbnail (`size.thumb.card`) wide, and as tall: the tip is that wide, and the square
     // picture fills it.
@@ -428,25 +428,25 @@ fn style_source(thumbs: StyleThumbs<'_>) -> PresetSource<'_, StyleKey> {
 
 /// The thumbnails of the active document's styles: its document `doc`, their [`look_hash`]es `looks`, shown on
 /// `preview`.
-fn style_thumbs<'a>(app: &VectorcraftApp, doc: &'a Document, looks: &'a [u64], preview: Preview) -> StyleThumbs<'a> {
+fn style_thumbs<'a>(app: &AddVectorApp, doc: &'a Document, looks: &'a [u64], preview: Preview) -> StyleThumbs<'a> {
     let (uid, revision) = app.session.active().map_or((0, 0), |st| (st.uid, st.revision));
     StyleThumbs { uid, revision, d: doc, looks, look: ThumbLook::of(app, preview) }
 }
 
 /// The styles selected in the panel (those still in the document), in panel order.
-fn selected(app: &VectorcraftApp) -> Vec<String> {
+fn selected(app: &AddVectorApp) -> Vec<String> {
     let Some(st) = app.session.active() else { return Vec::new() };
     st.doc.graphic_styles.iter().filter(|g| app.ui.graphic_styles_panel.selection.contains(&g.name)).map(|g| g.name.clone()).collect()
 }
 
 /// Select `names` in the panel; the last is the lead.
-fn select(app: &mut VectorcraftApp, names: Vec<String>) {
+fn select(app: &mut AddVectorApp, names: Vec<String>) {
     let lead = names.last().cloned();
     app.ui.graphic_styles_panel.selection = Selection::new(names, lead.clone(), lead);
 }
 
 /// The styles a command on `key` acts on: the selection when `key` is one of them, else `key` alone.
-fn targets(app: &VectorcraftApp, key: &str) -> Vec<String> {
+fn targets(app: &AddVectorApp, key: &str) -> Vec<String> {
     let sel = selected(app);
     if sel.iter().any(|s| s == key) { sel } else { vec![key.to_string()] }
 }
@@ -465,7 +465,7 @@ const AT_DELETE: usize = 2;
 const AT_NEW: usize = 3;
 const AT_START: usize = 2;
 
-pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub fn show(app: &mut AddVectorApp, ui: &mut Ui) {
     // The document is shared (an `Arc`): holding it while drawing copies nothing.
     let Some((uid, reverts, doc)) = app.session.active().map(|d| (d.uid, d.reverts, d.doc.clone())) else {
         super::empty_state(ui, "dc-graphic-styles", tl!("No document"), tl!("Open a document to see its graphic styles."));
@@ -562,24 +562,24 @@ pub fn show(app: &mut VectorcraftApp, ui: &mut Ui) {
 }
 
 /// Is the selection linked to style `name` with its look?
-fn linked_to(app: &VectorcraftApp, name: &str) -> bool {
+fn linked_to(app: &AddVectorApp, name: &str) -> bool {
     app.session.selection_graphic_style().is_some_and(|(g, linked)| linked && g.name == name)
 }
 
 /// Run `cmd`, reporting a failure in the status bar.
-fn run_status(app: &mut VectorcraftApp, cmd: &str, params: Value) {
+fn run_status(app: &mut AddVectorApp, cmd: &str, params: Value) {
     if let Err(e) = app.run(cmd, params) {
         app.status(e);
     }
 }
 
 /// Run `commands` as one undo step and return their results.
-fn batch(app: &mut VectorcraftApp, label: &str, commands: Vec<Value>) -> Result<Vec<Value>, String> {
+fn batch(app: &mut AddVectorApp, label: &str, commands: Vec<Value>) -> Result<Vec<Value>, String> {
     app.run("command.batch", json!({ "label": label, "commands": commands })).map(|r| r["results"].as_array().cloned().unwrap_or_default())
 }
 
 /// Carry out what the browser reported (`alt`: Alt was held in this pass).
-fn on_event(app: &mut VectorcraftApp, event: PresetEvent<StyleKey>, alt: bool) {
+fn on_event(app: &mut AddVectorApp, event: PresetEvent<StyleKey>, alt: bool) {
     match event {
         // A plain click also applies the style (with nothing selected the next object drawn takes it).
         PresetEvent::Select { key, mods, .. } => run_status(app, "graphicStyle.apply", json!({"name": key, "add": mods.alt})),
@@ -597,7 +597,7 @@ fn on_event(app: &mut VectorcraftApp, event: PresetEvent<StyleKey>, alt: bool) {
 }
 
 /// A style or styles dragged to a new place in the list: one undo step.
-fn reorder(app: &mut VectorcraftApp, edit: EditEvent<ReorderMove<StyleKey>>) {
+fn reorder(app: &mut AddVectorApp, edit: EditEvent<ReorderMove<StyleKey>>) {
     if !matches!(edit.phase(), Some(GesturePhase::Commit) | None) {
         return;
     }
@@ -619,7 +619,7 @@ fn dropped_object(drag: &PanelDrag, uid: u64, reverts: u64) -> Option<NodeId> {
 }
 
 /// A host payload dropped on the panel, onto a style or between styles.
-fn dropped(app: &mut VectorcraftApp, at: &DropAt<StyleKey>, payload: &DropPayload, alt: bool) {
+fn dropped(app: &mut AddVectorApp, at: &DropAt<StyleKey>, payload: &DropPayload, alt: bool) {
     let onto = match at {
         DropAt::Onto(name) => Some(name.as_str()),
         _ => None,
@@ -632,7 +632,7 @@ fn dropped(app: &mut VectorcraftApp, at: &DropAt<StyleKey>, payload: &DropPayloa
 /// A drop `onto` a style or between styles of the look of `object` or of the dragged `style`. The object's look
 /// becomes a new style, or with Alt held onto a style replaces that style, unless the object is linked to it with its
 /// look. A style dropped onto another with Alt held replaces that style with its look.
-fn drop_on(app: &mut VectorcraftApp, onto: Option<&str>, object: Option<NodeId>, style: Option<&str>, alt: bool) {
+fn drop_on(app: &mut AddVectorApp, onto: Option<&str>, object: Option<NodeId>, style: Option<&str>, alt: bool) {
     match (onto, alt, object) {
         (Some(name), true, Some(id)) => {
             if !app.session.graphic_style_of(id).is_some_and(|(g, linked)| linked && g.name == name) {
@@ -650,7 +650,7 @@ fn drop_on(app: &mut VectorcraftApp, onto: Option<&str>, object: Option<NodeId>,
 }
 
 /// A row of a style's context menu that is not the browser's own.
-fn context_command(app: &mut VectorcraftApp, target: &str, command: &str) {
+fn context_command(app: &mut AddVectorApp, target: &str, command: &str) {
     match command {
         "options" => run_status(app, "ui.graphicStyleOptions", json!({ "name": target })),
         "duplicate" => duplicate(app, &targets(app, target)),
@@ -661,7 +661,7 @@ fn context_command(app: &mut VectorcraftApp, target: &str, command: &str) {
 }
 
 /// What the footer reported: a button pressed, or a style of the list dropped on New or Delete.
-fn on_footer(app: &mut VectorcraftApp, out: &FooterOutput) {
+fn on_footer(app: &mut AddVectorApp, out: &FooterOutput) {
     match &out.dropped {
         Some(dropped) => {
             if let Some(drag) = dropped.payload::<ListDrag<StyleKey>>() {
@@ -688,7 +688,7 @@ fn on_footer(app: &mut VectorcraftApp, out: &FooterOutput) {
 
 /// The style `grabbed`, dragged from the list, dropped on the footer action `index`: on New it is duplicated at the
 /// end, on Delete deleted as the button deletes (at once with `alt`); a highlighted style carries the others.
-fn footer_drop(app: &mut VectorcraftApp, index: usize, grabbed: &str, alt: bool) {
+fn footer_drop(app: &mut AddVectorApp, index: usize, grabbed: &str, alt: bool) {
     let Some(st) = app.session.active() else { return };
     let names = carried(&st.doc, &selected(app), grabbed);
     match index {
@@ -706,7 +706,7 @@ fn footer_drop(app: &mut VectorcraftApp, index: usize, grabbed: &str, alt: bool)
 /// The Control bar's Style picker: the styles in a popover, the field a swatch of the style the selection is
 /// linked to (white when it is not, [`linked_face`]); picking one applies it to the selection, with Alt on top of its
 /// look.
-pub(crate) fn style_picker(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub(crate) fn style_picker(app: &mut AddVectorApp, ui: &mut Ui) {
     let Some(doc) = app.session.active().map(|d| d.doc.clone()) else { return };
     let mut panel = std::mem::take(&mut app.ui.graphic_styles_panel);
     let looks = look_hashes(&mut panel, app);
@@ -740,7 +740,7 @@ fn linked_face(thumbs: StyleThumbs<'_>, doc: &Arc<Document>, looks: &Arc<Vec<u64
 }
 
 /// A new style from the selection, first asking for its name (`ask`) in Graphic Style Options.
-fn new_style(app: &mut VectorcraftApp, ask: bool) -> Result<(), String> {
+fn new_style(app: &mut AddVectorApp, ask: bool) -> Result<(), String> {
     let command = if ask { "ui.graphicStyleOptions" } else { "graphicStyle.new" };
     app.run(command, json!({})).map(|_| ())
 }
@@ -757,7 +757,7 @@ fn carried(d: &Document, sel: &[String], name: &str) -> Vec<String> {
 
 /// Duplicates `names` (`graphicStyle.duplicate`, each copy at the end of the list) in one undo
 /// step and highlights the copies. A failure is shown in the status bar and changes nothing.
-fn duplicate(app: &mut VectorcraftApp, names: &[String]) {
+fn duplicate(app: &mut AddVectorApp, names: &[String]) {
     let made = if let [name] = names {
         app.run("graphicStyle.duplicate", json!({ "name": name })).map(|r| vec![r])
     } else {
@@ -771,7 +771,7 @@ fn duplicate(app: &mut VectorcraftApp, names: &[String]) {
 }
 
 /// Delete `names` after asking, or at once with `now` (Alt-click).
-fn delete(app: &mut VectorcraftApp, names: &[String], now: bool) {
+fn delete(app: &mut AddVectorApp, names: &[String], now: bool) {
     let params = json!({ "names": names });
     if now {
         app.run("graphicStyle.delete", params).ok();
@@ -808,17 +808,17 @@ fn view_ref(view: View) -> CommandRef {
 }
 
 /// Override Character Color, which turns the preference over.
-fn override_ref(app: &VectorcraftApp) -> CommandRef {
+fn override_ref(app: &AddVectorApp) -> CommandRef {
     CommandRef::with_params("graphicStyle.setOptions", json!({ "overrideCharColor": !app.session.prefs.override_char_color }))
 }
 
 /// Save Graphic Style Library… of the styles selected in the panel.
-fn save_library(app: &VectorcraftApp) -> CommandRef {
+fn save_library(app: &AddVectorApp) -> CommandRef {
     CommandRef::with_params("ui.saveGraphicStyleLibrary", json!({ "names": selected(app) }))
 }
 
 /// The panel menu's rows, in production's order.
-pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
+pub(crate) fn menu_rows(app: &AddVectorApp) -> Vec<PanelRow> {
     let mut rows = vec![
         cmd("new"),
         cmd("duplicate"),
@@ -848,7 +848,7 @@ pub(crate) fn menu_rows(app: &VectorcraftApp) -> Vec<PanelRow> {
 
 /// The enabled and checked state of the menu's rows: Merge needs two or more selected styles, Delete a selected
 /// style other than the Default, Options and Duplicate exactly one.
-pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
+pub(crate) fn menu_states(app: &AddVectorApp, states: &mut CommandStates) {
     let sel = selected(app);
     let one = sel.len() == 1;
     let preview = app.ui.graphic_styles_panel.preview;
@@ -874,7 +874,7 @@ pub(crate) fn menu_states(app: &VectorcraftApp, states: &mut CommandStates) {
 }
 
 /// Run the panel-menu row `id` (an id under `ui.graphicStyles`).
-pub(crate) fn run(app: &mut VectorcraftApp, id: &str, _params: &Value) -> Result<Value, String> {
+pub(crate) fn run(app: &mut AddVectorApp, id: &str, _params: &Value) -> Result<Value, String> {
     let sel = selected(app);
     match id.strip_prefix(ROW).and_then(|row| row.strip_prefix('.')) {
         Some("new") => new_style(app, true)?,
@@ -949,7 +949,7 @@ fn describe(g: &GraphicStyle) -> String {
         n => Some(crate::i18n::tn(n as u64, "{n} stroke", "{n} strokes")),
     };
     let mut parts: Vec<String> = [count(true), count(false)].into_iter().flatten().collect();
-    let effects = ap.effects.iter().filter_map(|e| vectorcraft_render::effects::effect_info(&e.id));
+    let effects = ap.effects.iter().filter_map(|e| add_vector_render::effects::effect_info(&e.id));
     parts.extend(effects.map(|e| e.label.trim_end_matches('…').to_string()));
     if g.opacity < 1.0 {
         parts.push(crate::i18n::fmt(tl!("{percent}% opacity"), &[("percent", &format!("{}", (g.opacity * 100.0).round()))]));
@@ -977,17 +977,17 @@ impl LibraryKind for GraphicStyleLibraries {
     type Item = LibStyle;
     type Thumbs = ThumbLook;
 
-    fn list(app: &VectorcraftApp) -> Vec<LibraryRef> {
+    fn list(app: &AddVectorApp) -> Vec<LibraryRef> {
         let libs = stylelib::libraries(&app.session).into_iter();
         libs.map(|l| LibraryRef { submenu: library_panel::submenu(l.category), id: l.id, name: l.name }).collect()
     }
-    fn get(app: &VectorcraftApp, id: &str) -> Option<(String, Self::Lib)> {
+    fn get(app: &AddVectorApp, id: &str) -> Option<(String, Self::Lib)> {
         stylelib::library(&app.session, id).map(|(info, lib)| (info.name, shown_library(lib)))
     }
-    fn find(app: &VectorcraftApp, key: &str) -> Option<(String, String, usize)> {
+    fn find(app: &AddVectorApp, key: &str) -> Option<(String, String, usize)> {
         stylelib::library(&app.session, key).map(|(info, lib)| (info.id, info.name, lib.len()))
     }
-    fn path(app: &VectorcraftApp, id: &str) -> Option<String> {
+    fn path(app: &AddVectorApp, id: &str) -> Option<String> {
         app.session.style_libraries.path(id).map(str::to_string)
     }
     fn rows<'a>(lib: &'a Self::Lib, _id: &str) -> Vec<Row<'a, LibStyle>> {
@@ -1006,7 +1006,7 @@ impl LibraryKind for GraphicStyleLibraries {
         row.search_name = Some(name);
         row
     }
-    fn thumbs(app: &VectorcraftApp, _: &LibStyles) -> ThumbLook {
+    fn thumbs(app: &AddVectorApp, _: &LibStyles) -> ThumbLook {
         ThumbLook::of(app, app.ui.graphic_styles_panel.preview)
     }
     /// The style on the Graphic Styles panel's preview shape.
@@ -1018,13 +1018,13 @@ impl LibraryKind for GraphicStyleLibraries {
         describe(s.style())
     }
     /// Adds the style and applies it to the selection (Alt: on top of its appearance), as one step.
-    fn click(app: &mut VectorcraftApp, ui: &Ui, id: &str, name: &str) {
+    fn click(app: &mut AddVectorApp, ui: &Ui, id: &str, name: &str) {
         run_status(app, "graphicStyle.addFromLibrary", json!({"library": id, "name": name, "apply": true, "add": alt_held(ui)}));
     }
-    fn add(app: &mut VectorcraftApp, id: &str, names: Vec<String>) {
+    fn add(app: &mut AddVectorApp, id: &str, names: Vec<String>) {
         run_status(app, "graphicStyle.addFromLibrary", json!({"library": id, "names": names}));
     }
-    fn menu_tail(app: &mut VectorcraftApp, ui: &mut Ui) {
+    fn menu_tail(app: &mut AddVectorApp, ui: &mut Ui) {
         Divider::horizontal().show(ui);
         // As a command, so its file dialog, shown off the UI thread, loads the library when it
         // answers.
@@ -1035,18 +1035,18 @@ impl LibraryKind for GraphicStyleLibraries {
 
 /// `window.graphicStyleLibrary {library}`: open a graphic style library in its own panel
 /// (`library` null closes every graphic style library panel).
-pub(crate) fn open_library(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub(crate) fn open_library(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     library_panel::open_command::<GraphicStyleLibraries>(app, p)
 }
 
 /// `graphicStyle.loadLibrary` params, then open the library in its panel.
-pub(crate) fn load_library(app: &mut VectorcraftApp, params: Value) -> Result<Value, String> {
+pub(crate) fn load_library(app: &mut AddVectorApp, params: Value) -> Result<Value, String> {
     let r = app.run("graphicStyle.loadLibrary", params)?;
     open_library(app, &json!({ "library": r["library"] }))
 }
 
 /// Other Library…: load the library (or document) at `path`, else one picked in an open dialog.
-pub(crate) fn other_library(app: &mut VectorcraftApp, path: Option<String>) -> Result<Value, String> {
+pub(crate) fn other_library(app: &mut AddVectorApp, path: Option<String>) -> Result<Value, String> {
     let filters = library_panel::library_pick_filters(GraphicStyleLibraries::KIND);
     library_panel::pick_library_file(app, path, filters, load_library)
 }
@@ -1055,7 +1055,7 @@ pub(crate) fn other_library(app: &mut VectorcraftApp, path: Option<String>) -> R
 pub(crate) const USER_SLOT: &str = "window.userGraphicStyleLibrary";
 
 /// The User Defined library slot `id` (`window.userGraphicStyleLibrary3`) stands for.
-pub(crate) fn user_library(app: &VectorcraftApp, id: &str) -> Option<LibraryInfo> {
+pub(crate) fn user_library(app: &AddVectorApp, id: &str) -> Option<LibraryInfo> {
     library_panel::user_slot(id, USER_SLOT, stylelib::libraries(&app.session))
 }
 
@@ -1073,7 +1073,7 @@ pub(crate) fn window_menu() -> Vec<crate::menus::Node> {
         "window.userGraphicStyleLibrary9",
         "window.userGraphicStyleLibrary10",
     ];
-    let open = |b: &'static vectorcraft_doc::style_libs::BuiltinStyleLibrary| cp(b.name, GraphicStyleLibraries::OPEN, json!({ "library": b.id }));
+    let open = |b: &'static add_vector_doc::style_libs::BuiltinStyleLibrary| cp(b.name, GraphicStyleLibraries::OPEN, json!({ "library": b.id }));
     let mut items: Vec<crate::menus::Node> = STYLE_LIBRARIES.iter().map(open).collect();
     items.extend([
         Sep,
@@ -1090,25 +1090,25 @@ mod tests {
     use super::*;
     use crate::dialogs::{confirm, graphic_style_options};
     use crate::tests::picks::{answer_dialog, open_dialogs};
+    use add_vector_engine::Session;
     use craft::keymap::Mods;
     use craft::ui::dialog::{DialogId, dialog_id};
-    use vectorcraft_engine::Session;
 
     /// An app with a window, on a document holding one rectangle.
-    fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.session.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
         app.session.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 50, "height": 50})).unwrap();
         app
     }
 
-    fn names(app: &VectorcraftApp) -> Vec<String> {
+    fn names(app: &AddVectorApp) -> Vec<String> {
         app.session.active().unwrap().doc.graphic_styles.iter().map(|g| g.name.clone()).collect()
     }
 
     #[test]
     fn new_graphic_style_reports_when_no_drawing_can_open_its_dialog() {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         for _ in 0..2 {
             let error = app.run("ui.graphicStyles.new", json!({})).unwrap_err();
             assert!(error.contains("no document"));
@@ -1145,17 +1145,17 @@ mod tests {
         assert_eq!(carried.name, "Dragged Style");
     }
 
-    fn doc(app: &VectorcraftApp) -> Document {
+    fn doc(app: &AddVectorApp) -> Document {
         (*app.session.active().unwrap().doc).clone()
     }
 
     /// Is the open question one that runs `graphicStyle.delete` on OK?
-    fn asks_delete(app: &VectorcraftApp) -> bool {
+    fn asks_delete(app: &AddVectorApp) -> bool {
         confirm::open_question(app).is_some_and(|(_, _, command)| command == "graphicStyle.delete")
     }
 
     /// The open dialog with key `key`.
-    fn open_dialog(app: &VectorcraftApp, key: &str) -> Option<DialogId> {
+    fn open_dialog(app: &AddVectorApp, key: &str) -> Option<DialogId> {
         open_dialogs(app).into_iter().find(|d| d.key.as_deref() == Some(key)).map(|d| d.id)
     }
 
@@ -1204,7 +1204,7 @@ mod tests {
     fn delete_confirmation_keeps_the_style_restored_by_revert() {
         let mut app = app();
         app.run("graphicStyle.new", json!({"name": "Mine"})).unwrap();
-        let file = std::env::temp_dir().join(format!("vectorcraft-style-delete-revert-{}.vectorcraft", std::process::id()));
+        let file = std::env::temp_dir().join(format!("add-vector-style-delete-revert-{}.vectorcraft", std::process::id()));
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|err| err.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|err| err.to_string())));
         app.run("file.saveAs", json!({"path": file.to_string_lossy()})).unwrap();
@@ -1235,7 +1235,7 @@ mod tests {
         let mut app = app();
         let mut panel = GraphicStylesPanel::default();
         let request = ThumbRequest::for_cell(40.0, 1.0);
-        let rev = |app: &VectorcraftApp, panel: &mut GraphicStylesPanel, i: usize, preview: Preview| {
+        let rev = |app: &AddVectorApp, panel: &mut GraphicStylesPanel, i: usize, preview: Preview| {
             let d = doc(app);
             let looks = look_hashes(panel, app);
             style_thumbs(app, &d, &looks, preview).revision(&d.graphic_styles[i].name, &request)
@@ -1278,7 +1278,7 @@ mod tests {
     fn a_style_with_no_fill_and_no_stroke_shows_an_outlined_shape_and_a_red_slash() {
         let app = app();
         let d = app.session.active().unwrap().doc.clone();
-        let image = |app: &VectorcraftApp, g: &GraphicStyle, preview: Preview| render(Paints::of(&d), g, ThumbLook::of(app, preview), 40).unwrap();
+        let image = |app: &AddVectorApp, g: &GraphicStyle, preview: Preview| render(Paints::of(&d), g, ThumbLook::of(app, preview), 40).unwrap();
         let px = |img: &egui::ColorImage, x: usize, y: usize| img.pixels[y * img.size[0] + x];
         let empty = GraphicStyle::new("Empty", Appearance::default());
         let nones = GraphicStyle::new("Nones", Appearance::basic(Paint::None, Paint::None, 1.0));
@@ -1296,7 +1296,7 @@ mod tests {
         assert!(red(px(&img, 20, 20)));
         assert!(img.pixels.iter().any(|c| dark(*c)), "the characters are outlined in black");
         // Effects still show: a drop shadow 10 points down and right of the square.
-        let shadow = vectorcraft_doc::Effect { id: "stylize.dropShadow".into(), params: json!({"x": 10, "y": 10, "blur": 0}), visible: true };
+        let shadow = add_vector_doc::Effect { id: "stylize.dropShadow".into(), params: json!({"x": 10, "y": 10, "blur": 0}), visible: true };
         let effects = GraphicStyle::new("Shadow", Appearance { effects: vec![shadow], ..Appearance::default() });
         let img = image(&app, &effects, Preview::Square);
         assert!(red(px(&img, 20, 20)));
@@ -1454,7 +1454,7 @@ mod tests {
         use craft::ui::list::{List, ListRow};
         use craft::ui::runtime::drag;
 
-        fn with_artwork(app: &mut VectorcraftApp, ui: &mut Ui) {
+        fn with_artwork(app: &mut AddVectorApp, ui: &mut Ui) {
             let st = app.session.active().unwrap();
             let payload = PanelDrag::Art { document: st.uid, reverts: st.reverts, ids: st.selection.objects.clone() };
             ui.allocate_ui(egui::vec2(ui.available_width(), 80.0), |ui| {
@@ -1502,7 +1502,7 @@ mod tests {
         use craft::ui::list::{List, ListRow};
         use craft::ui::runtime::drag;
 
-        fn with_appearance(app: &mut VectorcraftApp, ui: &mut Ui) {
+        fn with_appearance(app: &mut AddVectorApp, ui: &mut Ui) {
             let st = app.session.active().unwrap();
             let source = st.selection.objects.first().copied();
             let document = st.uid;
@@ -1570,7 +1570,7 @@ mod tests {
     fn a_plain_pick_applies_the_style_and_shift_or_cmd_apply_nothing() {
         let mut app = app();
         let n = names(&app);
-        let linked = |app: &VectorcraftApp| app.session.selection_graphic_style().map(|(g, _)| g.name.clone());
+        let linked = |app: &AddVectorApp| app.session.selection_graphic_style().map(|(g, _)| g.name.clone());
         on_event(&mut app, PresetEvent::select(n[0].clone(), Mods::NONE), false);
         assert_eq!(linked(&app).as_ref(), Some(&n[0]));
         // The browser reports no `Select` for Shift or Cmd/Ctrl, so a multiple selection applies nothing.
@@ -1597,7 +1597,7 @@ mod tests {
     fn right_click_context_menu_default_style_disables_options_and_delete() {
         let mut app = app();
         select(&mut app, vec![DEFAULT_GRAPHIC_STYLE.to_string()]);
-        let state = |app: &VectorcraftApp, id: &str| {
+        let state = |app: &AddVectorApp, id: &str| {
             let mut states = CommandStates::new();
             menu_states(app, &mut states);
             states.get(&CommandRef::new(id)).map(CommandState::is_enabled)

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use vectorcraft_doc::{Knockout, Node, NodeId};
+use add_vector_doc::{Knockout, Node, NodeId};
 
 use super::*;
 

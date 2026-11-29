@@ -4,12 +4,12 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use add_vector_engine::Session;
 use craft::print::ui::Printer;
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
 
 use crate::print::{PrintJob, PrintService};
-use crate::{Services, VectorcraftApp};
+use crate::{AddVectorApp, Services};
 
 /// What the mock service was sent: (printer, title, PDF).
 type Jobs = Rc<RefCell<Vec<(Option<String>, String, Vec<u8>)>>>;
@@ -31,55 +31,55 @@ impl PrintService for MockPrint {
 }
 
 /// An app with three 120 × 90 artboards and a rectangle, printing through the mock.
-fn app() -> (VectorcraftApp, Jobs) {
+fn app() -> (AddVectorApp, Jobs) {
     let jobs = Jobs::default();
     let services = Services { print: Some(Box::new(MockPrint(jobs.clone()))), ..Default::default() };
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), services));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), services));
     app.run("file.new", json!({"width": 120, "height": 90, "artboards": 3})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 40})).unwrap();
     (app, jobs)
 }
 
 /// The app's egui context, over which its window's dialogs run.
-fn ctx(app: &VectorcraftApp) -> egui::Context {
+fn ctx(app: &AddVectorApp) -> egui::Context {
     app.ui_ctx.clone().expect("the test app has a context")
 }
 
 /// The topmost open dialog: its id and its json fields.
-fn top(app: &VectorcraftApp) -> Option<(egui::Id, Value)> {
+fn top(app: &AddVectorApp) -> Option<(egui::Id, Value)> {
     app.dialogs()?.with(|host| host.open_dialogs().pop()).map(|d| (d.id, d.fields.unwrap_or_default()))
 }
 
 /// Whether a dialog is open.
-pub(super) fn is_open(app: &VectorcraftApp) -> bool {
+pub(super) fn is_open(app: &AddVectorApp) -> bool {
     top(app).is_some()
 }
 
 /// The json fields of the topmost open dialog.
-pub(super) fn fields(app: &VectorcraftApp) -> Value {
+pub(super) fn fields(app: &AddVectorApp) -> Value {
     top(app).expect("a dialog is open").1
 }
 
 /// Sets a field of the topmost open dialog as the user editing it would; the dialog's refusal is the error.
-pub(super) fn try_set(app: &mut VectorcraftApp, name: &str, value: Value) -> Result<(), String> {
+pub(super) fn try_set(app: &mut AddVectorApp, name: &str, value: Value) -> Result<(), String> {
     let ctx = ctx(app);
     let (id, _) = top(app).expect("a dialog is open");
     app.dialogs().expect("a window host").with(|host| host.set_json_field(&ctx, id, name, value))
 }
 
 /// Sets a field that the dialog accepts.
-pub(super) fn set(app: &mut VectorcraftApp, name: &str, value: Value) {
+pub(super) fn set(app: &mut AddVectorApp, name: &str, value: Value) {
     try_set(app, name, value).unwrap();
 }
 
 /// One frame of the window: the host shows the dialogs, and the frame's dialog work brings their answers to the app.
-pub(super) fn pump(app: &mut VectorcraftApp) {
+pub(super) fn pump(app: &mut AddVectorApp) {
     let ctx = ctx(app);
     crate::testing::app_frame(app, &ctx, Default::default());
 }
 
 /// Presses the topmost dialog's default button (Print, or Done when `choice` says so), then runs its answer.
-pub(super) fn confirm(app: &mut VectorcraftApp) {
+pub(super) fn confirm(app: &mut AddVectorApp) {
     let ctx = ctx(app);
     let (id, _) = top(app).expect("a dialog is open");
     // A refused answer is read from the dialog staying open.
@@ -91,7 +91,7 @@ pub(super) fn confirm(app: &mut VectorcraftApp) {
 
 /// One control request, answered as the control channel answers it: at once, or, for synthetic input (`ui.text`,
 /// `ui.key`), once the frames after it have processed the input.
-pub(super) fn call_raw(app: &mut VectorcraftApp, method: &str, params: Value) -> Value {
+pub(super) fn call_raw(app: &mut AddVectorApp, method: &str, params: Value) -> Value {
     let ctx = ctx(app);
     let (req, _reply) = craft::automation::ControlRequest::new(method, params);
     let reply = match crate::control::handle(app, &ctx, &req) {
@@ -109,7 +109,7 @@ pub(super) fn call_raw(app: &mut VectorcraftApp, method: &str, params: Value) ->
 }
 
 /// A control request that must succeed; its result.
-pub(super) fn call(app: &mut VectorcraftApp, method: &str, params: Value) -> Value {
+pub(super) fn call(app: &mut AddVectorApp, method: &str, params: Value) -> Value {
     let r = call_raw(app, method, params);
     assert_eq!(r["ok"], true, "{method}: {r}");
     r["result"].clone()
@@ -117,12 +117,12 @@ pub(super) fn call(app: &mut VectorcraftApp, method: &str, params: Value) -> Val
 
 /// Presses the control named `name` in a frame drawn first, as a user presses what the window shows, then runs the
 /// frame's dialog work.
-pub(super) fn press(app: &mut VectorcraftApp, name: &str) {
+pub(super) fn press(app: &mut AddVectorApp, name: &str) {
     press_control(app, json!({ "name": name }));
 }
 
 /// [`press`] of the control `control` names (`{name, role?, within?, index?}`, as `ui.click` takes it).
-pub(super) fn press_control(app: &mut VectorcraftApp, control: Value) {
+pub(super) fn press_control(app: &mut AddVectorApp, control: Value) {
     let ctx = ctx(app);
     crate::testing::app_frame(app, &ctx, Default::default());
     let name = control["name"].clone();
@@ -140,7 +140,7 @@ pub(super) fn press_control(app: &mut VectorcraftApp, control: Value) {
 }
 
 fn pages(pdf: &[u8]) -> usize {
-    vectorcraft_pdf::info(pdf, None).unwrap().pages.len()
+    add_vector_pdf::info(pdf, None).unwrap().pages.len()
 }
 
 #[test]
@@ -211,7 +211,7 @@ fn print_does_not_send_or_update_the_other_drawing() {
     let (mut app, jobs) = app();
     app.run("file.new", json!({"width": 180, "height": 100, "name": "Other drawing"})).unwrap();
     app.run("shape.rectangle", json!({"x": 20, "y": 20, "width": 50, "height": 30})).unwrap();
-    let activate = |app: &mut VectorcraftApp, index| app.run("document.activate", json!({"index": index})).unwrap();
+    let activate = |app: &mut AddVectorApp, index| app.run("document.activate", json!({"index": index})).unwrap();
     let undo = app.session.active().unwrap().history.undo.len();
 
     activate(&mut app, 0);
@@ -280,7 +280,7 @@ impl PrintService for SetupPrint {
 fn setup_opens_the_settings_of_the_printer_chosen() {
     let setups = Setups::default();
     let services = Services { print: Some(Box::new(SetupPrint(Jobs::default(), setups.clone()))), ..Default::default() };
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), services));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), services));
     app.run("file.new", json!({"width": 120, "height": 90})).unwrap();
     app.run("file.print", json!({})).unwrap();
     pump(&mut app);
@@ -306,12 +306,12 @@ fn setup_opens_the_settings_of_the_printer_chosen() {
 
 #[test]
 fn a_landscape_job_goes_upright_to_a_queue_that_does_not_turn_it() {
-    let sizes = |pdf: &[u8]| vectorcraft_pdf::info(pdf, None).unwrap().pages.iter().map(|p| (p.width, p.height)).collect::<Vec<_>>();
+    let sizes = |pdf: &[u8]| add_vector_pdf::info(pdf, None).unwrap().pages.iter().map(|p| (p.width, p.height)).collect::<Vec<_>>();
     let landscape = json!({"settings": {"autoRotate": false, "orientation": "landscape", "artboards": "range", "range": "1"}});
     // The desktop's queue: Letter upright, the art turned on it.
     let jobs = Jobs::default();
     let services = Services { print: Some(Box::new(UprightQueue(jobs.clone()))), ..Default::default() };
-    let mut desktop = VectorcraftApp::new(Session::new(), services);
+    let mut desktop = AddVectorApp::new(Session::new(), services);
     desktop.run("file.new", json!({"width": 120, "height": 90})).unwrap();
     desktop.run("file.print", landscape.clone()).unwrap();
     assert_eq!(sizes(&jobs.borrow()[0].2), [(612.0, 792.0)]);
@@ -323,7 +323,7 @@ fn a_landscape_job_goes_upright_to_a_queue_that_does_not_turn_it() {
 
 #[test]
 fn without_a_print_service_print_saves_a_pdf() {
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Services::default()));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Services::default()));
     let picker = crate::tests_picks::scripted(&mut app);
     let written: Written = Rc::default();
     let w = written.clone();
@@ -445,7 +445,7 @@ fn the_summary_names_its_pages_options_and_warnings() {
 }
 
 /// Scale W and H of the open dialog, and its link.
-fn scale(app: &VectorcraftApp) -> (f64, f64, bool) {
+fn scale(app: &AddVectorApp) -> (f64, f64, bool) {
     let f = fields(app);
     let s = &f["scale"];
     (s["width"].as_f64().unwrap_or(f64::NAN), s["height"].as_f64().unwrap_or(f64::NAN), s["linked"] == true)
@@ -568,7 +568,7 @@ fn a_spot_inks_icon_converts_it_to_process_and_back() {
     set(&mut app, "section", json!("Output"));
     set(&mut app, "output.mode", json!("separations"));
     pump(&mut app);
-    let inks = |app: &VectorcraftApp| fields(app)["output"]["inks"].clone();
+    let inks = |app: &AddVectorApp| fields(app)["output"]["inks"].clone();
     // Only the spot ink has the icon.
     let r = call_raw(&mut app, "ui.click", json!({"control": {"name": "Convert Cyan to process"}}));
     assert_eq!(r["ok"], false, "{r}");

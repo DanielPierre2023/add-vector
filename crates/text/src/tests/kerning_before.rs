@@ -2,8 +2,8 @@
 //! the first character of the text, of a paragraph or after a forced line break moves along its line
 //! by the value, the rest of the line follows, and the value does nothing anywhere else.
 use crate::*;
+use add_vector_doc::{CharStyle, Justify};
 use kurbo::Shape;
-use vectorcraft_doc::{CharStyle, Justify};
 
 fn db() -> &'static FontDb {
     FontDb::global()

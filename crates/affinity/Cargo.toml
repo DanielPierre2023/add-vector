@@ -1,5 +1,5 @@
 [package]
-name = "vectorcraft-affinity"
+name = "add-vector-affinity"
 description = "craft-affinity under its old name, for the corpus tests and fuzz targets"
 version.workspace = true
 edition.workspace = true
@@ -22,5 +22,5 @@ proptest = { workspace = true }
 crc32fast = { workspace = true }
 craft-image-codecs = { workspace = true }
 # tests/it's `import_limits`, `outline_limits` and `text` modules need `synth`, also when this crate
-# is tested without vectorcraft-engine (`cargo xtask ci shard`).
-vectorcraft-affinity = { path = ".", features = ["synth"] }
+# is tested without add-vector-engine (`cargo xtask ci shard`).
+add-vector-affinity = { path = ".", features = ["synth"] }

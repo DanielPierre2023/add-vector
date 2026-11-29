@@ -205,8 +205,8 @@ fn bundled_catalogs_are_consistent() {
             // `effect.dialog`, so the effect's own id is what tells them apart.
             let known = id == "language.name"
                 || crate::menus::UI_COMMANDS.iter().any(|c| c.0 == id)
-                || vectorcraft_engine::cmd::command_specs().iter().any(|c| c.id == id)
-                || vectorcraft_effects::effect_catalog().iter().any(|e| e.id == id);
+                || add_vector_engine::cmd::command_specs().iter().any(|c| c.id == id)
+                || add_vector_effects::effect_catalog().iter().any(|e| e.id == id);
             assert!(known, "{code}: unknown command id {id:?}");
         }
     }
@@ -262,9 +262,9 @@ fn message_translations_keep_their_english_edges() {
 /// only: the tests running beside it on other threads still draw in English.
 #[test]
 fn the_engine_follows_the_interface_language() {
-    let mut app = crate::VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = crate::AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     let ctx = crate::testing::ui_context();
-    let frame = |app: &mut crate::VectorcraftApp| {
+    let frame = |app: &mut crate::AddVectorApp| {
         ctx.run_ui(egui::RawInput::default(), |ui| app.tick(ui.ctx())).textures_delta.clear();
     };
     frame(&mut app);
@@ -290,7 +290,7 @@ fn the_engine_follows_the_interface_language() {
 #[test]
 fn language_command_sets_the_preference() {
     use crate::menus::{checked, run_ui_command};
-    let mut app = crate::VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = crate::AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     assert_eq!(checked(&app, "app.language", &serde_json::json!({"lang": "auto"})), Some(true));
     run_ui_command(&mut app, "app.language", &serde_json::json!({"lang": "ja"})).unwrap().unwrap();
     assert_eq!(app.session.prefs.interface_language, "ja");
@@ -308,7 +308,7 @@ fn language_command_sets_the_preference() {
     // bar has no Language menu).
     crate::menus::model::refresh(&mut app, &crate::testing::ui_context());
     let layout = craft::menu::mac_layout(&app.menus.bar, &crate::menus::native::options());
-    let app_menu = layout.bar.menus.into_iter().find(|m| m.title == "VectorCraft").expect("App menu");
+    let app_menu = layout.bar.menus.into_iter().find(|m| m.title == "ADD Vector").expect("App menu");
     fn items(nodes: &[crate::menus::Node], out: &mut Vec<String>) {
         for n in nodes {
             match n {
@@ -798,13 +798,13 @@ fn literal_spans(code: &str) -> Vec<(usize, usize)> {
     out
 }
 
-/// For translators, `cargo test -p vectorcraft-ui-egui dump_source_strings` writes every English
-/// interface string to `VECTORCRAFT_I18N_DUMP=<file>`, and every status and error message as a
-/// catalog template that [`untranslated_report`] checks to `VECTORCRAFT_I18N_DUMP_MESSAGES=<file>`,
+/// For translators, `cargo test -p add-vector-ui-egui dump_source_strings` writes every English
+/// interface string to `ADD_VECTOR_I18N_DUMP=<file>`, and every status and error message as a
+/// catalog template that [`untranslated_report`] checks to `ADD_VECTOR_I18N_DUMP_MESSAGES=<file>`,
 /// one per line.
 #[test]
 fn dump_source_strings() {
-    if let Ok(path) = std::env::var("VECTORCRAFT_I18N_DUMP") {
+    if let Ok(path) = std::env::var("ADD_VECTOR_I18N_DUMP") {
         let mut all = crate::menus::menu_strings();
         all.extend(tl_literals());
         all.extend(undo_labels());
@@ -812,12 +812,12 @@ fn dump_source_strings() {
         let text: String = all.iter().map(|s| format!("{}\n", s.replace('\\', "\\\\").replace('\n', "\\n").replace('\t', "\\t"))).collect();
         std::fs::write(path, text).expect("write dump");
     }
-    if let Ok(path) = std::env::var("VECTORCRAFT_I18N_DUMP_MESSAGES") {
+    if let Ok(path) = std::env::var("ADD_VECTOR_I18N_DUMP_MESSAGES") {
         std::fs::write(path, message_dump()).expect("write dump");
     }
 }
 
-/// The text [`dump_source_strings`] writes to `VECTORCRAFT_I18N_DUMP_MESSAGES`.
+/// The text [`dump_source_strings`] writes to `ADD_VECTOR_I18N_DUMP_MESSAGES`.
 fn message_dump() -> String {
     reported_messages().iter().map(|m| format!("{m}\n")).collect()
 }
@@ -842,7 +842,7 @@ const KEEPS_MENU_NAMES: [&str; 20] =
 /// names and the perspective grid presets (names, shown untranslated wherever else they appear).
 /// Each language's own name in the Language menu is left alone too.
 const MENU_KEEP_AS_IS: &[&str] = &[
-    "VectorCraft",
+    "ADD Vector",
     "OpenType",
     "Essentials",
     "Essentials Classic",
@@ -1004,7 +1004,7 @@ fn menu_items_never_show_an_id() {
 /// with every toggle flipped.
 fn toggled_labels() -> Vec<String> {
     use serde_json::json;
-    let mut app = crate::VectorcraftApp::new(vectorcraft_engine::Session::new(), crate::Services::default());
+    let mut app = crate::AddVectorApp::new(add_vector_engine::Session::new(), crate::Services::default());
     app.run("file.new", json!({})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
     app.run("object.envelope.makeWithWarp", json!({})).unwrap();
@@ -1082,20 +1082,20 @@ fn untranslated_report() {
     let scan = undo_scan();
     let mut undo = scan.labels;
     assert!(undo.len() > 300, "scan found only {} undo labels", undo.len());
-    let effect_ids: Vec<&'static str> = vectorcraft_effects::effect_catalog().iter().map(|e| e.id).collect();
+    let effect_ids: Vec<&'static str> = add_vector_effects::effect_catalog().iter().map(|e| e.id).collect();
     let liquify = ["warp", "twirl", "pucker", "bloat", "scallop", "crystallize", "wrinkle"];
-    undo.extend(liquify.iter().filter_map(|k| vectorcraft_tools::distort::liquify::LiquifyKind::parse(k)).map(|k| format!("{} Tool", k.label())));
+    undo.extend(liquify.iter().filter_map(|k| add_vector_tools::distort::liquify::LiquifyKind::parse(k)).map(|k| format!("{} Tool", k.label())));
     assert_eq!(scan.formatted.iter().collect::<Vec<_>>(), ["{} Tool"], "step names built with format! (make them with Session::edit_named)");
     assert!(scan.templates.len() >= 3, "scan found only the templates {:?}", scan.templates);
     let messages = reported_messages();
     assert!(messages.len() > 300, "scan found only {} messages", messages.len());
-    let (swatches, groups) = vectorcraft_color::default_swatches(vectorcraft_color::cms::Model::Rgb);
+    let (swatches, groups) = add_vector_color::default_swatches(add_vector_color::cms::Model::Rgb);
     // The greys' `K=` values read the same in any language.
     let swatch_names: BTreeSet<String> = swatches
         .iter()
         .map(|s| s.name.clone())
         .chain(groups.iter().flat_map(|g| std::iter::once(g.name.clone()).chain(g.swatches.iter().map(|s| s.name.clone()))))
-        .chain([vectorcraft_color::swatch::REGISTRATION.to_string()])
+        .chain([add_vector_color::swatch::REGISTRATION.to_string()])
         .filter(|n| !n.starts_with("K="))
         .collect();
 
@@ -1135,7 +1135,7 @@ fn untranslated_report() {
     shown.extend(toggled_labels());
     shown.extend(crate::menus::CONTEXT_LABELS.iter().map(|l| l.to_string()));
     shown.extend(crate::menus::MAC_LABELS.iter().map(|l| l.to_string()));
-    shown.extend(vectorcraft_engine::cmd::prefscmds::PREF_CATEGORIES.iter().map(|l| l.to_string()));
+    shown.extend(add_vector_engine::cmd::prefscmds::PREF_CATEGORIES.iter().map(|l| l.to_string()));
     for code in KEEPS_MENU_NAMES {
         let lang = lang(code);
         // Labels the menu strings above already listed aren't listed twice.
@@ -1146,7 +1146,7 @@ fn untranslated_report() {
     for code in COMPLETE_MESSAGES {
         let lang = lang(code);
         add(code, "messages", messages.iter().filter(|m| !has_message_row(&catalog, lang, m)).cloned().collect::<BTreeSet<_>>());
-        let meanings = vectorcraft_eps::POSTSCRIPT_ERRORS.iter().filter(|(_, m)| message(lang, m) == *m).map(|(_, m)| m.to_string());
+        let meanings = add_vector_eps::POSTSCRIPT_ERRORS.iter().filter(|(_, m)| message(lang, m) == *m).map(|(_, m)| m.to_string());
         add(code, "PostScript error meanings", meanings.collect());
     }
 
@@ -2643,7 +2643,7 @@ const RENDER_SITE_ROWS: &[(&str, &str)] = &[
     ("file-filter", "Export presets"),
     ("file-filter", "SVG Compressed"),
     ("file-filter", "PDF-compatible .ai"),
-    ("file-filter", "VectorCraft Template"),
+    ("file-filter", "ADD Vector Template"),
     ("file-filter", "Templates"),
     ("anchor", "Points:"),
     ("diagnostics", "render"),

@@ -1,9 +1,9 @@
 //! The shaping plans a face keeps: text shaped with a kept plan is laid out as text shaped with a
 //! plan of its own, and text in one style makes one plan however many objects hold it.
 
+use add_vector_doc::{CharStyle, TextObject, TextRun};
 use harfrust::{Feature, ShapeOptions, Tag, UnicodeBuffer};
 use kurbo::Point;
-use vectorcraft_doc::{CharStyle, TextObject, TextRun};
 
 use crate::test_fonts::{VARIABLE_FAMILY, variable_font};
 use crate::*;

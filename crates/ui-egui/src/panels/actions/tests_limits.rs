@@ -122,7 +122,7 @@ fn steps_inserted_into_the_action_being_recorded_into_count_the_recorded_steps()
 }
 
 /// The params of `object.move` by 1 as the journal keeps them, which a recording records.
-fn recorded_move(app: &mut VectorcraftApp) -> Value {
+fn recorded_move(app: &mut AddVectorApp) -> Value {
     app.run("object.move", json!({"dx": 1, "dy": 0})).unwrap();
     let moved = app.session.journal.last().unwrap().1.clone();
     app.run("edit.undo", json!({})).unwrap();
@@ -240,7 +240,7 @@ const TWO_MOVES: &str = "vc.run('object.move', {dx: 1, dy: 0}); vc.run('object.m
 
 /// Runs `source` to its end: in one call (`frames` false, a run with nobody to ask), or a frame
 /// at a time, as the app does.
-fn run_script(app: &mut VectorcraftApp, source: &str, frames: bool) {
+fn run_script(app: &mut AddVectorApp, source: &str, frames: bool) {
     app.session.script_frames = frames;
     app.run("script.run", json!({"source": source, "name": "t.js"})).unwrap();
     for _ in 0..10_000 {
@@ -253,7 +253,7 @@ fn run_script(app: &mut VectorcraftApp, source: &str, frames: bool) {
 }
 
 /// Begin Recording with `filler` steps already recorded.
-fn recording_with(app: &mut VectorcraftApp, filler: usize) {
+fn recording_with(app: &mut AddVectorApp, filler: usize) {
     app.run(START_RECORDING, json!({})).unwrap();
     for _ in 0..filler {
         app.session.journal.push(("object.group".to_string(), json!({})));
@@ -340,8 +340,8 @@ fn script_run_checks_recording_byte_limit_on_completion() {
 
 /// Presses, drags and releases the active tool from `from` to `to`, as the canvas hands its
 /// results on ([`crate::canvas::apply_requests`]).
-fn tool_drag(app: &mut VectorcraftApp, from: (f64, f64), to: (f64, f64)) {
-    use vectorcraft_tools::{PointerEvent, PointerKind};
+fn tool_drag(app: &mut AddVectorApp, from: (f64, f64), to: (f64, f64)) {
+    use add_vector_tools::{PointerEvent, PointerKind};
     let view = app.view_info();
     for (kind, (x, y)) in [(PointerKind::Down, from), (PointerKind::Drag, to), (PointerKind::Up, to)] {
         let r = app.session.pointer(&PointerEvent::new(kind, x, y), view);
@@ -407,9 +407,9 @@ fn tool_commit_checks_recording_byte_limit() {
 
 /// Drags the Enclosing Lasso away from the selected rectangle, which runs `select.set` with no
 /// objects, and checks that the tool journaled that one step and cleared the selection.
-fn lasso_nothing(app: &mut VectorcraftApp) {
-    app.select_tool(vectorcraft_tools::addons::enclosing_lasso::ID);
-    assert_eq!(app.session.tool_id(), vectorcraft_tools::addons::enclosing_lasso::ID);
+fn lasso_nothing(app: &mut AddVectorApp) {
+    app.select_tool(add_vector_tools::addons::enclosing_lasso::ID);
+    assert_eq!(app.session.tool_id(), add_vector_tools::addons::enclosing_lasso::ID);
     assert!(!app.session.active().unwrap().selection.objects.is_empty());
     let journal = app.session.journal.len();
     tool_drag(app, (100.0, 80.0), (120.0, 80.0));
@@ -482,14 +482,14 @@ fn place_cursor_exec_checks_recording_step_limit_on_completion() {
         craft_image_codecs::Image::from_raw(8, 8, craft_image_codecs::ChannelLayout::Rgb, craft_image_codecs::SampleType::U8, vec![0; 8 * 8 * 3])
             .unwrap();
     let png = craft_image_codecs::encode(&raw, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
-    let placed = |app: &VectorcraftApp| {
+    let placed = |app: &AddVectorApp| {
         let st = app.session.active().unwrap();
         st.doc.layers.iter().flat_map(|l| l.children().into_iter().flatten()).filter(|n| n.name.as_deref() == Some("a.png")).count()
     };
     for background in [false, true] {
         let (mut app, _) = app_with_three_moves();
         app.placing.off_the_ui_thread = background;
-        app.run("file.place.queue", json!({"files": [{"name": "a.png", "dataBase64": vectorcraft_format::base64_encode(&png)}]})).unwrap();
+        app.run("file.place.queue", json!({"files": [{"name": "a.png", "dataBase64": add_vector_format::base64_encode(&png)}]})).unwrap();
         assert_eq!(app.session.tool_id(), "place");
         recording_with(&mut app, files::MAX_ACTION_STEPS);
         app.ui.status.clear();
@@ -533,7 +533,7 @@ fn a_journal_rewrite_or_a_direct_commit_is_checked_on_the_next_frame() {
     app.run(START_RECORDING, json!({})).unwrap();
     app.ui.recording_into = Some(into);
     let ctx = crate::testing::ui_context();
-    let frame = |app: &mut VectorcraftApp| {
+    let frame = |app: &mut AddVectorApp| {
         craft::ui::shell::embed::before_input(&ctx, |out| app.frame_input(out));
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| app.tick(ui.ctx()));
         out.textures_delta.clear();
@@ -631,8 +631,8 @@ fn excluding_steps_keeps_an_action_set_file_within_8_mib() {
     // Room for two more excluded steps.
     edit_set(&mut app, 0, |actions| actions[1].steps = vec![pad(room - 2 * files::EXCLUDED_BYTES)]);
     let size = "the action set would be larger than 8 MiB";
-    let include = |app: &mut VectorcraftApp, p: Value| app.run(INCLUDE_STEPS, p);
-    let excluded = |app: &VectorcraftApp| set_actions(app, 0).into_iter().map(|a| a.disabled).collect::<Vec<_>>();
+    let include = |app: &mut AddVectorApp, p: Value| app.run(INCLUDE_STEPS, p);
+    let excluded = |app: &AddVectorApp| set_actions(app, 0).into_iter().map(|a| a.disabled).collect::<Vec<_>>();
     let none = vec![BTreeSet::new(), BTreeSet::new()];
     assert_eq!(include(&mut app, json!({"set": 0, "included": false})).unwrap_err(), size);
     assert_eq!(include(&mut app, json!({"set": 0, "action": 0, "included": false})).unwrap_err(), size);
@@ -666,7 +666,7 @@ fn excluding_steps_keeps_an_action_set_file_within_8_mib() {
 }
 
 /// Adds an action to set `set` whose step makes the set's file `short` bytes short of 8 MiB.
-fn pad_set_to(app: &mut VectorcraftApp, set: usize, short: usize) {
+fn pad_set_to(app: &mut AddVectorApp, set: usize, short: usize) {
     let pad = |n: usize| ActionStep::new("object.move", json!({"pad": "x".repeat(n)}));
     edit_set(app, set, |actions| actions.push(Action::new("Pad", vec![pad(0)])));
     let room = files::MAX_SET_FILE - set_file(app, set).len();

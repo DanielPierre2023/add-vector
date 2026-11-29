@@ -7,7 +7,7 @@ use craft::ui::patterns::form_dialogs::{DialogFields, Param, ParamKind, ParamRes
 use serde_json::{Value, json};
 
 use super::swatch_options::{NO_WINDOW, field_label, hosted};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The dialog kind of Spot Colors.
 pub const KIND: &str = "spotColors";
@@ -24,7 +24,7 @@ const fn id(use_lab: bool) -> &'static str {
 }
 
 /// Open Spot Colors on the active document's setting.
-pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let use_lab = app.session.active().ok_or("no document")?.doc.spot_use_lab;
     let ctx = app.ui_ctx.clone().ok_or(NO_WINDOW)?;
     let mut fields = DialogFields::new();
@@ -32,7 +32,7 @@ pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
     let options = CHOICES.iter().map(|(lab, text, help)| (id(*lab).to_owned(), tl!(text).to_owned().into(), tl!(help).to_owned().into())).collect();
     let rows = vec![Param::new("values", field_label(tl!("Lab Spot Colors:")), ParamKind::radio_with_details(options, Some(id(true).to_owned())))];
     let dialog = hosted(&ctx, KIND, tl!("Spot Colors"), fields, rows, false);
-    let ok = |app: &mut VectorcraftApp, answer: &ParamResult| -> Result<(), String> {
+    let ok = |app: &mut AddVectorApp, answer: &ParamResult| -> Result<(), String> {
         let use_lab = answer.fields.text("values") == Some(id(true));
         app.run("swatch.spotOptions", json!({ "useLab": use_lab })).map(|_| ())
     };

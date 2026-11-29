@@ -7,11 +7,11 @@
 //! tiling, the whole printed area (the artboard grown by its bleed and marks) from its top-left
 //! corner, of which each page shows one tile.
 
+use add_vector_doc::marks::outset;
+use add_vector_doc::range::parse_range;
+use add_vector_doc::{Document, Node, NodeKind, SymbolBoxes};
 use kurbo::{Affine, Rect, Vec2};
 use serde::Serialize;
-use vectorcraft_doc::marks::outset;
-use vectorcraft_doc::range::parse_range;
-use vectorcraft_doc::{Document, Node, NodeKind, SymbolBoxes};
 
 use super::{Emulsion, Orientation, PrintArtboards, PrintScaling, PrintSettings};
 use crate::PdfError;
@@ -73,7 +73,7 @@ pub struct TileGrid {
 /// layer and not a guide (layers are already picked by the Print Layers option). Symbol
 /// instances are measured by their art from `symbols`. A box grows by the room brush art can
 /// paint past the brushed strokes of the object and of the objects in it
-/// ([`vectorcraft_brush::reach_within`]).
+/// ([`add_vector_brush::reach_within`]).
 fn printed(n: &Node, symbols: &SymbolBoxes, f: &mut impl FnMut(Rect)) {
     if !n.visible {
         return;
@@ -87,7 +87,7 @@ fn printed(n: &Node, symbols: &SymbolBoxes, f: &mut impl FnMut(Rect)) {
         }
         _ => {
             if let Some(b) = n.visual_bounds_with(symbols) {
-                let reach = vectorcraft_brush::reach_within(n);
+                let reach = add_vector_brush::reach_within(n);
                 f(if reach > 0.0 { b.inflate(reach, reach) } else { b });
             }
         }

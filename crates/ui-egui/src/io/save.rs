@@ -4,6 +4,7 @@ use std::path::PathBuf;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
+use add_vector_engine::file_access::ScopeHandle;
 #[cfg(not(target_arch = "wasm32"))]
 use craft::dialogs::save::{SAVE_IN_PROGRESS, SaveDocument, SaveFlow, SaveStep, SaveTarget};
 #[cfg(not(target_arch = "wasm32"))]
@@ -13,19 +14,18 @@ use craft::platform::watch::FileWatch;
 use craft::ui::dialog::DialogId;
 #[cfg(not(target_arch = "wasm32"))]
 use craft::ui::dialog::{DialogResult, PromptChoice, StandardPrompt};
-use vectorcraft_engine::file_access::ScopeHandle;
 
 use super::export::file_url;
 use super::open::note_recent;
 use super::{
-    EngineError, Format, Progress, SAVE_FORMATS, SaveMode, SavePlan, SavedView, Services, TEMPLATE_FORMATS, Value, VectorcraftApp, Writer,
-    background, dialogs, fileio, json, progress, svg_options,
+    AddVectorApp, EngineError, Format, Progress, SAVE_FORMATS, SaveMode, SavePlan, SavedView, Services, TEMPLATE_FORMATS, Value, Writer, background,
+    dialogs, fileio, json, progress, svg_options,
 };
 use crate::file_asks::{self, Owner};
 
 /// What runs once a save is written, failed or cancelled.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) type Done = Box<dyn FnOnce(&mut VectorcraftApp, Result<Value, String>)>;
+pub(crate) type Done = Box<dyn FnOnce(&mut AddVectorApp, Result<Value, String>)>;
 
 /// What [`pump`] needs to go on with a document's save once its flow answers.
 #[cfg(not(target_arch = "wasm32"))]
@@ -93,7 +93,7 @@ impl Saves {
 
 /// Calls the `then` of the document's save, once.
 #[cfg(not(target_arch = "wasm32"))]
-fn terminate(app: &mut VectorcraftApp, uid: u64, r: Result<Value, String>) {
+fn terminate(app: &mut AddVectorApp, uid: u64, r: Result<Value, String>) {
     if let Some(then) = app.saves.done.remove(&uid).and_then(|d| d.then) {
         then(app, r);
     }
@@ -103,7 +103,7 @@ fn terminate(app: &mut VectorcraftApp, uid: u64, r: Result<Value, String>) {
 /// document took), and the caller that waits for it is told, unless a question or a fallback
 /// picker goes on with it.
 #[cfg(not(target_arch = "wasm32"))]
-fn finish(app: &mut VectorcraftApp, uid: u64, retargets: bool, out: &Result<Value, String>) {
+fn finish(app: &mut AddVectorApp, uid: u64, retargets: bool, out: &Result<Value, String>) {
     let written = out.as_ref().ok().filter(|v| v.get("cancelled").is_none() && v.get("pending").is_none());
     let flow = app.saves.flows.entry(uid).or_default();
     match written.and_then(|v| v["path"].as_str()) {
@@ -116,7 +116,7 @@ fn finish(app: &mut VectorcraftApp, uid: u64, retargets: bool, out: &Result<Valu
 }
 
 /// Lets the save that runs again replace `files`, which the OK of the replace question allowed.
-pub(crate) fn allow_replacing(app: &mut VectorcraftApp, files: &[String]) {
+pub(crate) fn allow_replacing(app: &mut AddVectorApp, files: &[String]) {
     for f in files {
         if !app.saves.replace_files_ok.contains(f) {
             app.saves.replace_files_ok.push(f.clone());
@@ -127,7 +127,7 @@ pub(crate) fn allow_replacing(app: &mut VectorcraftApp, files: &[String]) {
 /// Takes what the flows and their questions have answered since the last pass: the pick, the
 /// changed-on-disk question's answer. A save whose document closed is cancelled and forgotten.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let busy: Vec<u64> = app.saves.flows.iter().filter(|(_, f)| f.is_busy()).map(|(uid, _)| *uid).collect();
     for uid in busy {
         if !app.session.documents().iter().any(|d| d.uid == uid) {
@@ -156,12 +156,12 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
 
 /// The web has no save flows: nothing answers between passes.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn pump(_: &mut VectorcraftApp, _: &egui::Context) {}
+pub(crate) fn pump(_: &mut AddVectorApp, _: &egui::Context) {}
 
 #[cfg(not(target_arch = "wasm32"))]
 /// The step the document's flow has reached since the last pass: its question's answer, else its
 /// pick.
-fn next_step(app: &mut VectorcraftApp, uid: u64) -> Option<SaveStep<u64>> {
+fn next_step(app: &mut AddVectorApp, uid: u64) -> Option<SaveStep<u64>> {
     if let Some(id) = app.saves.done.get(&uid).and_then(|d| d.question) {
         let answer = app.dialogs()?.with(|host| host.take_by_id::<StandardPrompt>(id))?;
         if let Some(done) = app.saves.done.get_mut(&uid) {
@@ -180,7 +180,7 @@ fn next_step(app: &mut VectorcraftApp, uid: u64) -> Option<SaveStep<u64>> {
 
 #[cfg(not(target_arch = "wasm32"))]
 /// Runs `step` of the document `uid`'s save; a failure frees the flow and tells the caller.
-fn run_step(app: &mut VectorcraftApp, uid: u64, step: SaveStep<u64>) -> Result<Value, String> {
+fn run_step(app: &mut AddVectorApp, uid: u64, step: SaveStep<u64>) -> Result<Value, String> {
     let r = proceed(app, step);
     if r.is_err() {
         app.saves.release(uid);
@@ -190,7 +190,7 @@ fn run_step(app: &mut VectorcraftApp, uid: u64, step: SaveStep<u64>) -> Result<V
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn proceed(app: &mut VectorcraftApp, step: SaveStep<u64>) -> Result<Value, String> {
+fn proceed(app: &mut AddVectorApp, step: SaveStep<u64>) -> Result<Value, String> {
     match step {
         SaveStep::Picking => Ok(json!({ "pending": "fileDialog" })),
         SaveStep::AskChangedOnDisk { key, path } => {
@@ -215,7 +215,7 @@ fn proceed(app: &mut VectorcraftApp, step: SaveStep<u64>) -> Result<Value, Strin
 /// The flow's `Write` step for document `uid`: its own file written as it is, or a picked path
 /// made into the file the picked type names, asking before it replaces a file the panel did not
 /// ask about.
-fn write_step(app: &mut VectorcraftApp, uid: u64, path: &str, target: SaveTarget, file_type: Option<usize>) -> Result<Value, String> {
+fn write_step(app: &mut AddVectorApp, uid: u64, path: &str, target: SaveTarget, file_type: Option<usize>) -> Result<Value, String> {
     let index = app.session.documents().iter().position(|d| d.uid == uid).ok_or(file_asks::closed())?;
     if app.session.active_index() != Some(index) {
         app.run("document.activate", json!({ "index": index }))?;
@@ -254,7 +254,7 @@ struct Start<'a> {
 #[cfg(not(target_arch = "wasm32"))]
 /// Starts the active document's save on its flow: the picker, or the changed-on-disk check of
 /// its own file, then the write.
-fn start_flow(app: &mut VectorcraftApp, first: &SavePlan, s: Start<'_>) -> Result<Value, String> {
+fn start_flow(app: &mut AddVectorApp, first: &SavePlan, s: Start<'_>) -> Result<Value, String> {
     let st = app.session.active().ok_or("no document")?;
     let uid = st.uid;
     let template = s.mode == SaveMode::Template;
@@ -301,7 +301,7 @@ pub const SAVE_CANCELED: &str = "Save canceled";
 /// File › Cancel Save (the progress window's Cancel): every save running in the background stops
 /// before it replaces its file. The file stays as it was, and the document keeps its file, format
 /// and modified state → `{cancelled: n}`. A save whose file was already written is reported as saved.
-pub fn cancel_saves(app: &mut VectorcraftApp) -> Value {
+pub fn cancel_saves(app: &mut AddVectorApp) -> Value {
     let n = app.background.cancel_saves();
     if n > 0 {
         app.status(SAVE_CANCELED);
@@ -312,13 +312,13 @@ pub fn cancel_saves(app: &mut VectorcraftApp) -> Value {
 
 /// Does the status bar still show Cancel Save's line, or the line a save it reached set after it?
 /// A line set since by another command or another job stays.
-fn cancel_line_shown(app: &VectorcraftApp) -> bool {
+fn cancel_line_shown(app: &AddVectorApp) -> bool {
     app.background.save_cancel_line == Some(app.ui.status_sets)
 }
 
 /// The progress window's Continue in Background for saves: they go on, shown in the status bar
 /// only → `{hidden: n}`.
-pub fn hide_saves(app: &mut VectorcraftApp) -> Value {
+pub fn hide_saves(app: &mut AddVectorApp) -> Value {
     json!({ "hidden": app.background.hide_saves() })
 }
 
@@ -327,13 +327,13 @@ pub fn hide_saves(app: &mut VectorcraftApp) -> Value {
 /// the caller's error becomes, is replaced by the next message, and a document that wasn't saved
 /// must not look saved: it stays modified, and what was at `path` is as it was. Not for a request
 /// an agent sent and waits on: the error is its reply.
-pub(crate) fn report_write_error(app: &mut VectorcraftApp, export: bool, path: &str, e: &str) {
+pub(crate) fn report_write_error(app: &mut AddVectorApp, export: bool, path: &str, e: &str) {
     report_write_error_over(app, None, export, path, e);
 }
 
 /// [`report_write_error`] over the open dialog `over` when there is one, at once: the dialog the write was asked from
 /// shows again when the message closes.
-fn report_write_error_over(app: &mut VectorcraftApp, over: Option<DialogId>, export: bool, path: &str, e: &str) {
+fn report_write_error_over(app: &mut AddVectorApp, over: Option<DialogId>, export: bool, path: &str, e: &str) {
     if app.ui.answering_control {
         return;
     }
@@ -347,7 +347,7 @@ fn report_write_error_over(app: &mut VectorcraftApp, over: Option<DialogId>, exp
 }
 
 /// [`write_to`], a failure reported ([`report_write_error`]).
-pub(crate) fn write_reporting(app: &mut VectorcraftApp, path: &str, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_reporting(app: &mut AddVectorApp, path: &str, bytes: &[u8]) -> Result<(), String> {
     let r = write_to(&mut app.services, path, bytes);
     if let Err(e) = &r {
         report_write_error(app, false, path, e);
@@ -364,7 +364,7 @@ pub(crate) fn write_to(services: &mut Services, path: &str, bytes: &[u8]) -> Res
 }
 
 /// The web saves by downloading: no save panel, no folders.
-pub(crate) fn is_web(app: &VectorcraftApp) -> bool {
+pub(crate) fn is_web(app: &AddVectorApp) -> bool {
     app.services.download.is_some()
 }
 
@@ -372,23 +372,23 @@ pub(crate) fn is_web(app: &VectorcraftApp) -> bool {
 /// document and shows its file type, [`file_types`] (the web downloads them as `name`); `then`
 /// gets where they went. While the panel is open the reply is `{pending: "fileDialog"}`.
 pub(crate) fn write_named(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     path: Option<String>,
     name: &str,
     bytes: Vec<u8>,
-    then: impl FnOnce(&mut VectorcraftApp, String) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, String) -> Result<Value, String> + 'static,
 ) -> Result<Value, String> {
     write_named_as(app, path, name, file_types(&fileio::extension(name)), bytes, then)
 }
 
 /// [`write_named`] asked from the open dialog `parent`: a failed write is told over it.
 pub(crate) fn write_named_over(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     parent: DialogId,
     path: Option<String>,
     name: &str,
     bytes: Vec<u8>,
-    then: impl FnOnce(&mut VectorcraftApp, String) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, String) -> Result<Value, String> + 'static,
 ) -> Result<Value, String> {
     write_named_in(app, Some(parent), path, name, file_types(&fileio::extension(name)), bytes, then)
 }
@@ -396,25 +396,25 @@ pub(crate) fn write_named_over(
 /// [`write_named`] with a save panel that shows `filters`, for a file whose extension names no one
 /// type (`.json` holds shortcut sets as well as preferences).
 pub(crate) fn write_named_as(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     path: Option<String>,
     name: &str,
     filters: Vec<FileFilter>,
     bytes: Vec<u8>,
-    then: impl FnOnce(&mut VectorcraftApp, String) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, String) -> Result<Value, String> + 'static,
 ) -> Result<Value, String> {
     write_named_in(app, None, path, name, filters, bytes, then)
 }
 
 /// [`write_named_as`], a failed write told over the dialog `over` when there is one.
 fn write_named_in(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     over: Option<DialogId>,
     path: Option<String>,
     name: &str,
     filters: Vec<FileFilter>,
     bytes: Vec<u8>,
-    then: impl FnOnce(&mut VectorcraftApp, String) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, String) -> Result<Value, String> + 'static,
 ) -> Result<Value, String> {
     let ext = fileio::extension(name);
     let (_, folder) = suggested(app, "");
@@ -440,14 +440,14 @@ fn write_named_in(
 /// "fileDialog"}`; a cancelled panel runs nothing).
 #[allow(clippy::too_many_arguments)]
 fn ask_path(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     path: Option<String>,
     name: String,
     folder: Option<String>,
     filters: Vec<FileFilter>,
     ext: String,
     keeps: impl Fn(&Format) -> bool + 'static,
-    then: impl FnOnce(&mut VectorcraftApp, String) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, String) -> Result<Value, String> + 'static,
 ) -> Result<Value, String> {
     if let Some(p) = path {
         return then(app, p);
@@ -486,10 +486,10 @@ fn with_written_extension(path: &str, ext: &str, keeps: impl Fn(&Format) -> bool
 /// about, a question asks before replacing it and `then` runs on its OK (the reply is `{pending:
 /// "replaceFile"}`).
 fn replaces_unasked(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     picked: &str,
     path: &str,
-    then: impl FnOnce(&mut VectorcraftApp, String) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, String) -> Result<Value, String> + 'static,
 ) -> Result<Value, String> {
     let there = path != picked && !is_web(app) && app.services.exists.as_ref().is_some_and(|exists| exists(path));
     if !there {
@@ -511,7 +511,7 @@ fn with_extension(path: &str, ext: &str, keeps: impl Fn(&Format) -> bool) -> Str
 }
 
 /// The active document's file name with extension `ext`, and its folder.
-pub(super) fn suggested(app: &VectorcraftApp, ext: &str) -> (String, Option<String>) {
+pub(super) fn suggested(app: &AddVectorApp, ext: &str) -> (String, Option<String>) {
     let st = app.session.active();
     let t = st.map(|d| d.path.clone().unwrap_or_else(|| d.doc.title.clone())).unwrap_or_else(|| "Untitled".into());
     let folder = st.and_then(|d| d.path.as_deref()).and_then(|p| std::path::Path::new(p).parent()).map(|p| p.to_string_lossy().to_string());
@@ -524,16 +524,16 @@ pub(crate) const FILE_TYPES: &[(&str, &[&str])] = &[
     ("Swatch libraries", &["vcswatches"]),
     ("Swatch libraries", &["gpl"]),
     ("Swatch libraries", &["ase"]),
-    ("Graphic Style Libraries", &[vectorcraft_doc::style_libs::STYLES_EXT]),
-    ("Libraries", vectorcraft_engine::cmd::library::LIBRARY_EXTS),
-    ("Flattener presets", vectorcraft_engine::cmd::flatten::PRESET_EXTS),
-    ("PDF presets", vectorcraft_engine::cmd::pdfcmds::PRESET_EXTS),
-    ("Perspective grid presets", vectorcraft_engine::cmd::perspgrid::PRESET_EXTS),
-    ("Print presets", vectorcraft_engine::cmd::printpresets::PRESET_EXTS),
-    ("Tracing presets", vectorcraft_engine::cmd::TRACE_PRESET_EXTS),
+    ("Graphic Style Libraries", &[add_vector_doc::style_libs::STYLES_EXT]),
+    ("Libraries", add_vector_engine::cmd::library::LIBRARY_EXTS),
+    ("Flattener presets", add_vector_engine::cmd::flatten::PRESET_EXTS),
+    ("PDF presets", add_vector_engine::cmd::pdfcmds::PRESET_EXTS),
+    ("Perspective grid presets", add_vector_engine::cmd::perspgrid::PRESET_EXTS),
+    ("Print presets", add_vector_engine::cmd::printpresets::PRESET_EXTS),
+    ("Tracing presets", add_vector_engine::cmd::TRACE_PRESET_EXTS),
     ("Action sets", &[crate::panels::actions::ACTIONS_EXT]),
     ("Export presets", fileio::SCREEN_EXPORT_PRESET_EXTS),
-    ("Composite fonts", vectorcraft_engine::cmd::compositefonts::EXTS),
+    ("Composite fonts", add_vector_engine::cmd::compositefonts::EXTS),
     ("CSS", &["css"]),
     ("PostScript", &["ps"]),
     ("Preferences", &["json"]),
@@ -555,10 +555,10 @@ fn file_types(ext: &str) -> Vec<FileFilter> {
 /// ([`file_types`]). A name typed with another format's extension gets `ext` instead
 /// ([`with_written_extension`]). While the panel is open the reply is `{pending: "fileDialog"}`.
 pub(crate) fn target_path(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     path: Option<String>,
     ext: &str,
-    then: impl FnOnce(&mut VectorcraftApp, String) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, String) -> Result<Value, String> + 'static,
 ) -> Result<Value, String> {
     target_path_keeping(app, path, ext, |_| false, then)
 }
@@ -566,10 +566,10 @@ pub(crate) fn target_path(
 /// [`target_path`] for an export in format `f` (Export As's OK and [`export`]): a name typed with
 /// `.svgz` for an SVG stays as typed, and [`export`] writes it compressed.
 pub(crate) fn export_path(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     path: Option<String>,
     f: &Format,
-    then: impl FnOnce(&mut VectorcraftApp, String) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, String) -> Result<Value, String> + 'static,
 ) -> Result<Value, String> {
     let id = f.id;
     target_path_keeping(app, path, f.extensions.first().copied().unwrap_or_default(), move |g| id == "svg" && g.id == "svgz", then)
@@ -577,11 +577,11 @@ pub(crate) fn export_path(
 
 /// [`target_path`], keeping a typed extension of a format `keeps` takes.
 pub(super) fn target_path_keeping(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     path: Option<String>,
     ext: &str,
     keeps: impl Fn(&Format) -> bool + 'static,
-    then: impl FnOnce(&mut VectorcraftApp, String) -> Result<Value, String> + 'static,
+    then: impl FnOnce(&mut AddVectorApp, String) -> Result<Value, String> + 'static,
 ) -> Result<Value, String> {
     let (name, folder) = suggested(app, ext);
     ask_path(app, path, name, folder, file_types(ext), ext.to_string(), keeps, then)
@@ -589,7 +589,7 @@ pub(super) fn target_path_keeping(
 
 /// Keep the active document's saved view current before a save (native files reopen at it), and
 /// each document's active artboard ([`remember_active_artboard`]).
-pub fn remember_view(app: &mut VectorcraftApp) {
+pub fn remember_view(app: &mut AddVectorApp) {
     remember_active_artboard(app);
     let Some(v) = app.view().copied().filter(|v| v.fitted) else { return };
     if let Some(st) = app.session.active_mut() {
@@ -600,7 +600,7 @@ pub fn remember_view(app: &mut VectorcraftApp) {
 /// Keep every open document's active artboard current (a `.ai` file saved or exported names it as
 /// its active one, also in Export All Open Documents): its own view's, an index past the last
 /// artboard being the last one as in the Artboards panel; `None` without a view.
-pub fn remember_active_artboard(app: &mut VectorcraftApp) {
+pub fn remember_active_artboard(app: &mut AddVectorApp) {
     let uids: Vec<u64> = app.session.documents().iter().map(|d| d.uid).collect();
     for uid in uids {
         let index = app.view_uids.iter().position(|u| *u == uid).and_then(|k| app.views.get(k)).map(|v| v.artboard);
@@ -643,7 +643,7 @@ fn with_picked_type(path: &str, suggested: &str, picked: Option<&str>, f: &Forma
 
 /// Write every file of an export (one per artboard, linked images) for the destination `path`.
 /// → the export's own files (without the linked images).
-pub(super) fn write_encoded(write: Writer, doc: &vectorcraft_doc::Document, path: &str, enc: &fileio::Encoded) -> Result<Vec<String>, String> {
+pub(super) fn write_encoded(write: Writer, doc: &add_vector_doc::Document, path: &str, enc: &fileio::Encoded) -> Result<Vec<String>, String> {
     let named = enc.named(doc, path);
     for (p, bytes) in &named {
         write(p, bytes)?;
@@ -651,19 +651,19 @@ pub(super) fn write_encoded(write: Writer, doc: &vectorcraft_doc::Document, path
     Ok(named.into_iter().take(enc.files.len()).map(|(p, _)| p).collect())
 }
 
-fn plan(app: &VectorcraftApp, mode: SaveMode, p: &Value) -> Result<SavePlan, String> {
+fn plan(app: &AddVectorApp, mode: SaveMode, p: &Value) -> Result<SavePlan, String> {
     fileio::save_plan(&app.session, mode, p).map_err(|e| e.to_string())
 }
 
 /// Ordinary File > Save alone offers another destination when its own location refuses writes.
 /// Save Changes during Close/Quit continues to use [`save`].
-pub(crate) fn save_current(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub(crate) fn save_current(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     save_current_in(app, p, fileio::documents_dialog_folder())
 }
 
 /// The same entry with a resolved Documents folder (also permits deterministic host-free tests).
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) fn save_current_in(app: &mut VectorcraftApp, p: &Value, folder: Option<String>) -> Result<Value, String> {
+pub(super) fn save_current_in(app: &mut AddVectorApp, p: &Value, folder: Option<String>) -> Result<Value, String> {
     remember_view(app);
     let first = plan(app, SaveMode::Save, &acknowledged(p))?;
     let own = !app.automation_asked()
@@ -696,7 +696,7 @@ pub(super) fn save_current_in(app: &mut VectorcraftApp, p: &Value, folder: Optio
 
 /// The web has no save panel to fall back on: Save downloads as [`save`] does.
 #[cfg(target_arch = "wasm32")]
-pub(super) fn save_current_in(app: &mut VectorcraftApp, p: &Value, _folder: Option<String>) -> Result<Value, String> {
+pub(super) fn save_current_in(app: &mut AddVectorApp, p: &Value, _folder: Option<String>) -> Result<Value, String> {
     save(app, SaveMode::Save, p, true)
 }
 
@@ -711,14 +711,14 @@ pub(super) fn save_current_in(app: &mut VectorcraftApp, p: &Value, _folder: Opti
 /// files on Save As and Save a Copy), and so does Save As or Save a Copy to a given SVG path.
 /// → `{path, format, warnings…}` once written, or `{pending: <dialog kind>,
 /// path?}` while a dialog is open.
-pub fn save(app: &mut VectorcraftApp, mode: SaveMode, p: &Value, ask_options: bool) -> Result<Value, String> {
+pub fn save(app: &mut AddVectorApp, mode: SaveMode, p: &Value, ask_options: bool) -> Result<Value, String> {
     save_suggesting(app, mode, p, ask_options, None)
 }
 
 /// Reuse Save As with a captured name and folder (`suggestion`), without changing the document
 /// before writing.
 pub(super) fn save_suggesting(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     mode: SaveMode,
     p: &Value,
     ask_options: bool,
@@ -765,7 +765,7 @@ pub(super) fn save_suggesting(
 
 /// The rest of a save to the path the save panel's answer was made into: the options dialog of
 /// the picked format, or the write.
-fn finish_picked(app: &mut VectorcraftApp, mode: SaveMode, p: &Value, ask_options: bool, picked: &str, retrying: bool) -> Result<Value, String> {
+fn finish_picked(app: &mut AddVectorApp, mode: SaveMode, p: &Value, ask_options: bool, picked: &str, retrying: bool) -> Result<Value, String> {
     let first = plan(app, mode, &acknowledged(p))?;
     let ask = ask_options && !has_options(p);
     // Only the read-only retry carries options for the original format through Save As.
@@ -815,7 +815,7 @@ pub(super) fn replaced_files<'a>(
 /// picked ([`replaced_files`]), none on the web (downloads), and the files it replaces without
 /// asking: those the OK of the question about them allowed while it runs that again (taken: the
 /// allowance is for that one save).
-pub(super) fn checks_replaced(app: &mut VectorcraftApp) -> (Option<crate::ExistsFn>, Vec<String>) {
+pub(super) fn checks_replaced(app: &mut AddVectorApp) -> (Option<crate::ExistsFn>, Vec<String>) {
     (app.services.exists.clone().filter(|_| !is_web(app)), std::mem::take(&mut app.saves.replace_files_ok))
 }
 
@@ -826,7 +826,7 @@ pub(super) fn checks_replaced(app: &mut VectorcraftApp) -> (Option<crate::Exists
 /// scope and automation flag of the request that started the save or export, captured before it
 /// went to the background: OK runs `command` again under them.
 pub(super) fn ask_to_replace_files(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     doc: u64,
     files: &[String],
     allowed: &[String],
@@ -859,9 +859,9 @@ fn acknowledged(p: &Value) -> Value {
 }
 
 /// Writing `path` over the file the active document was read from, when reading it left things
-/// out (hidden text, art or layers VectorCraft can't read yet): asks first, and OK runs `command`
+/// out (hidden text, art or layers ADD Vector can't read yet): asks first, and OK runs `command`
 /// with `params` and `acknowledgeLoss` → `{pending}` while it asks, `None` when nothing is lost.
-pub(super) fn ask_before_losing(app: &mut VectorcraftApp, path: &str, command: &str, params: &Value) -> Option<Value> {
+pub(super) fn ask_before_losing(app: &mut AddVectorApp, path: &str, command: &str, params: &Value) -> Option<Value> {
     let st = app.session.active()?;
     let what = fileio::losses_summary(fileio::overwrite_losses(st, path, params)?);
     // The question's Cancel has no step of the flow to answer: the OK runs the command again.
@@ -870,7 +870,7 @@ pub(super) fn ask_before_losing(app: &mut VectorcraftApp, path: &str, command: &
     let name = fileio::file_name(path);
     let message = crate::i18n::fmt(tl!("Replace “{name}”, the file this document was opened from?"), &[("name", &name)]);
     let detail = crate::i18n::fmt(
-        tl!("Opening it left out what VectorCraft can't read yet ({what}), so replacing it loses that for good. Save under another name to keep it."),
+        tl!("Opening it left out what ADD Vector can't read yet ({what}), so replacing it loses that for good. Save under another name to keep it."),
         &[("what", &what)],
     );
     let mut params = acknowledged(params);
@@ -902,7 +902,7 @@ fn has_options(p: &Value) -> bool {
 
 /// Ask for format `f`'s options before a save (`mode`) to `path`: SVG Options for SVG, the Save
 /// PDF dialog for PDF, else the save options dialog. OK finishes the save.
-pub fn ask_format_options(app: &mut VectorcraftApp, mode: SaveMode, f: &'static Format, path: &str) -> Result<Value, String> {
+pub fn ask_format_options(app: &mut AddVectorApp, mode: SaveMode, f: &'static Format, path: &str) -> Result<Value, String> {
     match f.id {
         "pdf" => ask_pdf_options(app, mode, path),
         "svg" | "svgz" => {
@@ -916,7 +916,7 @@ pub fn ask_format_options(app: &mut VectorcraftApp, mode: SaveMode, f: &'static 
 
 /// A save as PDF asks with the Save PDF dialog, filled with the PDF options the document was last
 /// saved with; its OK finishes the save ([`save_pdf`]).
-pub fn ask_pdf_options(app: &mut VectorcraftApp, mode: SaveMode, path: &str) -> Result<Value, String> {
+pub fn ask_pdf_options(app: &mut AddVectorApp, mode: SaveMode, path: &str) -> Result<Value, String> {
     let mut p = Value::Object(plan(app, mode, &json!({ "path": path, "format": "pdf" }))?.options);
     p["path"] = json!(path);
     dialogs::save_pdf::open_for_save(app, &p, mode)
@@ -924,7 +924,7 @@ pub fn ask_pdf_options(app: &mut VectorcraftApp, mode: SaveMode, path: &str) -> 
 
 /// The Save PDF dialog's OK during a save (`mode`): `params` are its `document.exportPdf` options
 /// and `path`.
-pub fn save_pdf(app: &mut VectorcraftApp, mode: SaveMode, mut params: Value) -> Result<Value, String> {
+pub fn save_pdf(app: &mut AddVectorApp, mode: SaveMode, mut params: Value) -> Result<Value, String> {
     let path = params.as_object_mut().and_then(|o| o.remove("path"));
     let view = params.get("viewAfterSaving").and_then(Value::as_bool).unwrap_or(false);
     let r = save(app, mode, &json!({ "path": path, "format": "pdf", "options": params }), false)?;
@@ -935,7 +935,7 @@ pub fn save_pdf(app: &mut VectorcraftApp, mode: SaveMode, mut params: Value) -> 
 }
 
 /// Open a written file in the system viewer (not on the web, which downloads it).
-pub(super) fn view_file(app: &mut VectorcraftApp, path: &str) {
+pub(super) fn view_file(app: &mut AddVectorApp, path: &str) {
     // The viewer is another app: an export automation asked for is written but not opened, also
     // when it goes on from a save panel automation opened.
     if !is_web(app) && !app.automation_asked() {
@@ -946,7 +946,7 @@ pub(super) fn view_file(app: &mut VectorcraftApp, path: &str) {
 /// "Saved <path>", with the first of the result's warnings and how many there are; hovering the
 /// message lists up to 30 of them, fewer when the window is small, with how many were left out
 /// ([`show_with_notes`]).
-pub(crate) fn report_saved(app: &mut VectorcraftApp, path: &str, r: &Value) {
+pub(crate) fn report_saved(app: &mut AddVectorApp, path: &str, r: &Value) {
     show_with_notes(app, saved_status(path, r), notes_of(r));
 }
 
@@ -958,7 +958,7 @@ pub(crate) fn notes_of(r: &Value) -> Vec<String> {
 
 /// Show `status`, which names the first of `notes`, in the status bar and keep `notes` for its
 /// hover ([`crate::state::UiState::status_notes`]). Without notes nothing is kept.
-pub(crate) fn show_with_notes(app: &mut VectorcraftApp, status: String, notes: Vec<String>) {
+pub(crate) fn show_with_notes(app: &mut AddVectorApp, status: String, notes: Vec<String>) {
     app.status(status);
     app.ui.status_notes = (!notes.is_empty()).then(|| (app.ui.status.clone(), notes));
 }
@@ -966,7 +966,7 @@ pub(crate) fn show_with_notes(app: &mut VectorcraftApp, status: String, notes: V
 /// Clear the status bar's message and its hover notes when `left` is still what the status bar
 /// shows: a message with notes, and [`crate::state::UiState::status_sets`] when it was shown.
 /// A message set since stays, one with the same text included.
-pub(crate) fn clear_notes_left(app: &mut VectorcraftApp, left: Option<(String, u64)>) {
+pub(crate) fn clear_notes_left(app: &mut AddVectorApp, left: Option<(String, u64)>) {
     if left.is_some_and(|(status, sets)| status == app.ui.status && sets == app.ui.status_sets) {
         app.status("");
         app.ui.status_notes = None;
@@ -992,7 +992,7 @@ pub(crate) fn saved_status(path: &str, r: &Value) -> String {
 /// the file was not put in place. Any other message, such as one naming the copies a failed
 /// replacement kept, stays [`EngineError::Other`].
 fn writer_error(e: String) -> EngineError {
-    use vectorcraft_engine::cancel;
+    use add_vector_engine::cancel;
     let stopped = [EngineError::Cancelled.to_string(), cancel::Cancelled.to_string()]
         .iter()
         .any(|c| e == *c || e.strip_suffix(c.as_str()).is_some_and(|rest| rest.ends_with(": ")));
@@ -1008,7 +1008,7 @@ fn writer_error(e: String) -> EngineError {
 /// save did not write, is asked about before anything is written; `again` (a command and its params)
 /// runs the save again once the question's OK allows it ([`ask_to_replace_files`]).
 fn write_plan(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     plan: SavePlan,
     again: (&'static str, Value),
     retry: Option<super::read_only_save::Retry>,
@@ -1057,7 +1057,7 @@ fn write_plan(
     let (reporting, asked) = (progress.clone(), progress.clone());
     let write_file = move |write: Writer| {
         let mut own_refused = false;
-        let mut observed = |p: &str, r: vectorcraft_engine::Result<()>| {
+        let mut observed = |p: &str, r: add_vector_engine::Result<()>| {
             own_refused = own_path.as_deref() == Some(p) && matches!(&r, Err(EngineError::ReadOnlyLocation(_)));
             r
         };
@@ -1094,7 +1094,7 @@ fn write_plan(
     // The read-only fallback's picker takes over the save: its end is the save's end.
     let handed = std::rc::Rc::new(std::cell::Cell::new(false));
     let handing = handed.clone();
-    let outcome = move |app: &mut VectorcraftApp, r: Result<Value, String>| {
+    let outcome = move |app: &mut AddVectorApp, r: Result<Value, String>| {
         if r.is_err()
             && location_refused.load(std::sync::atomic::Ordering::Relaxed)
             && let Some(retry) = retry
@@ -1149,7 +1149,7 @@ fn write_plan(
         }
         Ok(r)
     };
-    let then = move |app: &mut VectorcraftApp, r: Result<Value, String>| {
+    let then = move |app: &mut AddVectorApp, r: Result<Value, String>| {
         let out = outcome(app, r);
         // The desktop's flow ends with the write, unless the read-only fallback's picker took the save over.
         #[cfg(not(target_arch = "wasm32"))]

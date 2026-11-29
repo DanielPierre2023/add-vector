@@ -1,5 +1,6 @@
 //! The Properties panel's Document sections, shown with nothing selected.
 
+use add_vector_doc::Unit;
 use craft::behavior::IconId;
 use craft::keymap::CommandRef;
 use craft::ui::buttons::{Button, ToggleButton};
@@ -12,17 +13,16 @@ use craft::ui::runtime::env::LengthUnits;
 use craft::ui::text::NumberField;
 use egui::Ui;
 use serde_json::json;
-use vectorcraft_doc::Unit;
 
 use super::artboard_sections::rearrange_button;
 use super::object_sections::HALVES;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::transform;
 
 /// The panel with nothing selected: the document's units, Document Setup and artboards, the
 /// Appearance fill and stroke, the view's rulers, grids, guides and snapping, the keyboard
 /// increment and Scale Strokes & Effects, and Quick Actions.
-pub(super) fn document_sections(app: &mut VectorcraftApp, ui: &mut Ui) {
+pub(super) fn document_sections(app: &mut AddVectorApp, ui: &mut Ui) {
     let units = app.session.general_unit();
     let artboards = app.session.active().map_or(0, |d| d.doc.artboards.len());
     super::section(tl!("Document")).show(ui, |ui, _| {
@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn canceling_the_units_popup_leaves_the_document_unchanged() {
-        let mut app = VectorcraftApp::new(vectorcraft_engine::Session::new(), Default::default());
+        let mut app = AddVectorApp::new(add_vector_engine::Session::new(), Default::default());
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         let initial = app.session.general_unit();
         let index = Unit::ALL.iter().position(|unit| *unit == initial).unwrap();

@@ -14,6 +14,9 @@
 
 use std::cell::Cell;
 
+use add_vector_doc::Unit;
+use add_vector_tools::distort::perspective::define::is_builtin;
+use add_vector_tools::distort::perspective::{GridDefinition, Rgb};
 use craft::theme::variant::Tone;
 use craft::theme::{Rgba, Srgba};
 use craft::ui::buttons::Button;
@@ -31,11 +34,8 @@ use craft::ui::runtime::overlay::CloseReason;
 use craft::ui::style::TypeRole;
 use craft::ui::text::{NumberField, TextField};
 use serde_json::{Value, json};
-use vectorcraft_doc::Unit;
-use vectorcraft_tools::distort::perspective::define::is_builtin;
-use vectorcraft_tools::distort::perspective::{GridDefinition, Rgb};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::canvas::rulers::{general_lengths, unit_kind};
 use crate::panels::label_or_name;
 
@@ -125,12 +125,12 @@ impl GridDraft {
 }
 
 /// The active document's grid as Define Grid fields.
-fn grid_fields(app: &mut VectorcraftApp) -> Result<Value, String> {
+fn grid_fields(app: &mut AddVectorApp) -> Result<Value, String> {
     Ok(app.session.execute("perspective.grid.get", &json!({})).map_err(|e| e.to_string())?["define"].take())
 }
 
 /// Opens the dialog on `def` as `mode`.
-fn open_on(app: &mut VectorcraftApp, def: GridDefinition, mode: GridMode) -> Result<Value, String> {
+fn open_on(app: &mut AddVectorApp, def: GridDefinition, mode: GridMode) -> Result<Value, String> {
     let dialog = GridDialog::new(
         def,
         mode,
@@ -144,13 +144,13 @@ fn open_on(app: &mut VectorcraftApp, def: GridDefinition, mode: GridMode) -> Res
 }
 
 /// Open Define Grid on the active document's grid.
-pub fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     let def = serde_json::from_value(grid_fields(app)?).map_err(|e| e.to_string())?;
     open_on(app, def, GridMode::Define)
 }
 
 /// View → Perspective Grid → Save Grid as Preset…: the grid's fields under a new preset name.
-pub fn open_save(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn open_save(app: &mut AddVectorApp) -> Result<Value, String> {
     let mut def: GridDefinition = serde_json::from_value(grid_fields(app)?).map_err(|e| e.to_string())?;
     def.name = app.session.new_perspective_preset_name();
     open_on(app, def, GridMode::Save { back: false })
@@ -158,7 +158,7 @@ pub fn open_save(app: &mut VectorcraftApp) -> Result<Value, String> {
 
 /// The preset editor: the saved preset `original` (Edit…), or a new preset starting from `base`
 /// (New…). Its OK returns to Edit → Perspective Grid Presets.
-pub fn open_edit(app: &mut VectorcraftApp, original: Option<&str>, base: &str) -> Result<(), String> {
+pub fn open_edit(app: &mut AddVectorApp, original: Option<&str>, base: &str) -> Result<(), String> {
     let name = original.unwrap_or(base);
     let mut def = app.session.perspective_preset(name).ok_or_else(|| format!("no perspective grid preset named `{name}`"))?;
     if original.is_none() {
@@ -527,7 +527,7 @@ enum Next {
     Presets(String),
 }
 
-fn file(app: &mut VectorcraftApp, mode: &GridMode, source_document: Option<(u64, u64)>, def: &GridDefinition) -> Result<Next, String> {
+fn file(app: &mut AddVectorApp, mode: &GridMode, source_document: Option<(u64, u64)>, def: &GridDefinition) -> Result<Next, String> {
     let mut params = serde_json::to_value(def).map_err(|e| e.to_string())?;
     if *mode == GridMode::Define {
         let active = app.session.active().map(|st| (st.uid, st.reverts));
@@ -555,7 +555,7 @@ fn file(app: &mut VectorcraftApp, mode: &GridMode, source_document: Option<(u64,
 
 /// Once a frame: gives the open dialog the app's presets and runs the OK it filed. A failure shows under the rows
 /// and on the status line; the dialog stays.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(dialogs) = app.dialogs() else { return };
     if dialogs.with(|host| host.get::<GridDialog>().is_none()) {
         return;

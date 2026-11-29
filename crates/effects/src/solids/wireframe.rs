@@ -4,11 +4,11 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
+use add_vector_doc::color::{Color, Paint};
+use add_vector_doc::{Appearance, AppearanceItem, Document, Effect, FillLayer, LineJoin, Node, NodeId, StrokeLayer};
+use add_vector_geom::{Anchor, CubicBez, PathData, Point, SubPath};
+use add_vector_three_d::Facet;
 use serde_json::Value;
-use vectorcraft_doc::color::{Color, Paint};
-use vectorcraft_doc::{Appearance, AppearanceItem, Document, Effect, FillLayer, LineJoin, Node, NodeId, StrokeLayer};
-use vectorcraft_geom::{Anchor, CubicBez, PathData, Point, SubPath};
-use vectorcraft_three_d::Facet;
 
 use super::{
     CLASSIC_EXTRUDE, CLASSIC_ROTATE, EXTRUDE, INFLATE, Profile, ROTATE, built_solids, facets, geometry, has_solid, is_container, is_plane,
@@ -33,7 +33,7 @@ pub const RENDER_MODES: [&str; 2] = ["shaded", "wireframe"];
 const TAKES_RENDER: [&str; 4] = [EXTRUDE, crate::REVOLVE, INFLATE, ROTATE];
 
 /// The weight of a rendered wireframe edge, in points: the weight Expand as Wireframes strokes its
-/// edges with (VectorCraft's own).
+/// edges with (ADD Vector's own).
 pub(crate) const WIRE_WEIGHT: f64 = 0.5;
 
 /// Does effect `fx` draw as a wireframe: is it one of the effects that take [`RENDER`], with its
@@ -258,7 +258,7 @@ pub(crate) fn facet_paths(fx: &Effect, shapes: &[Profile]) -> Result<Vec<WireFac
     }
     let (parts, bounds) = solid_parts(shapes, b);
     // The solids the art draws, each past the limits of the object's solids together as it is.
-    for f in built_solids(&fx.id, &p, &parts, bounds, vectorcraft_three_d::MAX_OBJECT_FACES) {
+    for f in built_solids(&fx.id, &p, &parts, bounds, add_vector_three_d::MAX_OBJECT_FACES) {
         out.extend(f?.iter().flatten().map(face));
     }
     Ok(out)

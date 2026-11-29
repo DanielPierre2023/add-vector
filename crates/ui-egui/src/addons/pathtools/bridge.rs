@@ -8,7 +8,7 @@ use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, Param, ParamDi
 use craft::ui::runtime::env::UnitKind;
 use serde_json::{Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::addons::dialogs::{self, Spec};
 use crate::canvas::rulers::general_lengths;
 
@@ -38,7 +38,7 @@ fn params(fields: &DialogFields) -> Value {
 }
 
 /// Opens Smooth Bridge's dialog on the command's defaults.
-pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn open(app: &mut AddVectorApp) -> Result<Value, String> {
     // The reach applies to three or more circles; two are bridged at any distance. Counted once, before a preview
     // replaces the selection with its result.
     let many = app.session.doc().map(|doc| doc.selection.objects.len() > 2).unwrap_or(true);
@@ -74,25 +74,25 @@ pub(crate) fn open(app: &mut VectorcraftApp) -> Result<Value, String> {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_engine::Session;
     use serde_json::{Value, json};
-    use vectorcraft_engine::Session;
 
     use crate::addons::dialogs::tests::{confirm, dialog_id, frame, read, set};
-    use crate::{VectorcraftApp, menus};
+    use crate::{AddVectorApp, menus};
 
-    fn circle(app: &mut VectorcraftApp, x: f64, r: f64) -> u64 {
+    fn circle(app: &mut AddVectorApp, x: f64, r: f64) -> u64 {
         app.run("shape.ellipse", json!({"x": x - r, "y": 100.0 - r, "width": 2.0 * r, "height": 2.0 * r})).unwrap()["id"].as_u64().unwrap()
     }
 
-    fn bridge_app(xs: &[f64]) -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn bridge_app(xs: &[f64]) -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         let ids: Vec<u64> = xs.iter().map(|&x| circle(&mut app, x, 10.0)).collect();
         app.run("select.set", json!({"ids": ids})).unwrap();
         app
     }
 
-    fn geometry(app: &VectorcraftApp) -> Vec<vectorcraft_doc::NodeKind> {
+    fn geometry(app: &AddVectorApp) -> Vec<add_vector_doc::NodeKind> {
         app.session.doc().unwrap().doc.layers[0].children().unwrap().iter().map(|node| node.kind.clone()).collect()
     }
 
@@ -160,7 +160,7 @@ mod tests {
 
     #[test]
     fn constant_gap_shows_the_gap_and_bridges_many_circles_within_reach() {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
         // Three circles 4 apart in a row and one far off.
         let ids: Vec<u64> = [100.0, 124.0, 148.0, 300.0].iter().map(|&x| circle(&mut app, x, 10.0)).collect();

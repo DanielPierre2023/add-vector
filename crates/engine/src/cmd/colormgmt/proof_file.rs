@@ -4,13 +4,13 @@
 //! Setup lists ([`Session::attach_proof_setups`]). `view.proofSetup.read` reads a file without
 //! applying it, which is how Load… fills the dialog.
 //!
-//! The file format is VectorCraft's own: JSON with `format` [`FORMAT`], `version` 1, `target`,
+//! The file format is ADD Vector's own: JSON with `format` [`FORMAT`], `version` 1, `target`,
 //! `intent`, `simulatePaper`, `preserveNumbers` and `simulateBlack`, as `view.proofSetup` names
 //! them, at most [`MAX_FILE`] bytes.
 
+use add_vector_color::cms::{self, Intent, ProofSetup, ProofTarget};
+use add_vector_render::proof;
 use serde_json::{Value, json};
-use vectorcraft_color::cms::{self, Intent, ProofSetup, ProofTarget};
-use vectorcraft_render::proof;
 
 use super::super::{EngineError, fileio};
 use super::{Result, Session, bad, setup_params, store_view, text_param, view_json};
@@ -18,10 +18,10 @@ use super::{Result, Session, bad, setup_params, store_view, text_param, view_jso
 /// The extension of a proof setup file.
 pub const EXT: &str = "vcproof";
 /// The `format` a proof setup file names.
-pub const FORMAT: &str = "vectorcraft-proof-setup";
+pub const FORMAT: &str = "add-vector-proof-setup";
 /// The format version this build writes and reads.
 const VERSION: u64 = 1;
-/// The largest proof setup file `view.proofSetup.load` reads, bytes (VectorCraft's own limit).
+/// The largest proof setup file `view.proofSetup.load` reads, bytes (ADD Vector's own limit).
 pub const MAX_FILE: usize = 64 << 10;
 /// The most setups `view.proofSetup.list` lists.
 pub const MAX_LISTED: usize = 100;
@@ -116,12 +116,12 @@ fn setup_json(setup: &ProofSetup) -> serde_json::Map<String, Value> {
 pub fn parse(bytes: &[u8]) -> std::result::Result<ProofSetup, String> {
     let v: Value = serde_json::from_slice(bytes).map_err(|e| format!("not a proof setup file: {e}"))?;
     if v.get("format").and_then(Value::as_str) != Some(FORMAT) {
-        return Err("not a VectorCraft proof setup file".into());
+        return Err("not a ADD Vector proof setup file".into());
     }
     match v.get("version").and_then(Value::as_u64) {
         Some(VERSION) => {}
-        Some(n) if n > VERSION => return Err(format!("the file is version {n}, made by a newer VectorCraft")),
-        _ => return Err("the file has no version VectorCraft reads".into()),
+        Some(n) if n > VERSION => return Err(format!("the file is version {n}, made by a newer ADD Vector")),
+        _ => return Err("the file has no version ADD Vector reads".into()),
     }
     let text = |key: &str| v.get(key).and_then(Value::as_str);
     let target = text("target").ok_or("the file names no device to simulate")?;

@@ -1,5 +1,5 @@
+use add_vector_geom::{FillRule, PathData, SubPath};
 use kurbo::{BezPath, Point, Shape};
-use vectorcraft_geom::{FillRule, PathData, SubPath};
 
 use super::*;
 

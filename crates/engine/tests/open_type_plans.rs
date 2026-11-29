@@ -6,14 +6,14 @@
 
 use std::sync::{Mutex, MutexGuard, Once};
 
+use add_vector_doc::{CharStyle, Document, Node, NodeKind, TextObject, TextRun};
+use add_vector_engine::Session;
+use add_vector_engine::cmd::fileio;
+use add_vector_geom::{Affine, Point};
+use add_vector_render::{RenderOptions, Renderer};
+use add_vector_text::FontDb;
+use add_vector_text::test_fonts::{VARIABLE_FAMILY, keep_shape_plans, variable_font};
 use serde_json::Value;
-use vectorcraft_doc::{CharStyle, Document, Node, NodeKind, TextObject, TextRun};
-use vectorcraft_engine::Session;
-use vectorcraft_engine::cmd::fileio;
-use vectorcraft_geom::{Affine, Point};
-use vectorcraft_render::{RenderOptions, Renderer};
-use vectorcraft_text::FontDb;
-use vectorcraft_text::test_fonts::{VARIABLE_FAMILY, keep_shape_plans, variable_font};
 
 const WIDTH: u32 = 900;
 const HEIGHT: u32 = 1300;
@@ -66,7 +66,7 @@ fn file() -> Vec<u8> {
         let id = doc.alloc_id();
         doc.insert(Some(layer), usize::MAX, Node::new(id, NodeKind::Text(Box::new(t)))).unwrap();
     }
-    vectorcraft_format::save_file(&doc)
+    add_vector_format::save_file(&doc)
 }
 
 /// The session `bytes` opened in, as `document.open` reads a file and then opens it.

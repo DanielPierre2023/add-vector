@@ -1,14 +1,14 @@
 //! The stores of PDF presets and ICC profiles (#2168, #2174): what one session saves, the next one
 //! finds; damaged or oversized files are skipped, never fatal.
 
+use add_vector_color::cms;
 use serde_json::{Value, json};
-use vectorcraft_color::cms;
 
 use crate::Session;
 use crate::store::{MAX_PRESET_FILE, file_stem, holds};
 
-fn fresh_dir(tag: &str) -> vectorcraft_testkit::TempDir {
-    vectorcraft_testkit::TempDir::new(&format!("store-{tag}"))
+fn fresh_dir(tag: &str) -> add_vector_testkit::TempDir {
+    add_vector_testkit::TempDir::new(&format!("store-{tag}"))
 }
 
 fn saved_names(s: &mut Session) -> Vec<String> {
@@ -236,7 +236,7 @@ fn stored_profiles_register_again_and_removing_one_removes_its_copy() {
 
     // A profile loaded from elsewhere is copied in, whatever the file is called.
     let other = "StoreRGB-2";
-    let loose_dir = vectorcraft_testkit::TempDir::new("store-loose");
+    let loose_dir = add_vector_testkit::TempDir::new("store-loose");
     let loose = loose_dir.join("whatever.icm");
     std::fs::write(&loose, icc_named(other)).unwrap();
     let r = s.execute("color.loadProfile", &json!({"path": loose.to_str().unwrap()})).unwrap();

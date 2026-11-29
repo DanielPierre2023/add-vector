@@ -2,11 +2,11 @@
 //! visibility, print state and lock) and Advanced › Overprint (a graphics state that overprints
 //! for the overprinting fills and strokes).
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, CharStyle, Document, LayerColor, Node, NodeKind, TextObject};
+use add_vector_geom::{Point, Rect, shapes};
 use craft::pdf::syntax::object::{Array, Dict, Name, ObjectIdentifier};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, CharStyle, Document, LayerColor, Node, NodeKind, TextObject};
-use vectorcraft_geom::{Point, Rect, shapes};
 
 use crate::*;
 
@@ -140,9 +140,9 @@ fn a_hidden_layer_places_symbol_art_effects_when_a_long_page_raises_the_version(
     let mut d = Document::new(17_000.0, 300.0);
     d.layers.clear();
     let mut square = rect(&mut d, 10.0, RED);
-    square.appearance.effects.push(vectorcraft_doc::Effect { id: "distort.transform".into(), params: json!({"moveH": 100.0}), visible: true });
-    d.symbols.push(vectorcraft_doc::Symbol { dynamic: false, name: "Moved".into(), art: square.into() });
-    let instance = Node::new(d.alloc_id(), NodeKind::SymbolInstance { symbol: "Moved".into(), xf: vectorcraft_geom::Affine::IDENTITY });
+    square.appearance.effects.push(add_vector_doc::Effect { id: "distort.transform".into(), params: json!({"moveH": 100.0}), visible: true });
+    d.symbols.push(add_vector_doc::Symbol { dynamic: false, name: "Moved".into(), art: square.into() });
+    let instance = Node::new(d.alloc_id(), NodeKind::SymbolInstance { symbol: "Moved".into(), xf: add_vector_geom::Affine::IDENTITY });
     let mut l = Node::layer(d.alloc_id(), "Hidden", LayerColor::Preset(0));
     l.visible = false;
     if let NodeKind::Layer { children, .. } = &mut l.kind {
@@ -356,7 +356,7 @@ fn white_overprint_is_discarded_as_the_document_setup_says() {
 fn a_white_spot_ink_keeps_overprinting_under_discard_white_overprint() {
     let white = Color::cmyk(0.0, 0.0, 0.0, 0.0);
     let mut d = overprinting(white);
-    d.swatches.push(vectorcraft_color::Swatch { name: "Opaque White".into(), paint: Paint::solid(white), global: true, spot: true });
+    d.swatches.push(add_vector_color::Swatch { name: "Opaque White".into(), paint: Paint::solid(white), global: true, spot: true });
     let paint = |d: &mut Document, p: &Paint| {
         for n in std::sync::Arc::make_mut(&mut d.layers[0]).children_mut().into_iter().flatten() {
             let n = std::sync::Arc::make_mut(n);

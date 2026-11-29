@@ -1,7 +1,7 @@
 //! App bitmap sizing and raster conversion for imported pictures.
 
+use add_vector_doc::resample::{Resample, resized};
 use craft_metafile::write::Image;
-use vectorcraft_doc::resample::{Resample, resized};
 
 /// Most pixels along a side of an image the writers store (larger ones are scaled down).
 const MAX_SIDE: u32 = 8192;
@@ -75,7 +75,7 @@ mod tests {
         let pixels = |opacity| {
             let image = std::sync::Arc::new(sample());
             let op = craft_metafile::write::Op::Image { image, xf: kurbo::Affine::IDENTITY, opacity };
-            let bytes = craft_metafile::write::emf(&[op], kurbo::Rect::new(0.0, 0.0, 3.0, 2.0), "VectorCraft", "").unwrap();
+            let bytes = craft_metafile::write::emf(&[op], kurbo::Rect::new(0.0, 0.0, 3.0, 2.0), "ADD Vector", "").unwrap();
             let records = crate::tests::emf_records(&bytes);
             let (_, record) = records.iter().find(|(kind, _)| *kind == 114).unwrap();
             let (bmi, bits) = (&record[108..148], &record[148..]);

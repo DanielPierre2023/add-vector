@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use super::actions::{ActionDialog, Form, Target, label, merged, open_or_say};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::actions::INSERT_SELECT_OBJECT;
 
 /// The key the dialog answers for.
@@ -49,7 +49,7 @@ pub struct SelectObjectDialog {
 
 /// Opens Set Selection for action `target` as (set, action), after `step`, else for the recording
 /// in progress.
-pub fn open(app: &mut VectorcraftApp, target: Option<(usize, usize)>, step: Option<usize>) {
+pub fn open(app: &mut AddVectorApp, target: Option<(usize, usize)>, step: Option<usize>) {
     let dialog = SelectObjectDialog { id: dialog_id(KEY), target: Target::new(target, step), form: Form::new(SelectObjectFields::default(), check) };
     open_or_say(app, dialog);
 }
@@ -65,7 +65,7 @@ impl ActionDialog for SelectObjectDialog {
         self.form.answer(answer);
     }
 
-    fn run(app: &mut VectorcraftApp, (target, fields): Self::Answer) -> Result<(), String> {
+    fn run(app: &mut AddVectorApp, (target, fields): Self::Answer) -> Result<(), String> {
         let mut params = json!({"note": fields.note, "caseSensitive": fields.case_sensitive, "wholeWord": fields.whole_word});
         target.add_to(&mut params);
         app.run(INSERT_SELECT_OBJECT, params).map(|_| ())

@@ -1,4 +1,4 @@
-//! Placed documents: another VectorCraft file, a page of a PDF or `.ai` file, or an EPS file,
+//! Placed documents: another ADD Vector file, a page of a PDF or `.ai` file, or an EPS file,
 //! placed linked ([`PlacedDocument`]).
 //!
 //! The object keeps the link to the file and the file's bytes, stored like image data in
@@ -21,14 +21,14 @@ use std::cell::Cell;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
+use add_vector_geom::{Affine, PathData, Rect, SubPath};
 use serde::{Deserialize, Serialize};
-use vectorcraft_geom::{Affine, PathData, Rect, SubPath};
 
-use vectorcraft_color::{Color, Paint};
+use add_vector_color::{Color, Paint};
 
 use crate::{Appearance, AppearanceItem, Document, ImageBlob, ImageObject, LinkInfo, Node, NodeKind, PatternDef, PlacementOptions, Symbol};
 
-/// A placed document: an artboard of another VectorCraft file, a page of a PDF or `.ai` file, or
+/// A placed document: an artboard of another ADD Vector file, a page of a PDF or `.ai` file, or
 /// an EPS file's art, shown as one locked object.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlacedDocument {
@@ -40,7 +40,7 @@ pub struct PlacedDocument {
     #[serde(default, skip_serializing_if = "crate::skip::is_default")]
     pub bounding: bool,
     /// The box of a PDF or `.ai` page shown when not `bounding` (File › Place's `crop`); a
-    /// VectorCraft document shows its artboard whatever this says.
+    /// ADD Vector document shows its artboard whatever this says.
     #[serde(default, skip_serializing_if = "crate::skip::is_default")]
     pub page_box: PageBox,
     /// The artboard's size (or the art's) at 100% (pt).
@@ -104,9 +104,9 @@ impl PlacedDocument {
     }
 
     /// The four corners of the box in the document.
-    pub fn corners(&self) -> [vectorcraft_geom::Point; 4] {
+    pub fn corners(&self) -> [add_vector_geom::Point; 4] {
         let r = self.natural();
-        [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)].map(|(x, y)| self.xf * vectorcraft_geom::Point::new(x, y))
+        [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)].map(|(x, y)| self.xf * add_vector_geom::Point::new(x, y))
     }
 
     /// The box in the document (axis-aligned).

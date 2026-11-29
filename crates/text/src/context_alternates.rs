@@ -6,8 +6,8 @@
 //! join. Adobe's Glyphs panel does the same for its Show › Alternates for Current Selection:
 //! <https://helpx.adobe.com/illustrator/desktop/design-with-text/special-characters-glyphs/replace-characters-with-alternate-glyphs.html>
 
+use add_vector_doc::{CharStyle, TextObject};
 use kurbo::Point;
-use vectorcraft_doc::{CharStyle, TextObject};
 
 use crate::{FontDb, GlyphAlternate, OtFeatures, edit, layout};
 

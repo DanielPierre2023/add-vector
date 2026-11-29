@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use vectorcraft_doc::{Node, TextObject};
+use add_vector_doc::{Node, TextObject};
 
 use super::{
     Arc, Clipboard, Color, CommandInfo, DocState, Document, DrawMode, EngineError, GradientPaint, Journal, NodeKind, PaintDefaults, Prefs, Result,
@@ -14,38 +14,38 @@ impl Session {
     /// Vector Halftone's dots are sampled, for exports.
     pub fn new() -> Self {
         // Placed documents are read by the native format's loader.
-        vectorcraft_doc::placed_document::set_loader(cmd::place::document::read_document);
-        vectorcraft_doc::placed_document::set_file_reader(cmd::place::document::read_file_again);
-        vectorcraft_doc::placed_document::set_read_check(|path| file_access::check_read(path).is_ok());
+        add_vector_doc::placed_document::set_loader(cmd::place::document::read_document);
+        add_vector_doc::placed_document::set_file_reader(cmd::place::document::read_file_again);
+        add_vector_doc::placed_document::set_read_check(|path| file_access::check_read(path).is_ok());
         // The background workers of placed documents read files in the scope that asked.
-        vectorcraft_render::placed_document::set_scope_capture(|| {
+        add_vector_render::placed_document::set_scope_capture(|| {
             let scope = file_access::ScopeHandle::capture();
             Box::new(move |f: &mut dyn FnMut()| scope.run(f))
         });
         // Clicks find an image's own fills and strokes where their effects draw them.
-        vectorcraft_doc::hit::set_image_paint(vectorcraft_render::effects::image_paint);
+        add_vector_doc::hit::set_image_paint(add_vector_render::effects::image_paint);
         // Direct Selection picks and outlines the parts of a dynamic symbol's instance where the
         // effects of the instance's fill and stroke draw them.
-        vectorcraft_doc::hit::set_instance_row_art(vectorcraft_render::effects::add_instance_row_effects_to_parts);
-        vectorcraft_doc::hit::set_instance_reshapes(vectorcraft_render::effects::has_item_geometry);
+        add_vector_doc::hit::set_instance_row_art(add_vector_render::effects::add_instance_row_effects_to_parts);
+        add_vector_doc::hit::set_instance_reshapes(add_vector_render::effects::has_item_geometry);
         // Clicks inside a clip group fall in the region its clipping path's effects give it.
-        vectorcraft_doc::hit::set_clip_region(vectorcraft_render::effects::reshaped_clip_outline);
+        add_vector_doc::hit::set_clip_region(add_vector_render::effects::reshaped_clip_outline);
         // Clicks and marquees find paths, compound paths, groups and layers where their geometry
         // effects draw them.
-        vectorcraft_doc::hit::set_drawn_art(vectorcraft_render::effects::preview::drawn_art);
+        add_vector_doc::hit::set_drawn_art(add_vector_render::effects::preview::drawn_art);
         // Clicks find a blend's steps and an envelope's distorted art where the canvas draws them,
         // evaluated again when the fonts, the hyphenation exceptions or the plug-ins change.
-        vectorcraft_doc::hit::set_live_art(vectorcraft_render::effects::expand_live, || {
+        add_vector_doc::hit::set_live_art(add_vector_render::effects::expand_live, || {
             let mut h = std::hash::DefaultHasher::new();
-            std::hash::Hash::hash(&(vectorcraft_text::layout_inputs(), vectorcraft_render::effects::plugin_revision()), &mut h);
+            std::hash::Hash::hash(&(add_vector_text::layout_inputs(), add_vector_render::effects::plugin_revision()), &mut h);
             std::hash::Hasher::finish(&h)
         });
         // Envelopes map type from the bounds of its glyph outlines, underlines and strikethroughs.
-        vectorcraft_text::register_envelope_ink();
+        add_vector_text::register_envelope_ink();
         // Exports bake Vector Halftone into the dots the renderer samples.
-        vectorcraft_render::effects::addons::halftone::set_art(vectorcraft_render::addons::halftone::art);
+        add_vector_render::effects::addons::halftone::set_art(add_vector_render::addons::halftone::art);
         // OpenType SVG glyphs are drawn as the SVG importer reads their documents.
-        vectorcraft_text::set_svg_glyph_reader(vectorcraft_svg::glyph_art);
+        add_vector_text::set_svg_glyph_reader(add_vector_svg::glyph_art);
         Self {
             docs: vec![],
             active: None,
@@ -57,7 +57,7 @@ impl Session {
             journal: Journal::default(),
             history_budget: crate::default_history_budget(),
             histories_seen: None,
-            tool: vectorcraft_tools::create("selection"),
+            tool: add_vector_tools::create("selection"),
             lender: None,
             back_to_painter: None,
             stop_pick: None,
@@ -178,7 +178,7 @@ impl Session {
             toasts: Default::default(),
             script_key: None,
             script_engines: crate::script::EnginesKey::new(),
-            script_stop: vectorcraft_js::Interrupt::new(),
+            script_stop: add_vector_js::Interrupt::new(),
             script_report: None,
             script_console: Default::default(),
             script_runs: 0,
@@ -339,8 +339,8 @@ impl Session {
     /// holds for the type in symbol definitions, pattern tiles, graph designs and opacity masks too,
     /// not only in the layers (#1738).
     pub(crate) fn refresh_text_bounds(doc: &mut Document) -> Vec<String> {
-        // The fonts files carried for their type draw it ([`vectorcraft_doc::FileFonts`]).
-        let warnings = vectorcraft_text::FontDb::global().bind_document_file_fonts(doc);
+        // The fonts files carried for their type draw it ([`add_vector_doc::FileFonts`]).
+        let warnings = add_vector_text::FontDb::global().bind_document_file_fonts(doc);
         // Inline graphics in text take their size from their symbols' art (not saved either).
         doc.resolve_inline_art();
         let mut uncached = |t: &TextObject| t.cached_bounds.is_none();
@@ -393,14 +393,14 @@ impl Session {
         doc.limit_depth();
         cmd::compositefonts::filter_loaded(&mut doc);
         // Importers report binding failures; programmatic additions still need owned resources.
-        let _ = vectorcraft_text::FontDb::global().bind_document_file_fonts(&mut doc);
+        let _ = add_vector_text::FontDb::global().bind_document_file_fonts(&mut doc);
         // Inline graphics in text take their size from their symbols' art (not saved).
         doc.resolve_inline_art();
         // Ruler guides a reader left in the saved list become nodes on their layers.
         doc.guides_into_nodes();
         cmd::dimension::conform(&mut doc);
         // A plane held by Automatic Plane Positioning when the file was saved is back in its place.
-        vectorcraft_tools::distort::perspective::PerspectiveGrid::end_positioning(&mut doc);
+        add_vector_tools::distort::perspective::PerspectiveGrid::end_positioning(&mut doc);
         self.reset_tool_for_doc_switch();
         let mut st = DocState::new(doc, path);
         st.history.limit = self.prefs.history_states as usize;
@@ -430,7 +430,7 @@ impl Session {
         doc.resolve_inline_art();
         doc.guides_into_nodes();
         cmd::dimension::conform(&mut doc);
-        vectorcraft_tools::distort::perspective::PerspectiveGrid::end_positioning(&mut doc);
+        add_vector_tools::distort::perspective::PerspectiveGrid::end_positioning(&mut doc);
         // In the back, type set in a font named like a composite font is measured again below, in
         // the document's own composite fonts, not in the front document's.
         let back = self.active != Some(index);
@@ -500,7 +500,7 @@ impl Session {
     fn measure_back_document(&mut self, index: usize) {
         let Some(st) = self.docs.get(index) else { return };
         let fonts = st.doc.composite_fonts.clone();
-        let db = vectorcraft_text::FontDb::global();
+        let db = add_vector_text::FontDb::global();
         let lent = db.lend_document_composite_fonts(&fonts);
         // A name another loan holds with a different definition is not lent: type set in it is
         // measured again when the document comes to the front.

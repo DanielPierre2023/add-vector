@@ -7,7 +7,7 @@ use super::model::home_key;
 use super::slots::{recent_readable, recent_slot, saved_selection_name, saved_selection_slot, saved_view, saved_view_slot};
 use super::state::{checked, selected_image};
 use super::ui_commands::UI_COMMANDS;
-use super::{Brightness, Face, SaveMode, Value, VectorcraftApp, io, json, next_zoom};
+use super::{AddVectorApp, Brightness, Face, SaveMode, Value, io, json, next_zoom};
 use crate::UiState;
 use crate::i18n::LangExt as _;
 
@@ -61,11 +61,11 @@ pub(crate) fn opt_index(p: &Value, key: &str) -> Result<Option<usize>, String> {
 }
 
 /// An optional `{key?: [x, y]}` param: none when it is omitted or null.
-fn opt_point(p: &Value, key: &str) -> Result<Option<vectorcraft_geom::Point>, String> {
+fn opt_point(p: &Value, key: &str) -> Result<Option<add_vector_geom::Point>, String> {
     match p.get(key) {
         None | Some(Value::Null) => Ok(None),
         Some(v) => match v.as_array().map(Vec::as_slice) {
-            Some([x, y]) => x.as_f64().zip(y.as_f64()).map(|(x, y)| Some(vectorcraft_geom::Point::new(x, y))),
+            Some([x, y]) => x.as_f64().zip(y.as_f64()).map(|(x, y)| Some(add_vector_geom::Point::new(x, y))),
             _ => None,
         }
         .ok_or_else(|| format!("`{key}` must be [x, y] numbers")),
@@ -77,7 +77,7 @@ fn opt_point(p: &Value, key: &str) -> Result<Option<vectorcraft_geom::Point>, St
 /// error naming the one it doesn't (#1442). The UI's own commands aren't checked yet: their
 /// descriptions haven't been audited against what they read.
 /// `file.save` and `file.exportForScreens` take the params of the engine command they run.
-pub fn check_params(session: &vectorcraft_engine::Session, id: &str, params: &Value) -> Result<(), String> {
+pub fn check_params(session: &add_vector_engine::Session, id: &str, params: &Value) -> Result<(), String> {
     let id = match id {
         "file.save" => "document.save",
         "file.exportForScreens" => "document.exportForScreens",
@@ -92,7 +92,7 @@ pub fn check_params(session: &vectorcraft_engine::Session, id: &str, params: &Va
 /// Runs `id` when the UI runs it itself: one of [`UI_COMMANDS`], or an engine command the UI
 /// handles its own way (a Window menu panel item that toggles, …) → `None` to leave it to the
 /// engine.
-pub fn run_ui_command(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+pub fn run_ui_command(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     // Window menu items and the named panel function keys toggle against the checked state;
     // other commands that open panels show them.
     let toggles = if id == "window.panel" { opt_bool(p, "toggle").and_then(|t| Ok((t, opt_bool(p, "toggleGroup")?))) } else { Ok((None, None)) };
@@ -159,14 +159,14 @@ pub(crate) const TRIM_VIEW_HIDES: &str = "Trim View hides the guides and the gri
 
 /// Drops the selection when it holds ruler guides or guide paths that no longer draw (Hide Guides,
 /// Trim View): their selection overlay would otherwise reveal the geometry just hidden.
-fn deselect_hidden_guides(app: &mut VectorcraftApp) {
+fn deselect_hidden_guides(app: &mut AddVectorApp) {
     let hidden_selection = !app.ui.view.guides_shown()
         && app.session.active().is_some_and(|d| {
             !d.selection.guides.is_empty()
                 || d.selection
                     .objects
                     .iter()
-                    .any(|id| matches!(d.doc.node(*id).map(|n| &n.kind), Some(vectorcraft_doc::NodeKind::Path { guide: true, .. })))
+                    .any(|id| matches!(d.doc.node(*id).map(|n| &n.kind), Some(add_vector_doc::NodeKind::Path { guide: true, .. })))
         });
     if hidden_selection {
         // Deselecting a document that is open cannot fail.
@@ -175,7 +175,7 @@ fn deselect_hidden_guides(app: &mut VectorcraftApp) {
 }
 
 /// UI commands, part 1.
-fn run_ui_part1(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part1(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let r = match id {
         "file.newDialog" => {
@@ -208,7 +208,7 @@ fn run_ui_part1(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
             };
             let saved = if mode == SaveMode::Save { io::save_current(app, p) } else { io::save(app, mode, p, true) };
             saved.map(|mut r| {
-                vectorcraft_engine::cmd::fileio::leave_out_unreadable_save_paths(&mut r, p.get("path").and_then(Value::as_str));
+                add_vector_engine::cmd::fileio::leave_out_unreadable_save_paths(&mut r, p.get("path").and_then(Value::as_str));
                 r
             })
         }
@@ -242,7 +242,7 @@ fn run_ui_part1(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
 }
 
 /// UI commands, part 2.
-fn run_ui_part2(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part2(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let flag = |b: &mut bool| {
         *b = !*b;
@@ -272,13 +272,13 @@ fn run_ui_part2(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
         "file.export.png" if s("path").is_none() => {
             let mut params = if p.is_object() { p.clone() } else { json!({}) };
             io::target_path(app, None, "png", move |app, path| {
-                let f = vectorcraft_engine::cmd::fileio::format("png").ok_or("no PNG encoder")?;
+                let f = add_vector_engine::cmd::fileio::format("png").ok_or("no PNG encoder")?;
                 params["format"] = json!("png");
                 params["path"] = json!(path);
                 // No artboard named: the artboard in use rather than the first (#5502), or each one the
                 // Artboard tool has selected, one file each.
                 let named =
-                    ["useArtboards", "rect"].iter().chain(vectorcraft_engine::cmd::fileio::ARTBOARD_PARAMS.iter()).any(|k| !params[*k].is_null());
+                    ["useArtboards", "rect"].iter().chain(add_vector_engine::cmd::fileio::ARTBOARD_PARAMS.iter()).any(|k| !params[*k].is_null());
                 let n = app.session.active().map_or(0, |d| d.doc.artboards.len());
                 if !named && n > 0 {
                     match crate::panels::artboards::picked(app, n).as_slice() {
@@ -327,7 +327,7 @@ fn run_ui_part2(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
 }
 
 /// UI commands, part 3.
-fn run_ui_part3(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part3(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let flag = |b: &mut bool| {
         *b = !*b;
         Ok(json!(*b))
@@ -408,7 +408,7 @@ fn run_ui_part3(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
 }
 
 /// UI commands, part 4.
-fn run_ui_part4(app: &mut VectorcraftApp, id: &str, _p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part4(app: &mut AddVectorApp, id: &str, _p: &Value) -> Option<Result<Value, String>> {
     let flag = |b: &mut bool| {
         *b = !*b;
         Ok(json!(*b))
@@ -459,7 +459,7 @@ fn run_ui_part4(app: &mut VectorcraftApp, id: &str, _p: &Value) -> Option<Result
 }
 
 /// UI commands, part 5.
-fn run_ui_part5(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part5(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let flag = |b: &mut bool| {
         *b = !*b;
@@ -549,7 +549,7 @@ fn run_ui_part5(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
             };
             match app.view_mut() {
                 Some(v) => {
-                    v.rotation = vectorcraft_geom::normalize_deg(angle);
+                    v.rotation = add_vector_geom::normalize_deg(angle);
                     Ok(json!({ "angle": v.rotation }))
                 }
                 None => Err("no document".into()),
@@ -562,7 +562,7 @@ fn run_ui_part5(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
             if st.selection.objects.is_empty() {
                 return Some(Err("nothing selected".into()));
             }
-            let angle = vectorcraft_geom::normalize_deg(st.doc.bbox_angle(&st.selection.objects));
+            let angle = add_vector_geom::normalize_deg(st.doc.bbox_angle(&st.selection.objects));
             match app.view_mut() {
                 Some(v) => {
                     v.rotation = angle;
@@ -672,7 +672,7 @@ fn pin_bar(place: &mut crate::canvas::bar_place::KeyedPlace, p: &Value) -> Resul
 }
 
 /// UI commands, part 6.
-fn run_ui_part6(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part6(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let flag = |b: &mut bool| {
         *b = !*b;
@@ -722,11 +722,11 @@ fn run_ui_part6(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
                 Err(e) => return Some(Err(e.to_string())),
             }
             let view = app.view_info();
-            let key = vectorcraft_tools::ToolKey::Letter('c');
-            if app.session.tool_id() != vectorcraft_tools::quickpen::ID || !app.session.tool_claims_key(key, view) {
+            let key = add_vector_tools::ToolKey::Letter('c');
+            if app.session.tool_id() != add_vector_tools::quickpen::ID || !app.session.tool_claims_key(key, view) {
                 return Some(Ok(json!(false)));
             }
-            match app.session.tool_key(key, vectorcraft_tools::Mods::default(), view) {
+            match app.session.tool_key(key, add_vector_tools::Mods::default(), view) {
                 Ok(reqs) => {
                     crate::canvas::apply_requests(app, Ok(reqs));
                     Ok(json!(true))
@@ -775,7 +775,7 @@ fn run_ui_part6(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
         "window.nextDocument" => crate::chrome::step_document(app, true),
         "window.previousDocument" => crate::chrome::step_document(app, false),
         "tool.select" => match s("tool") {
-            Some(t) if vectorcraft_tools::tool_info(&t).is_some() => app.try_select_tool(&t).map(|()| json!({"tool": app.session.tool_id()})),
+            Some(t) if add_vector_tools::tool_info(&t).is_some() => app.try_select_tool(&t).map(|()| json!({"tool": app.session.tool_id()})),
             Some(t) => Err(format!("unknown tool `{t}`")),
             None => Err("missing `tool`".into()),
         },
@@ -800,7 +800,7 @@ fn run_ui_part6(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
         "effect.dialog" => crate::dialogs::open_effect_dialog(app, p),
         "ui.recolorDialog" => crate::dialogs::recolor::open(app, p),
         "ui.cropImage" if !selected_image(app, |_| true) => Err("select an image".into()),
-        "ui.cropImage" => app.try_select_tool(vectorcraft_tools::cropimage::ID).map(|()| json!({"tool": app.session.tool_id()})),
+        "ui.cropImage" => app.try_select_tool(add_vector_tools::cropimage::ID).map(|()| json!({"tool": app.session.tool_id()})),
         // Create Object Mosaic… has a dialog of its own, opened on the selected image.
         "ui.paramDialog" if s("command").as_deref() == Some(crate::dialogs::object_mosaic::COMMAND) => {
             crate::dialogs::object_mosaic::open(app, p.get("params").unwrap_or(&Value::Null))
@@ -828,7 +828,7 @@ fn run_ui_part6(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
 }
 
 /// UI commands, part 7.
-fn run_ui_part7(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part7(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let r = match id {
         "help.about" => {
@@ -920,7 +920,7 @@ fn run_ui_part7(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
 }
 
 /// UI commands, part 8.
-fn run_ui_part8(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part8(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let r = match id {
         "ui.colorGuideOptions" => {
@@ -977,7 +977,7 @@ fn run_ui_part8(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
 }
 
 /// UI commands, part 9.
-fn run_ui_part9(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part9(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let r = match id {
         "ui.flattenerPresetsDialog" => {
@@ -1032,7 +1032,7 @@ fn run_ui_part9(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<
 }
 
 /// UI commands, part 10.
-fn run_ui_part10(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part10(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let r = match id {
         "ui.expandDialog" => match opt_bool(p, "immediate") {
@@ -1086,7 +1086,7 @@ fn run_ui_part10(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result
 }
 
 /// UI commands, part 11.
-fn run_ui_part11(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part11(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let r = match id {
         "ui.fileInfoDialog" => crate::dialogs::file_info::open(app),
@@ -1149,7 +1149,7 @@ fn run_ui_part11(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result
 }
 
 /// UI commands, part 12.
-fn run_ui_part12(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part12(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let r = match id {
         "file.showPackage" => crate::dialogs::package::show_package(app, p),
@@ -1203,7 +1203,7 @@ fn run_ui_part12(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result
 }
 
 /// UI commands, part 13.
-fn run_ui_part13(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+fn run_ui_part13(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     let r = match id {
         "ui.printPresetsDialog" => {
@@ -1251,7 +1251,7 @@ fn run_ui_part13(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result
 
 /// `view.goToArtboard`: make artboard `index` (a number, or first / previous / next / last from
 /// the current one) active, synchronizing the Artboard tool when in use, and fit it in the window.
-fn go_to_artboard(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn go_to_artboard(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let n = app.session.active().map(|d| d.doc.artboards.len()).ok_or("no document open")?;
     let last = n.checked_sub(1).ok_or("the document has no artboards")?;
     let current = app.view().map_or(0, |v| v.artboard).min(last);

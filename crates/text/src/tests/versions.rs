@@ -2,8 +2,8 @@
 //! new one): both load, the family and style alone keep resolving to the first, and type that names
 //! the other version is set in it.
 
+use add_vector_doc::CharStyle;
 use kurbo::Point;
-use vectorcraft_doc::CharStyle;
 
 use crate::test_fonts::{TWIN_FAMILY as FAMILY, TWIN_VERSIONS as VERSIONS, twin_font};
 use crate::*;

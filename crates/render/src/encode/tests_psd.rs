@@ -4,10 +4,10 @@
 
 use std::sync::Arc;
 
-use vectorcraft_color::{BlendMode, Color};
-use vectorcraft_doc::{Document, LayerColor, Node, NodeId, Slice, SliceKind, SliceOptions};
-use vectorcraft_geom::Rect;
-use vectorcraft_testkit::fixtures::DocBuilder;
+use add_vector_color::{BlendMode, Color};
+use add_vector_doc::{Document, LayerColor, Node, NodeId, Slice, SliceKind, SliceOptions};
+use add_vector_geom::Rect;
+use add_vector_testkit::fixtures::DocBuilder;
 
 use super::jpeg::ColorModel;
 use super::psd::{MAX_SIDE, MAX_SLICE_TEXT, MAX_SLICES, PsdOptions, room};
@@ -280,7 +280,7 @@ fn guides_are_not_layers() {
     let mut b = DocBuilder::new(20.0, 20.0);
     b.rect(Rect::new(0.0, 0.0, 5.0, 5.0), Color::rgb8(0, 0, 0), |_| {});
     b.rect(Rect::new(0.0, 10.0, 20.0, 10.0), Color::rgb8(0, 0, 0), |n: &mut Node| {
-        if let vectorcraft_doc::NodeKind::Path { guide, .. } = &mut n.kind {
+        if let add_vector_doc::NodeKind::Path { guide, .. } = &mut n.kind {
             *guide = true;
         }
     });
@@ -292,7 +292,7 @@ fn guides_are_not_layers() {
 /// without Maximum Editability, the same drawn bounds and the same cached size of each layer.
 #[test]
 fn ruler_guides_are_not_exported() {
-    use vectorcraft_doc::{NodeId, NodeKind};
+    use add_vector_doc::{NodeId, NodeKind};
     let plain = doc();
     let mut guided = plain.clone();
     let guide = |id, vertical, pos| Node::new(NodeId(id), NodeKind::RulerGuide { vertical, pos, artboard: None });
@@ -463,10 +463,10 @@ fn engine_string(s: &str) -> Vec<u8> {
     [0xFE, 0xFF].into_iter().chain(s.encode_utf16().flat_map(u16::to_be_bytes)).collect()
 }
 
-fn type_node(b: &mut DocBuilder, origin: (f64, f64), text: &str, f: impl FnOnce(&mut vectorcraft_doc::TextObject)) -> Node {
-    use vectorcraft_doc::{CharStyle, NodeKind, TextObject};
-    let style = CharStyle { size: 12.0, fill: vectorcraft_color::Paint::solid(Color::rgb8(0, 0, 0)), ..CharStyle::default() };
-    let mut t = TextObject::point(vectorcraft_geom::Point::new(origin.0, origin.1), text, style);
+fn type_node(b: &mut DocBuilder, origin: (f64, f64), text: &str, f: impl FnOnce(&mut add_vector_doc::TextObject)) -> Node {
+    use add_vector_doc::{CharStyle, NodeKind, TextObject};
+    let style = CharStyle { size: 12.0, fill: add_vector_color::Paint::solid(Color::rgb8(0, 0, 0)), ..CharStyle::default() };
+    let mut t = TextObject::point(add_vector_geom::Point::new(origin.0, origin.1), text, style);
     f(&mut t);
     Node::new(b.alloc(), NodeKind::Text(Box::new(t)))
 }
@@ -535,15 +535,15 @@ fn preserve_text_writes_point_type_as_a_type_layer_between_pixel_layers() {
 
 #[test]
 fn type_a_type_layer_cant_draw_stays_pixels() {
-    use vectorcraft_doc::{NodeKind, TextKind};
-    use vectorcraft_geom::PathData;
+    use add_vector_doc::{NodeKind, TextKind};
+    use add_vector_geom::PathData;
     let mut b = DocBuilder::new(100.0, 60.0);
     let area = type_node(&mut b, (10.0, 20.0), "Area", |t| {
-        t.kind = TextKind::Area { frame: PathData::from_bezpath(&vectorcraft_geom::Shape::to_path(&Rect::new(5.0, 5.0, 60.0, 50.0), 0.1)) };
+        t.kind = TextKind::Area { frame: PathData::from_bezpath(&add_vector_geom::Shape::to_path(&Rect::new(5.0, 5.0, 60.0, 50.0), 0.1)) };
     });
     b.add(area);
     let stroked = type_node(&mut b, (10.0, 50.0), "Stroked", |t| {
-        t.runs[0].style.stroke = vectorcraft_color::Paint::solid(Color::rgb8(255, 0, 0));
+        t.runs[0].style.stroke = add_vector_color::Paint::solid(Color::rgb8(255, 0, 0));
         t.runs[0].style.stroke_width = 1.0;
     });
     b.add(stroked);
@@ -551,23 +551,23 @@ fn type_a_type_layer_cant_draw_stays_pixels() {
     b.add(kerned);
     let indented = type_node(&mut b, (70.0, 50.0), "Indented", |t| t.para.first_line_indent = 4.0);
     b.add(indented);
-    let listed = type_node(&mut b, (10.0, 35.0), "Listed", |t| t.para.list = Some(vectorcraft_doc::text::ParaList::default()));
+    let listed = type_node(&mut b, (10.0, 35.0), "Listed", |t| t.para.list = Some(add_vector_doc::text::ParaList::default()));
     b.add(listed);
     let system = type_node(&mut b, (40.0, 35.0), "System", |t| t.system_layout = true);
     b.add(system);
     let hanging = type_node(&mut b, (70.0, 35.0), "\"Hung\"", |t| t.optical_margin = true);
     b.add(hanging);
     let tabbed = type_node(&mut b, (10.0, 10.0), "a\tb", |t| {
-        t.para.tabs = vec![vectorcraft_doc::TabStop { position: 30.0, align: Default::default(), leader: String::new(), align_on: '.' }];
+        t.para.tabs = vec![add_vector_doc::TabStop { position: 30.0, align: Default::default(), leader: String::new(), align_on: '.' }];
     });
     b.add(tabbed);
     let leading = type_node(&mut b, (40.0, 10.0), "Auto", |t| t.para.justification.auto_leading = 150.0);
     b.add(leading);
-    let standard = type_node(&mut b, (40.0, 20.0), "Std", |t| t.para.composer = vectorcraft_doc::Composer::StandardEveryLine);
+    let standard = type_node(&mut b, (40.0, 20.0), "Std", |t| t.para.composer = add_vector_doc::Composer::StandardEveryLine);
     b.add(standard);
     // Hebrew: right to left from its first strong character, so Auto alignment is right. In an
     // installed font that covers it when there is one; otherwise its font lacks it.
-    let hebrew_face = vectorcraft_text::FontDb::global().face_covering('ש');
+    let hebrew_face = add_vector_text::FontDb::global().face_covering('ש');
     let hebrew = type_node(&mut b, (70.0, 10.0), "שלום", |t| {
         if let Some(f) = &hebrew_face {
             (t.runs[0].style.font_family, t.runs[0].style.font_style) = (f.family.clone(), f.style.clone());
@@ -586,10 +586,8 @@ fn type_a_type_layer_cant_draw_stays_pixels() {
     assert_eq!(with(PsdOptions { preserve_text: true, ..PsdOptions::default() }), with(PsdOptions::default()), "one pixel layer either way");
 
     // An empty point type object has no text to edit.
-    let empty = Node::new(
-        doc.alloc_id(),
-        NodeKind::Text(Box::new(vectorcraft_doc::TextObject::point(vectorcraft_geom::Point::ZERO, "", Default::default()))),
-    );
+    let empty =
+        Node::new(doc.alloc_id(), NodeKind::Text(Box::new(add_vector_doc::TextObject::point(add_vector_geom::Point::ZERO, "", Default::default()))));
     doc.insert(Some(doc.layers[0].id), usize::MAX, empty).unwrap();
     let file = export(&doc, &opts(PsdOptions { preserve_text: true, ..PsdOptions::default() }));
     assert!(parse(&file).records.iter().all(|r| r.type_tool.is_none()));
@@ -636,7 +634,7 @@ fn type_layer_keeps_fractional_widths_off() {
 
 #[test]
 fn type_layer_keeps_the_anti_aliasing_method() {
-    use vectorcraft_doc::text::TypeAntiAlias;
+    use add_vector_doc::text::TypeAntiAlias;
     let engine_anti_alias = |doc: &Document, o: &RasterExportOptions| {
         let file = export(doc, o);
         let p = parse(&file);
@@ -693,8 +691,8 @@ fn hidden_type_left_out_keeps_its_layer_whole() {
 
 #[test]
 fn blending_art_keeps_its_layer_whole() {
-    use vectorcraft_color::BlendMode;
-    use vectorcraft_doc::AppearanceItem;
+    use add_vector_color::BlendMode;
+    use add_vector_doc::AppearanceItem;
     // The square's blend mode, on the object (`fill`: false) or on its fill.
     let build = |blend: BlendMode, above: bool, fill: bool| {
         let mut b = DocBuilder::new(100.0, 60.0);
@@ -824,8 +822,8 @@ fn slices_are_cut_to_the_exported_region_in_its_pixels() {
 
 #[test]
 fn an_html_text_slice_writes_one_break_for_each_line_ending() {
-    use vectorcraft_doc::{CharStyle, NodeKind, TextObject};
-    use vectorcraft_geom::Point;
+    use add_vector_doc::{CharStyle, NodeKind, TextObject};
+    use add_vector_geom::Point;
     let mut d = DocBuilder::new(100.0, 60.0).build();
     let t = TextObject::point(Point::new(10.0, 30.0), "A\r\nB\rC\nD\u{2029}E", CharStyle { size: 12.0, ..CharStyle::default() });
     let mut n = Node::new(d.alloc_id(), NodeKind::Text(Box::new(t)));

@@ -8,7 +8,7 @@
 //! others, for use as live text. Illustrator ranks candidate fonts in a panel; this phase is local
 //! and exact instead, and sets the text itself, as #4934 asks. Each selected glyph shape (a path or compound
 //! path, inside groups too) is compared with the glyphs of the candidate fonts
-//! ([`vectorcraft_text::retype`]), the same up to uniform scale, rotation and translation. Matched
+//! ([`add_vector_text::retype`]), the same up to uniform scale, rotation and translation. Matched
 //! glyphs map back to characters through the font's cmap and are rebuilt as point text, one object
 //! per line of glyphs, with the first glyph's fill and stroke. A line whose glyphs are evenly spaced
 //! apart takes that spacing as its tracking ([`Line::tracked`]), and lines stacked at one leading
@@ -19,18 +19,18 @@
 //! version of the font, or the outline simplified or built another way
 //! ([`RetypeIndex::near_matches`]); each line reports how closely its glyphs fit. A compound path
 //! holding several glyphs (a word outlined as one path) is split into its glyphs
-//! ([`vectorcraft_text::retype::clusters`]), and becomes type only when every one of them does.
-//! The tolerance, the score and the splitting rules are VectorCraft's own. Images are phase 2.
+//! ([`add_vector_text::retype::clusters`]), and becomes type only when every one of them does.
+//! The tolerance, the score and the splitting rules are ADD Vector's own. Images are phase 2.
 
 use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
 
+use add_vector_doc::{Appearance, CharStyle, Document, Node, NodeId, NodeKind, TextObject};
+use add_vector_geom::FillRule;
+use add_vector_text::FontDb;
+use add_vector_text::retype::{GlyphMatch, RetypeIndex};
 use kurbo::{BezPath, Point, Vec2};
 use serde_json::{Value, json};
-use vectorcraft_doc::{Appearance, CharStyle, Document, Node, NodeId, NodeKind, TextObject};
-use vectorcraft_geom::FillRule;
-use vectorcraft_text::FontDb;
-use vectorcraft_text::retype::{GlyphMatch, RetypeIndex};
 
 use super::edit::selected_roots;
 use super::{CommandSpec, EngineError, Result, Session, bad, cmd, has_selected_path};
@@ -48,7 +48,7 @@ pub fn specs() -> Vec<CommandSpec> {
         "Retype",
         ["Type"],
         None,
-        "{fonts?: [family…], tolerance?: 0..0.05 (default 0: exact matches only), installed?: bool} turn the selected outlined text (glyph paths and compound paths, inside groups too) back into live type: each shape is matched against the glyphs of the fonts the app has loaded, the document's fonts and the families in fonts, the same up to uniform scale, rotation and translation; with a tolerance above 0, a shape that is no glyph exactly may nearly be one (an outline simplified, a curve split in two, contours in another order, start or direction) when its leftover distance from the glyph, relative to the shape's outline spread (the root mean square distance of its sampled outline points from their center), is at most the tolerance (VectorCraft's own measure; shapes of at most 8 contours); a compound path holding several glyphs (a word outlined as one path, at most 256 contour groups, 512 contours and 65,536 path elements, and 16,384 contours per command) is split into them (a part matching exactly also with its contours the other way round, or with only some of them so, as an o's counter alone in an even-odd compound), and becomes type only when every one of them matches; shapes none of those fonts match are then compared in the same way (the tolerance and the splitting included) with the installed fonts not loaded yet, unless installed is false (true, omitted or null: compared): their files are read smallest first, one at a time, until each such shape matches the fonts read, leaving out files over 256 MiB and the files and faces past 2 GiB read or 500,000 glyphs drawn in all, and a font whose glyphs match such a shape, or complete the glyphs of a split one with the fonts found before it, is loaded; a plain shape (one contour of up to four straight edges, such as a rectangle) starts no such reading and matches only a font the other shapes found; a cancel stops between files; matched glyphs become point text in that font and size at the same baseline, one object per line unless lines stack into one (below), with the first glyph's fill, stroke, opacity and blend mode, in one undo step; a line of three or more exactly matched glyphs takes the spacing most of its gaps share as its tracking (pair kerning left out) when tracked type draws all of it in place, or more of it than untracked type (when untracked type also draws it, untracked type is kept if the tracking is under one unit or the tracked type would drop a gap one space wide (a b c keeps its spaces), and the tracked type otherwise), and negative tracking only when the line is opaque, Normal, with a solid fill or none and no stroke (its glyphs may overlap); lines that follow each other in paint order with the same group, paint, font, size, turn and tracking (an untracked line of one or two glyphs takes the others' tracking), each one the same leading (0.25 to 3 times the size) below the one before, and lined up at their starts, ends or centers become one area type object with that leading (Auto when Auto gives it) and left, right or center alignment, or one multi-line point type object when area type (after Text Wrap) would not draw the outlines' glyphs in their places or when checking the Text Wrap objects on the changed layers would copy more than 2,000,000 anchors, subpaths and shapes; where even that type would move a glyph, the lines before that glyph's line stay one object and the rest are joined again from that line; lines with an opacity below 100%, a blend mode other than Normal, a gradient or pattern fill or a stroke stay one object each; a line splits where its type would not draw the outlines' glyphs in their places (uneven spacing, manual kerning, font substitutions; with a tolerance, within it), and before a near-matched glyph the line's size and turn would draw further from its shape than the tolerance; a glyph must also paint the area the shape paints under its fill rule (a nonzero compound whose inner contour runs the same way as its outer one paints its center, so a ring glyph does not replace it; a counter narrower than three times the outline tolerance across in some direction, an outline too large to check, or parts of a split compound that overlap where its fill rule leaves the overlap unpainted, or that overlap at all when the compound has an opacity below 100%, a blend mode other than Normal, a gradient or pattern fill or a stroke, also keep the shape an outline); shapes that match no font, a combining mark that would start a line (a shape whose first 16 matched glyphs include another character's starts it as that character), glyphs type cannot draw as they are, and shapes with their own opacity mask stay as they are → {ids (the new type), texts (lines joined by \\n), fonts: [{family, style, size, tracking (1/1000 em), leading (pt, null for Auto or one line), area (bool), score (how closely the line's least close glyph fits, 1 for exact, 0 at a leftover distance of 0.05)}], unmatched: [id…] (shapes that stayed as they are when another shape became type), truncated (shapes past the limits of 2048 shapes or 16 nested groups were left out), installed: {read (installed faces compared), skipped (installed faces those limits left out)}}; an error, with no unmatched list, when no shape becomes type, when tolerance is not a number from 0 to 0.05, or when installed is not true, false or null",
+        "{fonts?: [family…], tolerance?: 0..0.05 (default 0: exact matches only), installed?: bool} turn the selected outlined text (glyph paths and compound paths, inside groups too) back into live type: each shape is matched against the glyphs of the fonts the app has loaded, the document's fonts and the families in fonts, the same up to uniform scale, rotation and translation; with a tolerance above 0, a shape that is no glyph exactly may nearly be one (an outline simplified, a curve split in two, contours in another order, start or direction) when its leftover distance from the glyph, relative to the shape's outline spread (the root mean square distance of its sampled outline points from their center), is at most the tolerance (ADD Vector's own measure; shapes of at most 8 contours); a compound path holding several glyphs (a word outlined as one path, at most 256 contour groups, 512 contours and 65,536 path elements, and 16,384 contours per command) is split into them (a part matching exactly also with its contours the other way round, or with only some of them so, as an o's counter alone in an even-odd compound), and becomes type only when every one of them matches; shapes none of those fonts match are then compared in the same way (the tolerance and the splitting included) with the installed fonts not loaded yet, unless installed is false (true, omitted or null: compared): their files are read smallest first, one at a time, until each such shape matches the fonts read, leaving out files over 256 MiB and the files and faces past 2 GiB read or 500,000 glyphs drawn in all, and a font whose glyphs match such a shape, or complete the glyphs of a split one with the fonts found before it, is loaded; a plain shape (one contour of up to four straight edges, such as a rectangle) starts no such reading and matches only a font the other shapes found; a cancel stops between files; matched glyphs become point text in that font and size at the same baseline, one object per line unless lines stack into one (below), with the first glyph's fill, stroke, opacity and blend mode, in one undo step; a line of three or more exactly matched glyphs takes the spacing most of its gaps share as its tracking (pair kerning left out) when tracked type draws all of it in place, or more of it than untracked type (when untracked type also draws it, untracked type is kept if the tracking is under one unit or the tracked type would drop a gap one space wide (a b c keeps its spaces), and the tracked type otherwise), and negative tracking only when the line is opaque, Normal, with a solid fill or none and no stroke (its glyphs may overlap); lines that follow each other in paint order with the same group, paint, font, size, turn and tracking (an untracked line of one or two glyphs takes the others' tracking), each one the same leading (0.25 to 3 times the size) below the one before, and lined up at their starts, ends or centers become one area type object with that leading (Auto when Auto gives it) and left, right or center alignment, or one multi-line point type object when area type (after Text Wrap) would not draw the outlines' glyphs in their places or when checking the Text Wrap objects on the changed layers would copy more than 2,000,000 anchors, subpaths and shapes; where even that type would move a glyph, the lines before that glyph's line stay one object and the rest are joined again from that line; lines with an opacity below 100%, a blend mode other than Normal, a gradient or pattern fill or a stroke stay one object each; a line splits where its type would not draw the outlines' glyphs in their places (uneven spacing, manual kerning, font substitutions; with a tolerance, within it), and before a near-matched glyph the line's size and turn would draw further from its shape than the tolerance; a glyph must also paint the area the shape paints under its fill rule (a nonzero compound whose inner contour runs the same way as its outer one paints its center, so a ring glyph does not replace it; a counter narrower than three times the outline tolerance across in some direction, an outline too large to check, or parts of a split compound that overlap where its fill rule leaves the overlap unpainted, or that overlap at all when the compound has an opacity below 100%, a blend mode other than Normal, a gradient or pattern fill or a stroke, also keep the shape an outline); shapes that match no font, a combining mark that would start a line (a shape whose first 16 matched glyphs include another character's starts it as that character), glyphs type cannot draw as they are, and shapes with their own opacity mask stay as they are → {ids (the new type), texts (lines joined by \\n), fonts: [{family, style, size, tracking (1/1000 em), leading (pt, null for Auto or one line), area (bool), score (how closely the line's least close glyph fits, 1 for exact, 0 at a leftover distance of 0.05)}], unmatched: [id…] (shapes that stayed as they are when another shape became type), truncated (shapes past the limits of 2048 shapes or 16 nested groups were left out), installed: {read (installed faces compared), skipped (installed faces those limits left out)}}; an error, with no unmatched list, when no shape becomes type, when tolerance is not a number from 0 to 0.05, or when installed is not true, false or null",
         has_selected_path,
         retype
     )]
@@ -78,7 +78,7 @@ struct Piece {
     appearance: Appearance,
     /// The shape's own transparency, which the new type takes.
     opacity: f32,
-    blend: vectorcraft_color::BlendMode,
+    blend: add_vector_color::BlendMode,
     /// The shape has what type cannot take (its own opacity mask, more than one fill or stroke,
     /// effects, a brush, width profile or arrowheads): it stays an outline.
     keeps_outline: bool,
@@ -147,18 +147,18 @@ fn type_can_paint(ap: &Appearance) -> bool {
 
 /// The faces to match against: the families in `fonts`, the document's fonts, the faces earlier
 /// searches of the installed fonts loaded ([`installed::found`]), then every other loaded face.
-fn candidate_faces(db: &FontDb, d: &Document, fonts: &[String]) -> Vec<Arc<vectorcraft_text::FontFace>> {
+fn candidate_faces(db: &FontDb, d: &Document, fonts: &[String]) -> Vec<Arc<add_vector_text::FontFace>> {
     let mut families: Vec<String> = fonts.iter().take(MAX_FONT_PARAMS).cloned().collect();
     d.walk(|n| {
         if let NodeKind::Text(t) = &n.kind {
             for r in &t.runs {
-                if !families.contains(&r.style.font_family) && families.len() < vectorcraft_text::retype::MAX_FACES {
+                if !families.contains(&r.style.font_family) && families.len() < add_vector_text::retype::MAX_FACES {
                     families.push(r.style.font_family.clone());
                 }
             }
         }
     });
-    let cap = vectorcraft_text::retype::MAX_FACES;
+    let cap = add_vector_text::retype::MAX_FACES;
     let mut faces = vec![];
     'families: for f in &families {
         for style in db.styles(f) {
@@ -167,7 +167,7 @@ fn candidate_faces(db: &FontDb, d: &Document, fonts: &[String]) -> Vec<Arc<vecto
                 break 'families;
             }
             if let Some(face) = db.face(f, &style)
-                && !faces.iter().any(|k: &Arc<vectorcraft_text::FontFace>| k.id() == face.id())
+                && !faces.iter().any(|k: &Arc<add_vector_text::FontFace>| k.id() == face.id())
             {
                 faces.push(face);
             }
@@ -197,7 +197,7 @@ struct Line {
     /// which one it is (see [`join`]).
     first_cands: Vec<GlyphMatch>,
     text: String,
-    face: Arc<vectorcraft_text::FontFace>,
+    face: Arc<add_vector_text::FontFace>,
     scale: f64,
     angle: f64,
     origin: Point,
@@ -205,7 +205,7 @@ struct Line {
     appearance: Appearance,
     parent: Option<NodeId>,
     opacity: f32,
-    blend: vectorcraft_color::BlendMode,
+    blend: add_vector_color::BlendMode,
     /// The tolerance near matches were taken with (0: exact only): a near-matched glyph may differ
     /// that much in size, turn and place from the rest of its line ([`Self::slack_for`]).
     slack: f64,
@@ -693,11 +693,11 @@ fn paints_as_one(l: &Line) -> bool {
 
 /// Does art with `opacity`, `blend` and `appearance` paint its overlaps the same as one object
 /// and as several ([`paints_as_one`])?
-fn paints_once(opacity: f32, blend: vectorcraft_color::BlendMode, appearance: &Appearance) -> bool {
+fn paints_once(opacity: f32, blend: add_vector_color::BlendMode, appearance: &Appearance) -> bool {
     opacity == 1.0
-        && blend == vectorcraft_color::BlendMode::Normal
-        && matches!(appearance.fill_paint(), vectorcraft_color::Paint::None | vectorcraft_color::Paint::Solid { .. })
-        && matches!(appearance.stroke_paint(), vectorcraft_color::Paint::None)
+        && blend == add_vector_color::BlendMode::Normal
+        && matches!(appearance.fill_paint(), add_vector_color::Paint::None | add_vector_color::Paint::Solid { .. })
+        && matches!(appearance.stroke_paint(), add_vector_color::Paint::None)
 }
 
 /// The tracking Retype sets, in 1/1000 em.
@@ -759,7 +759,7 @@ fn first_mismatch(t: &TextObject, matches: &[GlyphMatch], size: f64, slack: f64)
 /// one, which for a change of size and turn alone is that distance exactly. The second is how far
 /// apart the two draw the center of the glyph's bounding box. Both are infinite when they cannot
 /// be measured.
-fn set_apart(t: &TextObject, g: &vectorcraft_text::PositionedGlyph, m: &GlyphMatch) -> (f64, f64) {
+fn set_apart(t: &TextObject, g: &add_vector_text::PositionedGlyph, m: &GlyphMatch) -> (f64, f64) {
     let (sin, cos) = m.angle.sin_cos();
     let matched = kurbo::Affine::new([m.scale * cos, m.scale * sin, -m.scale * sin, m.scale * cos, m.origin.x, m.origin.y]);
     let (gd, md) = (g.xf.determinant(), matched.determinant());
@@ -820,7 +820,7 @@ fn verified(
         // a line becomes the other character its shape is (`spacing`), alone on a line, or else
         // stays an outline, and the line goes on from the glyph after it ([`new_line`] starts no
         // line with one).
-        if l.matches.first().is_some_and(|m| vectorcraft_text::retype::is_combining_mark(m.ch)) {
+        if l.matches.first().is_some_and(|m| add_vector_text::retype::is_combining_mark(m.ch)) {
             let first = l.pieces.first().copied();
             let alone = first.zip(l.matches.first()).and_then(|(id, mark)| spacing.get(&part_key(id, mark)).map(|m| reposed(&l, id, m)));
             if alone.is_none() {
@@ -832,7 +832,7 @@ fn verified(
                 // with a mark too is not measured here: its own pass leaves that mark out and
                 // measures the glyphs after it.
                 let measurable = n > 3 && remeasured >= (n - 1).saturating_mul(6) && track_budget >= (n - 1).saturating_mul(6);
-                let rest = if l.matches.get(1).is_some_and(|m| vectorcraft_text::retype::is_combining_mark(m.ch)) {
+                let rest = if l.matches.get(1).is_some_and(|m| add_vector_text::retype::is_combining_mark(m.ch)) {
                     l.part(1, n)
                 } else if measurable {
                     remeasured = remeasured.saturating_sub((n - 1).saturating_mul(6));
@@ -979,7 +979,7 @@ fn rest_after_split(l: &Line, k: usize, system_layout: bool, budget: &mut usize,
 
 /// Most units (anchors, subpaths and shapes) that Text Wrap objects may copy into the wrap shapes
 /// of the area type on the layers Retype changes
-/// ([`vectorcraft_doc::text::wrap_copy_units`]) when Retype checks how they flow new area type.
+/// ([`add_vector_doc::text::wrap_copy_units`]) when Retype checks how they flow new area type.
 const MAX_WRAP_WORK: usize = 2_000_000;
 
 #[cfg(not(test))]
@@ -1005,8 +1005,8 @@ thread_local! {
 }
 
 /// Type `t` laid out, for a check of where it draws its glyphs.
-fn lay_out(t: &TextObject) -> vectorcraft_text::TextLayout {
-    let lay = vectorcraft_text::layout(FontDb::global(), t);
+fn lay_out(t: &TextObject) -> add_vector_text::TextLayout {
+    let lay = add_vector_text::layout(FontDb::global(), t);
     #[cfg(test)]
     GLYPHS_LAID_OUT.with(|n| n.set(n.get().saturating_add(lay.glyphs.len())));
     lay
@@ -1025,7 +1025,7 @@ struct Made {
     matches: Vec<GlyphMatch>,
     pieces: Vec<NodeId>,
     text: String,
-    face: Arc<vectorcraft_text::FontFace>,
+    face: Arc<add_vector_text::FontFace>,
     size: f64,
     /// The tolerance near matches were taken with ([`Line::slack`]).
     slack: f64,
@@ -1033,7 +1033,7 @@ struct Made {
     /// The leading set on the type: None for Auto or a single line.
     leading: Option<f64>,
     opacity: f32,
-    blend: vectorcraft_color::BlendMode,
+    blend: add_vector_color::BlendMode,
 }
 
 impl Made {
@@ -1057,7 +1057,7 @@ impl Made {
 
 /// The alignments lines can share, in the order one is chosen: their starts, their ends, their
 /// centers.
-const ALIGNS: [vectorcraft_doc::Justify; 3] = [vectorcraft_doc::Justify::Left, vectorcraft_doc::Justify::Right, vectorcraft_doc::Justify::Center];
+const ALIGNS: [add_vector_doc::Justify; 3] = [add_vector_doc::Justify::Left, add_vector_doc::Justify::Right, add_vector_doc::Justify::Center];
 
 /// A run of lines that may become one object: lines after the first, each one leading further
 /// across, in the same group, paint, transparency, font, size, turn and tracking, lined up alike.
@@ -1294,7 +1294,7 @@ impl FrontParts for std::collections::VecDeque<Line> {
     }
 }
 
-fn space_advance(face: &vectorcraft_text::FontFace) -> f64 {
+fn space_advance(face: &add_vector_text::FontFace) -> f64 {
     face.mapped_chars().iter().find(|(c, _)| *c == ' ').map(|(_, g)| face.advance(*g)).unwrap_or(0.0)
 }
 
@@ -1317,7 +1317,7 @@ fn join(l: &mut Line, pc: &Piece, cands: &[GlyphMatch]) -> bool {
         .flat_map(|c| c.poses())
         .filter(|fp| !(fp.gid == current.gid && fp.face.id() == current.face.id() && fp.angle == current.angle))
         // No line starts with a combining mark (see [`new_line`]).
-        .filter(|fp| !vectorcraft_text::retype::is_combining_mark(fp.ch))
+        .filter(|fp| !add_vector_text::retype::is_combining_mark(fp.ch))
         .collect();
     for fp in others {
         let mut turned = reposed(l, id, &fp);
@@ -1356,7 +1356,7 @@ fn reposed(l: &Line, id: NodeId, m: &GlyphMatch) -> Line {
 /// combining mark (none: `None`), with near matches taken at tolerance `slack`. No line starts
 /// with a mark: a mark combines with the character before it.
 fn new_line(pc: &Piece, cands: &[GlyphMatch], slack: f64) -> Option<Line> {
-    let m = cands.iter().find(|m| !vectorcraft_text::retype::is_combining_mark(m.ch))?;
+    let m = cands.iter().find(|m| !add_vector_text::retype::is_combining_mark(m.ch))?;
     let dir = Vec2::new(m.angle.cos(), m.angle.sin());
     Some(Line {
         pieces: vec![pc.id],
@@ -1395,7 +1395,7 @@ fn tolerance_param(p: &Value) -> Result<f64> {
     match p.get("tolerance") {
         None => Ok(0.0),
         Some(v) => match v.as_f64() {
-            Some(t) if (0.0..=vectorcraft_text::retype::MAX_TOLERANCE).contains(&t) => Ok(t),
+            Some(t) if (0.0..=add_vector_text::retype::MAX_TOLERANCE).contains(&t) => Ok(t),
             _ => Err(bad(C, "tolerance must be a number from 0 to 0.05")),
         },
     }
@@ -1464,8 +1464,8 @@ const MAX_SPLIT_CONTOURS: usize = 512;
 const MAX_SPLIT_TOTAL_CONTOURS: usize = 16_384;
 
 /// A shape of more path elements than this is not split, and its contours are not grouped: 16
-/// times the most a glyph may have ([`vectorcraft_text::retype::MAX_ELEMENTS`]).
-const MAX_SPLIT_ELEMENTS: usize = 16 * vectorcraft_text::retype::MAX_ELEMENTS;
+/// times the most a glyph may have ([`add_vector_text::retype::MAX_ELEMENTS`]).
+const MAX_SPLIT_ELEMENTS: usize = 16 * add_vector_text::retype::MAX_ELEMENTS;
 
 /// `path`'s contour groups when it is split into glyphs: none for fewer than two or more than
 /// [`MAX_SPLIT_GROUPS`], for more than [`MAX_SPLIT_CONTOURS`] contours or [`MAX_SPLIT_ELEMENTS`]
@@ -1478,7 +1478,7 @@ fn split_groups(path: &BezPath, budget: &mut usize) -> Vec<BezPath> {
         return vec![];
     }
     *budget -= n;
-    let groups = vectorcraft_text::retype::clusters(path);
+    let groups = add_vector_text::retype::clusters(path);
     if (2..=MAX_SPLIT_GROUPS).contains(&groups.len()) { groups } else { vec![] }
 }
 
@@ -1702,16 +1702,16 @@ fn runs(groups: &[BezPath]) -> Vec<BezPath> {
 }
 
 /// The keys the index looks glyphs up by for the `shapes` (each with its contour groups) and
-/// every run of their groups: their exact [`shape_key`](vectorcraft_text::retype::shape_key)s and,
-/// with a `tolerance` above 0, at most [`MAX_NEAR_KEYS`](vectorcraft_text::retype::MAX_NEAR_KEYS)
-/// distinct [`near_key`](vectorcraft_text::retype::near_key)s: every whole shape's first, in the
+/// every run of their groups: their exact [`shape_key`](add_vector_text::retype::shape_key)s and,
+/// with a `tolerance` above 0, at most [`MAX_NEAR_KEYS`](add_vector_text::retype::MAX_NEAR_KEYS)
+/// distinct [`near_key`](add_vector_text::retype::near_key)s: every whole shape's first, in the
 /// order the shapes come, then the runs of their groups. Paths past that many near keys are not
 /// looked up for near matches.
 fn lookup_keys<'a>(
     shapes: impl IntoIterator<Item = (&'a BezPath, &'a [BezPath])>,
     tolerance: f64,
-) -> (std::collections::BTreeSet<u64>, Vec<vectorcraft_text::retype::NearKey>) {
-    use vectorcraft_text::retype::{MAX_NEAR_KEYS, near_key, shape_key};
+) -> (std::collections::BTreeSet<u64>, Vec<add_vector_text::retype::NearKey>) {
+    use add_vector_text::retype::{MAX_NEAR_KEYS, near_key, shape_key};
     let mut wanted = std::collections::BTreeSet::new();
     let mut near_wanted = vec![];
     let mut add = |run: &BezPath| {
@@ -1770,8 +1770,8 @@ fn shape_parts(path: &BezPath, groups: &[BezPath], fill: Option<bool>, once: boo
         }
         let nearly = near && runs.iter().any(|r| find(r, true, false).is_empty());
         let tol = if nearly { tolerance } else { 0.0 };
-        fill.is_none_or(|nz| vectorcraft_text::retype::parts_paint_alike(path, runs, nz, tol))
-            && (once || vectorcraft_text::retype::parts_paint_alike(&joined(runs), runs, false, tol))
+        fill.is_none_or(|nz| add_vector_text::retype::parts_paint_alike(path, runs, nz, tol))
+            && (once || add_vector_text::retype::parts_paint_alike(&joined(runs), runs, false, tol))
     };
     parts(path, groups, &find, &together)
 }
@@ -1834,7 +1834,7 @@ fn retype(s: &mut Session, p: &Value) -> Result<Value> {
         let keyed = !(wanted.is_empty() && near_wanted.is_empty());
         let cands = if keyed { candidate_faces(db, d, &fonts) } else { vec![] };
         let mut compared: Vec<u32> = cands.iter().map(|f| f.id()).collect();
-        let build = |faces: Vec<Arc<vectorcraft_text::FontFace>>| {
+        let build = |faces: Vec<Arc<add_vector_text::FontFace>>| {
             if keyed { RetypeIndex::build_near(db, faces, &wanted, &near_wanted) } else { RetypeIndex::default() }
         };
         let index = build(cands.clone());
@@ -1880,7 +1880,7 @@ fn retype(s: &mut Session, p: &Value) -> Result<Value> {
         // The faces found join the candidates, the way the loaded ones are matched (near matches
         // and split shapes included), and every shape is matched again with them all, so a shape
         // that matched already can take the face its neighbors found.
-        let mut extra: Vec<Arc<vectorcraft_text::FontFace>> = vec![];
+        let mut extra: Vec<Arc<add_vector_text::FontFace>> = vec![];
         for f in more {
             if !cands.iter().chain(&extra).any(|k| k.id() == f.id()) {
                 extra.push(f);
@@ -1890,7 +1890,7 @@ fn retype(s: &mut Session, p: &Value) -> Result<Value> {
             // Near matching spends an index's comparison budget, so with a tolerance the
             // candidates are indexed again for this pass.
             let first = if tolerance > 0.0 { build(cands) } else { index };
-            let others: Vec<RetypeIndex> = extra.chunks(vectorcraft_text::retype::MAX_FACES).map(|g| build(g.to_vec())).collect();
+            let others: Vec<RetypeIndex> = extra.chunks(add_vector_text::retype::MAX_FACES).map(|g| build(g.to_vec())).collect();
             let all: Vec<&RetypeIndex> = std::iter::once(&first).chain(&others).collect();
             found = match_pieces(&pieces, &groups, &all, tolerance);
         }
@@ -1958,7 +1958,7 @@ fn retype(s: &mut Session, p: &Value) -> Result<Value> {
                 // that face or else in the face most shapes fit of those it is a character in: the
                 // character, should a split leave the part first on a line ([`verified`]). Kept by
                 // the glyph the part joined as, since the parts of a compound path share its id.
-                let is_mark = |m: &GlyphMatch| vectorcraft_text::retype::is_combining_mark(m.ch);
+                let is_mark = |m: &GlyphMatch| add_vector_text::retype::is_combining_mark(m.ch);
                 if joined
                     && cands.iter().any(is_mark)
                     && let Some(m) = cands
@@ -2082,18 +2082,18 @@ fn retype(s: &mut Session, p: &Value) -> Result<Value> {
             let Some(n) = d.node(g) else { continue };
             let NodeKind::Group { children, clip: false } = &n.kind else { continue };
             let plain = n.opacity == 1.0
-                && n.blend == vectorcraft_color::BlendMode::Normal
+                && n.blend == add_vector_color::BlendMode::Normal
                 && *n.appearance == Appearance::default()
                 && n.name.is_none()
                 // Its mask, Attributes note and the rest of what few objects have stay with it.
                 && {
                     let mut ex = n.extras().clone();
                     ex.type_outlines = false;
-                    ex == vectorcraft_doc::NodeExtras::default()
+                    ex == add_vector_doc::NodeExtras::default()
                 }
                 // Isolation and knockout change how the group composites its type.
                 && !n.isolate
-                && n.knockout == vectorcraft_doc::Knockout::default()
+                && n.knockout == add_vector_doc::Knockout::default()
                 && !n.knockout_shape;
             let only_type = children.iter().all(|c| ids.contains(&c.id));
             if children.is_empty() {
@@ -2126,11 +2126,11 @@ fn retype(s: &mut Session, p: &Value) -> Result<Value> {
                 })
                 .map(|(_, layer)| layer.clone())
                 .collect();
-            let units = vectorcraft_doc::text::wrap_copy_units(&probe);
+            let units = add_vector_doc::text::wrap_copy_units(&probe);
             let flowed = units <= max_wrap_work();
             probe.layers = all;
             if flowed && units > 0 {
-                vectorcraft_doc::text::resolve_wrap(Some(before), &mut probe);
+                add_vector_doc::text::resolve_wrap(Some(before), &mut probe);
             }
             // With nothing to copy, no area type on those layers has a wrap shape.
             for (l, id) in lines.iter().zip(&ids).filter(|_| units > 0) {
@@ -2151,7 +2151,7 @@ fn retype(s: &mut Session, p: &Value) -> Result<Value> {
     })?;
     let d = &s.doc()?.doc;
     let area =
-        |id: &NodeId| matches!(d.node(*id).map(|n| &n.kind), Some(NodeKind::Text(t)) if matches!(t.kind, vectorcraft_doc::TextKind::Area { .. }));
+        |id: &NodeId| matches!(d.node(*id).map(|n| &n.kind), Some(NodeKind::Text(t)) if matches!(t.kind, add_vector_doc::TextKind::Area { .. }));
     Ok(json!({
         "ids": made.iter().map(|i| i.0).collect::<Vec<_>>(),
         "texts": lines.iter().map(|l| l.text.clone()).collect::<Vec<_>>(),

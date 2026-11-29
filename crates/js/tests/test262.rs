@@ -1,5 +1,5 @@
 //! The ES5 parse subset of test262, the ECMAScript conformance suite, when `cargo xtask test262`
-//! has fetched it (it sets `VECTORCRAFT_TEST262_DIR`; without it the test looks in
+//! has fetched it (it sets `ADD_VECTOR_TEST262_DIR`; without it the test looks in
 //! `corpus/test262/` and skips when the suite is absent).
 //!
 //! The subset is every test under `test/language/` that names the ES5 section it was written for
@@ -73,7 +73,7 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use vectorcraft_js::{JsValue, Limits, Options, Punct, Realm, RunErrorKind, Token, TokenKind, parse, tokenize};
+use add_vector_js::{JsValue, Limits, Options, Punct, Realm, RunErrorKind, Token, TokenKind, parse, tokenize};
 /// A test file's metadata, from its `/*--- … ---*/` block.
 #[derive(Default)]
 struct Meta {
@@ -88,7 +88,7 @@ struct Meta {
 }
 
 fn suite_dir() -> Option<PathBuf> {
-    if let Ok(dir) = std::env::var("VECTORCRAFT_TEST262_DIR") {
+    if let Ok(dir) = std::env::var("ADD_VECTOR_TEST262_DIR") {
         return Some(PathBuf::from(dir));
     }
     let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/test262");
@@ -327,8 +327,8 @@ struct ParseRun {
 /// Parses each of `files` in the modes its flags give. With `any_edition`, every test without a
 /// feature tag is counted in [`ParseRun::main`]; otherwise only those that name an ES5 section.
 fn parse_files(dir: &Path, files: &[PathBuf], any_edition: bool) -> Result<ParseRun, String> {
-    // VECTORCRAFT_TEST262_VERBOSE=1 prints each test before it is parsed.
-    let verbose = std::env::var_os("VECTORCRAFT_TEST262_VERBOSE").is_some();
+    // ADD_VECTOR_TEST262_VERBOSE=1 prints each test before it is parsed.
+    let verbose = std::env::var_os("ADD_VECTOR_TEST262_VERBOSE").is_some();
     let mut run = ParseRun::default();
     for path in files {
         let source = read_source(path)?;
@@ -744,7 +744,7 @@ fn run_tests(dir: &Path, root: &Path, missing: &HashSet<&str>, later: bool) -> (
     // A harness file is named by the test's `includes:`, so it is read only inside `harness/`.
     let harness = |name: &str| or_fail(inside(dir, &format!("harness/{name}")).and_then(|p| read_source(&p)));
     let prelude = format!("{}\n{}\n", harness("assert.js"), harness("sta.js"));
-    let verbose = std::env::var_os("VECTORCRAFT_TEST262_VERBOSE").is_some();
+    let verbose = std::env::var_os("ADD_VECTOR_TEST262_VERBOSE").is_some();
     let (mut es5_counts, mut later_counts) = (RunCounts::default(), RunCounts::default());
     for path in or_fail(test_files(root)) {
         let source = or_fail(read_source(&path));
@@ -1569,7 +1569,7 @@ fn a_for_in_initializer_is_a_syntax_error_in_strict_code_only() {
 
 /// A new, empty folder under the system's temporary folder for one test.
 fn scratch(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("vectorcraft-test262-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("add-vector-test262-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     or_fail(std::fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display())));
     dir

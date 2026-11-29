@@ -8,10 +8,10 @@
 //! The ••• button at a toolbar's foot opens the All Tools drawer beside it, and tools dragged from the
 //! drawer fill it (`edit_toolbar`, with the `toolbar` param of its commands). The + button above it
 //! opens Add Tool…, a menu of every tool where a click adds the tool at the end, and whose Remove Tool
-//! items take tools out: VectorCraft's own way to fill a toolbar without a drag. The same menu's Add
+//! items take tools out: ADD Vector's own way to fill a toolbar without a drag. The same menu's Add
 //! Command submenu searches the Command Palette's results and adds a command button after the tools,
 //! which runs what the command's menu item runs (`toolbar.addCommand`, `toolbar.removeCommand`);
-//! command buttons are VectorCraft's own. Each toolbar is listed under Window › Toolbars, where its
+//! command buttons are ADD Vector's own. Each toolbar is listed under Window › Toolbars, where its
 //! item shows or hides it. Window › Toolbars › Manage Toolbars (also in the drawer's menu) renames,
 //! copies and deletes them.
 //!
@@ -25,6 +25,7 @@
 
 use std::collections::BTreeSet;
 
+use add_vector_tools::tool_info;
 use craft::behavior::IconId;
 use craft::behavior::dock::{Action, DockEdge, DockPlacement, Target};
 use craft::ui::buttons::{Button, IconButton};
@@ -41,11 +42,10 @@ use craft::ui::runtime::commands::CommandRef;
 use craft::ui::text::TextField;
 use egui::pos2;
 use serde_json::{Value, json};
-use vectorcraft_tools::tool_info;
 
 use crate::state::{CustomToolbar, UiState};
 use crate::toolbar::{Owner, strip_id};
-use crate::{VectorcraftApp, panel_docking};
+use crate::{AddVectorApp, panel_docking};
 
 /// The most toolbars a workspace keeps.
 pub(crate) const MAX: usize = 64;
@@ -146,7 +146,7 @@ fn blank_name(ui: &UiState) -> String {
 /// not positive), at the first step from `first` of the cascade
 /// from `from` (16 right and 24 down a step) where no other toolbar's window sits, and shows the
 /// panels, which ends a Tab hide.
-fn float_new(app: &mut VectorcraftApp, id: u32, from: [f32; 2], first: u32, width: f32) -> Result<(), String> {
+fn float_new(app: &mut AddVectorApp, id: u32, from: [f32; 2], first: u32, width: f32) -> Result<(), String> {
     let layout = panel_docking::layout_of(&app.ui);
     let at = |n: u32| pos2(from[0] + 16.0 * n as f32, from[1] + 24.0 * n as f32);
     let sits = |p: egui::Pos2| {
@@ -160,7 +160,7 @@ fn float_new(app: &mut VectorcraftApp, id: u32, from: [f32; 2], first: u32, widt
 }
 
 /// Make a blank toolbar named `name`, floating and shown; returns its name.
-pub(crate) fn create(app: &mut VectorcraftApp, name: &str) -> Result<String, String> {
+pub(crate) fn create(app: &mut AddVectorApp, name: &str) -> Result<String, String> {
     let name = valid_name(&app.ui, name, None)?;
     if app.ui.custom_toolbars.len() >= MAX {
         return Err(format!("a workspace keeps at most {MAX} toolbars"));
@@ -212,7 +212,7 @@ fn close_drawer(ui: &mut UiState, old: &str, new: Option<&str>) {
 
 /// Closes the panels `panels`. One that is hidden is not in the layout, which is the state closing
 /// asks for, so a refusal is not an error.
-fn close_panels(app: &mut VectorcraftApp, panels: Vec<String>) {
+fn close_panels(app: &mut AddVectorApp, panels: Vec<String>) {
     let ctx = app.ui_ctx.clone();
     for panel in panels {
         panel_docking::apply(app, ctx.as_ref(), vec![Action::close(panel)]).ok();
@@ -236,7 +236,7 @@ pub(crate) fn rename(ui: &mut UiState, name: &str, to: &str) -> Result<String, S
 /// A copy of the toolbar named `name`, with its tools, floating a little below its window (further
 /// down while an earlier copy is there) and called "`name` Copy" (then "`name` Copy 2"…); without
 /// `name`, a blank toolbar called "Toolbar N". Returns the new toolbar's name.
-pub(crate) fn duplicate(app: &mut VectorcraftApp, name: Option<&str>) -> Result<String, String> {
+pub(crate) fn duplicate(app: &mut AddVectorApp, name: Option<&str>) -> Result<String, String> {
     let Some(name) = name else {
         let name = blank_name(&app.ui);
         return create(app, &name);
@@ -263,7 +263,7 @@ pub(crate) fn duplicate(app: &mut VectorcraftApp, name: Option<&str>) -> Result<
 }
 
 /// Delete the toolbar named `name`, with the groups torn off it.
-pub(crate) fn delete(app: &mut VectorcraftApp, name: &str) -> Result<(), String> {
+pub(crate) fn delete(app: &mut AddVectorApp, name: &str) -> Result<(), String> {
     let k = index(&app.ui, name)?;
     let Some(bar) = app.ui.custom_toolbars.get(k) else { return Err(format!("no toolbar named `{name}`")) };
     let (id, bar_name) = (bar.id, bar.name.clone());
@@ -321,7 +321,7 @@ pub(crate) fn sanitize(bars: &mut Vec<CustomToolbar>) {
 /// Close the strips torn off toolbar `id` whose group it no longer holds (a group that is gone, now
 /// starts with another tool or holds one tool alone goes back); the others show the group's tools as
 /// they are, since a strip reads them from the toolbar's slot.
-pub(crate) fn keep_strips(app: &mut VectorcraftApp, id: u32) {
+pub(crate) fn keep_strips(app: &mut AddVectorApp, id: u32) {
     let Some(bar) = app.ui.custom_toolbars.iter().find(|b| b.id == id) else { return };
     let holds = |first: &str| bar.slots.iter().any(|s| s.len() > 1 && s.first().map(String::as_str) == Some(first));
     let gone: Vec<String> = crate::toolbar::strips(app, Some(&bar.name))
@@ -335,7 +335,7 @@ pub(crate) fn keep_strips(app: &mut VectorcraftApp, id: u32) {
 
 /// Shows or hides the panel of toolbar `name` (none: toggles); returns whether it shows. Showing ends
 /// a Tab hide; hiding closes the drawer that edits it.
-fn set_shown(app: &mut VectorcraftApp, name: &str, show: Option<bool>) -> Result<bool, String> {
+fn set_shown(app: &mut AddVectorApp, name: &str, show: Option<bool>) -> Result<bool, String> {
     let bar = find(&app.ui, name).ok_or_else(|| format!("no toolbar named `{name}`"))?;
     let (id, name) = (bar.id, bar.name.clone());
     let panel = panel_id(id);
@@ -379,7 +379,7 @@ fn side_name(edge: DockEdge) -> &'static str {
 
 /// Where toolbar `bar` is: `{toolbar, floating, side, order, pos}`, as `window.toolbar.dock` and
 /// `window.toolbar.float` return it.
-fn placement(app: &VectorcraftApp, bar: &str) -> Result<Value, String> {
+fn placement(app: &AddVectorApp, bar: &str) -> Result<Value, String> {
     let b = find(&app.ui, bar).ok_or_else(|| format!("no toolbar named `{bar}`"))?;
     let panel = panel_id(b.id);
     let docked = docked_at(&app.ui, &panel);
@@ -396,7 +396,7 @@ fn placement(app: &VectorcraftApp, bar: &str) -> Result<Value, String> {
 /// `window.toolbar.dock`: docks the toolbar named `name` as a column of the dock on the `side` edge
 /// (omitted: [`last_edge`]), at column `order` from the window edge (omitted: the innermost, or where it
 /// is when it docks at that edge already). Bad params are errors and change nothing.
-fn dock(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn dock(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let name = p.get("name").and_then(Value::as_str).ok_or("name (a toolbar's name) is required")?;
     let bar = find(&app.ui, name).ok_or_else(|| format!("no toolbar named `{name}`"))?;
     let (id, panel, name) = (bar.id, panel_id(bar.id), bar.name.clone());
@@ -448,7 +448,7 @@ fn dock(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 /// `window.toolbar.float`: floats the toolbar named `name` with its top-left corner at `x`, `y` in
 /// window points (both or neither; neither: where the dock floats a panel, and a floating toolbar
 /// stays where it is).
-fn float(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+fn float(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let name = p.get("name").and_then(Value::as_str).ok_or("name (a toolbar's name) is required")?;
     let bar = find(&app.ui, name).ok_or_else(|| format!("no toolbar named `{name}`"))?;
     let (id, panel, name) = (bar.id, panel_id(bar.id), bar.name.clone());
@@ -478,7 +478,7 @@ fn float(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
 
 /// After a command showed toolbar `id`, which was `hidden`, the groups torn off it show again, as
 /// Show Toolbar brings them back.
-fn shown_again(app: &mut VectorcraftApp, id: u32, hidden: bool) {
+fn shown_again(app: &mut AddVectorApp, id: u32, hidden: bool) {
     if hidden && panel_docking::layout_of(&app.ui).contains(&panel_id(id)) {
         crate::toolbar::strips_follow(app, &Owner::Toolbar(id), true);
     }
@@ -486,7 +486,7 @@ fn shown_again(app: &mut VectorcraftApp, id: u32, hidden: bool) {
 
 /// Opens New Toolbar: a name box whose OK is held while the name is refused, the refusal shown under
 /// the row.
-fn open_new(app: &mut VectorcraftApp) -> Result<(), String> {
+fn open_new(app: &mut AddVectorApp) -> Result<(), String> {
     let ctx = app.ui_ctx.clone().ok_or("no window")?;
     let fields = DialogFields::from_pairs([("name", blank_name(&app.ui))]);
     let dialog = HostedParamDialog::new(&ctx, NEW_KEY, fields, |fields| {
@@ -509,7 +509,7 @@ fn manage_id() -> craft::ui::dialog::DialogId {
 }
 
 /// Opens Manage Toolbars; one already open stays.
-fn open_manage(app: &mut VectorcraftApp) -> Result<(), String> {
+fn open_manage(app: &mut AddVectorApp) -> Result<(), String> {
     let dialogs = app.dialogs().ok_or("no window")?;
     let words = ListManagerWords::default();
     // Copy is a row action that takes the selected entry like Edit does, so it starts from it.
@@ -533,7 +533,7 @@ fn entries(ui: &UiState) -> Vec<ListManagerEntry> {
 
 /// Once per frame: Manage Toolbars shows the toolbars as they are now, and the action pressed in it
 /// runs as the command of the same name.
-pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, _ctx: &egui::Context) {
     let Some(dialogs) = app.dialogs() else { return };
     let rows = entries(&app.ui);
     // A choice that kept the dialog open waits on it; the one that closed it is its answer.
@@ -550,7 +550,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, _ctx: &egui::Context) {
 }
 
 /// Runs the Manage Toolbars action `choice` as the command of the same name.
-fn run_choice(app: &mut VectorcraftApp, choice: &ListManagerChoice) {
+fn run_choice(app: &mut AddVectorApp, choice: &ListManagerChoice) {
     let name = choice
         .entry
         .as_deref()
@@ -607,7 +607,7 @@ pub(crate) fn add_command(bar: &mut CustomToolbar, id: &str, at: Option<usize>) 
 }
 
 /// The commands of the toolbars made with New Toolbar; `None` for other ids.
-pub(crate) fn command(app: &mut VectorcraftApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
+pub(crate) fn command(app: &mut AddVectorApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     Some(match id {
         "window.toolbar.new" => match p.get("name").filter(|v| !v.is_null()) {
             Some(name) => match name.as_str() {
@@ -742,7 +742,7 @@ impl CommandLook {
 }
 
 /// How each command button of the toolbar with id `id` looks now.
-fn command_looks(app: &mut VectorcraftApp, ui: &egui::Ui, id: u32) -> Vec<CommandLook> {
+fn command_looks(app: &mut AddVectorApp, ui: &egui::Ui, id: u32) -> Vec<CommandLook> {
     let commands = app.ui.custom_toolbars.iter().find(|b| b.id == id).map(|b| b.commands.clone()).unwrap_or_default();
     let texts = crate::palette::button_texts(app, ui, &commands);
     commands.into_iter().zip(texts).map(|(id, text)| CommandLook { id, text }).collect()
@@ -754,7 +754,7 @@ fn command_looks(app: &mut VectorcraftApp, ui: &egui::Ui, id: u32) -> Vec<Comman
 /// button is dimmed too. A command that is gone shows its id, dimmed. Its context menu moves it up or
 /// down among the toolbar's command buttons (`place`: its place and how many there are) and takes it
 /// out; `measuring`: the rail measures its footer, which draws the button alone.
-fn command_button(app: &VectorcraftApp, ui: &mut egui::Ui, bar: &str, look: &CommandLook, place: (usize, usize), measuring: bool) {
+fn command_button(app: &AddVectorApp, ui: &mut egui::Ui, bar: &str, look: &CommandLook, place: (usize, usize), measuring: bool) {
     let shortcut = crate::menus::shortcut_of(app, &look.id).map(|c| c.display(crate::keymap::platform()));
     let tip = match (&look.text, shortcut) {
         (None, _) => format!("{}\n{}", look.id, crate::i18n::msg(&format!("command `{}` is not available right now", look.id))),
@@ -795,7 +795,7 @@ pub(crate) fn command_query_id(id: u32) -> egui::Id {
 /// over the Command Palette's results other than tools, whose first [`COMMAND_RESULTS`] matches a
 /// click adds at the end (dimmed: on the toolbar already). `measured`: the rail measures its footer,
 /// which draws the buttons alone.
-pub(crate) fn add_menu(app: &mut VectorcraftApp, ui: &mut egui::Ui, id: u32, _footer: RailFooter, measured: bool) {
+pub(crate) fn add_menu(app: &mut AddVectorApp, ui: &mut egui::Ui, id: u32, _footer: RailFooter, measured: bool) {
     let Some(bar) = app.ui.custom_toolbars.iter().find(|b| b.id == id) else { return };
     let held: Vec<&'static str> = bar.slots.iter().flatten().filter_map(|id| tool_info(id).map(|t| t.id)).collect();
     let name = bar.name.clone();
@@ -859,13 +859,13 @@ pub(crate) fn add_menu(app: &mut VectorcraftApp, ui: &mut egui::Ui, id: u32, _fo
 
 #[cfg(test)]
 mod tests {
-    use vectorcraft_engine::Session;
+    use add_vector_engine::Session;
 
     use super::*;
     use crate::menus::Node;
 
-    fn app() -> VectorcraftApp {
-        VectorcraftApp::new(Session::new(), Default::default())
+    fn app() -> AddVectorApp {
+        AddVectorApp::new(Session::new(), Default::default())
     }
 
     #[test]
@@ -918,7 +918,7 @@ mod tests {
     }
 
     /// The items of Window › Toolbars: (label, command id, params).
-    fn toolbars_menu(app: &VectorcraftApp) -> Vec<(String, String, Value)> {
+    fn toolbars_menu(app: &AddVectorApp) -> Vec<(String, String, Value)> {
         let window = crate::menus::menu_tree_named(true, &crate::menus::Listed::of(app))
             .into_iter()
             .find(|(m, _)| *m == "Window")
@@ -934,19 +934,19 @@ mod tests {
     }
 
     /// One frame of the whole window, `height` points tall, with `events` as its input.
-    fn window_frame_with(app: &mut VectorcraftApp, ctx: &egui::Context, time: f64, height: f32, events: Vec<egui::Event>) {
+    fn window_frame_with(app: &mut AddVectorApp, ctx: &egui::Context, time: f64, height: f32, events: Vec<egui::Event>) {
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, height));
         let raw = egui::RawInput { time: Some(time), screen_rect: Some(screen), events, ..Default::default() };
         crate::testing::app_frame(app, ctx, raw);
     }
 
     /// One frame of the whole window, `height` points tall.
-    fn window_frame(app: &mut VectorcraftApp, ctx: &egui::Context, time: f64, height: f32) {
+    fn window_frame(app: &mut AddVectorApp, ctx: &egui::Context, time: f64, height: f32) {
         window_frame_with(app, ctx, time, height, vec![]);
     }
 
     /// A press of Tab, which hides and shows the panels, over three frames from `time`.
-    fn tab(app: &mut VectorcraftApp, ctx: &egui::Context, time: f64) {
+    fn tab(app: &mut AddVectorApp, ctx: &egui::Context, time: f64) {
         for (k, pressed) in [true, false].into_iter().enumerate() {
             let key = egui::Event::Key { key: egui::Key::Tab, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
             window_frame_with(app, ctx, time + 0.1 * k as f64, 800.0, vec![key]);
@@ -954,7 +954,7 @@ mod tests {
         window_frame(app, ctx, time + 0.3, 800.0);
     }
 
-    fn shown(app: &VectorcraftApp, name: &str) -> bool {
+    fn shown(app: &AddVectorApp, name: &str) -> bool {
         panel_docking::visible(app, &panel_id(find(&app.ui, name).unwrap().id))
     }
 
@@ -1027,7 +1027,7 @@ mod tests {
     }
 
     /// An app that loaded `app`'s saved state, as after a restart.
-    fn reloaded(app: &VectorcraftApp) -> VectorcraftApp {
+    fn reloaded(app: &AddVectorApp) -> AddVectorApp {
         let prefs: UiState = serde_json::from_slice(&serde_json::to_vec(&app.ui).unwrap()).unwrap();
         let mut again = self::app();
         again.ui = prefs.sanitized();
@@ -1082,7 +1082,7 @@ mod tests {
     /// follows Tools; Tab hides the toolbar and a second Tab shows it; making, copying, showing,
     /// docking or floating a toolbar while Tab hides the panels shows them again, with the other
     /// toolbars as they were
-    /// (VectorCraft's own rule: showing one does not turn the others off).
+    /// (ADD Vector's own rule: showing one does not turn the others off).
     #[test]
     fn a_new_toolbar_shows_without_the_tools_panel_until_tab() {
         let mut app = app();
@@ -1199,7 +1199,7 @@ mod tests {
         assert_eq!(app.ui.custom_toolbars.iter().map(|b| b.name.as_str()).collect::<Vec<_>>(), ["Mine", "Only in Drawing"]);
     }
 
-    fn listed(app: &VectorcraftApp) -> Vec<String> {
+    fn listed(app: &AddVectorApp) -> Vec<String> {
         toolbars_menu(app).into_iter().filter(|(_, id, _)| *id == "window.toolbar.custom").map(|(l, ..)| l).collect()
     }
 
@@ -1214,7 +1214,7 @@ mod tests {
         app.run("window.toolbar.new", json!({"name": "Mine"})).unwrap();
         app.run("toolbar.addTool", json!({"tool": "pen", "toolbar": "Mine"})).unwrap();
         app.run("window.toolbar.new", json!({"name": "Other"})).unwrap();
-        let back = |app: &mut VectorcraftApp| {
+        let back = |app: &mut AddVectorApp| {
             app.run("window.workspace", json!({"name": "Essentials"})).unwrap();
             app.run("window.workspace", json!({"name": "Drawing"})).unwrap();
         };
@@ -1356,7 +1356,7 @@ mod tests {
         app.run("window.floatTools", json!({"tool": "pen", "toolbar": "Mine"})).unwrap();
         let id = find(&app.ui, "Mine").unwrap().id;
         let strip = strip_id(&Owner::Toolbar(id), "pen");
-        let on = |app: &VectorcraftApp| panel_docking::layout_of(&app.ui).contains(&strip);
+        let on = |app: &AddVectorApp| panel_docking::layout_of(&app.ui).contains(&strip);
         assert!(on(&app));
         for (command, params) in [
             ("window.toolbar.dock", json!({"name": "Mine"})),
@@ -1372,12 +1372,12 @@ mod tests {
     }
 
     /// The dock layout, to compare.
-    fn layout(app: &VectorcraftApp) -> Value {
+    fn layout(app: &AddVectorApp) -> Value {
         serde_json::to_value(panel_docking::layout_of(&app.ui)).unwrap()
     }
 
     /// Where the toolbar named `name` docks: its edge and column from that edge (none: floating).
-    fn dock_place(app: &VectorcraftApp, name: &str) -> Option<(DockEdge, usize)> {
+    fn dock_place(app: &AddVectorApp, name: &str) -> Option<(DockEdge, usize)> {
         docked_at(&app.ui, &panel_id(find(&app.ui, name).unwrap().id))
     }
 

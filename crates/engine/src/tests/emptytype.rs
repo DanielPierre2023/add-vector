@@ -1,9 +1,9 @@
 //! Point type placed with the Type tool and left empty is discarded when editing ends, without a
 //! trace in the history; frames (dragged area type, type in or on a path) stay.
 
+use add_vector_doc::{NodeId, NodeKind, TextKind};
+use add_vector_tools::{Mods, PointerEvent, PointerKind, SurroundingUnit, ToolKey};
 use serde_json::json;
-use vectorcraft_doc::{NodeId, NodeKind, TextKind};
-use vectorcraft_tools::{Mods, PointerEvent, PointerKind, SurroundingUnit, ToolKey};
 
 use crate::*;
 

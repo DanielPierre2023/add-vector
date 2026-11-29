@@ -19,10 +19,10 @@ use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Weak};
 
-use vectorcraft_color::cms::Cms;
-use vectorcraft_doc::pattern::{Overlap, PatternDef, TileType};
-use vectorcraft_doc::{Document, Node};
-use vectorcraft_geom::{Affine, Rect, Shape, Vec2};
+use add_vector_color::cms::Cms;
+use add_vector_doc::pattern::{Overlap, PatternDef, TileType};
+use add_vector_doc::{Document, Node};
+use add_vector_geom::{Affine, Rect, Shape, Vec2};
 use vello_cpu::peniko::{Extend, ImageQuality, ImageSampler};
 use vello_cpu::{Pixmap, RenderContext};
 
@@ -40,7 +40,7 @@ type TileKey = (String, u64, Ink, bool);
 /// What a tile was drawn from besides its pattern's own art, for art that shows more than itself:
 /// the art of every pattern and symbol and the pixels of every image in the document, the
 /// document's other data (which holds its brushes), and the fonts and hyphenation exceptions
-/// ([`vectorcraft_text::layout_inputs`]). Editing a symbol leaves the art
+/// ([`add_vector_text::layout_inputs`]). Editing a symbol leaves the art
 /// of a pattern that shows it as it was, so the art alone kept the tile from before (#1723). Held
 /// weakly: a weak reference keeps the allocation, so no other value gets one of these addresses
 /// while the tile is kept.
@@ -49,7 +49,7 @@ struct Deps {
     pixels: Vec<Weak<Vec<u8>>>,
     /// shortcut: any change to the document's other data draws the tile again, not only a brush
     /// edit; compare the brush library alone if that ever costs a frame.
-    unknown: Weak<vectorcraft_brush::serde_json::Map<String, vectorcraft_brush::serde_json::Value>>,
+    unknown: Weak<add_vector_brush::serde_json::Map<String, add_vector_brush::serde_json::Value>>,
     fonts: u64,
 }
 
@@ -66,14 +66,14 @@ impl Deps {
         Self {
             art: Self::art(doc).map(Arc::downgrade).collect(),
             pixels: Self::pixels(doc).map(Arc::downgrade).collect(),
-            unknown: vectorcraft_doc::Shared::downgrade(&doc.unknown),
-            fonts: vectorcraft_text::layout_inputs(),
+            unknown: add_vector_doc::Shared::downgrade(&doc.unknown),
+            fonts: add_vector_text::layout_inputs(),
         }
     }
 
     /// Does `doc` hold what the tile was drawn from?
     fn current(&self, doc: &Document) -> bool {
-        self.fonts == vectorcraft_text::layout_inputs()
+        self.fonts == add_vector_text::layout_inputs()
             && std::ptr::eq(self.unknown.as_ptr(), &*doc.unknown)
             && self.art.iter().map(Weak::as_ptr).eq(Self::art(doc).map(Arc::as_ptr))
             && self.pixels.iter().map(Weak::as_ptr).eq(Self::pixels(doc).map(Arc::as_ptr))
@@ -269,7 +269,7 @@ pub(crate) fn set_pattern_paint(ctx: &mut RenderContext, name: &str, xf: Affine,
     let scale = raster_scale(s, (pw, ph));
     let params = (def.tile, def.tile_type, def.overlap);
     let key = (name.to_string(), scale.to_bits(), ink, f.opts.mark_undecoded_images);
-    let cms = vectorcraft_color::cms::active();
+    let cms = add_vector_color::cms::active();
     let hit = CACHE.with(|c| {
         let mut c = c.borrow_mut();
         c.check_plugins();
@@ -312,7 +312,7 @@ pub(crate) fn set_pattern_paint(ctx: &mut RenderContext, name: &str, xf: Affine,
             let deps = crate::fx::Reads::of_all(def.art.iter().map(|a| &**a)).any().then(|| Deps::of(doc));
             // A cancelled export drew part of the tile: it isn't kept for later frames.
             CACHE.with(|c| {
-                if vectorcraft_doc::cancel::is_cancelled() {
+                if add_vector_doc::cancel::is_cancelled() {
                     return;
                 }
                 let mut c = c.borrow_mut();

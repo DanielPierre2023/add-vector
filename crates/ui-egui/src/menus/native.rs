@@ -5,11 +5,11 @@ use craft::keymap::{Chord, CommandRef};
 use craft::menu::{Gate, ItemKind, LayoutOptions, MenuBar, NativeMenu, Node, mac, mac_layout};
 use craft::ui::runtime::commands::{FirePhase, FireSource, Fired, holder};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::menus::model::{APP_NAME, item_title, pressed_pass, recording_shortcut, refresh, state_key, translate_label};
 use crate::menus::{command_shortcuts, item_shortcut_in, unbound};
 
-/// The layout options every Mac layout of VectorCraft's menus uses: the app's name and its
+/// The layout options every Mac layout of ADD Vector's menus uses: the app's name and its
 /// translation of the labels the layout writes itself.
 pub(crate) fn options() -> LayoutOptions<'static> {
     LayoutOptions::new(APP_NAME).label(&translate_label)
@@ -17,13 +17,13 @@ pub(crate) fn options() -> LayoutOptions<'static> {
 
 /// Install the native menu bar from the app's menus; `None` off macOS or when AppKit refuses it.
 /// The model is built first so the bar exists before the first frame.
-pub fn install(ctx: &egui::Context, app: &mut VectorcraftApp) -> Option<NativeMenu> {
+pub fn install(ctx: &egui::Context, app: &mut AddVectorApp) -> Option<NativeMenu> {
     refresh(app, ctx);
     mac::install(ctx, &mac_layout(&stated(app), &options()).bar)
 }
 
 /// Once per frame, before the UI: take what the native menu reported and run the clicks.
-pub(crate) fn run(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn run(app: &mut AddVectorApp, ctx: &egui::Context) {
     let gate =
         Gate::default().modal(app.file_dialog_open()).recording_shortcut(recording_shortcut(app)).text_editing(ctx.egui_wants_keyboard_input());
     let Some(menu) = app.services.native_menu.as_mut() else { return };
@@ -42,7 +42,7 @@ pub(crate) fn run(app: &mut VectorcraftApp, ctx: &egui::Context) {
 
 /// Once per frame, after the UI: bring the native menu up to date. Frames with input read the
 /// menus again, as input may change state the key doesn't list.
-pub(crate) fn sync(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn sync(app: &mut AddVectorApp, ctx: &egui::Context) {
     if app.services.native_menu.is_none() {
         return;
     }
@@ -52,7 +52,7 @@ pub(crate) fn sync(app: &mut VectorcraftApp, ctx: &egui::Context) {
     // Out of the app while the layout reads it.
     let Some(mut menu) = app.services.native_menu.take() else { return };
     for c in menu.sync_with(&state, || mac_layout(&stated(app), &options)) {
-        log::info!("menu: {} is {} on macOS and {} in VectorCraft, which keeps it", c.shortcut.portable(), c.system, c.command.id);
+        log::info!("menu: {} is {} on macOS and {} in ADD Vector, which keeps it", c.shortcut.portable(), c.system, c.command.id);
     }
     app.services.native_menu = Some(menu);
 }
@@ -63,8 +63,8 @@ pub(crate) fn sync(app: &mut VectorcraftApp, ctx: &egui::Context) {
 /// the one the menus show for it ([`crate::menus::item_shortcut`]), else its command's chord in the keymap, the user's
 /// set included, as the in-window bar's rows show it. It is also the item's key equivalent. The model's own shortcuts
 /// (Window rows, Settings' first page) are read again here: the model built before the window's first keymap has none.
-fn stated(app: &VectorcraftApp) -> MenuBar {
-    fn walk(app: &VectorcraftApp, lang: crate::i18n::Lang, chord: &dyn Fn(&CommandRef) -> Option<Chord>, nodes: &mut [Node]) {
+fn stated(app: &AddVectorApp) -> MenuBar {
+    fn walk(app: &AddVectorApp, lang: crate::i18n::Lang, chord: &dyn Fn(&CommandRef) -> Option<Chord>, nodes: &mut [Node]) {
         for node in nodes {
             match node {
                 Node::Item(it) if unbound(&it.command.id) => it.enabled = false,

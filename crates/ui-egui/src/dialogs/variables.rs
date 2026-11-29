@@ -10,13 +10,13 @@
 //! already says, and its Name field renames the row. The data set dialogs stay open when OK
 //! fails, keeping what was typed.
 
+use add_vector_doc::{DataValue, VariableKind, Variables};
 use craft::ui::contract::Bind;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use craft::ui::runtime::env::Label;
 use serde_json::{Value, json};
-use vectorcraft_doc::{DataValue, VariableKind, Variables};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The host key of every Variables dialog: one dialog at a time, so opening another command
 /// replaces the open one.
@@ -61,7 +61,7 @@ fn rename_of(id: &str) -> Option<&'static str> {
 /// Open `id`'s dialog: OK runs the command with the fields below. `preselect` names the row
 /// a rename starts on (the panel's highlighted variable, the active dataset); without it, or
 /// when it no longer exists, the first row — the dialog still offers the dropdown.
-pub fn open(app: &mut VectorcraftApp, id: &str, preselect: Option<&str>) -> bool {
+pub fn open(app: &mut AddVectorApp, id: &str, preselect: Option<&str>) -> bool {
     let Some(label) = opened(id) else { return false };
     let Some(st) = app.session.active() else {
         app.status(tl!("no document").to_string());
@@ -137,7 +137,7 @@ pub fn open(app: &mut VectorcraftApp, id: &str, preselect: Option<&str>) -> bool
 /// Runs `command` with what the confirmed `result` says. A data set dialog answers the error, which
 /// keeps it open with what was typed (a taken or empty name); any other command's error goes to the
 /// status line and the dialog closes.
-fn ok(app: &mut VectorcraftApp, (document, reverts): (u64, u64), command: &str, result: &ParamResult) -> Result<(), String> {
+fn ok(app: &mut AddVectorApp, (document, reverts): (u64, u64), command: &str, result: &ParamResult) -> Result<(), String> {
     let Some(st) = app.session.active().filter(|st| st.uid == document) else {
         return Err(tl!("These changes belong to the document this dialog was opened for.").to_owned());
     };
@@ -313,14 +313,14 @@ fn params_of(command: &str, result: &ParamResult, vars: &Variables) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_engine::Session;
     use craft::ui::dialog::{DialogId, StackDialog};
     use serde_json::json;
-    use vectorcraft_engine::Session;
 
     use super::*;
 
-    fn app_with_variables() -> VectorcraftApp {
-        let mut app = VectorcraftApp::new(Session::new(), Default::default());
+    fn app_with_variables() -> AddVectorApp {
+        let mut app = AddVectorApp::new(Session::new(), Default::default());
         // PLAN: assumed `crate::testing::ui_context() -> egui::Context` (hub-w1, S-SH4) and `ui_ctx: Option<egui::Context>`
         app = crate::testing::windowed(app);
         app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
@@ -329,40 +329,40 @@ mod tests {
         app
     }
 
-    fn ctx(app: &VectorcraftApp) -> egui::Context {
+    fn ctx(app: &AddVectorApp) -> egui::Context {
         app.ui_ctx.clone().unwrap()
     }
 
     /// The id of the open dialog.
-    fn open_id(app: &VectorcraftApp) -> DialogId {
+    fn open_id(app: &AddVectorApp) -> DialogId {
         app.dialogs().unwrap().with(|h| h.open_dialogs().into_iter().find(|d| d.key.as_deref() == Some(KEY)).map(|d| d.id)).unwrap()
     }
 
     /// Sets `key` on the open dialog the way `ui.dialog.set` does.
-    fn set(app: &mut VectorcraftApp, key: &str, value: Value) {
+    fn set(app: &mut AddVectorApp, key: &str, value: Value) {
         let (ctx, id) = (ctx(app), open_id(app));
         app.dialogs().unwrap().with(|h| h.set_json_field(&ctx, id, key, value)).unwrap();
     }
 
     /// The open dialog's fields.
-    fn fields(app: &VectorcraftApp) -> Value {
+    fn fields(app: &AddVectorApp) -> Value {
         let id = open_id(app);
         app.dialogs().unwrap().with(|h| h.get_by_id::<HostedParamDialog>(id).and_then(|d| d.json_fields())).unwrap()
     }
 
-    fn is_open(app: &VectorcraftApp) -> bool {
+    fn is_open(app: &AddVectorApp) -> bool {
         app.dialogs().unwrap().with(|h| h.open_dialogs().iter().any(|d| d.key.as_deref() == Some(KEY)))
     }
 
     /// Presses OK on the open dialog, runs the host pass that answers it and the frame that closes it.
-    fn ok(app: &mut VectorcraftApp) {
+    fn ok(app: &mut AddVectorApp) {
         let (ctx, id) = (ctx(app), open_id(app));
         app.dialogs().unwrap().with(|h| h.confirm_by_id(&ctx, id));
         crate::dialogs::host::pump(app, &ctx);
         crate::testing::app_frame(app, &ctx, Default::default());
     }
 
-    fn kind_of(app: &VectorcraftApp, name: &str) -> Option<VariableKind> {
+    fn kind_of(app: &AddVectorApp, name: &str) -> Option<VariableKind> {
         app.session.active().and_then(|st| st.doc.variables.variable(name).map(|v| v.kind))
     }
 
@@ -432,7 +432,7 @@ mod tests {
     #[test]
     fn a_data_set_draft_does_not_overwrite_values_restored_by_revert() {
         let mut app = app_with_variables();
-        let dir = vectorcraft_testkit::TempDir::new("variable-draft-revert");
+        let dir = add_vector_testkit::TempDir::new("variable-draft-revert");
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
         app.run("dataset.new", json!({"name": "Row", "values": {"Title": "Saved", "Badge": false}})).unwrap();
@@ -491,7 +491,7 @@ mod tests {
         app.run("file.new", json!({"width": 240, "height": 220})).unwrap();
         app.run("variable.define", json!({"name": "Title", "kind": "text"})).unwrap();
         app.run("dataset.new", json!({"name": "Row 1", "values": {"Title": "Other"}})).unwrap();
-        let activate = |app: &mut VectorcraftApp, index| app.run("document.activate", json!({"index": index})).unwrap();
+        let activate = |app: &mut AddVectorApp, index| app.run("document.activate", json!({"index": index})).unwrap();
         let other = app.run("dataset.list", json!({})).unwrap();
         let undo = app.session.active().unwrap().history.undo.len();
 

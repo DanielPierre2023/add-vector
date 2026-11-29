@@ -5,9 +5,9 @@ use craft::settings::{SectionError, Settings};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{UiState, VectorcraftApp};
+use crate::{AddVectorApp, UiState};
 
-/// What VectorCraft saves between runs.
+/// What ADD Vector saves between runs.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct AppSettings {
@@ -16,12 +16,12 @@ pub struct AppSettings {
 }
 
 impl Settings for AppSettings {
-    const APP_ID: &'static str = "vectorcraft";
-    const FOLDER_NAME: &'static str = "VectorCraft";
+    const APP_ID: &'static str = "add-vector";
+    const FOLDER_NAME: &'static str = "ADD Vector";
     const SCHEMA_VERSION: u32 = 1;
 }
 
-/// Reads an old `ui.json` (VectorCraft's or DrawCraft's): older layouts converted, what this version
+/// Reads an old `ui.json` (ADD Vector's or DrawCraft's): older layouts converted, what this version
 /// cannot read of the docking data dropped and reported as a reset `docking` value.
 pub fn parse_legacy(bytes: &[u8]) -> Result<(AppSettings, Vec<SectionError>), String> {
     let mut raw: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
@@ -50,7 +50,7 @@ fn name_current_action_set(raw: &mut Value) {
 
 /// The settings `app` would save now. What a start resets (the status line, the popped-out panel,
 /// the palette) is left at its default, so it never makes a change to save.
-pub fn from_app(app: &VectorcraftApp) -> AppSettings {
+pub fn from_app(app: &AddVectorApp) -> AppSettings {
     let mut ui = app.ui.clone();
     ui.palette_open = false;
     ui.palette_query.clear();

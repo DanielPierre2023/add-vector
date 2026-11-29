@@ -15,6 +15,12 @@
 
 use std::sync::Arc;
 
+use add_vector_color::gradient::move_stop;
+use add_vector_color::{Color, FreeformPoint, GradientPaint, GradientStop, Paint};
+use add_vector_doc::NodeId;
+use add_vector_engine::GradientEditPaints;
+use add_vector_geom::{Point, Rect};
+use add_vector_tools::params::color_json;
 use craft::behavior::IconId;
 use craft::color_ui::ui::{
     ColorPanel, ColorPanelLayout, ColorPanelMode, ColorPanelOutput, ColorPanelShown, ColorPanelState, ColorPanelWords, DropperButton, SwatchPalette,
@@ -35,14 +41,8 @@ use craft::ui::runtime::overlay::CloseReason;
 use craft::ui::text::NumberField;
 use egui::{Pos2, Ui, vec2};
 use serde_json::{Value, json};
-use vectorcraft_color::gradient::move_stop;
-use vectorcraft_color::{Color, FreeformPoint, GradientPaint, GradientStop, Paint};
-use vectorcraft_doc::NodeId;
-use vectorcraft_engine::GradientEditPaints;
-use vectorcraft_geom::{Point, Rect};
-use vectorcraft_tools::params::color_json;
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::gradient::{edit_point, edits_points, set_stops, set_stops_keeping_models, shown_points};
 use crate::panels::{Live, active_paint, c32};
 
@@ -80,7 +80,7 @@ struct TargetKey {
 }
 
 impl TargetKey {
-    fn of(app: &VectorcraftApp, target: &Target) -> Option<Self> {
+    fn of(app: &AddVectorApp, target: &Target) -> Option<Self> {
         let doc = app.session.active()?;
         let fill = app.session.fill_active;
         let (point, index) = match target {
@@ -98,7 +98,7 @@ impl TargetKey {
         })
     }
 
-    fn matches(&self, app: &VectorcraftApp, target: &Target) -> bool {
+    fn matches(&self, app: &AddVectorApp, target: &Target) -> bool {
         Self::of(app, target).as_ref() == Some(self)
     }
 }
@@ -175,21 +175,21 @@ impl TargetOwner {
         Self { key, paints, step, restores, earlier: Vec::new() }
     }
 
-    fn matches(&self, app: &VectorcraftApp, target: &Target) -> bool {
+    fn matches(&self, app: &AddVectorApp, target: &Target) -> bool {
         self.key.matches(app, target) && self.owns(app, target, &self.paints)
     }
 
     /// The earlier owned paint and stop or point that the target shows now after Undo or Redo of one of the popover's
     /// own edits. A stop selected after Undo that is not the one that paint belonged to matches nothing, and so does
     /// an earlier paint set again by anything other than Undo or Redo.
-    fn owned_earlier(&self, app: &VectorcraftApp, target: &Target, restores: Option<u64>) -> Option<TargetKey> {
+    fn owned_earlier(&self, app: &AddVectorApp, target: &Target, restores: Option<u64>) -> Option<TargetKey> {
         if restores == self.restores {
             return None;
         }
         self.earlier.iter().rev().find(|e| e.key.matches(app, target) && self.owns(app, target, &e.paints)).map(|e| e.key.clone())
     }
 
-    fn owns(&self, app: &VectorcraftApp, target: &Target, paints: &TargetPaints) -> bool {
+    fn owns(&self, app: &AddVectorApp, target: &Target, paints: &TargetPaints) -> bool {
         paints.shown == *target.paint() && app.session.gradient_edit_paints(!self.key.fill).is_ok_and(|now| now == paints.edited)
     }
 
@@ -242,7 +242,7 @@ impl Target {
     }
 }
 
-fn selected(app: &VectorcraftApp) -> Option<Target> {
+fn selected(app: &AddVectorApp) -> Option<Target> {
     let Paint::Gradient(g) = active_paint(app) else { return None };
     if edits_points(app, &g) {
         let f = shown_points(&g);
@@ -261,7 +261,7 @@ fn recolor(mut stops: Vec<GradientStop>, i: usize, color: Color, link: Option<(S
 }
 
 /// Solid colours of the document's swatches (groups included), with their names.
-fn swatch_colors(app: &VectorcraftApp) -> Vec<(String, Color)> {
+fn swatch_colors(app: &AddVectorApp) -> Vec<(String, Color)> {
     let Some(st) = app.session.active() else { return vec![] };
     let d = &st.doc;
     d.swatches.iter().chain(d.swatch_groups.iter().flat_map(|g| g.swatches.iter())).filter_map(|s| Some((s.name.clone(), s.paint.color()?))).collect()
@@ -536,7 +536,7 @@ fn percent_field(ui: &mut Ui, label: String, value: f64) -> Option<f64> {
 const POPOVER_SIZE: egui::Vec2 = vec2(272.0, 360.0);
 
 /// The selected art's box on the screen, `quad` taking a document box to its corners on the screen.
-fn selection_on_screen(app: &VectorcraftApp, quad: impl Fn(Rect) -> [Pos2; 4]) -> Option<egui::Rect> {
+fn selection_on_screen(app: &AddVectorApp, quad: impl Fn(Rect) -> [Pos2; 4]) -> Option<egui::Rect> {
     let st = app.session.active()?;
     let b = st.doc.bounds_of(&st.selection.objects, false)?;
     Some(egui::Rect::from_points(&quad(b)))
@@ -561,7 +561,7 @@ fn beside_art(chip: egui::Pos2, art: egui::Rect, size: egui::Vec2, room: egui::R
 }
 
 /// The screen point the popover hangs from.
-fn place(app: &VectorcraftApp, ctx: &egui::Context, anchor: Anchor) -> Pos2 {
+fn place(app: &AddVectorApp, ctx: &egui::Context, anchor: Anchor) -> Pos2 {
     match anchor {
         Anchor::Screen(at) => at,
         // PLAN: assumed `CanvasView::{to_screen(Point) -> Pos2, quad(Rect) -> [Pos2; 4]}` and its `rect` field (cv.S4 gives names only).
@@ -576,7 +576,7 @@ fn place(app: &VectorcraftApp, ctx: &egui::Context, anchor: Anchor) -> Pos2 {
 }
 
 /// Pushes `target`'s values, the swatches, what the Color panel shows and the place into the open popover `id`.
-fn refresh(app: &VectorcraftApp, ctx: &egui::Context, id: DialogId, target: &Target) {
+fn refresh(app: &AddVectorApp, ctx: &egui::Context, id: DialogId, target: &Target) {
     let Some(dialogs) = app.dialogs() else { return };
     let Some(anchor) = dialogs.with(|host| host.get_by_id::<GradientStopPopover>(id).map(|popover| popover.anchor)) else { return };
     let shown = crate::panels::color::shown(app, &crate::panels::color::target_now(app));
@@ -604,7 +604,7 @@ fn refresh(app: &VectorcraftApp, ctx: &egui::Context, id: DialogId, target: &Tar
 
 /// Opens the popover on the selected stop (a freeform gradient's selected point) of the active gradient, the stop
 /// at `index` when it is not the selected one. Nothing opens without a window or a stop to edit.
-pub(crate) fn open_at(app: &mut VectorcraftApp, index: usize, anchor: Anchor) {
+pub(crate) fn open_at(app: &mut AddVectorApp, index: usize, anchor: Anchor) {
     let Some(ctx) = app.ui_ctx.clone() else { return };
     let Some(dialogs) = app.dialogs() else { return };
     if let Paint::Gradient(g) = active_paint(app)
@@ -628,7 +628,7 @@ pub(crate) fn open_at(app: &mut VectorcraftApp, index: usize, anchor: Anchor) {
 
 /// Once per frame: applies what the user did in the popover and its confirmed answer, closes it when its stop or
 /// point goes away, and pushes the target's values for the next frame. One line of `dialogs::host::pump`.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     let Some(dialogs) = app.dialogs() else { return };
     let id = dialog_id(KIND);
     match dialogs.with(|host| host.take_by_id::<GradientStopPopover>(id)) {
@@ -727,7 +727,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
 
 /// Gives the target the swatch `name`'s colour. A global or spot color (or a tint of one) stays linked, and the
 /// swatch's color keeps its model.
-fn pick_swatch(app: &mut VectorcraftApp, target: &Target, name: &str, color: Color) {
+fn pick_swatch(app: &mut AddVectorApp, target: &Target, name: &str, color: Color) {
     match target {
         Target::Stop(paint, i) => {
             let link = crate::panels::gradient::dropped_link(app, &json!({ "swatch": name }));
@@ -740,7 +740,7 @@ fn pick_swatch(app: &mut VectorcraftApp, target: &Target, name: &str, color: Col
 }
 
 /// Apply the `color`, `opacity` and `location` or `spread` (percentages) set in `f` to the target as one edit.
-fn apply(app: &mut VectorcraftApp, target: &Target, f: &PopoverFields) {
+fn apply(app: &mut AddVectorApp, target: &Target, f: &PopoverFields) {
     let pct = |v: Option<f64>| v.map(|v| (v / 100.0).clamp(0.0, 1.0));
     match target {
         Target::Stop(paint, i) => {
@@ -775,17 +775,17 @@ fn apply(app: &mut VectorcraftApp, target: &Target, f: &PopoverFields) {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_engine::Session;
     use craft::behavior::{EditEvent, GestureId, Mixed};
     use craft::color_ui::ui::{PanelTarget, PickedColor};
-    use vectorcraft_engine::Session;
 
     use super::*;
     use crate::dialogs::host;
 
     /// A rectangle with a three-stop gradient from (100, 150) to (200, 150), the Gradient tool
     /// and stop 1 selected, in an app with the window context that hosts the popover.
-    fn app() -> VectorcraftApp {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+    fn app() -> AddVectorApp {
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 300, "height": 300})).unwrap();
         app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap();
         let stops = json!([{"offset": 0, "color": "#ffffff"}, {"offset": 0.5, "color": "#00ff00"}, {"offset": 1, "color": "#000000"}]);
@@ -795,25 +795,25 @@ mod tests {
         app
     }
 
-    fn ctx(app: &VectorcraftApp) -> egui::Context {
+    fn ctx(app: &AddVectorApp) -> egui::Context {
         app.ui_ctx.clone().unwrap()
     }
 
-    fn open_popover(app: &mut VectorcraftApp) {
+    fn open_popover(app: &mut AddVectorApp) {
         open_at(app, 1, Anchor::Screen(egui::pos2(200.0, 200.0)));
         assert!(is_open(app), "the popover opened");
     }
 
-    fn is_open(app: &VectorcraftApp) -> bool {
+    fn is_open(app: &AddVectorApp) -> bool {
         app.dialogs().unwrap().with(|host| host.is_open::<GradientStopPopover>())
     }
 
-    fn set(app: &VectorcraftApp, field: &str, value: Value) -> Result<(), String> {
+    fn set(app: &AddVectorApp, field: &str, value: Value) -> Result<(), String> {
         app.dialogs().unwrap().with(|host| host.set_json_field(&ctx(app), dialog_id(KIND), field, value))
     }
 
     /// OK, then the frame that applies the answer.
-    fn confirm(app: &mut VectorcraftApp) {
+    fn confirm(app: &mut AddVectorApp) {
         let ctx = ctx(app);
         app.dialogs().unwrap().with(|host| host.confirm_by_id(&ctx, dialog_id(KIND)));
         host::pump(app, &ctx);
@@ -841,7 +841,7 @@ mod tests {
         assert_eq!(beside_art(art.center(), art, size, room), art.center() + egui::vec2(14.0, 14.0));
     }
 
-    fn stops(app: &VectorcraftApp) -> Vec<GradientStop> {
+    fn stops(app: &AddVectorApp) -> Vec<GradientStop> {
         match selected(app) {
             Some(Target::Stop(paint, _)) => paint.gradient.stops,
             _ => panic!("no stop selected"),
@@ -895,7 +895,7 @@ mod tests {
     #[test]
     fn the_popover_discards_a_pending_edit_after_file_revert() {
         let mut app = app();
-        let dir = vectorcraft_testkit::TempDir::new("gradient-stop-revert");
+        let dir = add_vector_testkit::TempDir::new("gradient-stop-revert");
         app.services.read = Some(Box::new(|path| std::fs::read(path).map_err(|e| e.to_string())));
         app.services.write = Some(Box::new(|path, bytes| std::fs::write(path, bytes).map_err(|e| e.to_string())));
         let art = app.session.doc().unwrap().selection.objects[0];
@@ -933,7 +933,7 @@ mod tests {
         assert_eq!(stops(&app)[2].opacity, 1.0);
     }
 
-    fn replace_gradient(app: &mut VectorcraftApp) {
+    fn replace_gradient(app: &mut AddVectorApp) {
         let stops = json!([{"offset": 0, "color": "#000000"}, {"offset": 0.5, "color": "#0000ff"}, {"offset": 1, "color": "#ffffff"}]);
         app.run("paint.setFill", json!({"gradient": {"stops": stops, "start": [100, 150], "end": [200, 150]}})).unwrap();
         assert_eq!(app.session.selected_stop(), Some(1));
@@ -983,7 +983,7 @@ mod tests {
         open_at(&mut app, 0, Anchor::Screen(egui::pos2(200.0, 200.0)));
         assert!(is_open(&app));
         let ctx = ctx(&app);
-        let edit = |app: &VectorcraftApp, fields: PopoverFields| {
+        let edit = |app: &AddVectorApp, fields: PopoverFields| {
             app.dialogs().unwrap().with(|host| host.get_mut_by_id::<GradientStopPopover>(dialog_id(KIND)).unwrap().filed.fields = fields);
         };
         edit(&app, PopoverFields { location: Some(75.0), ..PopoverFields::default() });
@@ -1025,7 +1025,7 @@ mod tests {
         let mut app = app();
         open_popover(&mut app);
         let ctx = ctx(&app);
-        let queue = |app: &VectorcraftApp, opacity: f64| {
+        let queue = |app: &AddVectorApp, opacity: f64| {
             app.dialogs().unwrap().with(|host| {
                 host.get_mut_by_id::<GradientStopPopover>(dialog_id(KIND)).unwrap().filed.fields.opacity = Some(opacity);
             });
@@ -1177,7 +1177,7 @@ mod tests {
         let mut app = app();
         app.run("paint.editGradient", json!({"kind": "freeform"})).unwrap();
         app.run("paint.freeform.addPoint", json!({"at": [150, 150], "color": "#0000ff"})).unwrap();
-        let point = |app: &VectorcraftApp| match selected(app) {
+        let point = |app: &AddVectorApp| match selected(app) {
             Some(Target::Point(_, p, i)) => (p, i),
             _ => panic!("no point selected"),
         };

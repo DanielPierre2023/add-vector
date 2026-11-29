@@ -1,17 +1,17 @@
 //! Export for Screens' Assets tab and File → Export Selection…, driven through the dialog host
 //! headlessly: collecting the selection, the checked assets, desktop folders and web downloads.
 
+use add_vector_engine::Session;
 use serde_json::{Value, json};
-use vectorcraft_engine::Session;
 
 use super::export_for_screens;
 use super::tests_export::{cancel, frame, kind, set, try_confirm};
 use super::tests_screens::{Log, Window, field, files_under, zip_names};
-use crate::{Services, VectorcraftApp};
+use crate::{AddVectorApp, Services};
 
 /// An app with two unstroked squares (selected); `web` gives it a download service (recorded in
 /// the log) instead of a file manager.
-fn app(web: bool) -> (VectorcraftApp, Log, [u64; 2]) {
+fn app(web: bool) -> (AddVectorApp, Log, [u64; 2]) {
     let log = Log::default();
     let l = log.clone();
     let mut services = Services::default();
@@ -26,16 +26,16 @@ fn app(web: bool) -> (VectorcraftApp, Log, [u64; 2]) {
             Ok(())
         }));
     }
-    let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), services));
+    let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), services));
     app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
-    app.session.paint.stroke = vectorcraft_color::Paint::None;
+    app.session.paint.stroke = add_vector_color::Paint::None;
     let mut rect = |x: f64| app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 30, "height": 20})).unwrap()["id"].as_u64().unwrap();
     let ids = [rect(10.0), rect(100.0)];
     app.run("select.set", json!({"ids": ids})).unwrap();
     (app, log, ids)
 }
 
-fn assets(app: &mut VectorcraftApp) -> Vec<Value> {
+fn assets(app: &mut AddVectorApp) -> Vec<Value> {
     app.run("assets.list", json!({})).unwrap()["assets"].as_array().unwrap().clone()
 }
 

@@ -3,17 +3,17 @@
 
 use std::sync::Arc;
 
+use add_vector_engine::Session;
+use add_vector_engine::cmd::recovery::{MemoryStore, RecoveryStore};
 use craft::ui::dialog::{RecoveryDialog, StackDialog};
 use serde_json::json;
-use vectorcraft_engine::Session;
-use vectorcraft_engine::cmd::recovery::{MemoryStore, RecoveryStore};
 
 use crate::dialogs::missing_links::MissingLinksDialog; // PLAN: assumed type name (files-w12)
-use crate::{Services, VectorcraftApp, background, dialogs, recovery};
+use crate::{AddVectorApp, Services, background, dialogs, recovery};
 
 /// An app keeping its copies in `store`, with a modified document.
-fn app_with(store: &Arc<MemoryStore>, services: Services) -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..services });
+fn app_with(store: &Arc<MemoryStore>, services: Services) -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..services });
     app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 20})).unwrap();
     app
@@ -24,14 +24,14 @@ fn copies(store: &MemoryStore) -> usize {
 }
 
 /// An app launched over `store` with a window to show dialogs in.
-fn launch(store: &Arc<MemoryStore>) -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+fn launch(store: &Arc<MemoryStore>) -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
     app.adopt_context(&crate::testing::ui_context());
     app
 }
 
 /// One pass of the window's dialog layer, then the per-frame result pump.
-fn frame(app: &mut VectorcraftApp) {
+fn frame(app: &mut AddVectorApp) {
     let (Some(ctx), Some(host)) = (app.ui_ctx.clone(), app.dialogs()) else { panic!("an app with a window") };
     let mut out = ctx.run_ui(egui::RawInput::default(), |ui| host.with(|h| h.run(ui)));
     out.textures_delta.clear();
@@ -39,12 +39,12 @@ fn frame(app: &mut VectorcraftApp) {
 }
 
 /// Is a dialog of type `D` open?
-fn is_open<D: StackDialog>(app: &VectorcraftApp) -> bool {
+fn is_open<D: StackDialog>(app: &AddVectorApp) -> bool {
     app.dialogs().is_some_and(|d| d.with(|h| h.get::<D>().is_some()))
 }
 
 /// Sets the dialog's `choice` field when given, answers its accepting button, and pumps the answer.
-fn answer<D: StackDialog>(app: &mut VectorcraftApp, choice: Option<&str>) {
+fn answer<D: StackDialog>(app: &mut AddVectorApp, choice: Option<&str>) {
     let (Some(ctx), Some(host)) = (app.ui_ctx.clone(), app.dialogs()) else { panic!("an app with a window") };
     host.with(|h| {
         let id = h.get::<D>().map(|d| d.id()).expect("the dialog is open");
@@ -57,7 +57,7 @@ fn answer<D: StackDialog>(app: &mut VectorcraftApp, choice: Option<&str>) {
 }
 
 /// Escape on the open dialog of type `D`, and the pump.
-fn dismiss<D: StackDialog>(app: &mut VectorcraftApp) {
+fn dismiss<D: StackDialog>(app: &mut AddVectorApp) {
     let (Some(ctx), Some(host)) = (app.ui_ctx.clone(), app.dialogs()) else { panic!("an app with a window") };
     host.with(|h| {
         let id = h.get::<D>().map(|d| d.id()).expect("the dialog is open");
@@ -67,7 +67,7 @@ fn dismiss<D: StackDialog>(app: &mut VectorcraftApp) {
 }
 
 /// Answers every copy the Recover Documents dialog asks about with `choice` (`None` is Recover).
-fn answer_each(app: &mut VectorcraftApp, choice: Option<&str>) {
+fn answer_each(app: &mut AddVectorApp, choice: Option<&str>) {
     loop {
         frame(app);
         if !is_open::<RecoveryDialog>(app) {
@@ -214,7 +214,7 @@ fn png(rgb: [u8; 3]) -> Vec<u8> {
 /// warning about its image and a missing linked file. → the store.
 fn crashed_with_lost_images(dir: &std::path::Path, n: u8) -> Arc<MemoryStore> {
     let store = Arc::new(MemoryStore::default());
-    let mut app = VectorcraftApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    let mut app = AddVectorApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
     app.services.read = Some(Box::new(|p: &str| std::fs::read(p).map_err(|e| e.to_string())));
     for k in 0..n {
         app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
@@ -235,7 +235,7 @@ fn crashed_with_lost_images(dir: &std::path::Path, n: u8) -> Arc<MemoryStore> {
 
 /// The app launched after the crash, asking about every copy → the app and the titles the restored
 /// documents get, in the dialog's order.
-fn launched(store: &Arc<MemoryStore>) -> (VectorcraftApp, Vec<String>) {
+fn launched(store: &Arc<MemoryStore>) -> (AddVectorApp, Vec<String>) {
     let mut app = launch(store);
     recovery::frame(&mut app, 0.0);
     assert!(!app.recovery.offered.is_empty(), "the copies are offered");
@@ -386,8 +386,8 @@ const TO_DO: &str = "; to use another folder, set Preferences → File Handling 
 
 /// An app keeping its copies in `folder` (the folder the app sets) or the one the preference
 /// names, with a modified document, a recovery round every 2 minutes and the clock started.
-fn app_in_folder(folder: &str, services: Services) -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), services);
+fn app_in_folder(folder: &str, services: Services) -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), services);
     app.session.recovery.set_default_folder(Some(folder.to_string()));
     app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 20})).unwrap();
@@ -480,7 +480,7 @@ impl RecoveryStore for Refusing {
     fn location(&self) -> String {
         self.0.location()
     }
-    fn lock(&self, area: &str) -> Result<vectorcraft_engine::cmd::recovery::Lock, String> {
+    fn lock(&self, area: &str) -> Result<add_vector_engine::cmd::recovery::Lock, String> {
         self.0.lock(area)
     }
     fn now(&self) -> Option<i64> {
@@ -495,7 +495,7 @@ fn a_copy_that_fails_in_a_host_store_names_the_document() {
     let worker = Services { write_shared: Some(Arc::new(|_: &str, _: &[u8]| Ok(()))), ..Default::default() };
     for services in [worker, Services::default()] {
         let store: Arc<dyn RecoveryStore> = Arc::new(Refusing(MemoryStore::default()));
-        let mut app = VectorcraftApp::new(Session::new(), Services { recovery_store: Some(store), ..services });
+        let mut app = AddVectorApp::new(Session::new(), Services { recovery_store: Some(store), ..services });
         app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 20})).unwrap();
         app.session.prefs.autosave_interval = 2;
@@ -556,7 +556,7 @@ fn a_copy_that_finishes_leaves_the_line_of_a_copy_started_after_it() {
 #[test]
 fn a_copy_that_fails_later_keeps_a_newer_status() {
     let store: Arc<dyn RecoveryStore> = Arc::new(Refusing(MemoryStore::default()));
-    let mut app = VectorcraftApp::new(Session::new(), Services { recovery_store: Some(store), ..on_the_worker() });
+    let mut app = AddVectorApp::new(Session::new(), Services { recovery_store: Some(store), ..on_the_worker() });
     app.run("file.new", json!({"width": 200, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 20})).unwrap();
     app.session.prefs.autosave_interval = 2;
@@ -599,7 +599,7 @@ fn a_resumed_tab_writes_again_the_copies_another_tab_discarded() {
     a.run("file.recovery.save", json!({})).unwrap();
     recovery::frame(&mut a, 0.0);
     store.set_now(1_000_000 + 400);
-    let mut b = VectorcraftApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
+    let mut b = AddVectorApp::new(Session::new(), Services { recovery_store: Some(store.clone()), ..Default::default() });
     b.run("file.recovery.discard", json!({})).unwrap();
     assert_eq!(copies(&store), 0);
     store.set_now(1_000_000 + 410);

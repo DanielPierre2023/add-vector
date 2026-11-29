@@ -17,15 +17,15 @@
 
 use std::sync::Arc;
 
-use serde_json::{Map, Value, json};
-use vectorcraft_color::{BlendMode, Paint};
-use vectorcraft_doc::rastersettings::MAX_ADD_AROUND;
-use vectorcraft_doc::{
+use add_vector_color::{BlendMode, Paint};
+use add_vector_doc::rastersettings::MAX_ADD_AROUND;
+use add_vector_doc::{
     Appearance, AppearanceItem, ColorMode, Document, Effect, ImageBlob, ImageObject, Node, NodeId, NodeKind, RasterColorModel, StrokeLayer,
 };
-use vectorcraft_geom::{Affine, FillRule, PathData, Rect};
-use vectorcraft_render::effects::{self, RasterFx};
-use vectorcraft_render::{AntiAlias, RenderOptions};
+use add_vector_geom::{Affine, FillRule, PathData, Rect};
+use add_vector_render::effects::{self, RasterFx};
+use add_vector_render::{AntiAlias, RenderOptions};
+use serde_json::{Map, Value, json};
 
 use super::{CommandSpec, Result, Session, bad, cmd, has_doc};
 
@@ -149,23 +149,23 @@ pub(crate) fn clip_group(d: &mut Document, path: PathData, rule: FillRule, art: 
 }
 
 /// Render `nodes` alone over transparency: (premultiplied pixels, width, height).
-fn render(doc: &Document, nodes: Vec<Node>, region: Rect, scale: f64, anti_alias: AntiAlias) -> vectorcraft_render::Rendered {
+fn render(doc: &Document, nodes: Vec<Node>, region: Rect, scale: f64, anti_alias: AntiAlias) -> add_vector_render::Rendered {
     let mut tmp = doc.clone();
-    let mut layer = Node::layer(NodeId(u64::MAX), "raster", vectorcraft_doc::LayerColor::Preset(0));
+    let mut layer = Node::layer(NodeId(u64::MAX), "raster", add_vector_doc::LayerColor::Preset(0));
     if let Some(ch) = layer.children_mut() {
         *ch = nodes.into_iter().map(Arc::new).collect();
     }
     tmp.layers = vec![Arc::new(layer)];
-    let mut r = vectorcraft_render::Renderer::new();
+    let mut r = add_vector_render::Renderer::new();
     r.threads = 0;
     // Art Optimized is supersampled, as in exports: shapes meeting edge to edge leave no seam.
     r.render_region_with(&tmp, region, scale, &RenderOptions { skip_templates: true, anti_alias, supersample: true, ..Default::default() })
 }
 
-/// The note for pixels drawn since [`vectorcraft_render::decode_failures`] stood at `failed`, when
+/// The note for pixels drawn since [`add_vector_render::decode_failures`] stood at `failed`, when
 /// an image among them couldn't be decoded and so drew nothing; `None` otherwise.
 pub(crate) fn undecoded_warning(failed: u64) -> Option<&'static str> {
-    (vectorcraft_render::decode_failures() > failed).then_some("an image couldn't be decoded and is missing from the picture")
+    (add_vector_render::decode_failures() > failed).then_some("an image couldn't be decoded and is missing from the picture")
 }
 
 /// Pixels per point of raster effects rendered as images (the document's raster effects
@@ -180,7 +180,7 @@ pub(crate) fn effects_scale(doc: &Document) -> f64 {
 fn effect_region(d: &Document, whole: &Node, scale: f64) -> Option<(Rect, f64)> {
     // What it paints (its members' effects included), and how far its fills' and strokes' raster
     // effects reach beyond that.
-    let b = vectorcraft_render::painted_bounds(d, whole)?;
+    let b = add_vector_render::painted_bounds(d, whole)?;
     let reach = whole.appearance.items.iter().map(|i| effects::outset(i.effects(), b)).fold(0.0, f64::max) + 2.0 + d.raster_effects.add_around;
     let b = b.inflate(reach, reach);
     // An area too large for f64 gives a zero scale and an image transform that is not finite.
@@ -190,7 +190,7 @@ fn effect_region(d: &Document, whole: &Node, scale: f64) -> Option<(Rect, f64)> 
     }
     // Whole pixels, no larger than 64 Mpx, and no side longer than the renderer can address
     // (a long thin object stays within the area but not within a side).
-    let side = f64::from(vectorcraft_render::MAX_RASTER_SIDE) - 2.0;
+    let side = f64::from(add_vector_render::MAX_RASTER_SIDE) - 2.0;
     let scale = scale.min((64.0e6 / area.max(1.0)).sqrt()).min(side / b.width().max(b.height()).max(1.0));
     if !(scale.is_finite() && scale > 0.0) {
         return None;
@@ -357,8 +357,8 @@ pub(crate) fn raster_pixels(d: &Document, n: &Node, below: bool, members: bool) 
     if !below && let Some((art, r, _)) = rasterize_effect_art(d, n) {
         // Measured as Object › Rasterize measures it.
         let scale = r.ppi.unwrap_or(d.raster_effects_ppi) / 72.0;
-        let side = f64::from(vectorcraft_render::MAX_RASTER_SIDE);
-        let size = vectorcraft_render::drawn_bounds(d, &art).map(|b| {
+        let side = f64::from(add_vector_render::MAX_RASTER_SIDE);
+        let size = add_vector_render::drawn_bounds(d, &art).map(|b| {
             let b = b.inflate(r.add_around, r.add_around);
             ((b.width() * scale).ceil().max(1.0), (b.height() * scale).ceil().max(1.0))
         });
@@ -378,7 +378,7 @@ pub(crate) fn raster_pixels(d: &Document, n: &Node, below: bool, members: bool) 
 /// The image Object › Rasterize makes of `n` with the options of `n`'s Effect › Rasterize, when
 /// that is its only visible raster effect and is its own (not a fill's or a stroke's): made of `n`
 /// without that effect and without its transparency, which stays on the object. When Transform
-/// effects after the Rasterize effect move or copy its image ([`vectorcraft_render::rasterize_stage`]),
+/// effects after the Rasterize effect move or copy its image ([`add_vector_render::rasterize_stage`]),
 /// the image is made of the art before them once and placed by each of their maps, as the canvas
 /// draws it: with copies, a group of the placements with the lowest first. `None` otherwise, when
 /// those Transform effects flatten every placement, or when the image can't be made.
@@ -424,7 +424,7 @@ fn rasterize_effect_image(d: &mut Document, n: &Node) -> Option<Node> {
 /// effect is not its own, or when those Transform effects flatten every placement.
 fn rasterize_effect_art(d: &Document, n: &Node) -> Option<(Node, effects::Rasterize, Option<Vec<Affine>>)> {
     let [RasterFx::Rasterize(r)] = raster_fx(n)[..] else { return None };
-    let (stage, maps) = match vectorcraft_render::rasterize_stage(d, n) {
+    let (stage, maps) = match add_vector_render::rasterize_stage(d, n) {
         Some((stage, maps)) => {
             let maps: Vec<Affine> = maps.into_iter().filter(|m| places(*m)).collect();
             if maps.is_empty() {
@@ -443,7 +443,7 @@ fn rasterize_effect_art(d: &Document, n: &Node) -> Option<(Node, effects::Raster
     Some((whole, r, maps))
 }
 
-/// Does `map`, one of those a Rasterize image is placed by ([`vectorcraft_render::rasterize_stage`]),
+/// Does `map`, one of those a Rasterize image is placed by ([`add_vector_render::rasterize_stage`]),
 /// place it? Not when it flattens it to a line or a point: the canvas draws nothing there.
 fn places(map: Affine) -> bool {
     let det = map.determinant();
@@ -542,7 +542,7 @@ fn split_items(out: &mut Document, n: &Node) -> Option<Node> {
 /// instance alone has no size to render its effects' image over. `None` for other objects.
 fn placed_symbol(d: &Document, n: &Node) -> Option<Node> {
     let NodeKind::SymbolInstance { symbol, xf } = &n.kind else { return None };
-    let mut art = vectorcraft_render::instance_art(&d.symbols.iter().find(|s| s.name == *symbol)?.art, n);
+    let mut art = add_vector_render::instance_art(&d.symbols.iter().find(|s| s.name == *symbol)?.art, n);
     art.transform(*xf, false);
     let mut g = n.clone();
     g.kind = NodeKind::Group { children: vec![Arc::new(art)], clip: false };
@@ -582,7 +582,7 @@ fn imaged(n: &Node, which: Which) -> bool {
 /// A filter on one uniform RGB paint can express the source-color adjustment exactly.
 /// Other paints need the existing rendered-effect image to keep their source-model semantics.
 fn simple_rgb_shadow_source(n: &Node, fx: &[RasterFx]) -> bool {
-    if !vectorcraft_color::cms::active().rgb_is_srgb() || !matches!(n.kind, NodeKind::Path { .. } | NodeKind::Compound { .. }) || fx.len() != 1 {
+    if !add_vector_color::cms::active().rgb_is_srgb() || !matches!(n.kind, NodeKind::Path { .. } | NodeKind::Compound { .. }) || fx.len() != 1 {
         return false;
     }
     // Other effects can generate varying source colors even from a single plain paint.
@@ -597,7 +597,7 @@ fn simple_rgb_shadow_source(n: &Node, fx: &[RasterFx]) -> bool {
     let Some(item) = paints.next() else {
         return false;
     };
-    paints.next().is_none() && matches!(item.paint(), Paint::Solid { color: vectorcraft_color::Color::Rgb { .. }, swatch: None, .. })
+    paints.next().is_none() && matches!(item.paint(), Paint::Solid { color: add_vector_color::Color::Rgb { .. }, swatch: None, .. })
 }
 
 /// Does `n` hold raster effects that `which` turns into images: its own, its fills' and strokes',
@@ -625,7 +625,7 @@ fn walk_mask(out: &mut Document, n: &mut Node, report: &mut FlattenReport) {
 /// them; one whose effects change it (blur, feather, inner glow) becomes the image.
 fn walk(out: &mut Document, n: &Node, report: &mut FlattenReport) -> Option<Node> {
     // A cancelled export leaves the rest of the document as it is: the caller drops the result.
-    if vectorcraft_doc::cancel::is_cancelled() {
+    if add_vector_doc::cancel::is_cancelled() {
         return None;
     }
     let checkpoint = report.checkpoint();
@@ -689,7 +689,7 @@ fn walk_all(out: &mut Document, nodes: &[Arc<Node>], report: &mut FlattenReport)
 }
 
 /// `n` as an image when its Rasterize image moves with the Transform effects after it, or as a
-/// group of that image's placements when they copy it ([`vectorcraft_render::rasterize_stage`]):
+/// group of that image's placements when they copy it ([`add_vector_render::rasterize_stage`]):
 /// the image is made of the art before those Transform effects and placed by them, as the canvas
 /// draws it, which baking the geometry effects first would lose. Maps that flatten every placement
 /// leave an empty group, as the canvas draws nothing. Inside groups, layers and opacity masks, the
@@ -699,7 +699,7 @@ fn staged(out: &mut Document, n: &Node, report: &mut FlattenReport) -> Option<No
     if !n.visible || matches!(n.kind, NodeKind::Layer { template: true, .. }) {
         return None;
     }
-    if let Some((_, maps)) = vectorcraft_render::rasterize_stage(out, n) {
+    if let Some((_, maps)) = add_vector_render::rasterize_stage(out, n) {
         let mut v = n.clone();
         strip_raster(&mut v, false);
         if !maps.iter().any(|m| places(*m)) {
@@ -854,7 +854,7 @@ fn flatten(doc: &Document, report: &mut FlattenReport) -> Option<Document> {
 }
 
 /// PDF bytes for `doc`, with raster effects rendered as images.
-pub fn export_pdf(doc: &Document, opts: &vectorcraft_pdf::PdfOptions) -> std::result::Result<Vec<u8>, vectorcraft_pdf::PdfError> {
+pub fn export_pdf(doc: &Document, opts: &add_vector_pdf::PdfOptions) -> std::result::Result<Vec<u8>, add_vector_pdf::PdfError> {
     export_pdf_with_report(doc, opts).map(|r| r.bytes)
 }
 
@@ -862,21 +862,21 @@ pub fn export_pdf(doc: &Document, opts: &vectorcraft_pdf::PdfOptions) -> std::re
 /// and its notes on the options (options not applied yet).
 pub fn export_pdf_with_report(
     doc: &Document,
-    opts: &vectorcraft_pdf::PdfOptions,
-) -> std::result::Result<vectorcraft_pdf::ExportReport, vectorcraft_pdf::PdfError> {
+    opts: &add_vector_pdf::PdfOptions,
+) -> std::result::Result<add_vector_pdf::ExportReport, add_vector_pdf::PdfError> {
     let mut report = FlattenReport::new(Which::All, doc);
     let flat = flatten(doc, &mut report);
     // Flattening stops early when cancelled, leaving a half-flattened copy that must not be written.
-    vectorcraft_doc::cancel::check().map_err(|_| vectorcraft_pdf::PdfError::Cancelled)?;
-    let mut exported = vectorcraft_pdf::export_with_report(flat.as_ref().unwrap_or(doc), opts)?;
+    add_vector_doc::cancel::check().map_err(|_| add_vector_pdf::PdfError::Cancelled)?;
+    let mut exported = add_vector_pdf::export_with_report(flat.as_ref().unwrap_or(doc), opts)?;
     exported.warnings.extend(report.warnings());
     Ok(exported)
 }
 
 #[cfg(test)]
 mod tests {
+    use add_vector_doc::NodeKind;
     use serde_json::json;
-    use vectorcraft_doc::NodeKind;
 
     use crate::Session;
 
@@ -905,6 +905,6 @@ mod tests {
         let text = String::from_utf8_lossy(&pdf);
         assert!(text.contains("/Image"), "the PDF embeds the effect images");
         // The source document is untouched.
-        assert!(s.doc().unwrap().doc.node(vectorcraft_doc::NodeId(r)).unwrap().appearance.effects.len() == 1);
+        assert!(s.doc().unwrap().doc.node(add_vector_doc::NodeId(r)).unwrap().appearance.effects.len() == 1);
     }
 }

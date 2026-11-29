@@ -1,10 +1,10 @@
 //! Eyedropper Options and modes (M3.52): the Picks Up / Applies trees, type attributes, Alt-click
 //! (reverse) and Shift+Alt-click (append), image pixels, colour models and the preference.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{ImageBlob, ImageObject, Justify, LineCap, Node, NodeKind};
+use add_vector_tools::{Mods, PointerEvent, PointerKind};
 use serde_json::json;
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{ImageBlob, ImageObject, Justify, LineCap, Node, NodeKind};
-use vectorcraft_tools::{Mods, PointerEvent, PointerKind};
 
 use crate::*;
 
@@ -254,13 +254,13 @@ fn scaled_type_pick_matches_effective_character_dimensions() {
 }
 
 /// A text object snapshot, including the local attributes and retained affine transform.
-fn sampled_type(s: &Session, id: NodeId) -> vectorcraft_doc::TextObject {
+fn sampled_type(s: &Session, id: NodeId) -> add_vector_doc::TextObject {
     let NodeKind::Text(t) = node(s, id).kind else { panic!("not text") };
     *t
 }
 
 /// Compare the dimensional character attributes that text controls display in document units.
-fn assert_sampled_dimensions(actual: &vectorcraft_doc::CharStyle, expected: &vectorcraft_doc::CharStyle) {
+fn assert_sampled_dimensions(actual: &add_vector_doc::CharStyle, expected: &add_vector_doc::CharStyle) {
     assert_eq!(actual.leading.is_some(), expected.leading.is_some());
     for (a, e) in [
         (actual.size, expected.size),
@@ -300,8 +300,8 @@ fn scaled_type_pick_preserves_affines_and_document_dimensions() {
         assert_sampled_dimensions(&after.effective_char_style(&after.first_style()).unwrap(), &expected);
         assert_eq!(after.xf, before.xf);
         assert_eq!(sampled_type(&s, src), src_text);
-        let bytes = vectorcraft_format::save_file(&s.doc().unwrap().doc);
-        let reopened = vectorcraft_format::load(&bytes).unwrap();
+        let bytes = add_vector_format::save_file(&s.doc().unwrap().doc);
+        let reopened = add_vector_format::load(&bytes).unwrap();
         let NodeKind::Text(t) = &reopened.node(dst).unwrap().kind else { panic!("not text") };
         assert_sampled_dimensions(&t.effective_char_style(&t.first_style()).unwrap(), &expected);
     }
@@ -601,7 +601,7 @@ fn clicking_an_image_samples_its_pixel() {
         d.images.insert("px".into(), ImageBlob::png(png));
         let l = d.layers[0].id;
         let id = d.alloc_id();
-        let xf = vectorcraft_geom::Affine::translate((300.0, 0.0)) * vectorcraft_geom::Affine::scale(100.0);
+        let xf = add_vector_geom::Affine::translate((300.0, 0.0)) * add_vector_geom::Affine::scale(100.0);
         let im = ImageObject { key: "px".into(), width: 2, height: 1, xf, link: None, placement: Default::default(), pixels: None };
         d.insert(Some(l), 0, Node::new(id, NodeKind::Image(Box::new(im)))).map_err(|e| crate::EngineError::Other(e.to_string()))
     })
@@ -629,7 +629,7 @@ fn picked_mesh_points_take_the_eyedropper_sample() {
         d.images.insert("px".into(), ImageBlob::png(png.to_vec()));
         let l = d.layers[0].id;
         let id = d.alloc_id();
-        let xf = vectorcraft_geom::Affine::translate((300.0, 0.0)) * vectorcraft_geom::Affine::scale(100.0);
+        let xf = add_vector_geom::Affine::translate((300.0, 0.0)) * add_vector_geom::Affine::scale(100.0);
         let im = ImageObject { key: "px".into(), width: 2, height: 1, xf, link: None, placement: Default::default(), pixels: None };
         d.insert(Some(l), 0, Node::new(id, NodeKind::Image(Box::new(im)))).map_err(|e| crate::EngineError::Other(e.to_string()))
     })
@@ -712,7 +712,7 @@ fn mesh_points_picked_through_the_lent_tool_take_the_eyedropper_sample() {
         d.images.insert("px".into(), ImageBlob::png(png.to_vec()));
         let l = d.layers[0].id;
         let id = d.alloc_id();
-        let xf = vectorcraft_geom::Affine::translate((300.0, 0.0)) * vectorcraft_geom::Affine::scale(100.0);
+        let xf = add_vector_geom::Affine::translate((300.0, 0.0)) * add_vector_geom::Affine::scale(100.0);
         let im = ImageObject { key: "px".into(), width: 2, height: 1, xf, link: None, placement: Default::default(), pixels: None };
         d.insert(Some(l), 0, Node::new(id, NodeKind::Image(Box::new(im)))).map_err(|e| crate::EngineError::Other(e.to_string()))
     })
@@ -796,7 +796,7 @@ fn cmyk_doc_with_image(px: &[[u8; 4]]) -> Session {
         d.images.insert("px".into(), ImageBlob::png(png));
         let l = d.layers[0].id;
         let id = d.alloc_id();
-        let xf = vectorcraft_geom::Affine::translate((300.0, 0.0)) * vectorcraft_geom::Affine::scale(100.0);
+        let xf = add_vector_geom::Affine::translate((300.0, 0.0)) * add_vector_geom::Affine::scale(100.0);
         let im = ImageObject { key: "px".into(), width: w, height: 1, xf, link: None, placement: Default::default(), pixels: None };
         d.insert(Some(l), 0, Node::new(id, NodeKind::Image(Box::new(im)))).map_err(|e| crate::EngineError::Other(e.to_string()))
     })
@@ -806,8 +806,8 @@ fn cmyk_doc_with_image(px: &[[u8; 4]]) -> Session {
 
 /// The CMYK color the color settings separate `rgb` into (with their intent).
 fn managed_cmyk(rgb: Color) -> Color {
-    let cms = vectorcraft_color::cms::active();
-    cms.convert(&rgb, vectorcraft_color::cms::Model::Cmyk, cms.settings().intent)
+    let cms = add_vector_color::cms::active();
+    cms.convert(&rgb, add_vector_color::cms::Model::Cmyk, cms.settings().intent)
 }
 
 /// #2276: an RGB image's pixel sampled into a CMYK document separates through the color
@@ -828,8 +828,8 @@ fn an_rgb_image_sampled_in_a_cmyk_document_separates_through_the_color_settings(
     let got = node(&s, dst).appearance.fill_paint().color().unwrap();
     assert!(matches!(got, Color::Cmyk { .. }), "{got:?}");
     let light = Color::rgb8(224, 238, 255);
-    let off = |c: Color| vectorcraft_color::cms::delta_e2000(c.to_lab(), light.to_lab());
-    let naive = light.in_model(vectorcraft_color::cms::Model::Cmyk);
+    let off = |c: Color| add_vector_color::cms::delta_e2000(c.to_lab(), light.to_lab());
+    let naive = light.in_model(add_vector_color::cms::Model::Cmyk);
     assert!(off(got) < 2.0, "{} is ΔE {} from #e0eeff ({} at ΔE {} before)", got.to_hex(), off(got), naive.to_hex(), off(naive));
 }
 
@@ -1018,9 +1018,9 @@ fn rgb_gradient_and_mesh_colors_given_to_a_cmyk_document_separate_through_the_co
     assert_eq!(colors(&s)[1], blue);
     // New stops recolor the three points from their CMYK values.
     s.execute("paint.editGradient", &json!({"stops": [{"offset": 0, "color": "#ffffff"}, {"offset": 1, "color": "#ff0000"}]})).unwrap();
-    let stored = vectorcraft_color::Gradient::new(
+    let stored = add_vector_color::Gradient::new(
         Default::default(),
-        vec![vectorcraft_color::GradientStop::new(0.0, managed_cmyk(Color::WHITE)), vectorcraft_color::GradientStop::new(1.0, red)],
+        vec![add_vector_color::GradientStop::new(0.0, managed_cmyk(Color::WHITE)), add_vector_color::GradientStop::new(1.0, red)],
     );
     // The points mix in the model the stops share (#2829): CMYK here.
     assert_eq!(colors(&s), [0.0, 0.5, 1.0].map(|t| stored.sample_with(t, Color::lerp_keep_model).0), "{:?}", colors(&s));
@@ -1268,7 +1268,7 @@ fn eyedropper_shift_color_preserves_other_characters_and_clears_on_deselect() {
     assert_eq!(t.runs[2].style, before.first_style());
     assert_eq!(t.runs[1].style.fill.color().unwrap().to_hex(), "#00ff00");
     assert_eq!(t.runs[1].style.size, before.first_style().size);
-    assert!(s.overlays(view).iter().any(|o| matches!(o, vectorcraft_tools::Overlay::Highlight { .. })), "the highlighted range remains visible");
+    assert!(s.overlays(view).iter().any(|o| matches!(o, add_vector_tools::Overlay::Highlight { .. })), "the highlighted range remains visible");
     s.execute("select.none", &json!({})).unwrap();
     assert!(s.tool_options().get("editing").is_none_or(Value::is_null));
     s.execute("select.set", &json!({"ids": [dst.0]})).unwrap();

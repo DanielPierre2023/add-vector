@@ -9,7 +9,7 @@ use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, ParamDi
 use egui::Context;
 use serde_json::{Value, json};
 
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 // PLAN: assumed `crate::dialogs::preview::LivePreview` (widgets-w11 owns wg.A20, the module is not given)
 use crate::dialogs::preview::LivePreview;
 
@@ -46,13 +46,13 @@ struct Open {
 }
 
 impl Open {
-    fn on_document(self, app: &VectorcraftApp) -> bool {
+    fn on_document(self, app: &AddVectorApp) -> bool {
         self.document == app.session.active().map(|state| state.uid)
     }
 }
 
 /// Closes the open add-on dialog without an answer and rolls its preview back.
-fn close_open(app: &mut VectorcraftApp) {
+fn close_open(app: &mut AddVectorApp) {
     let Some(open) = app.addon_dialogs.open.take() else { return };
     let id = open.id;
     if let (Some(host), Some(ctx)) = (app.dialogs(), app.ui_ctx.clone()) {
@@ -70,7 +70,7 @@ fn close_open(app: &mut VectorcraftApp) {
 
 /// Opens the dialog `spec` describes over `fields`, built each pass by `build`.
 pub(crate) fn open(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     spec: &'static Spec,
     fields: DialogFields,
     build: impl for<'b> Fn(&'b mut DialogFields) -> ParamDialog<'b> + Send + 'static,
@@ -86,9 +86,9 @@ pub(crate) fn open(
 }
 
 /// The dialog the menu item of command `id` opens, with no params; `None` for another command.
-pub(crate) fn open_from_menu(app: &mut VectorcraftApp, id: &str) -> Option<Result<Value, String>> {
+pub(crate) fn open_from_menu(app: &mut AddVectorApp, id: &str) -> Option<Result<Value, String>> {
     use super::{color, pathtools, select, typetools};
-    let open: fn(&mut VectorcraftApp) -> Result<Value, String> = match id {
+    let open: fn(&mut AddVectorApp) -> Result<Value, String> = match id {
         pathtools::set_corners::COMMAND => pathtools::set_corners::open,
         pathtools::dashes::COMMAND => pathtools::dashes::open,
         pathtools::bridge::COMMAND => pathtools::bridge::open,
@@ -105,7 +105,7 @@ pub(crate) fn open_from_menu(app: &mut VectorcraftApp, id: &str) -> Option<Resul
 /// Once per frame: runs the preview of the open add-on dialog, commits or cancels it when the dialog has
 /// answered, then lets the dialogs that take their own answer do the same. Each takes its dialog by id, never
 /// by type: two hosted parameter dialogs would take each other's answers.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &Context) {
     pump_commit(app);
     super::pathtools::tangent_circle_radius::pump(app, ctx);
     super::color::nearest::pump(app, ctx);
@@ -113,7 +113,7 @@ pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &Context) {
     super::select::link_status::pump(app, ctx);
 }
 
-fn pump_commit(app: &mut VectorcraftApp) {
+fn pump_commit(app: &mut AddVectorApp) {
     let Some(open) = app.addon_dialogs.open else { return };
     let Some(host) = app.dialogs() else { return };
     let Open { id, spec, .. } = open;
@@ -125,7 +125,7 @@ fn pump_commit(app: &mut VectorcraftApp) {
     let live = host.with(|h| h.get_mut_by_id::<HostedParamDialog>(id).map(|d| (d.is_previewing(), (spec.params)(d.fields()))));
     if on_document && let Some((previewing, params)) = &live {
         let mut preview = mem::take(&mut app.addon_dialogs.preview);
-        let label = vectorcraft_engine::find_command(spec.command).map_or(spec.command, |command| command.label);
+        let label = add_vector_engine::find_command(spec.command).map_or(spec.command, |command| command.label);
         let answer = preview.run(app, *previewing, label, spec.command, params);
         app.addon_dialogs.preview = preview;
         if let (Some(found), Some(answer)) = (spec.found, answer) {

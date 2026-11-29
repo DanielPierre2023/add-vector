@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use vectorcraft_color::{BlendMode, Color, Paint};
-use vectorcraft_doc::{Appearance, ColorMode, Document, Node, NodeId, OpacityMask};
-use vectorcraft_geom::{Rect, shapes};
+use add_vector_color::{BlendMode, Color, Paint};
+use add_vector_doc::{Appearance, ColorMode, Document, Node, NodeId, OpacityMask};
+use add_vector_geom::{Rect, shapes};
 
 use crate::*;
 

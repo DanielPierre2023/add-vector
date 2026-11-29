@@ -1,8 +1,8 @@
 //! Live colour adjustments (Effect → Color Adjustments) through the commands: applied, listed,
 //! exported, expanded and kept in the native file.
 
+use add_vector_doc::{Node, NodeKind};
 use serde_json::json;
-use vectorcraft_doc::{Node, NodeKind};
 
 use crate::*;
 
@@ -67,13 +67,13 @@ fn red_image(s: &mut Session) -> NodeId {
     }
     .unwrap();
     s.edit("Place", |d, sel| {
-        d.images.insert("pic".into(), vectorcraft_doc::ImageBlob::png(png));
+        d.images.insert("pic".into(), add_vector_doc::ImageBlob::png(png));
         let id = d.alloc_id();
-        let im = vectorcraft_doc::ImageObject {
+        let im = add_vector_doc::ImageObject {
             key: "pic".into(),
             width: 4,
             height: 4,
-            xf: vectorcraft_geom::Affine::scale(10.0),
+            xf: add_vector_geom::Affine::scale(10.0),
             link: None,
             placement: Default::default(),
             pixels: None,
@@ -91,7 +91,7 @@ fn the_effects_are_in_the_catalog_under_color_adjustments() {
     let v = s.execute("effect.list", &json!({})).unwrap();
     let ids: Vec<&str> =
         v["catalog"].as_array().unwrap().iter().filter(|e| e["menu"][1] == "Color Adjustments").map(|e| e["id"].as_str().unwrap()).collect();
-    for id in vectorcraft_render::effects::ADJUSTMENTS {
+    for id in add_vector_render::effects::ADJUSTMENTS {
         assert!(ids.contains(&id), "{id} in {ids:?}");
     }
 }
@@ -108,13 +108,11 @@ fn an_adjustment_is_live_and_one_undo_step() {
     assert_eq!(fill_hex(&n), "#ff0000");
     assert_eq!(n.appearance.effects.len(), 1);
     // Drawn green.
-    let img =
-        vectorcraft_render::Renderer::new().render_region(&s.doc().unwrap().doc, vectorcraft_geom::Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, true);
+    let img = add_vector_render::Renderer::new().render_region(&s.doc().unwrap().doc, add_vector_geom::Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, true);
     assert_eq!(img.pixel(50, 50), [0, 255, 0, 255]);
     // Editing the parameters changes it live.
     s.execute("effect.setParams", &json!({"index": 0, "item": null, "params": {"hue": -120}})).unwrap();
-    let img =
-        vectorcraft_render::Renderer::new().render_region(&s.doc().unwrap().doc, vectorcraft_geom::Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, true);
+    let img = add_vector_render::Renderer::new().render_region(&s.doc().unwrap().doc, add_vector_geom::Rect::new(0.0, 0.0, 100.0, 100.0), 1.0, true);
     assert_eq!(img.pixel(50, 50), [0, 0, 255, 255]);
 }
 
@@ -124,7 +122,7 @@ fn export_and_expand_write_the_adjusted_colours() {
     let id = red_rect(&mut s);
     s.execute("effect.apply", &json!({"effect": "adjust.levels", "params": {"outputWhite": 128, "channel": "red"}})).unwrap();
     let svg = s.execute("document.export", &json!({"format": "svg"})).unwrap();
-    let svg = String::from_utf8(vectorcraft_format::base64_decode(svg["dataBase64"].as_str().unwrap()).unwrap()).unwrap();
+    let svg = String::from_utf8(add_vector_format::base64_decode(svg["dataBase64"].as_str().unwrap()).unwrap()).unwrap();
     assert!(svg.contains("#800000") && !svg.contains("#ff0000"), "{svg}");
     // Expand Appearance makes it permanent.
     s.execute("effect.expandAppearance", &json!({})).unwrap();
@@ -139,7 +137,7 @@ fn an_embedded_image_is_adjusted_for_export_without_changing_its_pixels() {
     let id = red_image(&mut s);
     s.execute("effect.apply", &json!({"effect": "adjust.hueSaturation", "params": {"hue": 120}})).unwrap();
     let doc = s.doc().unwrap().doc.clone();
-    let baked = vectorcraft_render::effects::bake_document(&doc).unwrap();
+    let baked = add_vector_render::effects::bake_document(&doc).unwrap();
     let NodeKind::Image(im) = &baked.node(id).unwrap().kind else { panic!("not an image") };
     assert_ne!(im.key, "pic", "a recoloured copy");
     let px = craft_image_codecs::decode(&baked.images[&im.key].bytes)

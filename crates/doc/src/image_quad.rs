@@ -9,12 +9,12 @@
 //! warped copy of the pixels is kept. The quad stays with the image's transform: moving, scaling,
 //! rotating or shearing the image maps its corners too ([`crate::Node::transform`]).
 //!
-//! The convexity rule, the tolerance of the mesh and its cell limit are VectorCraft's own.
+//! The convexity rule, the tolerance of the mesh and its cell limit are ADD Vector's own.
 
 use std::sync::Arc;
 
-use vectorcraft_geom::kurbo::BezPath;
-use vectorcraft_geom::{Affine, Homography, PathData, Point, Rect, SubPath};
+use add_vector_geom::kurbo::BezPath;
+use add_vector_geom::{Affine, Homography, PathData, Point, Rect, SubPath};
 
 use crate::{Appearance, ImageObject, Node, NodeKind};
 
@@ -617,8 +617,8 @@ mod tests {
         n.visible = false;
         assert!(distorted_art(&n).unwrap().visible);
         // The image's own fills and strokes stay off the mesh's group.
-        let stroke = vectorcraft_color::Paint::solid(vectorcraft_color::Color::BLACK);
-        n.appearance = crate::Appearance::basic(vectorcraft_color::Paint::None, stroke, 1.0).into();
+        let stroke = add_vector_color::Paint::solid(add_vector_color::Color::BLACK);
+        n.appearance = crate::Appearance::basic(add_vector_color::Paint::None, stroke, 1.0).into();
         assert!(distorted_art(&n).unwrap().appearance.items.is_empty());
     }
 

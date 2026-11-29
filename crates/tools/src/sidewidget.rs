@@ -7,9 +7,9 @@
 //! The Selection tool and the shape tools that show the box hit the widget, and the canvas draws it
 //! from the same geometry.
 
+use add_vector_doc::{Document, LiveShape, NodeId, NodeKind, OrientedBox, Selection};
+use add_vector_geom::Point;
 use serde_json::json;
-use vectorcraft_doc::{Document, LiveShape, NodeId, NodeKind, OrientedBox, Selection};
-use vectorcraft_geom::Point;
 
 use crate::select::shown_box;
 use crate::{Action, Overlay, PointerEvent, ToolContext};
@@ -182,8 +182,8 @@ mod tests {
     use crate::select::SelectionTool;
     use crate::testutil::*;
     use crate::{Cursor, Mods, PointerKind, Tool, ToolKey};
-    use vectorcraft_doc::{Appearance, Node};
-    use vectorcraft_geom::Affine;
+    use add_vector_doc::{Appearance, Node};
+    use add_vector_geom::Affine;
 
     /// A document holding a live polygon of `sides` sides and radius 100 placed by `xf`, and a
     /// selection of it.
@@ -258,7 +258,7 @@ mod tests {
         let (w, _) = SideWidget::for_tool(&c).unwrap();
         let mut t = SelectionTool::default();
         t.pointer(&c, &ev(PointerKind::Down, w.at));
-        let shown = w.at + vectorcraft_geom::Vec2::new(0.0, 24.0);
+        let shown = w.at + add_vector_geom::Vec2::new(0.0, 24.0);
         assert_eq!(sides_of(&t.pointer(&c, &ev(PointerKind::Drag, shown))), [7]);
         for bad in [Point::new(f64::NAN, w.at.y), Point::new(w.at.x, f64::INFINITY), Point::new(w.at.x, f64::NEG_INFINITY)] {
             assert!(t.pointer(&c, &ev(PointerKind::Drag, bad)).is_empty(), "{bad:?}");
@@ -279,7 +279,7 @@ mod tests {
         let want = |zoom: f64| Point::new(bx.rect.x1 + 16.0 / zoom, bx.rect.center().y);
         assert!(w.at.distance(want(1.0)) < 1e-9, "{w:?} {bx:?}");
         assert!(SideWidget::of(&d, &s, &bx, 4.0).unwrap().at.distance(want(4.0)) < 1e-9);
-        assert!(over_widget(&c, w.at) && !over_widget(&c, w.at + vectorcraft_geom::Vec2::new(0.0, 8.0)));
+        assert!(over_widget(&c, w.at) && !over_widget(&c, w.at + add_vector_geom::Vec2::new(0.0, 8.0)));
         // Hidden with the bounding box or the shape widgets hidden, with an anchor or segment
         // selected, or with no zoom.
         assert!(SideWidget::for_tool(&ToolContext { show_bbox: false, ..cx(&d, &s, &p) }).is_none());
@@ -307,7 +307,7 @@ mod tests {
         let (d, rect) = doc_with_rect();
         let mut s = Selection::default();
         s.add(rect);
-        let bx = OrientedBox::aligned(vectorcraft_geom::Rect::new(0.0, 0.0, 10.0, 10.0));
+        let bx = OrientedBox::aligned(add_vector_geom::Rect::new(0.0, 0.0, 10.0, 10.0));
         assert!(SideWidget::of(&d, &s, &bx, 1.0).is_none());
     }
 
@@ -320,7 +320,7 @@ mod tests {
         for zoom in [1.0, 2.0] {
             let c = ToolContext { zoom, ..cx(&d, &s, &p) };
             let (w, _) = SideWidget::for_tool(&c).unwrap();
-            let at = |px: f64| w.at + vectorcraft_geom::Vec2::new(0.0, px / zoom);
+            let at = |px: f64| w.at + add_vector_geom::Vec2::new(0.0, px / zoom);
             let mut t = SelectionTool::default();
             assert_eq!(t.cursor(&c, w.at, Mods::default()), Cursor::ArrowHollow);
             assert!(t.pointer(&c, &ev(PointerKind::Down, w.at)).is_empty());
@@ -345,7 +345,7 @@ mod tests {
         assert!(t.pointer(&c, &ev(PointerKind::Down, w.at)).is_empty());
         assert!(t.pointer(&c, &ev(PointerKind::Up, w.at)).is_empty());
         t.pointer(&c, &ev(PointerKind::Down, w.at));
-        t.pointer(&c, &ev(PointerKind::Drag, w.at + vectorcraft_geom::Vec2::new(0.0, 13.0)));
+        t.pointer(&c, &ev(PointerKind::Drag, w.at + add_vector_geom::Vec2::new(0.0, 13.0)));
         let quiet = ToolContext { measurement_labels: false, ..cx(&d, &s, &p) };
         assert!(!t.overlays(&quiet).iter().any(|o| matches!(o, Overlay::Measure { .. })));
         // Back at the start: the release keeps nothing.
@@ -394,11 +394,11 @@ mod tests {
         let p = paint();
         let c = ToolContext { isolation: Some(group), ..cx(&d, &s, &p) };
         let (w, _) = SideWidget::for_tool(&c).unwrap();
-        assert!(vectorcraft_doc::hit::hit_test(&d, w.at, c.hit_options()).is_none());
+        assert!(add_vector_doc::hit::hit_test(&d, w.at, c.hit_options()).is_none());
         let mut t = SelectionTool::default();
         assert!(t.pointer(&c, &ev(PointerKind::DoubleClick, w.at)).is_empty());
         // Away from the widget and the art, the double-click leaves isolation.
-        let away = w.at + vectorcraft_geom::Vec2::new(40.0, 0.0);
+        let away = w.at + add_vector_geom::Vec2::new(40.0, 0.0);
         assert_eq!(t.pointer(&c, &ev(PointerKind::DoubleClick, away)), vec![Action::Exec("object.exitIsolation".into(), json!({}))]);
     }
 
@@ -412,14 +412,14 @@ mod tests {
         let (w, _) = SideWidget::for_tool(&c).unwrap();
         let mut t = SelectionTool::default();
         assert!(t.pointer(&c, &ev(PointerKind::Down, w.at)).is_empty());
-        assert!(t.pointer(&c, &ev(PointerKind::Drag, w.at + vectorcraft_geom::Vec2::new(0.0, 40.0))).is_empty());
-        assert!(t.pointer(&c, &ev(PointerKind::Up, w.at + vectorcraft_geom::Vec2::new(0.0, 40.0))).is_empty());
+        assert!(t.pointer(&c, &ev(PointerKind::Drag, w.at + add_vector_geom::Vec2::new(0.0, 40.0))).is_empty());
+        assert!(t.pointer(&c, &ev(PointerKind::Up, w.at + add_vector_geom::Vec2::new(0.0, 40.0))).is_empty());
         t.pointer(&c, &ev(PointerKind::Down, w.at));
-        let a = t.pointer(&c, &ev(PointerKind::Drag, w.at - vectorcraft_geom::Vec2::new(0.0, 12.0)));
+        let a = t.pointer(&c, &ev(PointerKind::Drag, w.at - add_vector_geom::Vec2::new(0.0, 12.0)));
         assert_eq!(a[0], Action::Begin("Live Shape".into()));
         assert_eq!(sides_of(&a), [11]);
         assert!(t.overlays(&c).iter().any(|o| matches!(o, Overlay::Measure { text, .. } if text == "Sides: 11")));
-        assert_eq!(sides_of(&t.pointer(&c, &ev(PointerKind::Drag, w.at - vectorcraft_geom::Vec2::new(0.0, 24.0)))), [10]);
+        assert_eq!(sides_of(&t.pointer(&c, &ev(PointerKind::Drag, w.at - add_vector_geom::Vec2::new(0.0, 24.0)))), [10]);
     }
 
     /// Escape during a drag puts the count back; the release after it sends nothing.
@@ -431,7 +431,7 @@ mod tests {
         let (w, _) = SideWidget::for_tool(&c).unwrap();
         let mut t = SelectionTool::default();
         t.pointer(&c, &ev(PointerKind::Down, w.at));
-        t.pointer(&c, &ev(PointerKind::Drag, w.at + vectorcraft_geom::Vec2::new(0.0, 30.0)));
+        t.pointer(&c, &ev(PointerKind::Drag, w.at + add_vector_geom::Vec2::new(0.0, 30.0)));
         assert_eq!(t.key(&c, ToolKey::Escape, Mods::default()), vec![Action::Cancel]);
         assert!(!t.busy() && !t.transforming());
         assert!(!t.overlays(&c).iter().any(|o| matches!(o, Overlay::Measure { .. })));
@@ -448,11 +448,11 @@ mod tests {
         let (w, _) = SideWidget::for_tool(&c).unwrap();
         let mut t = SelectionTool::default();
         t.pointer(&c, &ev(PointerKind::Down, w.at));
-        assert_eq!(sides_of(&t.pointer(&c, &ev(PointerKind::Drag, w.at + vectorcraft_geom::Vec2::new(0.0, 30.0)))), [7]);
+        assert_eq!(sides_of(&t.pointer(&c, &ev(PointerKind::Drag, w.at + add_vector_geom::Vec2::new(0.0, 30.0)))), [7]);
         assert_eq!(t.deactivate(&c), vec![Action::Cancel]);
         assert!(!t.busy() && !t.transforming());
         t.pointer(&c, &ev(PointerKind::Down, w.at));
-        assert!(t.pointer(&c, &ev(PointerKind::Drag, w.at + vectorcraft_geom::Vec2::new(0.0, 6.0))).is_empty());
+        assert!(t.pointer(&c, &ev(PointerKind::Drag, w.at + add_vector_geom::Vec2::new(0.0, 6.0))).is_empty());
         assert!(t.deactivate(&c).is_empty());
         assert!(!t.busy() && !t.transforming());
     }
@@ -465,7 +465,7 @@ mod tests {
         let p = paint();
         let c = cx(&d, &s, &p);
         let (w, _) = SideWidget::for_tool(&c).unwrap();
-        let at = |px: f64| w.at + vectorcraft_geom::Vec2::new(0.0, px);
+        let at = |px: f64| w.at + add_vector_geom::Vec2::new(0.0, px);
         let mut t = SelectionTool::default();
         t.pointer(&c, &ev(PointerKind::Down, w.at));
         assert_eq!(sides_of(&t.pointer(&c, &ev(PointerKind::Drag, at(12.0)))), [6]);
@@ -491,13 +491,13 @@ mod tests {
         let l = d.layers[0].id;
         let under = d.alloc_id();
         let at = d.layers[0].children().map_or(0, |c| c.len());
-        let r = vectorcraft_geom::Rect::new(w.at.x - 20.0, w.at.y - 20.0, w.at.x + 20.0, w.at.y + 20.0);
-        d.insert(Some(l), at, Node::path(under, vectorcraft_geom::shapes::rectangle(r), Appearance::default_art())).unwrap();
+        let r = add_vector_geom::Rect::new(w.at.x - 20.0, w.at.y - 20.0, w.at.x + 20.0, w.at.y + 20.0);
+        d.insert(Some(l), at, Node::path(under, add_vector_geom::shapes::rectangle(r), Appearance::default_art())).unwrap();
         let c = cx(&d, &s, &p);
         assert!(over_widget(&c, w.at));
         let mut t = SelectionTool::default();
         assert!(t.pointer(&c, &ev(PointerKind::DoubleClick, w.at)).is_empty());
         // Beside the widget, the double-click reaches the artwork.
-        assert!(!t.pointer(&c, &ev(PointerKind::DoubleClick, w.at + vectorcraft_geom::Vec2::new(0.0, 15.0))).is_empty());
+        assert!(!t.pointer(&c, &ev(PointerKind::DoubleClick, w.at + add_vector_geom::Vec2::new(0.0, 15.0))).is_empty());
     }
 }

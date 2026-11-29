@@ -1,8 +1,8 @@
 //! Window › Info (`info.readout`): the selection's size and the active tool's readout, as the Info
 //! panel shows them.
 
+use add_vector_render::effects;
 use serde_json::{Value, json};
-use vectorcraft_render::effects;
 
 use super::{CommandSpec, Result, Session, always, cmd};
 
@@ -45,8 +45,8 @@ fn readout(s: &mut Session, _: &Value) -> Result<Value> {
 
 #[cfg(test)]
 mod tests {
+    use add_vector_tools::{PointerEvent, PointerKind};
     use serde_json::json;
-    use vectorcraft_tools::{PointerEvent, PointerKind};
 
     use crate::{Session, ViewInfo};
 

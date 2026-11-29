@@ -1,10 +1,10 @@
 //! Pathfinder on clip groups (#8093): a clip group's members take part only where its clipping
 //! path shows them, so Divide and the other operations leave out the hidden art.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::NodeKind;
+use add_vector_geom::{FillRule, PathData, Rect};
 use serde_json::{Value, json};
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::NodeKind;
-use vectorcraft_geom::{FillRule, PathData, Rect};
 
 use crate::*;
 
@@ -58,7 +58,7 @@ fn clipped_pair(s: &mut Session) -> NodeId {
 fn pieces(s: &mut Session, op: &str) -> Vec<(Paint, PathData, FillRule)> {
     let r = s.execute(op, &json!({})).unwrap();
     let g = s.doc().unwrap().doc.node(NodeId(r["ids"][0].as_u64().unwrap())).cloned().unwrap();
-    let shape = |n: &vectorcraft_doc::Node| match &n.kind {
+    let shape = |n: &add_vector_doc::Node| match &n.kind {
         NodeKind::Path { path, rule, .. } => (n.appearance.fill_paint(), path.clone(), *rule),
         NodeKind::Compound { children, rule } => {
             let subs = children.iter().flat_map(|c| c.path_data().unwrap().subpaths.clone()).collect();
@@ -73,7 +73,7 @@ fn pieces(s: &mut Session, op: &str) -> Vec<(Paint, PathData, FillRule)> {
 }
 
 fn area(p: &(Paint, PathData, FillRule)) -> f64 {
-    vectorcraft_pathops::area(&p.1, p.2)
+    add_vector_pathops::area(&p.1, p.2)
 }
 
 fn bounds(ps: &[(Paint, PathData, FillRule)]) -> Rect {
@@ -296,7 +296,7 @@ fn a_clipping_path_that_clips_by_nothing_hides_the_members() {
     let mask = rect(&mut s, 300.0, 300.0, 300.0, 100.0, green());
     let g = clip(&mut s, &[m1, m2, mask]);
     s.edit("empty clipping path", |d, _| {
-        let empty = vectorcraft_doc::Node::group(d.alloc_id(), vec![]);
+        let empty = add_vector_doc::Node::group(d.alloc_id(), vec![]);
         let NodeKind::Group { children, .. } = &mut d.node_mut(g).unwrap().kind else { panic!("not a group") };
         children[0] = std::sync::Arc::new(empty);
         Ok(())

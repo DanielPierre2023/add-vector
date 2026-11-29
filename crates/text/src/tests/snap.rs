@@ -1,7 +1,7 @@
 //! Pixel snapping for type-optimized anti-aliasing.
 
+use add_vector_doc::CharStyle;
 use kurbo::{Affine, Shape};
-use vectorcraft_doc::CharStyle;
 
 use crate::*;
 

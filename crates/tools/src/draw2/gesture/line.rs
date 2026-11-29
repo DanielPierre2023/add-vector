@@ -12,7 +12,7 @@
 
 use std::sync::Arc;
 
-use vectorcraft_geom::{BezPath, Point};
+use add_vector_geom::{BezPath, Point};
 
 use super::super::polyline;
 

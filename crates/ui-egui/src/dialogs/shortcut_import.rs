@@ -14,9 +14,9 @@ use craft::keymap::{CommandRef, ForeignEntry, ForeignKey, ForeignSet, ImportOpti
 use serde_json::{Value, json};
 
 use crate::file_asks::{self, Owner};
-use crate::{VectorcraftApp, shortcut_editor};
+use crate::{AddVectorApp, shortcut_editor};
 
-/// The files Keyboard Shortcuts' Import… lists: VectorCraft's own sets and sets another app saved as
+/// The files Keyboard Shortcuts' Import… lists: ADD Vector's own sets and sets another app saved as
 /// text.
 pub const IMPORT_EXTS: &[&str] = &["json", "kys"];
 
@@ -32,7 +32,7 @@ pub(crate) fn open_request() -> PickRequest {
 
 /// A file named as a shortcut set another app saves (`.kys`).
 pub fn is_kys(path: &str) -> bool {
-    vectorcraft_engine::cmd::shortcutset::EXTS.contains(&vectorcraft_engine::cmd::fileio::extension(path).as_str())
+    add_vector_engine::cmd::shortcutset::EXTS.contains(&add_vector_engine::cmd::fileio::extension(path).as_str())
 }
 
 /// A set another app saved as text: a `.kys` file, or text that starts with a slash name.
@@ -43,15 +43,15 @@ pub fn is_text_set(path: &str, bytes: &[u8]) -> bool {
 
 /// Open the review of the shortcut set in `bytes`, a file called `name` (a path or a file name) →
 /// `{entries, unread}`.
-pub fn open(app: &mut VectorcraftApp, name: &str, bytes: &[u8]) -> Result<Value, String> {
+pub fn open(app: &mut AddVectorApp, name: &str, bytes: &[u8]) -> Result<Value, String> {
     // Only the part `shortcutSet.read` takes in.
-    let head = bytes.get(..vectorcraft_engine::cmd::shortcutset::READ_LIMIT).unwrap_or(bytes);
-    open_read(app, json!({ "name": name, "dataBase64": vectorcraft_format::base64_encode(head) }))
+    let head = bytes.get(..add_vector_engine::cmd::shortcutset::READ_LIMIT).unwrap_or(bytes);
+    open_read(app, json!({ "name": name, "dataBase64": add_vector_format::base64_encode(head) }))
 }
 
 /// Open the review of the set `shortcutSet.read` reads with `params`, in Keyboard Shortcuts (opened
 /// when it is not).
-fn open_read(app: &mut VectorcraftApp, params: Value) -> Result<Value, String> {
+fn open_read(app: &mut AddVectorApp, params: Value) -> Result<Value, String> {
     let read = app.run("shortcutSet.read", params)?;
     let count = |field: &str| read[field].as_array().map_or(0, Vec::len);
     let summary = json!({ "entries": count("entries"), "unread": count("unread") });
@@ -67,7 +67,7 @@ fn open_read(app: &mut VectorcraftApp, params: Value) -> Result<Value, String> {
 
 /// `ui.shortcutImportDialog`: the review of the file at `path`, or in `dataBase64` (called `name`),
 /// else of a picked one.
-pub fn command(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
+pub fn command(app: &mut AddVectorApp, p: &Value) -> Result<Value, String> {
     let s = |k: &str| p.get(k).and_then(Value::as_str).map(str::to_string);
     if let Some(b64) = s("dataBase64") {
         return open_read(app, json!({ "name": s("name").unwrap_or_default(), "dataBase64": b64 }));
@@ -158,7 +158,7 @@ pub(crate) fn foreign_set(read: &Value) -> (ForeignSet, ImportOptions) {
 /// equivalent") and `codes` by `key:N` / `mods:N`, through `importMatches.set`. A name match is keyed
 /// by the entry's name as the file writes it, which `set` supplies for each remember key.
 pub(crate) fn remember(
-    app: &mut VectorcraftApp,
+    app: &mut AddVectorApp,
     set: &ForeignSet,
     targets: &BTreeMap<String, Option<CommandRef>>,
     codes: &BTreeMap<String, Option<String>>,

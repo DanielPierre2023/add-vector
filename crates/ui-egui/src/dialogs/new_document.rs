@@ -1,4 +1,4 @@
-//! File → New: the framework's New Document dialog over VectorCraft's settings. The cards (Recent,
+//! File → New: the framework's New Document dialog over ADD Vector's settings. The cards (Recent,
 //! Saved and the built-in categories of `file.newPresets`) and the Preset Details rows (size and
 //! units, orientation, artboards, bleed, background contents, Advanced Options, More Settings and
 //! Manage Profiles) are this file's; the tabs, the card grid, the name field with Save Preset and
@@ -14,11 +14,11 @@
 //! (one in pixels, or a saved preset in the units it was saved in, keeps its units); units chosen in
 //! the Units list or set with `ui.dialog.set` stay when a card is picked.
 
+use add_vector_doc::{Background, ColorMode, Unit};
+use add_vector_engine::cmd::newdoc::{self, ArtboardLayout, DocSettings, MAX_ARTBOARDS, PreviewMode, RASTER_PPI};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::{Background, ColorMode, Unit};
-use vectorcraft_engine::cmd::newdoc::{self, ArtboardLayout, DocSettings, MAX_ARTBOARDS, PreviewMode, RASTER_PPI};
 
 use craft::behavior::{IconId, Mixed};
 use craft::ui::buttons::Button;
@@ -38,7 +38,7 @@ use craft::ui::sections::Section;
 use craft::ui::text::{LinkMode, LinkedFields, LinkedLayout, NumberField};
 
 use super::host::open_held;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// The fields `file.new` takes.
 const PARAMS: [&str; 14] = [
@@ -79,7 +79,7 @@ const RESET_PROFILE: &str = "profile.reset";
 const EDIT_PROFILE: &str = "profile.edit";
 /// The size fields' range, in points: the engine accepts a side up to the canvas less both bleeds.
 // PLAN: `newdoc::MAX_SIDE` and `MAX_SPACING` are private to the engine; the two constants repeat their values.
-const MAX_SIDE: f64 = vectorcraft_doc::MAX_COORD - 2.0 * vectorcraft_doc::setup::MAX_BLEED;
+const MAX_SIDE: f64 = add_vector_doc::MAX_COORD - 2.0 * add_vector_doc::setup::MAX_BLEED;
 const MIN_SIDE: f64 = 0.01;
 const MAX_SPACING: f64 = 1.0e5;
 
@@ -163,7 +163,7 @@ pub(crate) struct Setup {
 
 impl Setup {
     /// The setup the app's session gives now.
-    fn of(app: &VectorcraftApp) -> Self {
+    fn of(app: &AddVectorApp) -> Self {
         Self {
             untitled: app.session.peek_untitled().to_string(),
             profiles: newdoc::profile_names().map(|name| (name, app.session.new_doc_profile_customized(name))).collect(),
@@ -332,13 +332,13 @@ impl DocumentSettings for VcNewDocument {
                 .mode(LinkMode::Equal)
                 .layout(LinkedLayout::Columns)
                 .captions(captions)
-                .range(0.0..=vectorcraft_doc::setup::MAX_BLEED)
+                .range(0.0..=add_vector_doc::setup::MAX_BLEED)
                 .lengths(lengths)
                 .show(ui);
             if let Some(edited) = out.edit.events.committed().copied() {
                 for (side, part) in s.bleed.iter_mut().zip(edited) {
                     if let Mixed::Same(Some(b)) = part {
-                        *side = b.clamp(0.0, vectorcraft_doc::setup::MAX_BLEED);
+                        *side = b.clamp(0.0, add_vector_doc::setup::MAX_BLEED);
                     }
                 }
             }
@@ -548,7 +548,7 @@ fn manage_profiles(ui: &mut egui::Ui, setup: &Setup, action: &mut Option<String>
 }
 
 /// The category of the settings New Document opens on: the most recent, else Print.
-fn first_category(app: &VectorcraftApp) -> &'static str {
+fn first_category(app: &AddVectorApp) -> &'static str {
     if app.session.prefs.recent_new_docs.is_empty() { "Print" } else { "Recent" }
 }
 
@@ -556,7 +556,7 @@ fn first_category(app: &VectorcraftApp) -> &'static str {
 /// the category has none. The most recent entry keeps its size and takes Preferences › Units ›
 /// General, as the built-in presets do, unless it is in pixels or it is a saved preset in the units
 /// it was saved in.
-fn first_settings(app: &VectorcraftApp, category: &str) -> Option<VcNewDocument> {
+fn first_settings(app: &AddVectorApp, category: &str) -> Option<VcNewDocument> {
     let first = newdoc::category(&app.session, category)?.into_iter().next()?;
     // `file.new` reads a named preset in its own units, and names the entry Custom in others.
     let as_saved = newdoc::find(&app.session, &first.name).is_some_and(|p| p.units == first.units);
@@ -566,7 +566,7 @@ fn first_settings(app: &VectorcraftApp, category: &str) -> Option<VcNewDocument>
 }
 
 /// The settings New Document opens on.
-fn offered(app: &VectorcraftApp) -> VcNewDocument {
+fn offered(app: &AddVectorApp) -> VcNewDocument {
     first_settings(app, first_category(app)).unwrap_or_else(|| VcNewDocument {
         title: app.session.peek_untitled().to_string(),
         settings: DocSettings { units: app.session.default_units(), ..DocSettings::default() },
@@ -576,7 +576,7 @@ fn offered(app: &VectorcraftApp) -> VcNewDocument {
 
 /// Open New Document on the most recent settings (or Letter), named after the next untitled
 /// document, in Preferences › Units › General.
-pub fn open(app: &mut VectorcraftApp) {
+pub fn open(app: &mut AddVectorApp) {
     let Some(ctx) = app.ui_ctx.clone() else {
         app.status(tl!("There is no window to show New Document in."));
         return;
@@ -612,7 +612,7 @@ pub fn open(app: &mut VectorcraftApp) {
 /// (`file.newPresets.save` and `.delete`) and the Manage Profiles buttons (`file.newProfiles.reset`
 /// and `.edit`; an Edit that succeeds closes the dialog). A frame's second pass finds nothing: the
 /// dialog hands each request over once.
-pub(crate) fn pump(app: &mut VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn pump(app: &mut AddVectorApp, ctx: &egui::Context) {
     let Some(dialogs) = app.dialogs() else { return };
     let (presets, actions) = dialogs.with(|host| match host.get_mut::<HostedNewDocument<VcNewDocument>>() {
         Some(d) => {
@@ -669,7 +669,7 @@ enum PresetEdit {
 }
 
 /// Store `doc` as the preset `name`.
-fn save_preset(app: &mut VectorcraftApp, name: &str, doc: &VcNewDocument) -> Result<Value, String> {
+fn save_preset(app: &mut AddVectorApp, name: &str, doc: &VcNewDocument) -> Result<Value, String> {
     let mut p = params(app, doc);
     p.insert("name".into(), json!(name));
     p.remove("preset");
@@ -678,7 +678,7 @@ fn save_preset(app: &mut VectorcraftApp, name: &str, doc: &VcNewDocument) -> Res
 
 /// Run the Manage Profiles action `id` (`profile.reset:<name>` or `profile.edit:<name>`); true when
 /// it was an Edit that opened the profile, which closes New Document.
-fn profile_action(app: &mut VectorcraftApp, id: &str) -> bool {
+fn profile_action(app: &mut AddVectorApp, id: &str) -> bool {
     let Some((verb, name)) = id.split_once(':') else { return false };
     let command = match verb {
         RESET_PROFILE => "file.newProfiles.reset",
@@ -696,7 +696,7 @@ fn profile_action(app: &mut VectorcraftApp, id: &str) -> bool {
 
 /// Say in the status bar when `file.new`'s result `r` reports a profile it could not read, or
 /// color profiles its file carries that can't be used.
-fn report_profile(app: &mut VectorcraftApp, r: &Value) {
+fn report_profile(app: &mut AddVectorApp, r: &Value) {
     if let Some(e) = r.get("profileError") {
         let (name, reason) = (e["profile"].as_str().unwrap_or_default(), e["reason"].as_str().unwrap_or_default());
         app.status(format!("The {name} profile could not be read, so the new document has the default settings: {reason}"));
@@ -707,7 +707,7 @@ fn report_profile(app: &mut VectorcraftApp, r: &Value) {
 
 /// New Without Dialog (`file.newWithoutDialog`, Cmd+Alt+N): create the document [`open`] would
 /// offer, as its Create would, without showing the dialog. A dialog already open stays open.
-pub fn create_without_dialog(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub fn create_without_dialog(app: &mut AddVectorApp) -> Result<Value, String> {
     let p = params(app, &offered(app));
     let r = app.run("file.new", Value::Object(p))?;
     report_profile(app, &r);
@@ -715,7 +715,7 @@ pub fn create_without_dialog(app: &mut VectorcraftApp) -> Result<Value, String> 
 }
 
 /// The `file.new` params of `doc`.
-fn params(app: &VectorcraftApp, doc: &VcNewDocument) -> Map<String, Value> {
+fn params(app: &AddVectorApp, doc: &VcNewDocument) -> Map<String, Value> {
     let Value::Object(fields) = doc.value() else { return Map::new() };
     let mut p: Map<String, Value> = PARAMS.iter().filter_map(|k| Some((k.to_string(), fields.get(*k)?.clone()))).collect();
     // Only a preset `file.new` knows keeps its name; Custom and Recent entries made from none don't.
@@ -739,27 +739,27 @@ pub(crate) fn preset_name(name: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use crate::tests::panel_harness::Panel;
+    use add_vector_engine::Session;
     use craft::ui::contract::Role;
     use craft::ui::dialog::StackDialog;
     use egui::{Key, Modifiers};
     use serde_json::json;
-    use vectorcraft_engine::Session;
 
     use super::*;
 
     type Hosted = HostedNewDocument<VcNewDocument>;
 
     /// An app with a window context, so New Document has a host to open on.
-    fn app() -> VectorcraftApp {
-        crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()))
+    fn app() -> AddVectorApp {
+        crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()))
     }
 
-    fn ctx(app: &VectorcraftApp) -> egui::Context {
+    fn ctx(app: &AddVectorApp) -> egui::Context {
         app.ui_ctx.clone().unwrap()
     }
 
     /// The open dialog's fields, as `ui.dialog.get` lists them.
-    fn fields(app: &VectorcraftApp) -> Value {
+    fn fields(app: &AddVectorApp) -> Value {
         app.dialogs().unwrap().with(|h| h.get::<Hosted>().unwrap().json_fields().unwrap())
     }
 
@@ -946,7 +946,7 @@ mod tests {
     }
 
     /// Set a field of the open dialog, as `ui.dialog.set` does.
-    fn set(app: &VectorcraftApp, field: &str, value: Value) -> Result<(), String> {
+    fn set(app: &AddVectorApp, field: &str, value: Value) -> Result<(), String> {
         let ctx = ctx(app);
         app.dialogs().unwrap().with(|h| {
             let id = h.get::<Hosted>().unwrap().id();
@@ -955,7 +955,7 @@ mod tests {
     }
 
     /// Press Create: the dialog files its answer and the pump runs `file.new` with it.
-    fn create(app: &mut VectorcraftApp) {
+    fn create(app: &mut AddVectorApp) {
         let ctx = ctx(app);
         app.dialogs().unwrap().with(|h| h.confirm::<Hosted>(&ctx));
         crate::dialogs::host::pump(app, &ctx);
@@ -964,18 +964,18 @@ mod tests {
     }
 
     /// Create, then the new document's units.
-    fn create_units(app: &mut VectorcraftApp) -> Unit {
+    fn create_units(app: &mut AddVectorApp) -> Unit {
         create(app);
         assert!(app.dialogs().unwrap().with(|h| !h.is_open::<Hosted>()), "{:?}", app.ui.status);
         app.session.active().unwrap().doc.units
     }
 
-    fn general_units(app: &mut VectorcraftApp, units: &str) {
+    fn general_units(app: &mut AddVectorApp, units: &str) {
         app.run("prefs.set", json!({"key": "unitsGeneral", "value": units, "documentUnits": false})).unwrap();
     }
 
     /// The window's frames with the dialog open, laid out; the last frame's output.
-    fn laid_out(app: &mut VectorcraftApp) -> egui::FullOutput {
+    fn laid_out(app: &mut AddVectorApp) -> egui::FullOutput {
         let ctx = ctx(app);
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 900.0));
         let mut frame = |i: u32| {
@@ -1022,7 +1022,7 @@ mod tests {
     /// the built-in cards turn to the picked orientation (#2860).
     #[test]
     fn recent_cards_keep_the_orientation_they_were_made_in() {
-        let app = VectorcraftApp::new(Session::new(), Default::default());
+        let app = AddVectorApp::new(Session::new(), Default::default());
         let a3 = newdoc::find(&app.session, "A3").unwrap();
         let landscape = VcNewDocument::of(DocSettings { width: a3.height, height: a3.width, ..a3.clone() });
         let portrait = VcNewDocument::of(a3.clone());
@@ -1058,7 +1058,7 @@ mod tests {
         let st = app.session.active().unwrap();
         let rects: Vec<_> = st.doc.artboards.iter().map(|a| (a.rect.x0, a.rect.y0)).collect();
         assert_eq!(rects, [(0.0, 0.0), (3850.0, 0.0), (0.0, 2170.0), (3850.0, 2170.0)]);
-        assert_eq!(st.doc.setup.background, vectorcraft_doc::Background::White);
+        assert_eq!(st.doc.setup.background, add_vector_doc::Background::White);
         assert!(app.ui.view.pixel_preview, "Pixel preview mode");
         // Next time it opens on the document just made, named after the next untitled one.
         open(&mut app);
@@ -1074,7 +1074,7 @@ mod tests {
         let ctx = ctx(&app);
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 900.0));
         // Each frame gives the app's input once, as the hosts do.
-        let frame = |app: &mut VectorcraftApp, i: u32| {
+        let frame = |app: &mut AddVectorApp, i: u32| {
             let mut raw = egui::RawInput { time: Some(0.1 * f64::from(i)), screen_rect: Some(screen), ..Default::default() };
             app.adopt_context(&ctx);
             app.raw_input(&ctx, &mut raw);
@@ -1305,7 +1305,7 @@ mod tests {
         for code in ["en", "de", "fr", "el"] {
             for width in [800.0, 640.0, 540.0, 799.0, 801.0] {
                 let services = crate::Services { download: Some(Box::new(|_: &str, _: &[u8]| Ok(()))), ..Default::default() };
-                let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), services));
+                let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), services));
                 app.session.prefs.interface_language = code.into();
                 let lang = crate::i18n::Lang::from_code(code).unwrap();
                 crate::i18n::set_current(lang);
@@ -1317,7 +1317,7 @@ mod tests {
                 let size = vec2(width, 500.0);
                 let screen = Rect::from_min_size(Pos2::ZERO, size);
                 let mut time = 0.0;
-                let mut draw = |app: &mut VectorcraftApp, events| {
+                let mut draw = |app: &mut AddVectorApp, events| {
                     time += 0.25;
                     let out = crate::testing::app_frame(
                         app,

@@ -2,10 +2,10 @@
 //! mark its ICF box, em box, baseline, cap height, highest ascent and lowest descent, highest
 //! ascender and x-height, each shown or hidden by its button, at the size Zoom picks.
 //!
-//! The sample text, the zoom steps, the size at 100% and what each line measures are VectorCraft's
+//! The sample text, the zoom steps, the size at 100% and what each line measures are ADD Vector's
 //! own: the em box and ICF box are those of the face of the part that sets the sample's first Kanji
 //! (the Kanji part, or a custom set that holds that character)
-//! ([`vectorcraft_text::FontFace::ideographic_centre`], [`vectorcraft_text::FontFace::icf_margins`]),
+//! ([`add_vector_text::FontFace::ideographic_centre`], [`add_vector_text::FontFace::icf_margins`]),
 //! the cap height and x-height those of the face the Roman letters are drawn in, Max Ascent/Descent
 //! the highest ascent and lowest descent among the faces the sample is drawn in (fallback faces
 //! included), and Max Ascender the top of the sample's tallest glyph. Each takes its part's size,
@@ -15,6 +15,10 @@
 //! <https://help.adobe.com/archive/en_US/illustrator/cs4/illustrator_cs4_help.pdf#page=352>,
 //! <https://web.archive.org/web/20220911143322/https://helpx.adobe.com/pdf/cs6/illustrator_reference.pdf#page=348>.
 
+use add_vector_doc::{CharClass, CharStyle, CompositeClass, CompositeFont, FontHeightReference, TextObject};
+use add_vector_geom::kurbo::BezPath;
+use add_vector_geom::{Affine, Point};
+use add_vector_text::FontDb;
 use craft::theme::Srgba;
 use craft::ui::buttons::ToggleButton;
 use craft::ui::choice::Swatch;
@@ -26,10 +30,6 @@ use craft::ui::pickers::Select;
 use craft::ui::primitives::Revision;
 use egui::{Color32, Ui};
 use serde_json::{Map, Value, json};
-use vectorcraft_doc::{CharClass, CharStyle, CompositeClass, CompositeFont, FontHeightReference, TextObject};
-use vectorcraft_geom::kurbo::BezPath;
-use vectorcraft_geom::{Affine, Point};
-use vectorcraft_text::FontDb;
 
 /// The text the sample sets: two Kanji, two kana, two punctuation marks, a symbol, Roman letters
 /// with an ascender and a descender, and two numerals, then the first character of each custom set.
@@ -55,7 +55,7 @@ const PICTURE_KEY: u64 = 0;
 
 /// The name the sample lends the font under, so a name that is empty, being typed or shared with
 /// another font still draws.
-const NAME: &str = "VectorCraft Composite Sample";
+const NAME: &str = "ADD Vector Composite Sample";
 
 /// A line Show Sample can mark.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -222,7 +222,7 @@ pub(super) fn measure(f: &CompositeFont, size: f64) -> (BezPath, Heights) {
     let _lent = db.lend_composite_fonts(std::slice::from_ref(&font));
     let text = text(&font);
     let style = CharStyle { font_family: NAME.to_string(), size, ..Default::default() };
-    let layout = vectorcraft_text::layout(db, &TextObject::point(Point::ZERO, &text, style));
+    let layout = add_vector_text::layout(db, &TextObject::point(Point::ZERO, &text, style));
     let path = layout.to_bezpath();
     let classes = font.classes();
     // The face of character `c`'s part, the face layout draws it in (a fallback face when the part's
@@ -279,7 +279,7 @@ pub(super) fn measure(f: &CompositeFont, size: f64) -> (BezPath, Heights) {
 }
 
 thread_local! {
-    static RENDERER: std::cell::RefCell<vectorcraft_render::Renderer> = std::cell::RefCell::new(vectorcraft_render::Renderer::new());
+    static RENDERER: std::cell::RefCell<add_vector_render::Renderer> = std::cell::RefCell::new(add_vector_render::Renderer::new());
 }
 
 /// Show Sample's area under the table: the sample of `f` with the marks `fields` show, then a swatch
@@ -353,7 +353,7 @@ fn image(f: &CompositeFont, zoom: u64, marks: &[Mark], ppp: f32, ink: Color32) -
 }
 
 /// Draws a horizontal line `thickness` pixels thick from row `y` across `image`; a row outside it draws nothing.
-fn mark_line(image: &mut vectorcraft_render::Rendered, y: f32, thickness: usize, color: Color32) {
+fn mark_line(image: &mut add_vector_render::Rendered, y: f32, thickness: usize, color: Color32) {
     if !y.is_finite() || y < 0.0 {
         return;
     }
@@ -372,36 +372,36 @@ fn mark_line(image: &mut vectorcraft_render::Rendered, y: f32, thickness: usize,
 /// The sample of `f` set at `size` points in `ink`, its baseline `baseline` points down from the
 /// top, drawn by the renderer as the canvas draws type (color and bitmap glyphs in their own
 /// colors) into `px` pixels at `ppp` pixels per point.
-pub(super) fn draw(f: &CompositeFont, size: f64, baseline: f64, px: (u16, u16), ppp: f32, ink: Color32) -> vectorcraft_render::Rendered {
+pub(super) fn draw(f: &CompositeFont, size: f64, baseline: f64, px: (u16, u16), ppp: f32, ink: Color32) -> add_vector_render::Rendered {
     let (w, h) = px;
-    let mut doc = vectorcraft_doc::Document::new(f64::from(w) / f64::from(ppp), f64::from(h) / f64::from(ppp));
+    let mut doc = add_vector_doc::Document::new(f64::from(w) / f64::from(ppp), f64::from(h) / f64::from(ppp));
     let font = sample_font(f);
     let sample = text(&font);
     *doc.composite_fonts = vec![font];
     let [r, g, b, _] = ink.to_normalized_gamma_f32();
-    let fill = vectorcraft_color::Paint::solid(vectorcraft_color::Color::rgb(r, g, b));
+    let fill = add_vector_color::Paint::solid(add_vector_color::Color::rgb(r, g, b));
     let style = CharStyle { font_family: NAME.to_string(), size, fill, ..Default::default() };
     let t = TextObject::point(Point::new(INSET, baseline), &sample, style);
-    let node = std::sync::Arc::new(vectorcraft_doc::Node::new(doc.alloc_id(), vectorcraft_doc::NodeKind::Text(Box::new(t))));
+    let node = std::sync::Arc::new(add_vector_doc::Node::new(doc.alloc_id(), add_vector_doc::NodeKind::Text(Box::new(t))));
     let view = Affine::scale(f64::from(ppp));
-    let empty = || vectorcraft_render::Rendered { width: u32::from(w), height: u32::from(h), pixels: vec![0; usize::from(w) * usize::from(h) * 4] };
+    let empty = || add_vector_render::Rendered { width: u32::from(w), height: u32::from(h), pixels: vec![0; usize::from(w) * usize::from(h) * 4] };
     RENDERER.with(|r| r.borrow_mut().render_node(&doc, &node, w, h, view)).unwrap_or_else(empty)
 }
 
 #[cfg(test)]
 mod zoom_tests {
+    use add_vector_engine::Session;
     use craft::ui::contract::Role;
     use craft::ui::dialog::dialog_id;
     use egui::{Key, Modifiers, vec2};
-    use vectorcraft_engine::Session;
 
     use super::super::{KIND, open, with_dialog};
     use super::*;
-    use crate::VectorcraftApp;
+    use crate::AddVectorApp;
     use crate::tests::panel_harness::Panel;
 
     fn opened(width: f32) -> Panel {
-        let mut app = crate::testing::windowed(VectorcraftApp::new(Session::new(), Default::default()));
+        let mut app = crate::testing::windowed(AddVectorApp::new(Session::new(), Default::default()));
         app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
         let mut panel = Panel::new(app, crate::tests::picks::dialogs);
         panel.room(vec2(width, 1000.0));

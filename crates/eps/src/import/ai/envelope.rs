@@ -29,13 +29,13 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
-use kurbo::{Affine, BezPath, Point, Rect, Vec2};
-use vectorcraft_doc::live::{
+use add_vector_doc::live::{
     EnvelopeKind, EnvelopeOptions, GradientMesh, H_DOWN, H_LEFT, H_RIGHT, H_UP, PreserveShape, default_fidelity, envelope_content_boxes,
     envelope_content_boxes_with, envelope_margin_lengths, envelope_stroke_margin,
 };
-use vectorcraft_doc::{Appearance, Document, Effect, ImageBlob, LayerColor, Node, NodeId, NodeKind, PatternDef};
-use vectorcraft_geom::PathData;
+use add_vector_doc::{Appearance, Document, Effect, ImageBlob, LayerColor, Node, NodeId, NodeKind, PatternDef};
+use add_vector_geom::PathData;
+use kurbo::{Affine, BezPath, Point, Rect, Vec2};
 
 use super::obj::Obj;
 use crate::import::native::compare::{MAX_DIFFERENCE, MAX_SOLID_DIFFERENCE, compare_scale, differ, differ_in_colour, differ_on_black};
@@ -43,7 +43,7 @@ use crate::import::native::compare::{MAX_DIFFERENCE, MAX_SOLID_DIFFERENCE, compa
 /// The plugin that writes envelopes.
 pub(crate) const PLUGIN: &str = "Adobe Deform Plugin"; // brand-ok: the plugin name the files use
 /// The note for an envelope that keeps its drawn art.
-pub(crate) const DRAWN: &str = "an envelope VectorCraft couldn't read as a live envelope comes in as its drawn art";
+pub(crate) const DRAWN: &str = "an envelope ADD Vector couldn't read as a live envelope comes in as its drawn art";
 /// The note for an envelope of type, which keeps its drawn art with its type hidden (unless the
 /// text document gives the type nothing, which a note of its own then says).
 pub(crate) const TYPE_DRAWN: &str = "type in an envelope comes in as the envelope's drawn art, not as editable type";
@@ -169,13 +169,13 @@ fn half_stroked_box(content: &[Arc<Node>]) -> Option<Rect> {
                 let Some((_, ink)) = envelope_content_boxes_with(one, Affine::IDENTITY, blank) else { return acc };
                 // The characters' own strokes as the type's bounds with strokes measure them (they
                 // have no miter allowance there), and the strokes of its appearance along a side.
-                vectorcraft_geom::union_opt(acc, Some(grown(ink, t.char_stroke_outset().max(along(&n.appearance)))))
+                add_vector_geom::union_opt(acc, Some(grown(ink, t.char_stroke_outset().max(along(&n.appearance)))))
             }
             NodeKind::Group { children, clip: false } => {
                 let members = children.iter().fold(None, |acc, c| walk(c, acc, blank));
-                vectorcraft_geom::union_opt(acc, members.map(|b| grown(b, along(&n.appearance))))
+                add_vector_geom::union_opt(acc, members.map(|b| grown(b, along(&n.appearance))))
             }
-            _ => vectorcraft_geom::union_opt(acc, envelope_content_boxes_with(one, Affine::IDENTITY, blank).map(|(stroked, _)| stroked)),
+            _ => add_vector_geom::union_opt(acc, envelope_content_boxes_with(one, Affine::IDENTITY, blank).map(|(stroked, _)| stroked)),
         }
     }
     let blank = blank_type_box(content);
@@ -214,22 +214,22 @@ fn with_strokes(kind: &NodeKind) -> Option<NodeKind> {
 /// [`same_box`]).
 const PAINTED_SLACK: f64 = 1e-4;
 
-/// The box of what the pieces of type's outlines `outlines` ([`vectorcraft_effects::outline_text`])
+/// The box of what the pieces of type's outlines `outlines` ([`add_vector_effects::outline_text`])
 /// paint as an envelope with Distort Appearance bends them: each piece baked as the envelope bakes
-/// it ([`vectorcraft_effects::bake_type_appearance`]: geometry effects on its fills and strokes
+/// it ([`add_vector_effects::bake_type_appearance`]: geometry effects on its fills and strokes
 /// applied, so a stroke a Transform effect moves counts where it is moved to), measured by its
 /// visual bounds. Those are exact for miter joins (a tip counts where the miter limit keeps it) and
 /// round joins, and an upper bound for bevel joins, miters the limit cuts, width profiles and
 /// square-capped dashes; a contour of zero length, which paints nothing in the files' drawn art,
-/// doesn't count, even where VectorCraft draws it as the dot of a round or projecting cap. Effects
-/// on the type object itself are left out: VectorCraft applies them after the envelope bends the
+/// doesn't count, even where ADD Vector draws it as the dot of a round or projecting cap. Effects
+/// on the type object itself are left out: ADD Vector applies them after the envelope bends the
 /// type. `None` when nothing in it has bounds.
 fn painted_outlines(outlines: &Node) -> Option<Rect> {
     outlines.children().into_iter().flatten().fold(None, |acc, piece| {
-        let baked = vectorcraft_effects::bake_type_appearance(None, piece);
+        let baked = add_vector_effects::bake_type_appearance(None, piece);
         let baked = baked.as_ref().unwrap_or(piece);
         let painted = without_zero_length_contours(baked);
-        vectorcraft_geom::union_opt(acc, painted.as_ref().unwrap_or(baked).visual_bounds())
+        add_vector_geom::union_opt(acc, painted.as_ref().unwrap_or(baked).visual_bounds())
     })
 }
 
@@ -238,7 +238,7 @@ fn painted_outlines(outlines: &Node) -> Option<Rect> {
 /// empty, with no bounds. `None` when nothing changes.
 fn without_zero_length_contours(n: &Node) -> Option<Node> {
     if let Some(path) = n.path_data() {
-        let lone = |s: &vectorcraft_geom::SubPath| s.segment_count() == 0;
+        let lone = |s: &add_vector_geom::SubPath| s.segment_count() == 0;
         if !path.subpaths.iter().any(lone) {
             return None;
         }
@@ -275,14 +275,14 @@ fn painted_box(content: &[Arc<Node>]) -> Option<Rect> {
     /// `n`'s box, with type that draws nothing given its laid-out box only with `blank`.
     fn walk(n: &Arc<Node>, acc: Option<Rect>, blank: bool) -> Option<Rect> {
         match &n.kind {
-            NodeKind::Text(_) => vectorcraft_geom::union_opt(acc, vectorcraft_effects::outline_text(n).as_ref().and_then(painted_outlines)),
+            NodeKind::Text(_) => add_vector_geom::union_opt(acc, add_vector_effects::outline_text(n).as_ref().and_then(painted_outlines)),
             NodeKind::Group { children, clip: false } => {
                 let along = n.appearance.painted_strokes().map(|s| s.side_reach(true)).fold(0.0, f64::max);
                 let members = children.iter().fold(None, |acc, c| walk(c, acc, blank));
                 let grown = |r: Rect| if along.is_finite() && along > 0.0 { r.inflate(along, along) } else { r };
-                vectorcraft_geom::union_opt(acc, members.map(grown))
+                add_vector_geom::union_opt(acc, members.map(grown))
             }
-            _ => vectorcraft_geom::union_opt(
+            _ => add_vector_geom::union_opt(
                 acc,
                 envelope_content_boxes_with(std::slice::from_ref(n), Affine::IDENTITY, blank).map(|(stroked, _)| stroked),
             ),
@@ -371,7 +371,7 @@ pub(super) fn moved_onto(envelope: &Node, drawn: &Node) -> Option<NodeKind> {
     }
     // What it draws, measured as its drawn art is: the pieces in a group with its own appearance.
     let mut drew = envelope.clone();
-    drew.kind = NodeKind::Group { children: vectorcraft_render::expand_live(envelope).into_iter().map(Arc::new).collect(), clip: false };
+    drew.kind = NodeKind::Group { children: add_vector_render::expand_live(envelope).into_iter().map(Arc::new).collect(), clip: false };
     let (from, to) = (drew.visual_bounds()?, drawn.visual_bounds()?);
     let by = to.center() - from.center();
     let resized = (from.width() - to.width()).abs() + (from.height() - to.height()).abs();
@@ -410,7 +410,7 @@ fn warp(o: &Obj) -> Option<EnvelopeKind> {
         h: percent("DeformHoriz")?,
         v: percent("DeformVert")?,
         horizontal: !vertical,
-        version: vectorcraft_doc::live::WARP_NET,
+        version: add_vector_doc::live::WARP_NET,
     })
 }
 
@@ -645,8 +645,8 @@ fn alone(node: &Node, layer: NodeId, shared: &Shared<'_>) -> Document {
 /// black), those whose neighbours all differ too (where one draws something the other doesn't, not
 /// an edge drawn a little apart), and the pixels either inks. `None` when they can't be drawn.
 fn differing(live: &Document, drawn: &Document, region: Rect, scale: f64) -> Option<(usize, usize, usize)> {
-    let x = vectorcraft_render::Renderer::new().render_region(live, region, scale, false);
-    let y = vectorcraft_render::Renderer::new().render_region(drawn, region, scale, false);
+    let x = add_vector_render::Renderer::new().render_region(live, region, scale, false);
+    let y = add_vector_render::Renderer::new().render_region(drawn, region, scale, false);
     if x.width == 0 || x.height == 0 || x.width != y.width || x.height != y.height {
         return None;
     }
@@ -848,7 +848,7 @@ impl WarpedType {
         if slots.is_empty() {
             return Err(TypeKept::Type);
         }
-        let db = vectorcraft_text::FontDb::global();
+        let db = add_vector_text::FontDb::global();
         let (mut texts, mut hidden) = (HashMap::new(), vec![]);
         for (slot, look) in slots {
             let (id, mut text) = type_of(doc, slot).filter(|_| !look).ok_or(TypeKept::Type)?;
@@ -865,7 +865,7 @@ impl WarpedType {
             put_type(n, &texts);
             super::clip_by_type(n, &self.type_clips, &typed, &mut |_| ());
         }
-        // A warp that VectorCraft's own warp doesn't draw as its drawn art may still draw as the
+        // A warp that ADD Vector's own warp doesn't draw as its drawn art may still draw as the
         // grid the file saves for it: then it opens as a mesh envelope on that grid.
         let on_grid = if is_warp(&obj) { live_on_saved_grid(&obj, before.clone(), inner.clone(), scale) } else { None };
         // With Distort Appearance, a file's envelope may map its type from its glyphs grown by half
@@ -1043,8 +1043,8 @@ pub(super) fn drawn_alike(live: &Node, drawn: &Node, layer: NodeId, shared: &Sha
 /// [`drawn_alike`] for type under a Warp, compared over all that its effects draw, which can reach
 /// past its own box.
 pub(super) fn warped_alike(live: &Node, drawn: &Node, layer: NodeId, shared: &Shared<'_>, page: Option<Rect>, spent: &mut Spent) -> bool {
-    let reach = vectorcraft_render::effect_bounds(&alone(live, layer, shared).symbol_boxes(), live);
-    alike_within(live, drawn, vectorcraft_geom::union_opt(live.visual_bounds(), reach), layer, shared, page, spent)
+    let reach = add_vector_render::effect_bounds(&alone(live, layer, shared).symbol_boxes(), live);
+    alike_within(live, drawn, add_vector_geom::union_opt(live.visual_bounds(), reach), layer, shared, page, spent)
 }
 
 /// [`drawn_alike`], with `live` measured as `reach`.
@@ -1110,8 +1110,8 @@ fn paints(n: &Node, depth: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vectorcraft_color::{Color, Paint};
-    use vectorcraft_doc::{AppearanceItem, CharStyle, LineCap, LineJoin, StrokeLayer, TextObject};
+    use add_vector_color::{Color, Paint};
+    use add_vector_doc::{AppearanceItem, CharStyle, LineCap, LineJoin, StrokeLayer, TextObject};
 
     /// An envelope of `content` with Distort Appearance, on a flat one-patch mesh.
     fn envelope_of(content: Vec<Arc<Node>>) -> NodeKind {
@@ -1149,7 +1149,7 @@ mod tests {
         let mut appearance = (*n.appearance).clone();
         appearance.items.clear();
         if let Some(o) = opacity {
-            appearance.items.push(AppearanceItem::Fill(vectorcraft_doc::FillLayer::new(Paint::solid(Color::BLACK))));
+            appearance.items.push(AppearanceItem::Fill(add_vector_doc::FillLayer::new(Paint::solid(Color::BLACK))));
             n.opacity = o;
         }
         n.appearance = appearance.into();
@@ -1186,7 +1186,7 @@ mod tests {
     /// miter join may at a corner.
     #[test]
     fn stroked_type_is_tried_mapped_from_its_glyphs_grown_by_half_its_stroke() {
-        vectorcraft_text::register_envelope_ink();
+        add_vector_text::register_envelope_ink();
         let mut text = type_node(1, CharStyle::default());
         let mut appearance = (*text.appearance).clone();
         appearance.items.push(AppearanceItem::Stroke(mitred()));
@@ -1202,7 +1202,7 @@ mod tests {
     /// turned and stretched as well as upright.
     #[test]
     fn type_with_a_character_stroke_is_tried_mapped_from_its_bounds_with_strokes() {
-        vectorcraft_text::register_envelope_ink();
+        add_vector_text::register_envelope_ink();
         let style = CharStyle { stroke: Paint::solid(Color::BLACK), stroke_width: 4.0, ..CharStyle::default() };
         for xf in [
             Affine::IDENTITY,
@@ -1222,7 +1222,7 @@ mod tests {
     /// A stroke on a group's own appearance round type grows the box by half its weight too.
     #[test]
     fn a_stroke_on_a_group_of_type_grows_the_box_by_half_its_weight() {
-        vectorcraft_text::register_envelope_ink();
+        add_vector_text::register_envelope_ink();
         let mut group = Node::new(NodeId(2), NodeKind::Group { children: vec![Arc::new(type_node(1, CharStyle::default()))], clip: false });
         let mut appearance = (*group.appearance).clone();
         appearance.items.push(AppearanceItem::Stroke(mitred()));
@@ -1235,13 +1235,13 @@ mod tests {
     /// Is the font type takes by default installed? Type that must draw as itself is tested only
     /// where it is: the tests below measure its glyphs.
     fn default_font() -> bool {
-        vectorcraft_text::FontDb::global().has_family(&CharStyle::default().font_family)
+        add_vector_text::FontDb::global().has_family(&CharStyle::default().font_family)
     }
 
     /// The bounds margin of the candidate mapping from what `content` paints, for an envelope of it,
     /// type measured by its glyphs as the import measures it; `None` where there is none.
     fn painted_candidate(content: Vec<Arc<Node>>) -> Option<[f32; 4]> {
-        vectorcraft_text::register_envelope_ink();
+        add_vector_text::register_envelope_ink();
         let kind = envelope_of(content);
         match as_painted(&kind, &painted_of(&kind)?) {
             Some(NodeKind::Envelope { options, .. }) => Some(options.bounds_margin),
@@ -1267,7 +1267,7 @@ mod tests {
 
     /// The geometric box of `content`, type measured by its glyphs as the import measures it.
     fn glyphs_of(content: &[Arc<Node>]) -> (Rect, Rect) {
-        vectorcraft_text::register_envelope_ink();
+        add_vector_text::register_envelope_ink();
         envelope_content_boxes(content, Affine::IDENTITY).unwrap()
     }
 
@@ -1278,10 +1278,10 @@ mod tests {
         use kurbo::Shape;
         let mut out: Option<Rect> = None;
         for n in content {
-            let outlines = vectorcraft_effects::outline_text(n).unwrap();
+            let outlines = add_vector_effects::outline_text(n).unwrap();
             for piece in outlines.children().unwrap() {
                 let bp = piece.stroke_path().unwrap();
-                out = vectorcraft_geom::union_opt(out, Some(bp.bounding_box()));
+                out = add_vector_geom::union_opt(out, Some(bp.bounding_box()));
                 for s in piece.appearance.painted_strokes() {
                     let join = match s.join {
                         LineJoin::Miter => kurbo::Join::Miter,
@@ -1290,7 +1290,7 @@ mod tests {
                     };
                     let stroke = kurbo::Stroke::new(s.width).with_join(join).with_miter_limit(s.miter_limit);
                     let outline = kurbo::stroke(bp.iter(), &stroke, &kurbo::StrokeOpts::default(), 1e-4);
-                    out = vectorcraft_geom::union_opt(out, Some(outline.bounding_box()));
+                    out = add_vector_geom::union_opt(out, Some(outline.bounding_box()));
                 }
             }
         }
@@ -1376,7 +1376,7 @@ mod tests {
         }
         let style = CharStyle { stroke: Paint::solid(Color::BLACK), stroke_width: 4.0, stroke_join: LineJoin::Round, ..CharStyle::default() };
         let content = vec![Arc::new(type_node(1, style))];
-        vectorcraft_text::register_envelope_ink();
+        add_vector_text::register_envelope_ink();
         assert!(with_strokes(&envelope_of(content.clone())).is_some());
         assert_eq!(painted_candidate(content), None);
     }
@@ -1398,7 +1398,7 @@ mod tests {
         let mut stroke = StrokeLayer::new(Paint::solid(Color::BLACK), 2.0);
         (stroke.join, stroke.cap) = (LineJoin::Round, LineCap::Round);
         let mut appearance = Appearance::default();
-        appearance.items.push(AppearanceItem::Fill(vectorcraft_doc::FillLayer::new(Paint::solid(Color::BLACK))));
+        appearance.items.push(AppearanceItem::Fill(add_vector_doc::FillLayer::new(Paint::solid(Color::BLACK))));
         appearance.items.push(AppearanceItem::Stroke(stroke));
         let piece = Node::path(NodeId(1), PathData::from_bezpath(&bp), appearance);
         let outlines = Node::group(NodeId(2), vec![Arc::new(piece)]);
@@ -1412,7 +1412,7 @@ mod tests {
         let mut stroke = StrokeLayer::new(Paint::solid(Color::BLACK), 2.0);
         (stroke.join, stroke.cap) = (LineJoin::Round, LineCap::Round);
         let mut appearance = Appearance::default();
-        appearance.items.push(AppearanceItem::Fill(vectorcraft_doc::FillLayer::new(Paint::solid(Color::BLACK))));
+        appearance.items.push(AppearanceItem::Fill(add_vector_doc::FillLayer::new(Paint::solid(Color::BLACK))));
         appearance.items.push(AppearanceItem::Stroke(stroke));
         let mut square = BezPath::new();
         square.move_to((10.0, 10.0));
@@ -1436,7 +1436,7 @@ mod tests {
     #[test]
     fn type_that_draws_nothing_adds_no_box_to_the_stroked_boxes() {
         use kurbo::Shape;
-        vectorcraft_text::register_envelope_ink();
+        add_vector_text::register_envelope_ink();
         let mut stroke = StrokeLayer::new(Paint::solid(Color::BLACK), 4.0);
         (stroke.join, stroke.cap) = (LineJoin::Round, LineCap::Round);
         let mut appearance = Appearance::default();

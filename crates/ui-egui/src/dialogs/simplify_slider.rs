@@ -3,16 +3,18 @@
 //! which opens the Simplify dialog at the slider's tolerance. While the strip is open, the canvas
 //! previews `object.path.simplify {level}`; Enter or a click outside the strip keeps the result as
 //! one undo step, and Escape puts the paths back. The slider opens at Auto-Simplify's level for
-//! the selection (`vectorcraft_engine::auto_simplify_level`), so the canvas first shows the
+//! the selection (`add_vector_engine::auto_simplify_level`), so the canvas first shows the
 //! auto-simplified paths, as the Simplify help page describes
 //! (https://helpx.adobe.com/illustrator/desktop/draw-shapes-and-paths/modify-paths/manually-simplify-paths.html).
-//! `vectorcraft_pathops::simplify_level_tolerance` maps levels to tolerances.
+//! `add_vector_pathops::simplify_level_tolerance` maps levels to tolerances.
 //!
 //! The strip ([`Strip`]) is shared with Object › Path › Smooth's slider (`smooth_slider`) through
 //! [`StripKind`]. The canvas body calls [`show`] once per frame.
 
 // PLAN: the framework paths below (`craft_ui_widgets`, `craft_ui_contract`, `craft_behavior`) and
 // `LivePreview`'s module are assumed; no app file imports them yet.
+use add_vector_engine::{SIMPLIFY_LEVEL, SMOOTH_AUTO_LEVEL, auto_simplify_level, simplify_level_tolerance};
+use add_vector_geom::Rect;
 use craft::behavior::overlay::{Align, Side};
 use craft::behavior::{CanvasView, IconId};
 use craft::ui::buttons::IconButton;
@@ -26,11 +28,9 @@ use craft::ui::runtime::overlay::CloseReason;
 use craft::ui::value_drag::Slider;
 use egui::{Pos2, Rect as ScreenRect};
 use serde_json::{Value, json};
-use vectorcraft_engine::{SIMPLIFY_LEVEL, SMOOTH_AUTO_LEVEL, auto_simplify_level, simplify_level_tolerance};
-use vectorcraft_geom::Rect;
 
 use super::preview::LivePreview;
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 
 /// Which command a slider strip previews.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,11 +101,11 @@ pub(crate) struct Strip {
 }
 
 impl Strip {
-    fn in_source(&self, app: &VectorcraftApp) -> bool {
+    fn in_source(&self, app: &AddVectorApp) -> bool {
         self.document == app.session.active().map(|doc| (doc.uid, doc.reverts))
     }
 
-    fn cancel(self, app: &mut VectorcraftApp) {
+    fn cancel(self, app: &mut AddVectorApp) {
         if self.in_source(app)
             && app.session.active().and_then(|doc| doc.interaction.as_ref()?.preview.as_ref()).is_some_and(|(cmd, _)| cmd == self.kind.cmd())
         {
@@ -128,7 +128,7 @@ impl Strip {
 
 /// The level a strip of `kind` opens at: Auto-Simplify's for the selection (or [`SIMPLIFY_LEVEL`]
 /// without a document), or Auto-Smooth's.
-pub(crate) fn opening_level(app: &VectorcraftApp, kind: StripKind) -> f64 {
+pub(crate) fn opening_level(app: &AddVectorApp, kind: StripKind) -> f64 {
     match kind {
         StripKind::Simplify => auto_simplify_level(&app.session).unwrap_or(SIMPLIFY_LEVEL),
         StripKind::Smooth => SMOOTH_AUTO_LEVEL,
@@ -136,7 +136,7 @@ pub(crate) fn opening_level(app: &VectorcraftApp, kind: StripKind) -> f64 {
 }
 
 /// Opens the strip of `kind`, replacing (and cancelling the preview of) one that is open.
-pub(crate) fn open(app: &mut VectorcraftApp, kind: StripKind) {
+pub(crate) fn open(app: &mut AddVectorApp, kind: StripKind) {
     if let Some(old) = app.object_dialogs.strip.take() {
         old.cancel(app);
     }
@@ -153,12 +153,12 @@ pub(crate) fn open(app: &mut VectorcraftApp, kind: StripKind) {
 }
 
 /// Whether the Simplify slider is open.
-pub(crate) fn showing(app: &VectorcraftApp) -> bool {
+pub(crate) fn showing(app: &AddVectorApp) -> bool {
     showing_of(app, StripKind::Simplify)
 }
 
 /// Whether the strip of `kind` is open.
-pub(super) fn showing_of(app: &VectorcraftApp, kind: StripKind) -> bool {
+pub(super) fn showing_of(app: &AddVectorApp, kind: StripKind) -> bool {
     app.object_dialogs.strip.as_ref().is_some_and(|s| s.kind == kind)
 }
 
@@ -169,12 +169,12 @@ fn not_open(kind: StripKind) -> String {
 
 /// Auto-Simplify (`ui.simplifyAuto`): the open slider moves to the level `object.path.simplify
 /// {auto: true}` picks for the selection, and the canvas previews it → {level}.
-pub(crate) fn auto(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn auto(app: &mut AddVectorApp) -> Result<Value, String> {
     auto_of(app, StripKind::Simplify)
 }
 
 /// The auto button of the strip of `kind`.
-pub(super) fn auto_of(app: &mut VectorcraftApp, kind: StripKind) -> Result<Value, String> {
+pub(super) fn auto_of(app: &mut AddVectorApp, kind: StripKind) -> Result<Value, String> {
     if !showing_of(app, kind) {
         return Err(not_open(kind));
     }
@@ -195,7 +195,7 @@ pub(super) fn auto_of(app: &mut VectorcraftApp, kind: StripKind) -> Result<Value
 
 /// More Options (`ui.simplifyMoreOptions`): the Simplify dialog takes the slider's place, at the
 /// slider's tolerance → {tolerance}.
-pub(crate) fn more_options(app: &mut VectorcraftApp) -> Result<Value, String> {
+pub(crate) fn more_options(app: &mut AddVectorApp) -> Result<Value, String> {
     if !showing_of(app, StripKind::Simplify) {
         return Err(not_open(StripKind::Simplify));
     }
@@ -205,7 +205,7 @@ pub(crate) fn more_options(app: &mut VectorcraftApp) -> Result<Value, String> {
     }
     let tolerance = simplify_level_tolerance(strip.level());
     strip.cancel(app);
-    // PLAN: assumed `path_ops::open_simplify(app: &mut VectorcraftApp, tolerance: f64)` returning `()`.
+    // PLAN: assumed `path_ops::open_simplify(app: &mut AddVectorApp, tolerance: f64)` returning `()`.
     super::path_ops::open_simplify(app, tolerance);
     Ok(json!({ "tolerance": tolerance }))
 }
@@ -227,7 +227,7 @@ fn anchor_rect(view: &CanvasView, bounds: Option<Rect>) -> ScreenRect {
 
 /// Shows the open strip as a popover on the canvas and runs its preview; called once per frame by
 /// the canvas body.
-pub(crate) fn show(app: &mut VectorcraftApp, ui: &mut egui::Ui, view: &CanvasView) {
+pub(crate) fn show(app: &mut AddVectorApp, ui: &mut egui::Ui, view: &CanvasView) {
     let Some(mut strip) = app.object_dialogs.strip.take() else { return };
     if !strip.in_source(app) {
         return;

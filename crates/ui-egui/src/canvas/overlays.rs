@@ -4,6 +4,7 @@
 //! `show` runs once per pass from `tool_adapter::run`, after the tool host took the pass's input, so the list
 //! it shows is the one the tool just updated. None of these controls takes a press.
 
+use add_vector_tools::Overlay;
 use craft::behavior::{CanvasView, HitLevel, HitPriority, HitShape, PartKey, Sense};
 use craft::draw::ui::{HandleStyle, PathOptionsSettings};
 use craft::ui::canvas::{CanvasSpace, canvas_space, hud};
@@ -13,10 +14,9 @@ use craft::ui::primitives::{Dashes, DataWidth, Draw, PaintShape, StrokeWidth, Te
 use craft::ui::runtime::env::Label;
 use craft::ui::style::{ComponentStyle, DataColor, Metrics, StyleColor, StyleCx, TypeRole, UiTokens};
 use egui::{Color32, CornerRadius, Pos2, Rect as ScreenRect, Response, Vec2};
-use vectorcraft_tools::Overlay;
 
 use super::artboards::names_an_artboard;
-use super::{VectorcraftApp, tool_adapter};
+use super::{AddVectorApp, tool_adapter};
 
 /// The part key of a hover tip's disc.
 const TIP: PartKey = PartKey::new("tip");
@@ -30,7 +30,7 @@ const BADGE_OFFSET: Vec2 = Vec2::new(14.0, 14.0);
 
 /// Shows `overlays` (the session's list, read after the tool host ran) over `extra` (the thread and gap overlays),
 /// on the canvas of `space`. The extras lie under the tool's own marks.
-pub(super) fn show(app: &VectorcraftApp, ui: &mut egui::Ui, space: &CanvasSpace, overlays: &[Overlay], extra: &[Overlay]) {
+pub(super) fn show(app: &AddVectorApp, ui: &mut egui::Ui, space: &CanvasSpace, overlays: &[Overlay], extra: &[Overlay]) {
     let rect = space.view.rect;
     let options = super::selection::path_options(&app.session.prefs);
     let quiet = tool_adapter::in_gesture(app, ui.ctx()) || tool_adapter::view_tool_held(app);
@@ -92,7 +92,7 @@ fn badge_rule(enclosed: bool) -> (String, String) {
 }
 
 /// Where the rule badge of a marquee whose pointer is at `pointer` is placed: beside it, kept inside the canvas.
-fn badge_at(view: &CanvasView, pointer: vectorcraft_geom::Point) -> Pos2 {
+fn badge_at(view: &CanvasView, pointer: add_vector_geom::Point) -> Pos2 {
     let wanted = view.to_screen(pointer) + BADGE_OFFSET;
     let rect = view.rect;
     Pos2::new(wanted.x.clamp(rect.min.x, rect.max.x), wanted.y.clamp(rect.min.y, rect.max.y))
@@ -272,13 +272,13 @@ fn stroke_run(
 /// The part inside `clip` of the screen line that `view` draws from document point `a` to `b`, with how far along the
 /// whole line that part starts, in points. The line is clipped in `f64`, so a line millions of points long keeps its
 /// part on the canvas. None when no part of it is inside `clip`, or when an end does not map to a finite point.
-fn visible_run(view: &CanvasView, a: vectorcraft_geom::Point, b: vectorcraft_geom::Point, clip: ScreenRect) -> Option<([Pos2; 2], f64)> {
+fn visible_run(view: &CanvasView, a: add_vector_geom::Point, b: add_vector_geom::Point, clip: ScreenRect) -> Option<([Pos2; 2], f64)> {
     let affine = view.affine();
     let (a, b) = (affine * a, affine * b);
     if !(a.is_finite() && b.is_finite()) {
         return None;
     }
-    let screen = |p: vectorcraft_geom::Point| Pos2::new(p.x as f32, p.y as f32);
+    let screen = |p: add_vector_geom::Point| Pos2::new(p.x as f32, p.y as f32);
     // Halved, so ends near the largest `f64` do not overflow.
     let half = b.to_vec2() * 0.5 - a.to_vec2() * 0.5;
     let length = half.hypot();
@@ -291,9 +291,9 @@ fn visible_run(view: &CanvasView, a: vectorcraft_geom::Point, b: vectorcraft_geo
     // precision when the line's ends are far off.
     // That point is found from the line's distance to the middle, taken from the cross product of its ends, so a line
     // whose ends are far off and not on one diagonal keeps its place on the canvas.
-    let c = vectorcraft_geom::Point::new(f64::from(clip.center().x), f64::from(clip.center().y));
+    let c = add_vector_geom::Point::new(f64::from(clip.center().x), f64::from(clip.center().y));
     let offset = (half.cross(c.to_vec2()) + 2.0 * exact_cross(a.to_vec2() * 0.5, b.to_vec2() * 0.5)) / length;
-    let origin = if offset.is_finite() { c - vectorcraft_geom::Vec2::new(-u.y, u.x) * offset } else { a + u * (c - a).dot(u) };
+    let origin = if offset.is_finite() { c - add_vector_geom::Vec2::new(-u.y, u.x) * offset } else { a + u * (c - a).dot(u) };
     let (mut s0, mut s1) = ((a - origin).dot(u), (b - origin).dot(u));
     let start = s0;
     let axes = [(origin.x, u.x, f64::from(clip.left()), f64::from(clip.right())), (origin.y, u.y, f64::from(clip.top()), f64::from(clip.bottom()))];
@@ -316,7 +316,7 @@ fn visible_run(view: &CanvasView, a: vectorcraft_geom::Point, b: vectorcraft_geo
 
 /// `p.x * q.y - p.y * q.x`, with the rounding error of the second product added back (Kahan's method), so two far-off
 /// points whose products nearly cancel keep the small difference between them.
-fn exact_cross(p: vectorcraft_geom::Vec2, q: vectorcraft_geom::Vec2) -> f64 {
+fn exact_cross(p: add_vector_geom::Vec2, q: add_vector_geom::Vec2) -> f64 {
     let w = p.y * q.x;
     let error = (-p.y).mul_add(q.x, w);
     p.x.mul_add(q.y, -w) + error

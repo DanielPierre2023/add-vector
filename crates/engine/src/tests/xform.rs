@@ -1,11 +1,11 @@
 //! Transform & utility tools driven through `Session::pointer`, and their commands.
 
+use add_vector_color::{Color, Paint};
+use add_vector_doc::{Appearance, Node};
+use add_vector_geom::{Point, Rect, Vec2, shapes};
+use add_vector_tools::distort::perspective::{self as persp, Plane};
+use add_vector_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 use serde_json::json;
-use vectorcraft_color::{Color, Paint};
-use vectorcraft_doc::{Appearance, Node};
-use vectorcraft_geom::{Point, Rect, Vec2, shapes};
-use vectorcraft_tools::distort::perspective::{self as persp, Plane};
-use vectorcraft_tools::{Mods, PointerEvent, PointerKind, ToolKey};
 
 use crate::tests_large_edits::{soon, undo_gives_back};
 use crate::tests_persp_select::{bounds_of, grid, persp_session, plane_pts};
@@ -921,18 +921,18 @@ fn distort_perspective_midpoint_is_projective() {
 /// A 2 × 2 px image placed at (0, 0)–(100, 100), selected.
 fn placed_image(s: &mut Session) -> NodeId {
     s.edit("Place", |d, sel| {
-        d.images.insert("pic".into(), vectorcraft_doc::ImageBlob::png(vec![]));
+        d.images.insert("pic".into(), add_vector_doc::ImageBlob::png(vec![]));
         let id = d.alloc_id();
-        let im = vectorcraft_doc::ImageObject {
+        let im = add_vector_doc::ImageObject {
             key: "pic".into(),
             width: 2,
             height: 2,
-            xf: vectorcraft_geom::Affine::scale(50.0),
+            xf: add_vector_geom::Affine::scale(50.0),
             link: None,
             placement: Default::default(),
             pixels: None,
         };
-        d.insert(d.default_layer(), 0, Node::new(id, vectorcraft_doc::NodeKind::Image(Box::new(im))))?;
+        d.insert(d.default_layer(), 0, Node::new(id, add_vector_doc::NodeKind::Image(Box::new(im))))?;
         sel.set([id]);
         Ok(id)
     })
@@ -981,9 +981,9 @@ fn distort_puts_an_images_corners_on_the_handles() {
     let img = placed_image(&mut s);
     s.execute("object.distort", &json!({ "corners": [[40, 0], [60, 0], [100, 100], [0, 100]] })).unwrap();
     let doc = &s.doc().unwrap().doc;
-    let opt = vectorcraft_doc::hit::HitOptions::default();
-    assert_eq!(vectorcraft_doc::hit::hit_test(doc, Point::new(50.0, 50.0), opt).map(|h| h.leaf), Some(img));
-    assert_eq!(vectorcraft_doc::hit::hit_test(doc, Point::new(5.0, 10.0), opt).map(|h| h.leaf), None);
+    let opt = add_vector_doc::hit::HitOptions::default();
+    assert_eq!(add_vector_doc::hit::hit_test(doc, Point::new(50.0, 50.0), opt).map(|h| h.leaf), Some(img));
+    assert_eq!(add_vector_doc::hit::hit_test(doc, Point::new(5.0, 10.0), opt).map(|h| h.leaf), None);
 }
 
 /// Distorted together with a path, the image's corners and the path's anchors follow one warp.
@@ -1033,7 +1033,7 @@ fn distort_refuses_a_folded_image_and_crop_and_trace_refuse_a_distorted_one() {
     assert_eq!(s.doc().unwrap().doc, before);
     assert_eq!(undo_len(&s), undo);
     // A small shape near the edge of the canvas is still distorted.
-    let o = vectorcraft_doc::MAX_COORD - 2.0;
+    let o = add_vector_doc::MAX_COORD - 2.0;
     let far = [[o, o], [o + 1.0, o], [o + 0.2130712, o + 1.0], [o, o + 1.0]];
     s.execute("object.distort", &json!({ "from": [0, 0, 100, 100], "corners": far })).unwrap();
     assert!(s.doc().unwrap().doc.node(img).unwrap().is_distorted_image());
@@ -1047,7 +1047,7 @@ fn distort_refuses_a_folded_image_and_crop_and_trace_refuse_a_distorted_one() {
         ("object.mesh.create", json!({})),
         (
             "file.place",
-            json!({"replace": true, "name": "b.png", "dataBase64": vectorcraft_format::base64_encode(&crate::tests_links::png(2, 2, [0, 0, 255]))}),
+            json!({"replace": true, "name": "b.png", "dataBase64": add_vector_format::base64_encode(&crate::tests_links::png(2, 2, [0, 0, 255]))}),
         ),
     ] {
         let e = s.execute(cmd, &params).unwrap_err().to_string();
@@ -1057,10 +1057,10 @@ fn distort_refuses_a_folded_image_and_crop_and_trace_refuse_a_distorted_one() {
     assert!(s.doc().unwrap().doc.node(img).unwrap().is_distorted_image());
     assert_eq!(undo_len(&s), undo + 1);
     // Type replaces a distorted image by its bounds, which the corners give: not refused.
-    let text = json!({"replace": true, "name": "note.txt", "dataBase64": vectorcraft_format::base64_encode(b"Hello")});
+    let text = json!({"replace": true, "name": "note.txt", "dataBase64": add_vector_format::base64_encode(b"Hello")});
     let out = s.execute("file.place", &text).unwrap();
     let id = NodeId(out["ids"][0].as_u64().unwrap());
-    assert!(matches!(s.doc().unwrap().doc.node(id).unwrap().kind, vectorcraft_doc::NodeKind::Text(_)));
+    assert!(matches!(s.doc().unwrap().doc.node(id).unwrap().kind, add_vector_doc::NodeKind::Text(_)));
 }
 
 /// Create Gradient Mesh on a path and a distorted image converts the path and names the image it
@@ -1157,9 +1157,9 @@ fn a_transform_after_a_warp_moves_a_distorted_image_once() {
         let mut images = None;
         for layer in &s.doc().unwrap().doc.layers {
             layer.walk(&mut |n| {
-                if let vectorcraft_doc::NodeKind::Image(im) = &n.kind {
-                    let r = im.xf.transform_rect_bbox(vectorcraft_geom::Rect::new(0.0, 0.0, f64::from(im.width), f64::from(im.height)));
-                    images = Some(images.map_or(r, |b: vectorcraft_geom::Rect| b.union(r)));
+                if let add_vector_doc::NodeKind::Image(im) = &n.kind {
+                    let r = im.xf.transform_rect_bbox(add_vector_geom::Rect::new(0.0, 0.0, f64::from(im.width), f64::from(im.height)));
+                    images = Some(images.map_or(r, |b: add_vector_geom::Rect| b.union(r)));
                 }
             });
         }
@@ -1191,8 +1191,8 @@ fn a_distorted_image_saves_and_reads_back() {
     let img = placed_image(&mut s);
     s.execute("object.distort", &json!({ "corners": [[40, 0], [60, 0], [100, 100], [0, 100]] })).unwrap();
     let doc = &s.doc().unwrap().doc;
-    let bytes = vectorcraft_format::save(doc, false);
-    let back = vectorcraft_format::load(&bytes).unwrap();
+    let bytes = add_vector_format::save(doc, false);
+    let back = add_vector_format::load(&bytes).unwrap();
     assert_eq!(back.node(img).unwrap().image_corners(), doc.node(img).unwrap().image_corners());
     assert!(back.node(img).unwrap().is_distorted_image());
     assert!(String::from_utf8_lossy(&bytes).contains("image_quad"));
@@ -1200,15 +1200,15 @@ fn a_distorted_image_saves_and_reads_back() {
     let mut plain = session();
     let img = placed_image(&mut plain);
     let doc = &plain.doc().unwrap().doc;
-    let bytes = vectorcraft_format::save(doc, false);
+    let bytes = add_vector_format::save(doc, false);
     assert!(!String::from_utf8_lossy(&bytes).contains("image_quad"));
-    let back = vectorcraft_format::load(&bytes).unwrap();
+    let back = add_vector_format::load(&bytes).unwrap();
     assert_eq!(back.node(img), doc.node(img));
     // Corners in a file that fold the image over leave it placed by its transform.
     let mut bad = (**doc).clone();
     bad.node_mut(img).unwrap().extras_mut().image_quad =
         Some(Box::new([(0.0, 0.0), (100.0, 0.0), (0.0, 100.0), (100.0, 100.0)].map(|(x, y)| Point::new(x, y))));
-    let back = vectorcraft_format::load(&vectorcraft_format::save(&bad, false)).unwrap();
+    let back = add_vector_format::load(&add_vector_format::save(&bad, false)).unwrap();
     assert!(!back.node(img).unwrap().is_distorted_image());
     assert_corners(back.node(img).unwrap().image_corners().unwrap(), [(0.0, 0.0), (100.0, 0.0), (100.0, 100.0), (0.0, 100.0)]);
 }
@@ -1263,7 +1263,7 @@ fn rasterize_draws_a_distorted_image_between_its_corners() {
     let mut png = std::io::Cursor::new(vec![]);
     image::RgbaImage::from_pixel(2, 2, image::Rgba([255, 0, 0, 255])).write_to(&mut png, image::ImageFormat::Png).unwrap();
     s.edit("Pixels", |d, _| {
-        d.images.insert("pic".into(), vectorcraft_doc::ImageBlob::png(png.into_inner()));
+        d.images.insert("pic".into(), add_vector_doc::ImageBlob::png(png.into_inner()));
         Ok(())
     })
     .unwrap();
@@ -1274,7 +1274,7 @@ fn rasterize_draws_a_distorted_image_between_its_corners() {
     let id = NodeId(out["id"].as_u64().unwrap());
     let n = d.node(id).unwrap();
     assert!(!n.is_distorted_image());
-    let vectorcraft_doc::NodeKind::Image(im) = &n.kind else { panic!("an image") };
+    let add_vector_doc::NodeKind::Image(im) = &n.kind else { panic!("an image") };
     // The raster covers the corners' bounds.
     let b = n.geometric_bounds().unwrap();
     assert!([b.x0, b.y0, b.x1 - 100.0, b.y1 - 100.0].iter().all(|v| v.abs() <= 1.0), "{b:?}");
@@ -2042,7 +2042,7 @@ fn distort_reads_from_in_a_turned_frame_and_rejects_a_bad_angle() {
     let mut s = session();
     let a = rect(&mut s, 0.0, 0.0, 100.0, 100.0);
     let original = bounds(&s, a);
-    let bx = vectorcraft_doc::OrientedBox { angle: 90.0, rect: Rect::new(-100.0, 0.0, 0.0, 100.0) };
+    let bx = add_vector_doc::OrientedBox { angle: 90.0, rect: Rect::new(-100.0, 0.0, 0.0, 100.0) };
     let corners: Vec<serde_json::Value> = bx.corners().iter().map(|c| json!([c.x, c.y])).collect();
     let history = undo_len(&s);
     for p in [
@@ -2076,7 +2076,7 @@ fn several_artboards_move_and_delete_together() {
     assert_eq!(d.artboards[0].rect, before[0]);
     assert_eq!(
         (d.artboards[1].rect, d.artboards[2].rect),
-        (before[1] + vectorcraft_geom::Vec2::new(10.0, 20.0), before[2] + vectorcraft_geom::Vec2::new(10.0, 20.0))
+        (before[1] + add_vector_geom::Vec2::new(10.0, 20.0), before[2] + add_vector_geom::Vec2::new(10.0, 20.0))
     );
     assert_eq!(d.node(r).unwrap().geometric_bounds().unwrap().x0, 1060.0, "the art on artboard 2 moved with it");
     s.execute("edit.undo", &json!({})).unwrap();

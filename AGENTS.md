@@ -63,10 +63,17 @@ The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119
 ## This repository
 <!-- craft-agents:end -->
 
-VectorCraft is an open-source, Rust-native vector illustration app (Illustrator-class) for macOS, Windows, Linux and the web (WASM). It was named DrawCraft until 2026-10-01: old `.drawcraft` files and `"format": "drawcraft"` headers still open (`vectorcraft_format::LEGACY_EXTENSION`) and preferences migrate from the old config folder.
+ADD Vector is ADD Individual Solutions Ltd's fork of storytold/vectorcraft (NOTICE lists what changed), an open-source, Rust-native vector illustration app; the repository is `DanielPierre2023/add-vector` and the bundle id `com.addindividualsolutions.add-vector`. Its native documents keep the upstream file format: `.vectorcraft` files with `"format": "vectorcraft"` (`craft-vectorcraft-format` in craft-libs); old `.drawcraft` files still open.
+
+ADD's own rules for this fork:
+
+- Shared components are pinned by git revision from `DanielPierre2023/craft-libs` (a branch `add-pins-<rev>` = upstream's rev plus the commit that keeps version choices in `ADD/versions`).
+- CI and releases are `.github/workflows/build.yml` only (no storytold actions or secrets): the Windows x64 MSI and portable zip, `cargo xtask ci shard` 1 to 5 on Linux, and on `main` a GitHub Release when `[workspace.package] version` has no tag yet. Its jobs are the check for a pull request.
+- Help links point at the fork (`crates/engine/src/cmd/help.rs`); there is no ADD website or chat server yet. Windows installs go under `Programs\ADD\ADD Vector` (`packaging/windows/install-policy.wxi`).
+- `tools/add-sync/UPSTREAM_COMMIT` is the upstream commit this fork was last taken from.
 
 ### Layout
-- `crates/*`: engine, tools, format, svg, pdf, text, theme, mcp and the egui frontend `crates/ui-egui`; `apps/{vectorcraft, vectorcraft-cli, vectorcraft-web}`; `xtask`. `cargo xtask layers` enforces the layering: nothing below L6 depends on egui, eframe, winit or rfd.
+- `crates/*`: engine, tools, format, svg, pdf, text, theme, mcp and the egui frontend `crates/ui-egui`; `apps/{add-vector, add-vector-cli, add-vector-web}`; `xtask`. `cargo xtask layers` enforces the layering: nothing below L6 depends on egui, eframe, winit or rfd.
 - Commands live in `crates/engine/src/cmd/*` (id, label, menu path, shortcut, params doc, `enabled`, `run`); UI-only commands in `crates/ui-egui/src/menus.rs` (`UI_COMMANDS`). Colours come from `theme::Tokens`.
 - Control channel methods: `crates/ui-egui/src/control.rs`. MCP: `docs/mcp.md`.
 - `ROADMAP.md` (stage, numbers, progress log), `docs/gaps.md` (ranked work list), `docs/target-app-parity.md`, `docs/roadmap.md` and the parity checklists in `docs/` track progress. Feature PRs update the rows they touch.
@@ -76,11 +83,11 @@ VectorCraft is an open-source, Rust-native vector illustration app (Illustrator-
 For the crates you changed: `cargo fmt`, `cargo clippy -p <crate> --all-targets`, `cargo xtask test` or `cargo nextest run -p <crate>`. Repository-wide steps when they apply: `cargo xtask assets`, `cargo xtask brands`, `cargo xtask layers`, `cargo xtask wasm`. `cargo xtask ci` runs all of them. Workspace lints (`unsafe_code = "deny"`, no `unwrap`/`expect`/`panic!` outside tests) are in `Cargo.toml`.
 
 ### Paths and conventions
-- `unsafe`: the workspace denies it. The desktop app's platform modules in `apps/vectorcraft/src/` call OS APIs that have no safe binding and allow it with a scoped `#[allow(unsafe_code)]`: the `mac_*.rs` and `windows_*.rs` files, `caps_lock.rs`, `clipboard.rs`, `cursor_theme.rs`, `display_profile.rs`, `host_services.rs`, `open_documents.rs`, `portal_save.rs` and `system_fonts.rs`.
+- `unsafe`: the workspace denies it. The desktop app's platform modules in `apps/add-vector/src/` call OS APIs that have no safe binding and allow it with a scoped `#[allow(unsafe_code)]`: the `mac_*.rs` and `windows_*.rs` files, `caps_lock.rs`, `clipboard.rs`, `cursor_theme.rs`, `display_profile.rs`, `host_services.rs`, `open_documents.rs`, `portal_save.rs` and `system_fonts.rs`.
 - Attribution file: [`ASSETS.md`](ASSETS.md) (a row for every asset); licence texts next to the assets, summarised in `NOTICE`. Code-drawn defaults are preferred for swatches, brushes, symbols and patterns.
 - Fonts: [storytold/craft-fonts](https://github.com/storytold/craft-fonts) through the optional `CRAFT_FONTS_DIR` build option, read by `crates/text/build.rs`; everything builds with it empty.
-- Crash handling: `vectorcraft_engine::guard` wraps every entry point. Hostile-input tests: `crates/engine/tests/{import_fuzz,command_sweep}.rs`, `crates/format/tests/prop_format.rs`, `crates/mcp/tests/protocol_props.rs`.
+- Crash handling: `add_vector_engine::guard` wraps every entry point. Hostile-input tests: `crates/engine/tests/{import_fuzz,command_sweep}.rs`, `crates/format/tests/prop_format.rs`, `crates/mcp/tests/protocol_props.rs`.
 - Large corpora: [storytold/photocraft-corpus](https://github.com/storytold/photocraft-corpus), fetched pinned and sha256-verified.
-- Run: `cargo run --release -p vectorcraft -- --control 7979 [file]` (JSON lines on `127.0.0.1:7979`). `vectorcraft-cli perf` and `bench FILE` check performance budgets.
+- Run: `cargo run --release -p add-vector -- --control 7979 [file]` (JSON lines on `127.0.0.1:7979`). `add-vector-cli perf` and `bench FILE` check performance budgets.
 - Contributor credits: `docs/contributors.md`.
 - `plan/` is an optional gitignored notebook.

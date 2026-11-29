@@ -7,14 +7,14 @@ use craft::ui::shell::embed;
 
 /// Installs the runtime with a window system that has no OS services, the app's interface fonts
 /// ([`crate::ui_fonts`]) and its root values from the default preferences on `ctx`, as the hosts
-/// and [`crate::VectorcraftApp::frame_input`] do. A fixture's context has the runtime already and
+/// and [`crate::AddVectorApp::frame_input`] do. A fixture's context has the runtime already and
 /// gets the fonts alone.
 pub(crate) fn install(ctx: &egui::Context) {
     let fonts = crate::ui_fonts();
     if embed::install(ctx, craft::ui::testing::install_spec(), &fonts).is_err() {
         fonts.install(ctx);
     }
-    let prefs = vectorcraft_engine::Prefs::default();
+    let prefs = add_vector_engine::Prefs::default();
     let print = crate::state::print_ppi(prefs.display_print_size, None);
     set_input(ctx, FrameInput::new(crate::app::root_env(&prefs, 1.0, print)));
 }
@@ -22,7 +22,7 @@ pub(crate) fn install(ctx: &egui::Context) {
 /// `app` shown in a window of its own: its context is the one every frame of the test runs on, so its dialogs open on
 /// the window's host, focus and drags last from frame to frame, and the access tree is on for the tests that find a
 /// control by its role.
-pub(crate) fn windowed(mut app: crate::VectorcraftApp) -> crate::VectorcraftApp {
+pub(crate) fn windowed(mut app: crate::AddVectorApp) -> crate::AddVectorApp {
     let ctx = ui_context();
     ctx.enable_accesskit();
     app.ui_ctx = Some(ctx);
@@ -41,7 +41,7 @@ pub(crate) fn ui_context() -> egui::Context {
 /// (`embed::before_input`, once, as the hosts call it), the window draws with `raw`, and the app takes what the runtime
 /// gathered in it, running the commands it fired, as the host's next frame begins ([`run_fired`]). The frame's texture
 /// uploads are handled.
-pub(crate) fn app_frame(app: &mut crate::VectorcraftApp, ctx: &egui::Context, raw: egui::RawInput) -> egui::FullOutput {
+pub(crate) fn app_frame(app: &mut crate::AddVectorApp, ctx: &egui::Context, raw: egui::RawInput) -> egui::FullOutput {
     part_frame(app, ctx, raw, |app, ui| {
         app.tick(ui.ctx());
         app.ui(ui);
@@ -50,10 +50,10 @@ pub(crate) fn app_frame(app: &mut crate::VectorcraftApp, ctx: &egui::Context, ra
 
 /// [`app_frame`] with `draw` showing part of the window in place of the whole app.
 pub(crate) fn part_frame(
-    app: &mut crate::VectorcraftApp,
+    app: &mut crate::AddVectorApp,
     ctx: &egui::Context,
     raw: egui::RawInput,
-    draw: impl FnMut(&mut crate::VectorcraftApp, &mut egui::Ui),
+    draw: impl FnMut(&mut crate::AddVectorApp, &mut egui::Ui),
 ) -> egui::FullOutput {
     let mut out = part_frame_uploads(app, ctx, raw, draw);
     out.textures_delta.clear();
@@ -63,10 +63,10 @@ pub(crate) fn part_frame(
 /// [`part_frame`] with the frame's texture uploads kept in the output, for a test that reads them. The test clears
 /// `textures_delta` once it has read it.
 pub(crate) fn part_frame_uploads(
-    app: &mut crate::VectorcraftApp,
+    app: &mut crate::AddVectorApp,
     ctx: &egui::Context,
     mut raw: egui::RawInput,
-    mut draw: impl FnMut(&mut crate::VectorcraftApp, &mut egui::Ui),
+    mut draw: impl FnMut(&mut crate::AddVectorApp, &mut egui::Ui),
 ) -> egui::FullOutput {
     app.adopt_context(ctx);
     app.raw_input(ctx, &mut raw);
@@ -79,7 +79,7 @@ pub(crate) fn part_frame_uploads(
 /// The app takes what the runtime gathered on `ctx` since the last frame began and runs the commands it fired, as the
 /// host's next `embed::before_input` does, without giving the runtime its input: the next frame gives it. A second
 /// input in one frame makes every command state the next frame publishes look changed, and the frame asks for a rerun.
-pub(crate) fn run_fired(app: &mut crate::VectorcraftApp, ctx: &egui::Context) {
+pub(crate) fn run_fired(app: &mut crate::AddVectorApp, ctx: &egui::Context) {
     let _ = app.frame_input(take_output(ctx));
 }
 
@@ -93,14 +93,14 @@ pub(crate) fn custom_dictionary() -> std::sync::MutexGuard<'static, ()> {
 
 /// Runs the test `name` (its path in the crate, such as `canvas::tests::a_test`) alone in a child test process, for a
 /// test that loads or removes a color profile. The loaded profiles are the whole process's, and the canvas's frame key
-/// holds their generation ([`vectorcraft_color::cms::profiles_generation`]), so a profile loaded in this process while
+/// holds their generation ([`add_vector_color::cms::profiles_generation`]), so a profile loaded in this process while
 /// another test renders changes that test's keys. A test that assigns a profile to its front document, or changes
-/// Color Settings, also runs here: the active color settings ([`vectorcraft_color::cms::active`]) are the whole
+/// Color Settings, also runs here: the active color settings ([`add_vector_color::cms::active`]) are the whole
 /// process's too, and another test converting a color while they are changed gets that profile's values. In the child
 /// it returns `true`, and the test goes on. Here it waits for the child, fails when the child's test fails, and returns
 /// `false`.
 pub(crate) fn in_own_process(name: &str) -> bool {
-    const CHILD: &str = "VECTORCRAFT_TEST_OWN_PROCESS";
+    const CHILD: &str = "ADD_VECTOR_TEST_OWN_PROCESS";
     if std::env::var_os(CHILD).is_some_and(|v| v == name) {
         return true;
     }
@@ -126,20 +126,20 @@ impl DefaultProofView {
     pub(crate) fn new() -> Self {
         static HELD: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let held = HELD.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        vectorcraft_render::proof::set_view(Default::default());
+        add_vector_render::proof::set_view(Default::default());
         DefaultProofView { _held: held }
     }
 }
 
 impl Drop for DefaultProofView {
     fn drop(&mut self) {
-        vectorcraft_render::proof::set_view(Default::default());
+        add_vector_render::proof::set_view(Default::default());
     }
 }
 
 /// Gives `fixture` the app's input for its next frame as the hosts give it (`embed::before_input`): the commands the
 /// frames since the last call fired run first.
-pub(crate) fn fixture_input(app: &mut crate::VectorcraftApp, fixture: &mut craft::ui::testing::Fixture) {
+pub(crate) fn fixture_input(app: &mut crate::AddVectorApp, fixture: &mut craft::ui::testing::Fixture) {
     let input = app.frame_input(craft::ui::runtime::frame::take_output(fixture.ctx()));
     fixture.root(input.root).commands(input.commands);
     if let Some(host) = input.host {

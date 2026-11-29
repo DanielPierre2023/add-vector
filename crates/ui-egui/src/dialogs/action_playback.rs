@@ -16,7 +16,7 @@ use egui::{Context, Ui};
 use serde_json::Value;
 
 use super::actions::{ActionDialog, Form, label, open_or_say};
-use crate::VectorcraftApp;
+use crate::AddVectorApp;
 use crate::panels::actions::{PAUSE_SECONDS, PLAYBACK_OPTIONS, PlaybackOptions, PlaybackSpeed};
 
 /// The key the dialog answers for.
@@ -38,7 +38,7 @@ pub struct PlaybackDialog {
 }
 
 /// Open Playback Options with the speed and pause actions play with now.
-pub fn open(app: &mut VectorcraftApp) {
+pub fn open(app: &mut AddVectorApp) {
     let dialog = PlaybackDialog { id: dialog_id(KEY), form: Form::new(app.ui.action_playback, check) };
     open_or_say(app, dialog);
 }
@@ -54,7 +54,7 @@ impl ActionDialog for PlaybackDialog {
         self.form.answer(answer);
     }
 
-    fn run(app: &mut VectorcraftApp, options: PlaybackOptions) -> Result<(), String> {
+    fn run(app: &mut AddVectorApp, options: PlaybackOptions) -> Result<(), String> {
         let params = serde_json::to_value(options).map_err(|e| e.to_string())?;
         app.run(PLAYBACK_OPTIONS, params).map(|_| ())
     }

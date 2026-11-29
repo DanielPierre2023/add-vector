@@ -6,34 +6,34 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use add_vector_engine::Session;
 use craft::behavior::{CancelReason, EditEvent, GestureId, Mixed};
 use craft::ui::canvas::CanvasSpace;
 use craft::ui::contract::ShowContainer as _;
 use craft::ui::patterns::form_dialogs::DialogFields;
 use craft::ui::testing::Fixture;
 use serde_json::{Map, Value, json};
-use vectorcraft_engine::Session;
 
 use super::{Target, apply, changed_settings, handles, send, set_type, show, target};
 use crate::dialogs::form;
 use crate::panels::Live;
 use crate::tests_labels::painted_text;
-use crate::{Services, VectorcraftApp};
+use crate::{AddVectorApp, Services};
 
 /// An app with a selected blue square.
-fn app() -> VectorcraftApp {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+fn app() -> AddVectorApp {
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
     app.run("shape.rectangle", json!({"x": 100, "y": 100, "width": 100, "height": 100})).unwrap();
     app.run("paint.setFill", json!({"color": "#338ad6"})).unwrap();
     app
 }
 
-fn undo_len(app: &VectorcraftApp) -> usize {
+fn undo_len(app: &AddVectorApp) -> usize {
     app.session.doc().unwrap().history.undo.len()
 }
 
-fn effect(app: &VectorcraftApp) -> (String, Value) {
+fn effect(app: &AddVectorApp) -> (String, Value) {
     let t = target(app).unwrap();
     (t.effect, t.params)
 }
@@ -42,16 +42,16 @@ fn effect(app: &VectorcraftApp) -> (String, Value) {
 const GESTURE: GestureId = GestureId::new(1);
 
 /// The panel's values as its rows hold them: the first selected effect's settings with `changes` applied.
-fn whole(app: &VectorcraftApp, changes: &[(&str, Value)]) -> DialogFields {
+fn whole(app: &AddVectorApp, changes: &[(&str, Value)]) -> DialogFields {
     let t = target(app).unwrap();
-    let mut settings = vectorcraft_effects::merged_params(&t.effect, &t.params).as_object().cloned().unwrap();
+    let mut settings = add_vector_effects::merged_params(&t.effect, &t.params).as_object().cloned().unwrap();
     settings.extend(changes.iter().map(|(key, value)| (key.to_string(), value.clone())));
     form::fields_of(&super::rows(app, &t).0, &settings)
 }
 
 /// The first selected effect's settings with the keys the selected effects disagree on marked mixed, and the same
 /// settings as JSON, where a mixed key is absent.
-fn mixed_settings(app: &VectorcraftApp) -> (DialogFields, Map<String, Value>) {
+fn mixed_settings(app: &AddVectorApp) -> (DialogFields, Map<String, Value>) {
     let mut fields = whole(app, &[]);
     super::mark_mixed(app, &mut fields);
     let settings = form::json_of(&super::rows(app, &target(app).unwrap()).0, &fields);
@@ -59,32 +59,32 @@ fn mixed_settings(app: &VectorcraftApp) -> (DialogFields, Map<String, Value>) {
 }
 
 /// One pass of the panel's rows that reports `event`, over the values `input` they were shown with.
-fn pass(app: &mut VectorcraftApp, input: &DialogFields, event: EditEvent<DialogFields>) {
+fn pass(app: &mut AddVectorApp, input: &DialogFields, event: EditEvent<DialogFields>) {
     let params = super::rows(app, &target(app).unwrap()).0;
     apply(app, &params, input, &event.into());
 }
 
 /// A gesture `id` begins on the panel's current values; returns them.
-fn begin(app: &mut VectorcraftApp, id: GestureId) -> DialogFields {
+fn begin(app: &mut AddVectorApp, id: GestureId) -> DialogFields {
     let before = whole(app, &[]);
     pass(app, &before, EditEvent::begin(id, Mixed::Same(before.clone()), super::LABEL.into(), None));
     before
 }
 
 /// Gesture `id` proposes the panel's values with `changes`.
-fn update(app: &mut VectorcraftApp, id: GestureId, changes: &[(&str, Value)]) {
+fn update(app: &mut AddVectorApp, id: GestureId, changes: &[(&str, Value)]) {
     let (input, value) = (whole(app, &[]), whole(app, changes));
     pass(app, &input, EditEvent::update(id, value));
 }
 
 /// Gesture `id` commits the panel's values as they stand.
-fn commit(app: &mut VectorcraftApp, id: GestureId, before: DialogFields) {
+fn commit(app: &mut AddVectorApp, id: GestureId, before: DialogFields) {
     let after = whole(app, &[]);
     pass(app, &after.clone(), EditEvent::commit(id, Mixed::Same(before), after));
 }
 
 /// `app` drawn by the panel in a trial that runs frame by frame, and the handle the trial reads the app through.
-fn shown(app: VectorcraftApp) -> (Rc<RefCell<VectorcraftApp>>, Fixture) {
+fn shown(app: AddVectorApp) -> (Rc<RefCell<AddVectorApp>>, Fixture) {
     let app = Rc::new(RefCell::new(app));
     let drawn = Rc::clone(&app);
     let mut fixture = Fixture::new(move |ui| show(&mut drawn.borrow_mut(), ui));
@@ -119,9 +119,9 @@ fn an_object_type_applies_its_effect_then_changes_it_in_place() {
 }
 
 /// The ids of the effects of objects `ids`, in order.
-fn effect_ids(app: &VectorcraftApp, ids: &[u64]) -> Vec<Vec<String>> {
+fn effect_ids(app: &AddVectorApp, ids: &[u64]) -> Vec<Vec<String>> {
     let st = app.session.active().unwrap();
-    ids.iter().map(|id| st.doc.node(vectorcraft_doc::NodeId(*id)).unwrap().appearance.effects.iter().map(|e| e.id.clone()).collect()).collect()
+    ids.iter().map(|id| st.doc.node(add_vector_doc::NodeId(*id)).unwrap().appearance.effects.iter().map(|e| e.id.clone()).collect()).collect()
 }
 
 #[test]
@@ -180,8 +180,8 @@ fn render_settings_wireframe_turns_the_mode_on_and_off_for_the_selection() {
     app.run("effect.apply", json!({"effect": "threeD.revolve", "item": null})).unwrap();
     let c = app.run("shape.rectangle", json!({"x": 100, "y": 250, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
     app.run("effect.apply", json!({"effect": "threeD.classicExtrude", "item": null})).unwrap();
-    let mode = |app: &VectorcraftApp, id: u64| {
-        let n = app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().clone();
+    let mode = |app: &AddVectorApp, id: u64| {
+        let n = app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().clone();
         n.appearance.effects[0].params.get("render").and_then(|r| r.get("mode")).and_then(Value::as_str).map(str::to_string)
     };
     app.run("select.set", json!({"ids": [a, b, c]})).unwrap();
@@ -249,8 +249,8 @@ fn a_change_reaches_each_selected_3d_effect_and_no_other_effect() {
     let c = app.run("shape.rectangle", json!({"x": 100, "y": 250, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
     app.run("effect.apply", json!({"effect": "stylize.dropShadow", "item": null})).unwrap();
     app.run("select.set", json!({"ids": [a, b, c]})).unwrap();
-    let shadow = |app: &VectorcraftApp, id: u64| {
-        app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.effects[0].params.clone()
+    let shadow = |app: &AddVectorApp, id: u64| {
+        app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.effects[0].params.clone()
     };
     let (b_shadow, c_shadow) = (shadow(&app, b), shadow(&app, c));
     let history = undo_len(&app);
@@ -259,7 +259,7 @@ fn a_change_reaches_each_selected_3d_effect_and_no_other_effect() {
     send(&mut app, Map::new(), Live::Released);
     assert_eq!(undo_len(&app), history + 1);
     let st = app.session.active().unwrap();
-    let fx = |id: u64| st.doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.effects.clone();
+    let fx = |id: u64| st.doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.effects.clone();
     assert_eq!(fx(a)[0].params["depth"], 75.0);
     assert_eq!(fx(a)[0].params["bevel"], "classic");
     assert_eq!(fx(b)[1].params["depth"], 75.0);
@@ -281,25 +281,22 @@ fn a_custom_bevel_sends_its_name_and_points() {
     let pick = |name: &str, points: Value| {
         Map::from_iter([
             ("bevel".to_string(), json!("custom")),
-            (vectorcraft_effects::BEVEL_NAME.to_string(), json!(name)),
-            (vectorcraft_effects::BEVEL_PROFILE.to_string(), points),
+            (add_vector_effects::BEVEL_NAME.to_string(), json!(name)),
+            (add_vector_effects::BEVEL_PROFILE.to_string(), points),
         ])
     };
     let notch = json!([[0.0, 0.0], [0.2, 0.6], [0.7, 0.4], [1.0, 1.0]]);
     send(&mut app, pick("Notch", notch.clone()), Live::Released);
-    let fx = |app: &VectorcraftApp, id: u64| {
-        app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.effects[0].params.clone()
+    let fx = |app: &AddVectorApp, id: u64| {
+        app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.effects[0].params.clone()
     };
     let p = fx(&app, a);
-    assert_eq!(
-        (&p["bevel"], &p[vectorcraft_effects::BEVEL_NAME], &p[vectorcraft_effects::BEVEL_PROFILE]),
-        (&json!("custom"), &json!("Notch"), &notch)
-    );
-    assert!(fx(&app, b).get(vectorcraft_effects::BEVEL_PROFILE).is_none());
+    assert_eq!((&p["bevel"], &p[add_vector_effects::BEVEL_NAME], &p[add_vector_effects::BEVEL_PROFILE]), (&json!("custom"), &json!("Notch"), &notch));
+    assert!(fx(&app, b).get(add_vector_effects::BEVEL_PROFILE).is_none());
     let steps = json!([[0.0, 0.0], [0.0, 0.5], [0.5, 0.5], [0.5, 1.0], [1.0, 1.0]]);
     send(&mut app, pick("Steps", steps.clone()), Live::Released);
     let p = fx(&app, a);
-    assert_eq!((&p[vectorcraft_effects::BEVEL_NAME], &p[vectorcraft_effects::BEVEL_PROFILE]), (&json!("Steps"), &steps));
+    assert_eq!((&p[add_vector_effects::BEVEL_NAME], &p[add_vector_effects::BEVEL_PROFILE]), (&json!("Steps"), &steps));
 }
 
 /// With one Extrude & Bevel on a custom bevel and one without, picking that custom bevel sends its
@@ -316,7 +313,7 @@ fn a_custom_bevel_picked_for_a_mixed_selection_reaches_every_effect() {
     app.run("select.set", json!({"ids": [a, b]})).unwrap();
     let (marked, mut fields) = mixed_settings(&app);
     assert!(marked.is_mixed("bevel"));
-    assert_eq!(fields[vectorcraft_effects::BEVEL_NAME], json!("Notch"));
+    assert_eq!(fields[add_vector_effects::BEVEL_NAME], json!("Notch"));
     let before = Value::Object(fields.clone());
     fields.insert("bevel".into(), json!("custom"));
     let changed = changed_settings(&before, &Value::Object(fields));
@@ -324,8 +321,8 @@ fn a_custom_bevel_picked_for_a_mixed_selection_reaches_every_effect() {
     send(&mut app, changed, Live::Released);
     let st = app.session.active().unwrap();
     for id in [a, b] {
-        let p = &st.doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.effects[0].params;
-        assert_eq!((&p["bevel"], &p[vectorcraft_effects::BEVEL_PROFILE]), (&json!("custom"), &notch), "{id}");
+        let p = &st.doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.effects[0].params;
+        assert_eq!((&p["bevel"], &p[add_vector_effects::BEVEL_PROFILE]), (&json!("custom"), &notch), "{id}");
     }
 }
 
@@ -343,9 +340,9 @@ fn a_mixed_selection_still_lists_the_first_effects_own_custom_bevel() {
     let b = app.run("shape.rectangle", json!({"x": 250, "y": 100, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
     app.run("effect.apply", json!({"effect": "threeD.extrude", "item": null, "params": custom("Steps", &steps)})).unwrap();
     app.run("select.set", json!({"ids": [a, b]})).unwrap();
-    let first = target(&app).map(|t| vectorcraft_effects::merged_params(&t.effect, &t.params)).unwrap().as_object().cloned().unwrap();
+    let first = target(&app).map(|t| add_vector_effects::merged_params(&t.effect, &t.params)).unwrap().as_object().cloned().unwrap();
     let (marked, mut fields) = mixed_settings(&app);
-    assert!(marked.is_mixed(vectorcraft_effects::BEVEL_PROFILE));
+    assert!(marked.is_mixed(add_vector_effects::BEVEL_PROFILE));
     // The panel lists the bevels from the first effect's own settings ([`super::rows`]).
     let (options, builtin) = bevel_options(&app, &first, "threeD.extrude");
     assert_eq!(options.len(), builtin + 1);
@@ -355,13 +352,13 @@ fn a_mixed_selection_still_lists_the_first_effects_own_custom_bevel() {
     assert_eq!(points, notch);
     // Picking it sends the whole bevel to both effects.
     let before = Value::Object(fields.clone());
-    fields.insert(vectorcraft_effects::BEVEL_NAME.into(), json!(name));
-    fields.insert(vectorcraft_effects::BEVEL_PROFILE.into(), points);
+    fields.insert(add_vector_effects::BEVEL_NAME.into(), json!(name));
+    fields.insert(add_vector_effects::BEVEL_PROFILE.into(), points);
     send(&mut app, changed_settings(&before, &Value::Object(fields)), Live::Released);
     let st = app.session.active().unwrap();
     for id in [a, b] {
-        let p = &st.doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.effects[0].params;
-        assert_eq!((&p[vectorcraft_effects::BEVEL_NAME], &p[vectorcraft_effects::BEVEL_PROFILE]), (&json!("Notch"), &notch), "{id}");
+        let p = &st.doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.effects[0].params;
+        assert_eq!((&p[add_vector_effects::BEVEL_NAME], &p[add_vector_effects::BEVEL_PROFILE]), (&json!("Notch"), &notch), "{id}");
     }
 }
 
@@ -370,11 +367,11 @@ fn a_mixed_selection_still_lists_the_first_effects_own_custom_bevel() {
 #[test]
 fn an_own_custom_bevel_named_like_a_file_bevel_gets_its_own_label() {
     use crate::dialogs::revolve::bevel_options;
-    let dir = std::env::temp_dir().join(format!("vectorcraft-ui-bevels-own-label-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("add-vector-ui-bevels-own-label-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut app = app();
-    app.session.attach_bevels_file(dir.join(vectorcraft_engine::cmd::bevels::FILE_NAME).to_string_lossy().to_string());
+    app.session.attach_bevels_file(dir.join(add_vector_engine::cmd::bevels::FILE_NAME).to_string_lossy().to_string());
     app.run("threeD.bevels.edit", json!({})).unwrap();
     let file = app.session.bevels.get("Example Bevel").unwrap().profile_json();
     let other = json!([[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]]);
@@ -417,7 +414,7 @@ fn settings_the_selected_effects_disagree_on_are_unset_so_a_reset_reaches_them_a
     send(&mut app, changed, Live::Released);
     let st = app.session.active().unwrap();
     for id in [a, b] {
-        assert_eq!(st.doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.effects[0].params["depth"], 50.0);
+        assert_eq!(st.doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.effects[0].params["depth"], 50.0);
     }
 }
 
@@ -427,7 +424,7 @@ fn a_light_list_edit_reaches_only_the_objects_with_the_same_lights() {
     let two = json!([{"color": "#ff8040"}, {"color": "#4080ff", "rotation": -35.0}]);
     app.run("effect.apply", json!({"effect": "threeD.extrude", "item": null, "params": {"lights": two}})).unwrap();
     let a = app.session.active().unwrap().selection.objects[0].0;
-    let add = |app: &mut VectorcraftApp, x: f64, lights: Value| {
+    let add = |app: &mut AddVectorApp, x: f64, lights: Value| {
         let id = app.run("shape.rectangle", json!({"x": x, "y": 250, "width": 80, "height": 80})).unwrap()["id"].as_u64().unwrap();
         app.run("effect.apply", json!({"effect": "threeD.extrude", "item": null, "params": {"lights": lights}})).unwrap();
         id
@@ -435,8 +432,8 @@ fn a_light_list_edit_reaches_only_the_objects_with_the_same_lights() {
     let b = add(&mut app, 50.0, json!([{"color": "#00ff00"}]));
     let c = add(&mut app, 200.0, two.clone());
     app.run("select.set", json!({"ids": [a, b, c]})).unwrap();
-    let lights = |app: &VectorcraftApp, id: u64| {
-        app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.effects[0].params["lights"].clone()
+    let lights = |app: &AddVectorApp, id: u64| {
+        app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.effects[0].params["lights"].clone()
     };
     let b_before = lights(&app, b);
     let three = json!([{"color": "#ff8040"}, {"color": "#4080ff", "rotation": -35.0}, {"color": "#ffffff", "rotation": 0.0, "height": 90.0}]);
@@ -454,7 +451,7 @@ fn a_drag_keeps_its_objects_and_a_new_selection_starts_a_new_step() {
     let a = app.session.active().unwrap().selection.objects[0];
     set_type(&mut app, "extrude").unwrap();
     let b = app.run("shape.rectangle", json!({"x": 250, "y": 100, "width": 100, "height": 100})).unwrap()["id"].as_u64().unwrap();
-    let b = vectorcraft_doc::NodeId(b);
+    let b = add_vector_doc::NodeId(b);
     app.run("effect.apply", json!({"effect": "threeD.extrude", "item": null})).unwrap();
     app.run("select.set", json!({"ids": [a.0]})).unwrap();
     let history = undo_len(&app);
@@ -466,7 +463,7 @@ fn a_drag_keeps_its_objects_and_a_new_selection_starts_a_new_step() {
     let before = begin(&mut app, second);
     update(&mut app, second, &[("depth", json!(70.0))]);
     commit(&mut app, second, before);
-    let depth = |app: &VectorcraftApp, id| app.session.active().unwrap().doc.node(id).unwrap().appearance.effects[0].params["depth"].clone();
+    let depth = |app: &AddVectorApp, id| app.session.active().unwrap().doc.node(id).unwrap().appearance.effects[0].params["depth"].clone();
     assert_eq!(depth(&app, a), 90.0);
     assert_eq!(depth(&app, b), 70.0);
     assert_eq!(undo_len(&app), history + 2);
@@ -486,8 +483,7 @@ fn a_light_drag_keeps_the_objects_whose_lights_matched_when_it_started() {
     update(&mut app, GESTURE, &[("lights", one("#00ff00"))]);
     update(&mut app, GESTURE, &[("lights", one("#0000ff"))]);
     commit(&mut app, GESTURE, before);
-    let lights =
-        |id: u64| app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.effects[0].params["lights"].clone();
+    let lights = |id: u64| app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.effects[0].params["lights"].clone();
     assert_eq!(lights(a), one("#0000ff"));
     assert_eq!(lights(b), one("#00ff00"));
 }
@@ -512,7 +508,7 @@ fn a_drag_ends_when_the_panel_is_no_longer_drawn() {
 }
 
 /// The panel's controls, drawn once with the accessibility tree on.
-fn controls(app: &mut VectorcraftApp, ctx: &egui::Context) -> Vec<egui::accesskit::Node> {
+fn controls(app: &mut AddVectorApp, ctx: &egui::Context) -> Vec<egui::accesskit::Node> {
     let mut out = ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui));
     out.textures_delta.clear();
     out.platform_output.accesskit_update.map(|u| u.nodes.into_iter().map(|(_, n)| n).collect()).unwrap_or_default()
@@ -547,8 +543,8 @@ fn a_mixed_checkbox_shows_a_dash_and_another_change_keeps_each_effects_value() {
     let history = undo_len(&app);
     click(&ctx, &mut app, at, show);
     assert_eq!(undo_len(&app), history + 1);
-    let params = |id: u64| app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.effects[0].params.clone();
-    let merged = |id: u64| vectorcraft_effects::merged_params("threeD.extrude", &params(id));
+    let params = |id: u64| app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.effects[0].params.clone();
+    let merged = |id: u64| add_vector_effects::merged_params("threeD.extrude", &params(id));
     assert_eq!((merged(a)["shade"].clone(), merged(b)["shade"].clone()), (json!(true), json!(false)));
     assert_eq!((merged(a)["lightBehind"].clone(), merged(b)["lightBehind"].clone()), (json!(true), json!(true)));
     // A single light whose settings differ: Add Light is off.
@@ -581,10 +577,10 @@ fn the_bevel_reset_restores_only_the_bevel_settings_of_each_selected_effect() {
     let history = undo_len(&app);
     click(&ctx, &mut app, at, show);
     assert_eq!(undo_len(&app), history + 1, "one undo step for both objects");
-    let defaults = vectorcraft_effects::default_params("threeD.extrude").unwrap();
-    let merged = |app: &VectorcraftApp, id: u64| {
-        let params = app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap().appearance.effects[0].params.clone();
-        vectorcraft_effects::merged_params("threeD.extrude", &params)
+    let defaults = add_vector_effects::default_params("threeD.extrude").unwrap();
+    let merged = |app: &AddVectorApp, id: u64| {
+        let params = app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap().appearance.effects[0].params.clone();
+        add_vector_effects::merged_params("threeD.extrude", &params)
     };
     for id in [a, b] {
         for key in ["bevel", "bevelWidth", "bevelHeight", "bevelRepeat", "bevelSpace", "bevelInside", "bevelBothSides"] {
@@ -604,7 +600,7 @@ fn the_bevel_reset_restores_only_the_bevel_settings_of_each_selected_effect() {
 
 /// The app with a graphic "Graphic" made from a red square beside the blue one, and the blue square
 /// selected with Extrude & Bevel straight on; a context whose panel shows the Materials tab.
-fn materials_app() -> (VectorcraftApp, egui::Context) {
+fn materials_app() -> (AddVectorApp, egui::Context) {
     let mut app = app();
     let square = app.session.active().unwrap().selection.objects[0].0;
     let red = app.run("shape.rectangle", json!({"x": 300, "y": 300, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap();
@@ -618,7 +614,7 @@ fn materials_app() -> (VectorcraftApp, egui::Context) {
     (app, ctx)
 }
 
-fn graphics(app: &VectorcraftApp) -> Value {
+fn graphics(app: &AddVectorApp) -> Value {
     effect(app).1.get("graphics").cloned().unwrap_or(Value::Null)
 }
 
@@ -655,7 +651,7 @@ fn on_revolve_the_materials_tab_maps_onto_the_side_without_a_face_choice() {
     let (mut app, ctx) = materials_app();
     ctx.enable_accesskit();
     super::run_action(&mut app, crate::dialogs::three_d_materials::Action::Map("Graphic".into()));
-    let drawn = |app: &mut VectorcraftApp| {
+    let drawn = |app: &mut AddVectorApp| {
         let mut out = ctx.run_ui(egui::RawInput::default(), |ui| show(app, ui));
         out.textures_delta.clear();
         crate::tests_labels::shapes_text(&out)
@@ -682,7 +678,7 @@ fn art_can_be_added_as_a_graphic_before_any_3d_effect() {
     assert_eq!(app.session.active().unwrap().doc.symbols.len(), 1);
     // The selection is still the square, not an instance.
     let id = app.session.active().unwrap().selection.objects[0];
-    assert!(matches!(app.session.active().unwrap().doc.node(id).unwrap().kind, vectorcraft_doc::NodeKind::Path { .. }));
+    assert!(matches!(app.session.active().unwrap().doc.node(id).unwrap().kind, add_vector_doc::NodeKind::Path { .. }));
     assert!(painted_text(&mut app, show).contains("Add as Single Graphic"));
 }
 
@@ -694,7 +690,7 @@ fn three_d_graphics_accepts_artwork_only_from_its_document() {
     use craft::ui::list::{List, ListRow};
     use craft::ui::runtime::drag;
 
-    fn with_artwork(app: &mut VectorcraftApp, ui: &mut egui::Ui) {
+    fn with_artwork(app: &mut AddVectorApp, ui: &mut egui::Ui) {
         let st = app.session.active().unwrap();
         let payload = PanelDrag::Art { document: st.uid, reverts: st.reverts, ids: st.selection.objects.clone() };
         ui.allocate_ui(egui::vec2(ui.available_width(), 80.0), |ui| {
@@ -709,7 +705,7 @@ fn three_d_graphics_accepts_artwork_only_from_its_document() {
     let mut app = app();
     let source = app.session.active().unwrap().uid;
     let first = app.session.active().unwrap().selection.objects[0];
-    let add_existing = |app: &mut VectorcraftApp| app.run("threeD.addGraphic", json!({"name": "Existing Graphic"})).unwrap();
+    let add_existing = |app: &mut AddVectorApp| app.run("threeD.addGraphic", json!({"name": "Existing Graphic"})).unwrap();
     add_existing(&mut app);
     app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
     let second = app.run("shape.rectangle", json!({"x": 30, "y": 30, "width": 50, "height": 50})).unwrap()["id"].as_u64().unwrap();
@@ -781,7 +777,7 @@ fn a_graphics_handle_drags_it_over_its_face_in_one_undo_step() {
         let id = st.selection.objects[0];
         let n = std::sync::Arc::make_mut(&mut st.doc).node_mut(id).unwrap();
         n.appearance.effects[0].visible = false;
-        n.appearance.effects.push(vectorcraft_effects::new_effect("threeD.extrude", &json!({})).unwrap());
+        n.appearance.effects.push(add_vector_effects::new_effect("threeD.extrude", &json!({})).unwrap());
         // An edit moves the revision, as a command's does.
         st.revision += 1;
     }
@@ -796,7 +792,7 @@ fn a_graphics_handle_drags_it_over_its_face_in_one_undo_step() {
 fn the_graphics_frame_is_built_once_for_each_revision() {
     let (app, _) = materials_app();
     let (app, mut fixture) = handles_fixture(app);
-    let cached = |app: &Rc<RefCell<VectorcraftApp>>| app.borrow().three_d.frames.as_ref().map(|(_, frame)| std::sync::Arc::clone(frame));
+    let cached = |app: &Rc<RefCell<AddVectorApp>>| app.borrow().three_d.frames.as_ref().map(|(_, frame)| std::sync::Arc::clone(frame));
     fixture.idle(1);
     assert!(cached(&app).is_none_or(|frame| frame.is_none()), "no graphics, no frame");
     app.borrow_mut().run("threeD.mapGraphic", json!({"symbol": "Graphic"})).unwrap();
@@ -811,7 +807,7 @@ fn the_graphics_frame_is_built_once_for_each_revision() {
 }
 
 /// `app` with the graphics' handles over an 800 × 600 canvas, and the handle the trial reads the app through.
-fn handles_fixture(mut app: VectorcraftApp) -> (Rc<RefCell<VectorcraftApp>>, Fixture) {
+fn handles_fixture(mut app: AddVectorApp) -> (Rc<RefCell<AddVectorApp>>, Fixture) {
     show_panel(&mut app);
     let app = Rc::new(RefCell::new(app));
     let drawn = Rc::clone(&app);
@@ -833,14 +829,14 @@ fn handles_fixture(mut app: VectorcraftApp) -> (Rc<RefCell<VectorcraftApp>>, Fix
 }
 
 /// Shows the 3D and Materials panel: the graphics' handles show while it shows its Materials tab.
-fn show_panel(app: &mut VectorcraftApp) {
+fn show_panel(app: &mut AddVectorApp) {
     if !crate::panel_docking::visible(app, super::ID) {
         app.run("window.panel", json!({ "panel": super::ID })).unwrap();
     }
 }
 
 /// The canvas's mapping between document points and the screen over `rect`.
-fn canvas_space(app: &VectorcraftApp, rect: egui::Rect) -> CanvasSpace {
+fn canvas_space(app: &AddVectorApp, rect: egui::Rect) -> CanvasSpace {
     let view = app.view().cloned().unwrap_or_default();
     CanvasSpace::new(view.canvas(app.ui_scaling(), rect), 1.0)
 }
@@ -853,11 +849,11 @@ thread_local! {
 /// Where document point (`x`, `y`) is on the canvas of [`handles_fixture`], as the canvas shows it.
 fn screen_at(x: f64, y: f64) -> egui::Pos2 {
     let space = SHOWN_SPACE.with(std::cell::Cell::get).expect("the canvas has shown");
-    space.view.to_screen(vectorcraft_geom::Point::new(x, y))
+    space.view.to_screen(add_vector_geom::Point::new(x, y))
 }
 
 /// Whether a drag from `from` moves a graphic (it records an undo step then); a drag that did is undone.
-fn grabs(app: &Rc<RefCell<VectorcraftApp>>, fixture: &mut Fixture, from: egui::Pos2) -> bool {
+fn grabs(app: &Rc<RefCell<AddVectorApp>>, fixture: &mut Fixture, from: egui::Pos2) -> bool {
     let history = undo_len(&app.borrow());
     fixture.drag_at(from, egui::vec2(12.0, 0.0));
     let moved = undo_len(&app.borrow()) > history;
@@ -880,7 +876,7 @@ fn a_geometry_effect_after_the_3d_effect_hides_the_graphics_handles() {
         let object = st.selection.objects[object];
         let n = std::sync::Arc::make_mut(&mut st.doc).node_mut(object).unwrap();
         n.appearance.effects.truncate(1);
-        n.appearance.effects.push(vectorcraft_effects::new_effect(id, &params).unwrap());
+        n.appearance.effects.push(add_vector_effects::new_effect(id, &params).unwrap());
     };
     // A Transform effect after the 3D effect draws the graphic 40 pt to the right of the frame's
     // place for it: the artboard shows no handle there.
@@ -920,17 +916,17 @@ fn a_hidden_fill_shows_no_handles_for_its_graphics() {
         let id = st.selection.objects[0];
         let n = std::sync::Arc::make_mut(&mut st.doc).node_mut(id).unwrap();
         let fx = n.appearance.effects.remove(0);
-        let fill = n.appearance.items.iter().position(|i| matches!(i, vectorcraft_doc::AppearanceItem::Fill(_))).unwrap();
+        let fill = n.appearance.items.iter().position(|i| matches!(i, add_vector_doc::AppearanceItem::Fill(_))).unwrap();
         n.appearance.effects_mut(Some(fill)).unwrap().push(fx);
         fill
     };
-    let shown = |app: &mut VectorcraftApp| handles::graphic_handles(app).is_some_and(|(_, _, handles)| !handles.is_empty());
+    let shown = |app: &mut AddVectorApp| handles::graphic_handles(app).is_some_and(|(_, _, handles)| !handles.is_empty());
     assert!(shown(&mut app), "the visible fill's graphic has a handle");
     {
         let st = app.session.active_mut().unwrap();
         let id = st.selection.objects[0];
         let n = std::sync::Arc::make_mut(&mut st.doc).node_mut(id).unwrap();
-        if let Some(vectorcraft_doc::AppearanceItem::Fill(f)) = n.appearance.items.get_mut(fill) {
+        if let Some(add_vector_doc::AppearanceItem::Fill(f)) = n.appearance.items.get_mut(fill) {
             f.visible = false;
         }
     }
@@ -960,8 +956,8 @@ fn a_selection_change_during_a_handle_drag_ends_it() {
         .unwrap();
     app.run("threeD.mapGraphic", json!({"symbol": "Graphic"})).unwrap();
     app.run("select.set", json!({"ids": [square]})).unwrap();
-    let graphic_of = |app: &VectorcraftApp, id: u64| {
-        let n = app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap();
+    let graphic_of = |app: &AddVectorApp, id: u64| {
+        let n = app.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap();
         n.appearance.effects[0].params["graphics"][0].clone()
     };
     let before = graphic_of(&app, other);
@@ -991,7 +987,7 @@ fn expand_as_wireframes_replaces_the_object_with_its_edges() {
         super::expand_as_wireframes(&mut app).unwrap();
         assert_eq!(undo_len(&app), history + 1, "{kind}");
         let st = app.session.active().unwrap();
-        assert!(matches!(st.doc.node(id).unwrap().kind, vectorcraft_doc::NodeKind::Group { .. }), "{kind}");
+        assert!(matches!(st.doc.node(id).unwrap().kind, add_vector_doc::NodeKind::Group { .. }), "{kind}");
         assert_eq!(st.selection.objects, vec![id], "{kind}");
         // The group has no 3D effect: the panel offers the object types again.
         assert!(target(&app).is_none(), "{kind}");
@@ -1004,7 +1000,7 @@ fn expand_as_wireframes_replaces_the_object_with_its_edges() {
 }
 
 /// An app with a square given Extrude & Bevel with `params`, and the panel on its Lighting page.
-fn lighting(params: Value) -> (Rc<RefCell<VectorcraftApp>>, Fixture) {
+fn lighting(params: Value) -> (Rc<RefCell<AddVectorApp>>, Fixture) {
     let mut app = app();
     app.run("effect.apply", json!({"effect": "threeD.extrude", "item": null, "params": params})).unwrap();
     app.three_d.page = "lighting".into();
@@ -1026,9 +1022,9 @@ fn light(fixture: &Fixture, n: usize) -> (String, craft::ui::testing::Target) {
     (tree.name_of(key).unwrap_or_default().to_string(), fixture.target(key).unwrap())
 }
 
-fn merged_light(app: &VectorcraftApp) -> (f64, f64) {
+fn merged_light(app: &AddVectorApp) -> (f64, f64) {
     let (id, params) = effect(app);
-    let merged = vectorcraft_effects::merged_params(&id, &params);
+    let merged = add_vector_effects::merged_params(&id, &params);
     (merged["lightRotation"].as_f64().unwrap(), merged["lightHeight"].as_f64().unwrap())
 }
 
@@ -1079,8 +1075,8 @@ fn a_key_leaves_the_other_setting_as_each_selected_effect_has_it() {
     fixture.click(&at).key(egui::Key::ArrowLeft, egui::Modifiers::NONE);
     let settings = |id: u64| {
         let guard = app.borrow();
-        let n = guard.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(id)).unwrap();
-        let merged = vectorcraft_effects::merged_params("threeD.extrude", &n.appearance.effects[0].params);
+        let n = guard.session.active().unwrap().doc.node(add_vector_doc::NodeId(id)).unwrap();
+        let merged = add_vector_effects::merged_params("threeD.extrude", &n.appearance.effects[0].params);
         (merged["lightRotation"].as_f64().unwrap(), merged["lightHeight"].as_f64().unwrap())
     };
     assert_eq!((settings(a), settings(b)), ((1.0, 20.0), (1.0, 40.0)));
@@ -1173,7 +1169,7 @@ fn the_arrow_keys_move_the_focused_light() {
     assert_eq!(undo_len(&app.borrow()), history + 2);
 }
 
-fn assets(app: &mut VectorcraftApp) -> Vec<Value> {
+fn assets(app: &mut AddVectorApp) -> Vec<Value> {
     app.run("assets.list", json!({})).unwrap()["assets"].as_array().unwrap().clone()
 }
 
@@ -1258,14 +1254,14 @@ fn export_3d_object_leaves_out_a_group_with_a_3d_fill() {
     // `effect.apply` puts a group's 3D effect on the group itself; a file can hold one on its fill.
     app.session
         .edit("fill", |d, _| {
-            let n = d.node_mut(vectorcraft_doc::NodeId(group)).unwrap();
+            let n = d.node_mut(add_vector_doc::NodeId(group)).unwrap();
             let fx = n.appearance.effects.remove(0);
             n.appearance.items[0].effects_mut().push(fx);
             Ok(())
         })
         .unwrap();
     assert!(
-        vectorcraft_effects::has_solid(app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(group)).unwrap()),
+        add_vector_effects::has_solid(app.session.active().unwrap().doc.node(add_vector_doc::NodeId(group)).unwrap()),
         "the fill holds the effect"
     );
     assert!(!super::can_export_3d(&app));
@@ -1281,7 +1277,7 @@ fn export_3d_object_leaves_out_a_group_with_a_3d_fill() {
 /// Whether Export 3D Object is available as the panel reads it ([`super::can_export_3d_shown`]),
 /// checked against the state worked out from scratch ([`super::can_export_3d`]); with a document
 /// open, the panel keeps it for the document's uid and revision.
-fn exportable(app: &mut VectorcraftApp, why: &str) -> bool {
+fn exportable(app: &mut AddVectorApp, why: &str) -> bool {
     let fresh = super::can_export_3d(app);
     assert_eq!(super::can_export_3d_shown(app), fresh, "{why}");
     if let Some(key) = app.session.active().map(|st| (st.uid, st.revision)) {
@@ -1297,11 +1293,11 @@ fn exportable(app: &mut VectorcraftApp, why: &str) -> bool {
 /// its fill.
 #[test]
 fn export_3d_object_state_kept_for_a_revision_equals_a_fresh_one() {
-    let mut app = VectorcraftApp::new(Session::new(), Services::default());
+    let mut app = AddVectorApp::new(Session::new(), Services::default());
     assert!(!exportable(&mut app, "no document"));
     app.run("file.new", json!({"width": 400, "height": 400})).unwrap();
     assert!(!exportable(&mut app, "no selection"));
-    let rect = |app: &mut VectorcraftApp, x: f64| {
+    let rect = |app: &mut AddVectorApp, x: f64| {
         app.run("shape.rectangle", json!({"x": x, "y": 10, "width": 20, "height": 20})).unwrap()["id"].as_u64().unwrap()
     };
     let (p, q) = (rect(&mut app, 10.0), rect(&mut app, 40.0));
@@ -1320,7 +1316,7 @@ fn export_3d_object_state_kept_for_a_revision_equals_a_fresh_one() {
     app.run("object.compoundPath.make", json!({})).unwrap();
     let compound = app.session.active().unwrap().selection.objects[0].0;
     app.run("effect.apply", json!({"effect": "threeD.extrude", "item": null})).unwrap();
-    let member = app.session.active().unwrap().doc.node(vectorcraft_doc::NodeId(compound)).unwrap().children().unwrap()[0].id.0;
+    let member = app.session.active().unwrap().doc.node(add_vector_doc::NodeId(compound)).unwrap().children().unwrap()[0].id.0;
     app.run("select.set", json!({"ids": [p, q]})).unwrap();
     assert!(!exportable(&mut app, "plain paths before the compound path's member"));
     app.run("select.set", json!({"ids": [p, member]})).unwrap();
@@ -1347,7 +1343,7 @@ fn export_3d_object_state_kept_for_a_revision_equals_a_fresh_one() {
     assert!(exportable(&mut app, "a group with its own 3D effect"));
     app.session
         .edit("fill", |d, _| {
-            let n = d.node_mut(vectorcraft_doc::NodeId(group)).unwrap();
+            let n = d.node_mut(add_vector_doc::NodeId(group)).unwrap();
             let fx = n.appearance.effects.remove(0);
             n.appearance.items[0].effects_mut().push(fx);
             Ok(())
@@ -1360,7 +1356,7 @@ fn export_3d_object_state_kept_for_a_revision_equals_a_fresh_one() {
 /// revision: later frames read it, and a new revision works it out again.
 #[test]
 fn export_3d_object_state_is_worked_out_once_per_revision() {
-    let key = |app: &VectorcraftApp| app.session.active().map(|st| (st.uid, st.revision)).unwrap();
+    let key = |app: &AddVectorApp| app.session.active().map(|st| (st.uid, st.revision)).unwrap();
     let mut app = app();
     painted_text(&mut app, show);
     assert_eq!(app.canvas.three_d_exportable, Some((key(&app), false)));
