@@ -123,7 +123,7 @@ fn ui_color_wheel_harmony_errors_are_translated() {
     let rule = app.run("ui.colorWheel", json!({"harmonyRule": "shades"})).unwrap_err();
     for code in [
         "cs", "de", "el", "es", "fr", "hi", "hu", "it", "ja", "ka", "ko", "pl", "pt-br", "ru", "sv", "uk", "vi", "zh-hans", "zh-hant", "fi", "tr",
-        "ca", "nl", "bs", "da", "id",
+        "ca", "nl", "bs", "da", "id", "ro",
     ] {
         let lang = crate::i18n::Lang::from_code(code).expect("registered");
         let shown = crate::i18n::message(lang, &flag);

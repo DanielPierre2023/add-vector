@@ -140,7 +140,7 @@ const ISSUE_MESSAGES: [&str; 17] = [
 fn every_issue_message_translates_in_every_complete_message_catalog() {
     for code in [
         "cs", "de", "el", "es", "fr", "hi", "hu", "it", "ja", "ka", "ko", "pl", "pt-br", "ru", "sv", "uk", "vi", "zh-hans", "zh-hant", "fi", "tr",
-        "ca", "nl", "da",
+        "ca", "nl", "da", "ro",
     ] {
         let lang = crate::i18n::Lang::from_code(code).unwrap();
         let no_fold_line = "select a crease, partial cut or perforation line that is neither locked nor hidden";
