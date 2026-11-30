@@ -92,7 +92,7 @@ impl Trailing {
 /// The start of the bar: the brand mark (the OS draws its own icon in a native frame), Home and the menus.
 fn leading(ui: &mut Ui, app: &mut AddVectorApp) {
     if !matches!(WindowHost::of(ui.ctx()).frame(), Frame::Native) {
-        let image = || (*brand::image()).clone();
+        let image = || (*brand::bar_image()).clone();
         Picture::new(tl!("ADD Vector"), brand::BRAND_KEY, &image).show(ui);
     }
     let mut home = menus::home_showing(app);
