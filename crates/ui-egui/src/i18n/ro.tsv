@@ -1516,10 +1516,10 @@ font-technology	Variable	Variabil
 	Fit to Artwork Bounds	Potrivire la limitele graficii
 	Fit to Selected Art	Potrivire la grafica selectată
 	Flag…	Steag…
-	Flare	Reflexie
-	Edit Flare	Editare reflexie
-	Flare Tool	Instrumentul Reflexie
-	Flare Tool Options	Opțiuni instrument Reflexie
+	Flare	Reflexie de lentilă
+	Edit Flare	Editare reflexie de lentilă
+	Flare Tool	Instrumentul Reflexie de lentilă
+	Flare Tool Options	Opțiuni instrument Reflexie de lentilă
 	Halo	Halou
 	Rays	Raze
 	Rings	Inele
@@ -9263,7 +9263,7 @@ digits	Hindi	Hindi
 @msg	EPS {field} `{s}`: {allowed}	EPS {field} `{s}`: {allowed}
 @msg	Error.prototype.toString was called on a value that is not an object	Error.prototype.toString a fost apelat pe o valoare care nu este obiect
 @msg	Export for Screens writes png, png8, jpg, webp, gif, tiff, bmp, tga, psd, svg, svgz, pdf, eps, ai or add-vector	Export pentru ecrane scrie png, png8, jpg, webp, gif, tiff, bmp, tga, psd, svg, svgz, pdf, eps, ai sau add-vector
-@msg	Flare click coordinates must be finite numbers	Coordonatele clicului pentru reflexie trebuie să fie numere finite
+@msg	Flare click coordinates must be finite numbers	Coordonatele clicului pentru reflexia de lentilă trebuie să fie numere finite
 @msg	Function.prototype.toString was called on a value that is not a function	Function.prototype.toString a fost apelat pe o valoare care nu este funcție
 @msg	HTML Text applies to object slices of type only	Textul HTML se aplică doar feliilor de obiect de tip text
 @msg	Identify Objects By is XML ID: the name must be a valid XML ID (start with a letter, underscore or colon; no spaces)	Identificare obiecte după este ID XML: numele trebuie să fie un ID XML valid (începe cu o literă, liniuță de subliniere sau două puncte; fără spații)
