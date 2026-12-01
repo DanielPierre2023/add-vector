@@ -112,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-engine",
  "add-vector-render",
@@ -156,7 +156,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-affinity"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-affinity",
  "craft-affinity",
@@ -167,14 +167,14 @@ dependencies = [
 
 [[package]]
 name = "add-vector-apischema"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "add-vector-brush"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-color",
  "add-vector-doc",
@@ -186,7 +186,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-cad"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-brush",
  "add-vector-color",
@@ -205,7 +205,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-cli"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-color",
  "add-vector-doc",
@@ -228,7 +228,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-color"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "craft-cms",
  "craft-color-ui",
@@ -244,7 +244,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-doc"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-color",
  "add-vector-geom",
@@ -265,7 +265,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-effects"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-color",
  "add-vector-doc",
@@ -286,7 +286,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-engine"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-affinity",
  "add-vector-apischema",
@@ -355,7 +355,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-eps"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-brush",
  "add-vector-color",
@@ -387,7 +387,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-format"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-brush",
  "add-vector-doc",
@@ -405,7 +405,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-geom"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-testkit",
  "kurbo 0.13.1",
@@ -416,7 +416,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-js"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "chrono",
  "craft-xml",
@@ -427,7 +427,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-mcp"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-doc",
  "add-vector-engine",
@@ -448,7 +448,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-metafile"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-brush",
  "add-vector-color",
@@ -464,7 +464,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-pathops"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-geom",
  "add-vector-testkit",
@@ -476,7 +476,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-pdf"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-brush",
  "add-vector-color",
@@ -513,7 +513,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-plugin-worker"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-plugins",
  "js-sys",
@@ -523,7 +523,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-plugins"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-color",
  "add-vector-doc",
@@ -545,7 +545,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-render"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-brush",
  "add-vector-color",
@@ -576,7 +576,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-scriptcheck"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "proptest",
  "unicode-properties",
@@ -584,7 +584,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-svg"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-brush",
  "add-vector-color",
@@ -616,7 +616,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-testkit"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-color",
  "add-vector-doc",
@@ -634,7 +634,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-text"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-doc",
  "add-vector-geom",
@@ -659,7 +659,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-three-d"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-geom",
  "add-vector-pathops",
@@ -668,7 +668,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-tools"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-brush",
  "add-vector-color",
@@ -686,7 +686,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-trace"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-geom",
  "craft-image-codecs",
@@ -699,7 +699,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-ui-egui"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-apischema",
  "add-vector-brush",
@@ -738,7 +738,7 @@ dependencies = [
 
 [[package]]
 name = "add-vector-web"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "add-vector-engine",
  "add-vector-format",
@@ -10332,7 +10332,7 @@ checksum = "9440ea3e5aeabb0ac63af70daf835274065238cdd0cec83418f417eae38bacee"
 
 [[package]]
 name = "xtask"
-version = "0.24.1"
+version = "0.24.2"
 dependencies = [
  "serde_json",
 ]
